@@ -35,7 +35,8 @@
 #     index is read so a PY with an unreadable file keeps its row. No history
 #     scan.
 # Missing inputs degrade per row (a PY without reports is omitted and named
-# in the index; no ledger or no region history is a warning); a listing or
+# in the index; no ledger or no region history is a warning, but no region
+# history with a file to remove refuses the run, #3350); a listing or
 # transfer ERROR fails closed with nothing uploaded, and so does a ledger
 # listing that misses a ledger year the previous index names (#3313).
 #
@@ -60,8 +61,11 @@
 #        GCS_BUCKET, RUN_REMOVALS_FILE  required only when a file is removed
 #                   (scripts/pipeline/gcs-remove.sh, #2232): GCS_BUCKET must
 #                   be <bucket>, and every removal is logged in the file
-#        GITHUB_RUN_ID  optional: when a file is removed, the removal record
-#                   is merged into and republished as runs/<id>/removed.jsonl
+#        GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT  optional: when a file is removed,
+#                   the removal record is merged into and republished as
+#                   runs/<id>/removed-a<attempt>.jsonl (one per attempt, #3350);
+#                   GITHUB_RUN_ID also names runs/<id>/retired-education-years.json
+#                   when years are retired (#3337)
 #        CONTENT_GATE_RETIRE_EDUCATION_YEARS  optional (#3337): program years
 #                   the ledger may drop without a refusal, e.g. "2003-2004";
 #                   logged when set. The content gate reads it too (#3314)
@@ -285,6 +289,7 @@ while IFS=$'\t' read -r PY SOURCE RANKINGS CANDIDATES; do
 done <"${WORK}/plan.tsv"
 
 # 4. Each PY's own regions; without them, no region rollups.
+REGION_HISTORY=1
 if ! "${GCLOUD}" storage cp "gs://${BUCKET}/config/district-region-history.json" \
   "${WORK}/" 2>"${WORK}/cp.err"; then
   if ! grep -Eq "${NO_MATCH}" "${WORK}/cp.err"; then
@@ -292,6 +297,7 @@ if ! "${GCLOUD}" storage cp "gs://${BUCKET}/config/district-region-history.json"
     echo "::error::build-education-rollup: could not read config/district-region-history.json" >&2
     exit 1
   fi
+  REGION_HISTORY=0
   echo "::warning::build-education-rollup: no config/district-region-history.json; region rollups are null this run" >&2
 fi
 
@@ -392,6 +398,13 @@ if [ -n "${CURRENT}" ] && [ -s "${WORK}/out/timeline-removed.txt" ]; then
     REMOVE+=("${url}")
   done <"${WORK}/out/timeline-removed.txt"
 fi
+# #3350: without region history every region rollup is null, so a region
+# file looks emptied when it is not. Fail closed: nothing removed, nothing
+# uploaded, the previous copy stands. The "#3350" region history test.
+if [ "${REGION_HISTORY}" -eq 0 ] && [ "${#REMOVE[@]}" -gt 0 ]; then
+  echo "::error::build-education-rollup: no config/district-region-history.json, and the fold would remove ${#REMOVE[@]} timeline file(s); refusing, nothing uploaded" >&2
+  exit 1
+fi
 
 # 6. Upload through the wrapper, so every object lands in the run manifest
 #    (#1762, ADR-015 P5). Program years first, the index (which names them)
@@ -422,7 +435,9 @@ fi
 #    place and the next run, folding the same files, removes them again.
 #    Through gcs-remove.sh: staging only, exact objects, each one logged in
 #    RUN_REMOVALS_FILE before it goes (#2232).
-#    In a workflow run (GITHUB_RUN_ID), the record is runs/<id>/removed.jsonl.
+#    In a workflow run (GITHUB_RUN_ID), the record is
+#    runs/<id>/removed-a<attempt>.jsonl: one per attempt, so "Re-run all
+#    jobs" never replaces an earlier attempt's lines (#3350).
 #    Daily runs this script on its own runner, which no workflow step
 #    publishes the record from, so: with no local record yet, start from the
 #    published one (read error = no removal, never an overwrite), then
@@ -430,7 +445,11 @@ fi
 if [ "${#REMOVE[@]}" -gt 0 ]; then
   RUN_RECORD=""
   if [ -n "${GITHUB_RUN_ID:-}" ] && [ -n "${RUN_REMOVALS_FILE:-}" ]; then
-    RUN_RECORD="gs://${BUCKET}/runs/${GITHUB_RUN_ID}/removed.jsonl"
+    if [ -z "${GITHUB_RUN_ATTEMPT:-}" ]; then
+      echo "::error::build-education-rollup: GITHUB_RUN_ID is set but GITHUB_RUN_ATTEMPT is not; not removing without a run record to name" >&2
+      exit 1
+    fi
+    RUN_RECORD="gs://${BUCKET}/runs/${GITHUB_RUN_ID}/removed-a${GITHUB_RUN_ATTEMPT}.jsonl"
     if [ ! -s "${RUN_REMOVALS_FILE}" ]; then
       mkdir -p "$(dirname "${RUN_REMOVALS_FILE}")"
       set +e
@@ -453,6 +472,11 @@ if [ "${#REMOVE[@]}" -gt 0 ]; then
   fi
 fi
 
+# The builder names every emptied file; only those the listing held were
+# removed (5c), so the count is what was removed (#3350).
+jq -c --argjson n "${#REMOVE[@]}" '.timelinesRemoved = $n' \
+  "${WORK}/summary.json" >"${WORK}/summary.out"
+mv "${WORK}/summary.out" "${WORK}/summary.json"
 jq -r '
   "- **Education rollup** (staging derived/, #1801): \(.programYears) program years (\(.first) → \(.last)), " +
   "\(.omitted) omitted, reports as of \(.asOf // "none"); \(.timelinesWritten // 0) timeline file(s) written (#2591), \(.timelinesRemoved // 0) removed (#3320); \(.rawBytes) B raw, \(.gzipBytes) B gzip " +
