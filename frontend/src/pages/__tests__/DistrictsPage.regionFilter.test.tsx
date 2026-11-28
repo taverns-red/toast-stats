@@ -353,6 +353,63 @@ describe('Region filter — state announcement', () => {
   })
 })
 
+describe('Region filter — counts regions, not chips (#3306, D11)', () => {
+  // TI's DNAR is a chip but not a region, so it must not raise either number.
+  const setupWithUnassigned = () => {
+    setup()
+    mockedFetchCdnRankings.mockResolvedValue({
+      rankings: [
+        mkRanking('102', 1, '01'),
+        mkRanking('76', 2, '02'),
+        mkRanking('59', 3, '03'),
+        mkRanking('99', 4, '03'),
+        mkRanking('U1', 5, 'DNAR'),
+      ],
+      asOfDate: '2026-05-18',
+    } as never)
+  }
+
+  it('counts only numbered regions in M', async () => {
+    setupWithUnassigned()
+    renderPage('/?regions=01,02')
+    await awaitLoaded()
+
+    await waitFor(() => expect(visibleIds()).toEqual(['102', '76']))
+    expect(screen.getByText('Showing 2 of 3 regions')).toBeInTheDocument()
+  })
+
+  it('names the unassigned districts instead of counting DNAR as a region', async () => {
+    setupWithUnassigned()
+    renderPage('/?regions=01,DNAR')
+    await awaitLoaded()
+
+    await waitFor(() => expect(visibleIds()).toEqual(['102', 'U1']))
+    expect(
+      screen.getByText('Showing 1 of 3 regions + 1 district not assigned')
+    ).toBeInTheDocument()
+  })
+
+  it('does not call DNAR a region when it is the only chip selected', async () => {
+    setupWithUnassigned()
+    renderPage('/?regions=DNAR')
+    await screen.findByTestId('district-row-U1')
+
+    expect(visibleIds()).toEqual(['U1'])
+    expect(
+      screen.getByText('Showing only districts not assigned a region')
+    ).toBeInTheDocument()
+  })
+
+  it('ignores a linked region that has no districts in N', async () => {
+    setupWithUnassigned()
+    renderPage('/?regions=01,02,07')
+    await awaitLoaded()
+
+    await waitFor(() => expect(visibleIds()).toEqual(['102', '76']))
+    expect(screen.getByText('Showing 2 of 3 regions')).toBeInTheDocument()
+  })
+})
+
 describe('Region filter — URL round-trip (?regions=, #978)', () => {
   it('OUTWARD: each plain click accumulates into ?regions=', async () => {
     setup()

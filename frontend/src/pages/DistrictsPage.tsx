@@ -47,6 +47,7 @@ import {
 } from '../utils/rankingsFormat'
 import { arrayToCSV, downloadCSV } from '../utils/csvExport'
 import { signedDelta } from '../utils/displayFormat'
+import { countUnassignedDistricts } from '../utils/regionCount'
 import {
   PriorityColumnsTable,
   type PriorityMetric,
@@ -1523,11 +1524,25 @@ const DistrictsPage: React.FC = () => {
                 // pill writes and drops `?regions=` from the URL (#2255).
                 setSelectedRegions(next)
               }
+              // D11: DNAR is a chip, not a region, so it never counts towards
+              // N or M (DistrictsPage.regionFilter.test.tsx, #3306).
+              const numbered = regions.filter(r => /^\d+$/.test(r))
+              const pickedNumbered = numbered.filter(r =>
+                selectedRegions.includes(r)
+              )
+              const pickedUnassigned =
+                countUnassignedDistricts(filteredRankings)
+              const unassignedNote =
+                pickedUnassigned > 0
+                  ? ` + ${pickedUnassigned} ${pickedUnassigned === 1 ? 'district' : 'districts'} not assigned`
+                  : ''
               const stateLabel = isAllActive
                 ? 'Showing all regions'
-                : selectedRegions.length === 1
-                  ? `Showing region ${selectedRegions[0]} only`
-                  : `Showing ${selectedRegions.length} of ${regions.length} regions`
+                : pickedNumbered.length === 0 && pickedUnassigned > 0
+                  ? 'Showing only districts not assigned a region'
+                  : pickedNumbered.length === 1 && pickedUnassigned === 0
+                    ? `Showing region ${pickedNumbered[0]} only`
+                    : `Showing ${pickedNumbered.length} of ${numbered.length} regions${unassignedNote}`
               return (
                 <div className="districts-toolbar__row">
                   <span className="districts-toolbar__label">Regions:</span>
