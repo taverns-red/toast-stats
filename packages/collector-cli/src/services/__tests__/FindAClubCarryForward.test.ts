@@ -363,6 +363,32 @@ describe('carryForwardFacDir (the CLI command)', () => {
     expect(s).toMatchObject({ carried: 0, alreadyEnriched: 1, failed: 0 })
   })
 
+  it('leaves alone a district the date’s rankings do not name (#3331)', async () => {
+    const orphan = stripped(ENRICHED)
+    write('prior', ENRICHED)
+    write('snap', stripped(ENRICHED))
+    writeFileSync(
+      join(dir, 'prior', 'district_201.json'),
+      JSON.stringify(ENRICHED)
+    )
+    writeFileSync(
+      join(dir, 'snap', 'district_201.json'),
+      JSON.stringify(orphan)
+    )
+    writeFileSync(
+      join(dir, 'snap', 'all-districts-rankings.json'),
+      JSON.stringify({ rankings: [{ districtId: '61' }] })
+    )
+
+    const s = await run()
+
+    expect(s.results.map(r => r.districtId)).toEqual(['61'])
+    expect(s.carried).toBe(1)
+    expect(
+      JSON.parse(readFileSync(join(dir, 'snap', 'district_201.json'), 'utf-8'))
+    ).toEqual(orphan)
+  })
+
   it('a missing prior copy is skipped; an unreadable one fails', async () => {
     write('snap', stripped(ENRICHED))
     expect((await run()).totalDistricts).toBe(0)
