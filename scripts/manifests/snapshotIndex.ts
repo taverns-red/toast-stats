@@ -13,6 +13,8 @@
  * original inline code.
  */
 
+import { canonicalDistrictId } from '../../packages/analytics-core/src/rollup/globalRollup.js'
+
 export interface BuiltIndex {
   json: string
   /** The summary line the inline script printed. */
@@ -32,17 +34,32 @@ const DISTRICT_OBJECT = /snapshots\/(\d{4}-\d{2}-\d{2})\/district_(\w+)\.json$/
 const DISTRICT_ID = /^[A-Z0-9]+$/i
 const SNAPSHOT_DATE = /snapshots\/(\d{4}-\d{2}-\d{2})\//
 
+/**
+ * `rankedByDate` maps a date to the district ids its
+ * all-districts-rankings.json names. A file for a district outside that set
+ * (2026-06-30's district_201..231, #2439) is left out of the index, matched
+ * on the canonical id so 2 never matches 20 or 201. A date with no entry,
+ * or an empty one, keeps every file. Pinned by manifestEdges.test.ts (#3322).
+ */
+
 export function snapshotIndexFromListing(
   listingText: string,
   generatedAt: string,
-  _rankedByDate: Readonly<Record<string, readonly string[]>> = {}
+  rankedByDate: Readonly<Record<string, readonly string[]>> = {}
 ): BuiltIndex {
   const lines = listingText.trim().split('\n').filter(Boolean)
   const index: Districts = {}
+  const scopes = new Map(
+    Object.entries(rankedByDate)
+      .filter(([, ids]) => ids.length > 0)
+      .map(([date, ids]) => [date, new Set(ids.map(canonicalDistrictId))])
+  )
   for (const line of lines) {
     const match = line.match(DISTRICT_OBJECT)
     if (match && match[1] && match[2] && DISTRICT_ID.test(match[2])) {
       const [, date, id] = match
+      const scope = scopes.get(date)
+      if (scope && !scope.has(canonicalDistrictId(id))) continue
       if (!index[id]) index[id] = []
       if (!index[id].includes(date)) index[id].push(date)
     }
