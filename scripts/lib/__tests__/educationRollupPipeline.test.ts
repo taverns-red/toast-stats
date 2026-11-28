@@ -450,6 +450,38 @@ describe('build-education-rollup.sh: staging derived/education-rollup/', () => {
     expect(r.stderr).not.toMatch(/more than one run/)
   })
 
+  it('a refusal whose snapshot listing fails sets refusal_persists=true: it cannot show the refusal is new (#3337)', () => {
+    seedAll()
+    expect(runScript().status).toBe(0)
+    fs.rmSync(path.join(root, BUCKET, 'raw-education-ledger/2018-2019'), {
+      recursive: true,
+    })
+    stageLaterDates('2026-10-13')
+    const out = path.join(tmp, 'github-output')
+    const r = runScript({
+      GITHUB_OUTPUT: out,
+      SHIM_FAIL_MATCH: '^ls .*all-districts-rankings',
+    })
+    expect(r.status).toBe(1)
+    expect(lines(out)).toContain('refusal_persists=true')
+  })
+
+  it('a refusal against an index with no asOf sets refusal_persists=true (#3337)', () => {
+    seedAll()
+    expect(runScript().status).toBe(0)
+    const indexPath = path.join(root, BUCKET, `${PREFIX}index.json`)
+    const index = JSON.parse(fs.readFileSync(indexPath, 'utf-8'))
+    fs.writeFileSync(indexPath, JSON.stringify({ ...index, asOf: null }))
+    fs.rmSync(path.join(root, BUCKET, 'raw-education-ledger/2018-2019'), {
+      recursive: true,
+    })
+    const out = path.join(tmp, 'github-output')
+    const r = runScript({ GITHUB_OUTPUT: out })
+    expect(r.status).toBe(1)
+    expect(lines(out)).toContain('refusal_persists=true')
+    expect(r.stderr).toMatch(/::error::.*more than one run.*asOf none/)
+  })
+
   it('a failed read of the previous index fails closed with nothing uploaded (#3337)', () => {
     seedAll()
     expect(runScript().status).toBe(0)
