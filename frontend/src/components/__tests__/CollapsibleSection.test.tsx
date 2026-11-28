@@ -43,6 +43,19 @@ describe('CollapsibleSection — desktop (collapsible=false)', () => {
   })
 })
 
+describe('CollapsibleSection — heading level (#3275)', () => {
+  it.each([false, true])(
+    'renders the title at the level it is given (collapsible=%s)',
+    collapsible => {
+      renderSection({ collapsible, headingLevel: 3 })
+      expect(
+        screen.getByRole('heading', { level: 3, name: /Data source & access/ })
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
+    }
+  )
+})
+
 describe('CollapsibleSection — mobile (collapsible=true)', () => {
   it('renders the H2 as a disclosure button, not a tab', () => {
     renderSection({ collapsible: true, open: false })
