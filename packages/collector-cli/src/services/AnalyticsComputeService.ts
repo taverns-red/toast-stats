@@ -901,6 +901,31 @@ export class AnalyticsComputeService {
   }
 
   /**
+   * The district files a date's rankings name, matched on the canonical id
+   * (so 2 never matches 20 or 201). A file for a district that did not exist
+   * on the date (2026-06-30 held PY 2026-27 district_201..231, #2439) gets
+   * no analytics. No rankings, or empty ones: every file, as before.
+   * Pinned by AnalyticsComputeService.rankingsScope.test.ts (#3322).
+   */
+  private scopeToRankings(
+    snapshotDate: string,
+    onDisk: string[],
+    rankings: AllDistrictsRankingsData | null
+  ): string[] {
+    const ranked = rankings?.rankings ?? []
+    if (ranked.length === 0) return onDisk
+    const inScope = new Set(ranked.map(r => canonicalDistrictId(r.districtId)))
+    const ignored = onDisk.filter(id => !inScope.has(canonicalDistrictId(id)))
+    if (ignored.length > 0) {
+      this.logger.warn(
+        'Ignoring district files the date’s rankings do not name (#3322)',
+        { snapshotDate, ignored }
+      )
+    }
+    return onDisk.filter(id => inScope.has(canonicalDistrictId(id)))
+  }
+
+  /**
    * Compute analytics for a single district
    *
    * Requirements:
@@ -1322,12 +1347,20 @@ export class AnalyticsComputeService {
       }
     }
 
-    // Discover available districts if not specified (using adjusted snapshot date)
+    // Requirement 5.2 (per-metric-rankings): Load rankings once per compute operation
+    // Use snapshotDate for loading rankings (Requirement 8.1)
+    const allDistrictsRankings =
+      await this.loadAllDistrictsRankings(snapshotDate)
+
     let districtsToCompute: string[]
     if (requestedDistricts && requestedDistricts.length > 0) {
       districtsToCompute = requestedDistricts
     } else {
-      districtsToCompute = await this.discoverAvailableDistricts(snapshotDate)
+      districtsToCompute = this.scopeToRankings(
+        snapshotDate,
+        await this.discoverAvailableDistricts(snapshotDate),
+        allDistrictsRankings
+      )
     }
 
     if (districtsToCompute.length === 0) {
@@ -1381,11 +1414,6 @@ export class AnalyticsComputeService {
     const analyticsLocations: string[] = []
     const manifestEntries: AnalyticsManifestEntry[] = []
 
-    // Requirement 5.2 (per-metric-rankings): Load rankings once per compute operation
-    // This is more efficient than loading for each district
-    // Use snapshotDate for loading rankings (Requirement 8.1)
-    const allDistrictsRankings =
-      await this.loadAllDistrictsRankings(snapshotDate)
     if (!allDistrictsRankings) {
       this.logger.warn(
         'All-districts rankings not available, per-metric rankings will be null',
