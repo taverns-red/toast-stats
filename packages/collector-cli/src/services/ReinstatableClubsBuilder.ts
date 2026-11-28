@@ -41,6 +41,11 @@
  *   the suspended lists began (2025-07-31). A TI date wins over it. Without
  *   either, the rule decides from `lastSeen` bounds and the row carries no
  *   `inactivePeriod` or `lastChanceBy` (#3103).
+ * - A missing list must not drop a club (#3069). A club seen after a
+ *   suspension's program year was suspended again later, so an older TI
+ *   date (the rule skips it) or a legacy deadline for a club seen after
+ *   `legacyDeadlinesThrough` (skipped here) is not used, and the club is
+ *   placed from `lastSeen` bounds. Tested in ReinstatableClubsBuilder.test.ts.
  * - When `previousSuspended` is unknown, from July 1 to September 30 the
  *   list is unknown and the builder returns null: the clubs that list would
  *   add are missing, so an empty district would read as a measured zero
@@ -360,7 +365,14 @@ export function buildReinstatableClubs(
     // A club realigned since its suspension: the old division is wrong.
     const june =
       juneRow?.districtId === row.districtId ? juneRow.club : undefined
-    const suspensionDeadline = input.legacyDeadlines?.get(row.clubNumber)
+    // A club seen after the legacy file's last date had a later run of
+    // Suspended, whose TI list was not read (#3069): its legacy deadline
+    // dates the wrong suspension.
+    const through = input.legacyDeadlinesThrough
+    const suspensionDeadline =
+      through != null && row.lastSeen > through
+        ? undefined
+        : input.legacyDeadlines?.get(row.clubNumber)
     const result = classifyReinstatement(
       {
         status: 'closed',
