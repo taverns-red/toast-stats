@@ -77,4 +77,24 @@
     position: absolute;
     inset: -15px;
   }
+
+  /* #3281 — a Tooltip whose child can't take focus makes its wrapper the
+     trigger. That wrapper holds text of any size ("#30 of 128"), so it fits
+     its content and centres a hit area of at least 44px on it. Checked by
+     infoTooltipLayout.test.ts; the touch-target smoke credits it because it
+     keeps the .info-tooltip__trigger class. */
+  .info-tooltip__trigger.info-tooltip__trigger--fit {
+    width: auto;
+    height: auto;
+    line-height: inherit;
+  }
+
+  .info-tooltip__trigger.info-tooltip__trigger--fit::after {
+    inset: auto;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    translate: -50% -50%;
+  }
 }

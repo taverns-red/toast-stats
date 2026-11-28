@@ -92,6 +92,14 @@ export const Tooltip: React.FC<TooltipProps> = ({
     }, delay)
   }
 
+  // No delay on focus: aria-describedby must be set when focus lands, or a
+  // screen reader announces the trigger without its description.
+  const showOnFocus = () => {
+    clearPending()
+    setDismissed(false)
+    setOpen(true)
+  }
+
   const hideTooltip = () => {
     clearPending()
     setOpen(false)
@@ -112,6 +120,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
     if (!ownsFocus || e.target !== e.currentTarget) return
     if (e.key !== 'Enter' && e.key !== ' ') return
     e.preventDefault()
+    if (e.repeat) return
     toggle()
   }
 
@@ -182,7 +191,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
         ref={triggerRef}
         onMouseEnter={showTooltip}
         onMouseLeave={hideTooltip}
-        onFocus={showTooltip}
+        onFocus={showOnFocus}
         onBlur={() => {
           hideTooltip()
           setPinned(false)
@@ -194,7 +203,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
         aria-label={ownsFocus ? label : undefined}
         aria-expanded={ownsFocus ? isVisible : undefined}
         aria-describedby={isVisible ? tooltipId : undefined}
-        className={`inline-flex items-center${ownsFocus ? ' justify-center rounded cursor-help focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]' : ''}`}
+        className={`inline-flex items-center${ownsFocus ? ' info-tooltip__trigger info-tooltip__trigger--fit justify-center rounded cursor-help focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]' : ''}`}
       >
         {children}
       </div>
