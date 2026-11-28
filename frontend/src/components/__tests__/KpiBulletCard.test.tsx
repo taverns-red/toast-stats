@@ -215,6 +215,59 @@ describe('KpiBulletCard', () => {
       expect(link).toHaveClass('items-center')
     })
 
+    // #3281: the rank and percentile open their tooltips by keyboard, so a
+    // screen reader needs to know what "#30 of 128" ranks.
+    it('names the rank and percentile triggers for a screen reader', () => {
+      renderWithRouter(
+        <KpiBulletCard
+          title="Paid Clubs"
+          current={149}
+          targets={standardTargets}
+          rankings={standardRankings}
+        />
+      )
+      expect(
+        screen.getByRole('button', { name: 'World rank #30 of 128' })
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: '77th percentile worldwide' })
+      ).toBeInTheDocument()
+    })
+
+    it('names the triggers when the rank is tied or missing', () => {
+      const { unmount } = renderWithRouter(
+        <KpiBulletCard
+          title="Distinguished Clubs"
+          current={0}
+          targets={standardTargets}
+          rankings={{ ...standardRankings, worldTied: true }}
+        />
+      )
+      expect(
+        screen.getByRole('button', { name: 'World rank tied' })
+      ).toBeInTheDocument()
+      unmount()
+
+      renderWithRouter(
+        <KpiBulletCard
+          title="Paid Clubs"
+          current={149}
+          targets={standardTargets}
+          rankings={{
+            ...standardRankings,
+            worldRank: null,
+            worldPercentile: null,
+          }}
+        />
+      )
+      expect(
+        screen.getByRole('button', { name: 'World rank not available' })
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'World percentile not available' })
+      ).toBeInTheDocument()
+    })
+
     it('shows "—" placeholders when rank data is missing', () => {
       renderWithRouter(
         <KpiBulletCard

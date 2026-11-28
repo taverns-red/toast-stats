@@ -126,6 +126,66 @@ describe('Tooltip opens by keyboard and by tap on any child (#3281)', () => {
     expect(document.body).toHaveFocus()
   })
 
+  it('keyboard focus opens it at once, so a screen reader hears the description', async () => {
+    const user = userEvent.setup()
+    render(
+      <Tooltip content="Read on focus" label="About focus">
+        <InfoIcon />
+      </Tooltip>
+    )
+
+    await user.tab()
+
+    const trigger = screen.getByRole('button', { name: 'About focus' })
+    expect(trigger).toHaveAttribute('aria-describedby')
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Read on focus')
+  })
+
+  it('holding Enter down does not flicker it', async () => {
+    const user = userEvent.setup()
+    render(
+      <Tooltip content="Held" label="About holding" delay={0}>
+        <InfoIcon />
+      </Tooltip>
+    )
+    await user.tab()
+    const trigger = screen.getByRole('button', { name: 'About holding' })
+    await screen.findByRole('tooltip')
+
+    fireEvent.keyDown(trigger, { key: 'Enter' })
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+
+    fireEvent.keyDown(trigger, { key: 'Enter', repeat: true })
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+
+    fireEvent.keyDown(trigger, { key: 'Enter' })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    fireEvent.keyDown(trigger, { key: ' ', repeat: true })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('a trigger it owns keeps its line height and a 44px hit area', () => {
+    const { container } = render(
+      <div>
+        <Tooltip content="Owned" label="About owned">
+          <InfoIcon />
+        </Tooltip>
+        <Tooltip content="Not owned">
+          <button type="button">Own button</button>
+        </Tooltip>
+      </div>
+    )
+
+    const owned = screen.getByRole('button', { name: 'About owned' })
+    expect(owned).toHaveClass(
+      'info-tooltip__trigger',
+      'info-tooltip__trigger--fit'
+    )
+    const ownButton = screen.getByRole('button', { name: 'Own button' })
+    expect(ownButton.parentElement).not.toHaveClass('info-tooltip__trigger')
+    expect(container.querySelectorAll('.info-tooltip__trigger')).toHaveLength(1)
+  })
+
   it('mouse hover still opens it and leaving closes it', async () => {
     const { container } = render(
       <Tooltip content="Hovered" label="About hover" delay={0}>
