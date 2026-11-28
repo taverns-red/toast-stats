@@ -34,7 +34,7 @@ describe('useRegionRollups', () => {
     vi.clearAllMocks()
   })
 
-  it('keepPrevious holds the last answer while a new date loads', async () => {
+  it('keepPrevious holds "latest" while the same date resolves', async () => {
     vi.mocked(fetchCdnRegionRollups)
       .mockResolvedValueOnce(first)
       .mockReturnValueOnce(new Promise<Rollups>(() => {}))
@@ -49,6 +49,27 @@ describe('useRegionRollups', () => {
     await waitFor(() => expect(fetchCdnRegionRollups).toHaveBeenCalledTimes(2))
     expect(result.current.isLoading).toBe(false)
     expect(result.current.rollups).toBe(first)
+  })
+
+  it('keepPrevious never shows another date’s answer (R3)', async () => {
+    vi.mocked(fetchCdnRegionRollups)
+      .mockResolvedValueOnce(first)
+      .mockReturnValueOnce(new Promise<Rollups>(() => {}))
+    const nov: { date: SnapshotDate | undefined } = {
+      date: toSnapshotDate('2025-11-22'),
+    }
+    const { result, rerender } = renderHook(
+      ({ date }: { date: SnapshotDate | undefined }) =>
+        useRegionRollups(date, { keepPrevious: true }),
+      { wrapper, initialProps: nov }
+    )
+    await waitFor(() => expect(result.current.rollups).toBe(first))
+
+    rerender({ date: toSnapshotDate('2025-12-15') })
+    await waitFor(() => expect(fetchCdnRegionRollups).toHaveBeenCalledTimes(2))
+    expect(result.current.isLoading).toBe(true)
+    expect(result.current.rollups).toBeNull()
+    expect(result.current.snapshotDate).toBeNull()
   })
 
   it('without keepPrevious a new date loads from empty', async () => {
