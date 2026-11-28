@@ -117,10 +117,10 @@ describe('Routing scaffolding (#355)', () => {
         expect(
           screen.getByRole('link', { name: new RegExp(title, 'i') })
         ).toBeInTheDocument()
-        // Section h2
+        // Section h3, under its question group's h2 (#3275)
         expect(
           screen.getByRole('heading', {
-            level: 2,
+            level: 3,
             name: new RegExp(title, 'i'),
           })
         ).toBeInTheDocument()

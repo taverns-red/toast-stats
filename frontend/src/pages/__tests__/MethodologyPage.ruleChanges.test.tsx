@@ -39,7 +39,7 @@ describe('MethodologyPage — program-year rule changes (#1400)', () => {
     renderAt()
     expect(
       screen.getByRole('heading', {
-        level: 2,
+        level: 3,
         name: /program-year rule change/i,
       })
     ).toBeInTheDocument()
@@ -67,7 +67,7 @@ describe('MethodologyPage — program-year rule changes (#1400)', () => {
     for (const group of groups) {
       expect(
         screen.getByRole('heading', {
-          level: 3,
+          level: 4,
           name: new RegExp(`program year ${group.programYear}`, 'i'),
         })
       ).toBeInTheDocument()

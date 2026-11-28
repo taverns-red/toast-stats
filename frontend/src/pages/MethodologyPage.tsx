@@ -129,7 +129,7 @@ const OPEN_SECTIONS_OPTS = {
 const MethodologyPage: React.FC = () => {
   useDocumentTitle('How it works')
 
-  // On mobile each H2 section collapses by default; desktop is untouched
+  // On mobile each section collapses by default; desktop is untouched
   // (useIsMobile is false in jsdom too, so the static-content tests still
   // see the full page). #877.
   const isMobile = useIsMobile()
@@ -254,16 +254,13 @@ const MethodologyPage: React.FC = () => {
         </nav>
       )}
 
-      <div
-        role="group"
-        aria-label="Where do the numbers come from?"
-        className="methodology-group"
-      >
-        <p className="methodology-group__title" aria-hidden="true">
+      <div className="methodology-group">
+        <h2 className="methodology-group__title">
           Where do the numbers come from?
-        </p>
+        </h2>
 
         <CollapsibleSection
+          headingLevel={3}
           id="data-source"
           num="01"
           title="Data source & access"
@@ -302,6 +299,7 @@ const MethodologyPage: React.FC = () => {
         </CollapsibleSection>
 
         <CollapsibleSection
+          headingLevel={3}
           id="refresh-cadence"
           num="02"
           title="Refresh cadence"
@@ -329,6 +327,7 @@ const MethodologyPage: React.FC = () => {
           (ClubMemberDataNote). Asserted by MethodologyPage.memberData.test.tsx.
           Promise nothing: #1614 (member retention) is parked. */}
         <CollapsibleSection
+          headingLevel={3}
           id="member-data"
           num="03"
           title="Member-level data"
@@ -344,7 +343,7 @@ const MethodologyPage: React.FC = () => {
               Pathways progress, no guest lists and no member-by-member
               retention. That is <strong>by design</strong>, not a gap.
             </p>
-            <h3>Why</h3>
+            <h4>Why</h4>
             <p>
               Privacy. Member records are personal data, and Toastmasters
               International shares them only with the officers entitled to see
@@ -353,7 +352,7 @@ const MethodologyPage: React.FC = () => {
               aggregates. It does not collect, infer or store anything about a
               person.
             </p>
-            <h3>Where to find member-level data</h3>
+            <h4>Where to find member-level data</h4>
             <p>
               Club officers can see their own club&apos;s roster and member
               records in{' '}
@@ -373,6 +372,7 @@ const MethodologyPage: React.FC = () => {
         </CollapsibleSection>
 
         <CollapsibleSection
+          headingLevel={3}
           id="caveats"
           num="04"
           title="Caveats & known issues"
@@ -444,16 +444,13 @@ const MethodologyPage: React.FC = () => {
         </CollapsibleSection>
       </div>
 
-      <div
-        role="group"
-        aria-label="How are districts and clubs scored?"
-        className="methodology-group"
-      >
-        <p className="methodology-group__title" aria-hidden="true">
+      <div className="methodology-group">
+        <h2 className="methodology-group__title">
           How are districts and clubs scored?
-        </p>
+        </h2>
 
         <CollapsibleSection
+          headingLevel={3}
           id="borda-count"
           num="05"
           title="Borda count scoring"
@@ -487,6 +484,7 @@ const MethodologyPage: React.FC = () => {
         </CollapsibleSection>
 
         <CollapsibleSection
+          headingLevel={3}
           id="regions-borda"
           num="06"
           title="Region-level scoring"
@@ -544,6 +542,7 @@ const MethodologyPage: React.FC = () => {
         </CollapsibleSection>
 
         <CollapsibleSection
+          headingLevel={3}
           id="dcp-tiers"
           num="07"
           title="DCP tier definitions"
@@ -616,6 +615,7 @@ const MethodologyPage: React.FC = () => {
         </CollapsibleSection>
 
         <CollapsibleSection
+          headingLevel={3}
           id="club-health"
           num="08"
           title="Club health classifications"
@@ -707,6 +707,7 @@ const MethodologyPage: React.FC = () => {
           count" link lands here. Asserted by
           MethodologyPage.distinguishedCounts.test.tsx. */}
         <CollapsibleSection
+          headingLevel={3}
           id="distinguished-club-counts"
           num="09"
           title="Distinguished club counts"
@@ -724,7 +725,7 @@ const MethodologyPage: React.FC = () => {
               together, and the rank and percentage beside the count use the
               confirmed count.
             </p>
-            <h3>The KPI card</h3>
+            <h4>The KPI card</h4>
             <p>
               The <strong>Distinguished Clubs</strong> KPI card shows the
               confirmed count (below) as its headline. Provisional clubs are the
@@ -735,7 +736,7 @@ const MethodologyPage: React.FC = () => {
               Success Plan from 2025-26 on, see §07) but whose April renewals do
               not yet hold that level.
             </p>
-            <h3>Confirmed: the Gap to Distinguished District</h3>
+            <h4>Confirmed: the Gap to Distinguished District</h4>
             <p>
               The trophy case&apos;s{' '}
               <strong>Gap to Distinguished District</strong> counts{' '}
@@ -754,7 +755,7 @@ const MethodologyPage: React.FC = () => {
               share card uses it too (&ldquo;more confirmed Distinguished
               clubs&rdquo;).
             </p>
-            <h3>Which clubs are counted</h3>
+            <h4>Which clubs are counted</h4>
             <p>
               The confirmed count, and the <strong>provisional</strong> count
               beside it, are over every club on Toastmasters
@@ -799,6 +800,7 @@ const MethodologyPage: React.FC = () => {
           scoreboard links here. Asserted by
           MethodologyPage.regionRecognition.test.tsx. */}
         <CollapsibleSection
+          headingLevel={3}
           id="region-recognition"
           num="10"
           title="Region District Recognition"
@@ -914,6 +916,7 @@ const MethodologyPage: React.FC = () => {
         </CollapsibleSection>
 
         <CollapsibleSection
+          headingLevel={3}
           id="district-membership-trend"
           num="11"
           title="District Membership Trend"
@@ -971,6 +974,7 @@ const MethodologyPage: React.FC = () => {
           /awards card's footnote links here. Asserted by
           MethodologyPage.membershipRetention.test.tsx. */}
         <CollapsibleSection
+          headingLevel={3}
           id="membership-retention-award"
           num="12"
           title="Membership Retention Award estimate"
@@ -1036,14 +1040,10 @@ const MethodologyPage: React.FC = () => {
         </CollapsibleSection>
       </div>
 
-      <div
-        role="group"
-        aria-label="What do the worldwide and growth pages show?"
-        className="methodology-group"
-      >
-        <p className="methodology-group__title" aria-hidden="true">
+      <div className="methodology-group">
+        <h2 className="methodology-group__title">
           What do the worldwide and growth pages show?
-        </p>
+        </h2>
 
         {/* Worldwide rollup (#1500, epic #1496 Sprint 4). The /history
           scoreboard links here; this section is where its bases are stated.
@@ -1053,6 +1053,7 @@ const MethodologyPage: React.FC = () => {
           MethodologyPage.worldwideRollup.test.tsx and should not be
           paraphrased without re-reading #1426. */}
         <CollapsibleSection
+          headingLevel={3}
           id="worldwide-rollup"
           num="13"
           title="Worldwide rollup"
@@ -1075,7 +1076,7 @@ const MethodologyPage: React.FC = () => {
               definition to make a published number reproduce.
             </p>
 
-            <h3>What is counted</h3>
+            <h4>What is counted</h4>
             <p>
               Each program year is rolled up at its own year-end snapshot, over
               the{' '}
@@ -1093,7 +1094,7 @@ const MethodologyPage: React.FC = () => {
               count of the underlying file.
             </p>
 
-            <h3>Membership</h3>
+            <h4>Membership</h4>
             <p>
               Our primary membership basis is the <strong>June 30</strong> sum
               of active members across every in-scope club. Toastmasters
@@ -1113,7 +1114,7 @@ const MethodologyPage: React.FC = () => {
               We state ours rather than reverse-engineering theirs.
             </p>
 
-            <h3>Recognition</h3>
+            <h4>Recognition</h4>
             <p>
               Club tiers are summed from each year-end rankings file, where
               “Distinguished clubs” means <em>distinguished or better</em>;
@@ -1134,7 +1135,7 @@ const MethodologyPage: React.FC = () => {
               an absence. It is <strong>not zero clubs</strong>.
             </p>
 
-            <h3>New clubs — two different metrics</h3>
+            <h4>New clubs — two different metrics</h4>
             <p>
               <strong>New clubs still active at year end</strong> is our own
               basis: clubs chartered during the program year that still had a
@@ -1150,7 +1151,7 @@ const MethodologyPage: React.FC = () => {
               are different metrics and are never substituted for one another.
             </p>
 
-            <h3>Education awards</h3>
+            <h4>Education awards</h4>
             <p>
               Education counts <strong>raw achievement activity</strong> for the
               year — Levels 1-5, DTM, and a published “other” bucket for award
@@ -1164,7 +1165,7 @@ const MethodologyPage: React.FC = () => {
               is not on file is marked as such and never zero-filled.
             </p>
 
-            <h3>Clubs by country</h3>
+            <h4>Clubs by country</h4>
             <p>
               Published from the <strong>latest snapshot only</strong>, never as
               a five-year series: club-to-country enrichment thins out sharply
@@ -1193,6 +1194,7 @@ const MethodologyPage: React.FC = () => {
           meets the requirements, knowingly ahead of TI's April 30 stamp. The
           wording below is asserted by MethodologyPage.clubRace.test.tsx. */}
         <CollapsibleSection
+          headingLevel={3}
           id="club-race"
           num="14"
           title="Worldwide club race"
@@ -1220,7 +1222,7 @@ const MethodologyPage: React.FC = () => {
               separate rosette.
             </p>
 
-            <h3>Membership basis</h3>
+            <h4>Membership basis</h4>
             <p>
               Before April 1, active-member counts still include members who may
               not renew, so the membership requirement is read against{' '}
@@ -1232,7 +1234,7 @@ const MethodologyPage: React.FC = () => {
               "unconfirmed" — a qualifier, never a different name.
             </p>
 
-            <h3>Crossing dates</h3>
+            <h4>Crossing dates</h4>
             <p>
               A crossing is the <strong>first snapshot date</strong> on which
               the club met the tier's requirements. It is written once and{' '}
@@ -1245,7 +1247,7 @@ const MethodologyPage: React.FC = () => {
               first observed date of a program year ties at first.
             </p>
 
-            <h3>How clubs are counted</h3>
+            <h4>How clubs are counted</h4>
             <p>
               The lists and the counts answer different questions, so they do
               not match — deliberately. A club appears in{' '}
@@ -1262,7 +1264,7 @@ const MethodologyPage: React.FC = () => {
               same way.
             </p>
 
-            <h3>What is never shown</h3>
+            <h4>What is never shown</h4>
             <p>
               There is <strong>no global list with a bottom</strong>. Every list
               on the clubs pages is a list of clubs that have reached a line; a
@@ -1287,6 +1289,7 @@ const MethodologyPage: React.FC = () => {
           Progress / Waiting on columns and the region and world "By
           progress" table. Asserted by MethodologyPage.clubGrowth.test.tsx. */}
         <CollapsibleSection
+          headingLevel={3}
           id="club-growth-prospective"
           num="15"
           title="Prospective clubs"
@@ -1352,6 +1355,7 @@ const MethodologyPage: React.FC = () => {
           Trends target line. Asserted by
           MethodologyPage.successPlanTargets.test.tsx. */}
         <CollapsibleSection
+          headingLevel={3}
           id="success-plan-targets"
           num="16"
           title="Success Plan targets"
@@ -1367,7 +1371,7 @@ const MethodologyPage: React.FC = () => {
               Distinguished District thresholds, and as a dashed target line on
               the Trends payments chart.
             </p>
-            <h3>The goal areas</h3>
+            <h4>The goal areas</h4>
             <p>
               The District Success Plan is organized around three goal areas:
               Membership Payments Growth, Club Growth and Distinguished Clubs
@@ -1387,7 +1391,7 @@ const MethodologyPage: React.FC = () => {
                 <strong>Distinguished Clubs</strong>: Distinguished clubs.
               </li>
             </ul>
-            <h3>Where the targets live</h3>
+            <h4>Where the targets live</h4>
             <p>
               Only in the link. The targets are encoded in the{' '}
               <code>?targets=</code> query parameter (for example{' '}
@@ -1413,19 +1417,16 @@ const MethodologyPage: React.FC = () => {
         </CollapsibleSection>
       </div>
 
-      <div
-        role="group"
-        aria-label="How do councils and training work?"
-        className="methodology-group"
-      >
-        <p className="methodology-group__title" aria-hidden="true">
+      <div className="methodology-group">
+        <h2 className="methodology-group__title">
           How do councils and training work?
-        </p>
+        </h2>
 
         {/* Council voting strength (#2300) — the council credentials page
           (/district/:id/council) links here. Asserted by
           MethodologyPage.councilVoting.test.tsx. */}
         <CollapsibleSection
+          headingLevel={3}
           id="council-voting-strength"
           num="17"
           title="Council voting strength"
@@ -1443,7 +1444,7 @@ const MethodologyPage: React.FC = () => {
               the District Council report in District Central (District
               Leadership Handbook, Item 222, p.87).
             </p>
-            <h3>The rule</h3>
+            <h4>The rule</h4>
             <ul>
               <li>
                 <strong>Who votes.</strong> The District Council includes the
@@ -1467,7 +1468,7 @@ const MethodologyPage: React.FC = () => {
                 club.
               </li>
             </ul>
-            <h3>How the page applies it</h3>
+            <h4>How the page applies it</h4>
             <ul>
               <li>
                 <strong>TI&apos;s own status, not a recount.</strong> A club is
@@ -1499,7 +1500,7 @@ const MethodologyPage: React.FC = () => {
                 the meeting will gain standing.
               </li>
             </ul>
-            <h3>What it cannot know</h3>
+            <h4>What it cannot know</h4>
             <ul>
               <li>
                 Dues TI posts after the snapshot, new clubs TI has not yet
@@ -1527,6 +1528,7 @@ const MethodologyPage: React.FC = () => {
           training is not part of the education program. Asserted by
           MethodologyPage.officerTraining.test.tsx. */}
         <CollapsibleSection
+          headingLevel={3}
           id="officer-training"
           num="18"
           title="Officer training"
@@ -1613,16 +1615,13 @@ const MethodologyPage: React.FC = () => {
         </CollapsibleSection>
       </div>
 
-      <div
-        role="group"
-        aria-label="What do the words mean, and what changed?"
-        className="methodology-group"
-      >
-        <p className="methodology-group__title" aria-hidden="true">
+      <div className="methodology-group">
+        <h2 className="methodology-group__title">
           What do the words mean, and what changed?
-        </p>
+        </h2>
 
         <CollapsibleSection
+          headingLevel={3}
           id="glossary"
           num="19"
           title="Glossary"
@@ -1689,6 +1688,7 @@ const MethodologyPage: React.FC = () => {
           rendered from `content/programYearRuleChanges.ts`, which a guard test
           holds against the year-conditional code — see that module's header. */}
         <CollapsibleSection
+          headingLevel={3}
           id="program-year-rule-changes"
           num="20"
           title="Program-year rule changes"
@@ -1706,13 +1706,13 @@ const MethodologyPage: React.FC = () => {
           </p>
           {RULE_CHANGE_GROUPS.map(group => (
             <section key={group.programYear} className="rule-change-year">
-              <h3 className="rule-change-year__title">
+              <h4 className="rule-change-year__title">
                 Program year {group.programYear}
-              </h3>
+              </h4>
               <ul className="rule-change-list">
                 {group.changes.map(change => (
                   <li key={change.id} id={change.id} className="rule-change">
-                    <h4 className="rule-change__title">
+                    <h5 className="rule-change__title">
                       <a
                         href={`#${change.id}`}
                         className="rule-change__permalink"
@@ -1720,7 +1720,7 @@ const MethodologyPage: React.FC = () => {
                       >
                         {change.title}
                       </a>
-                    </h4>
+                    </h5>
                     <p className="rule-change__affects">
                       <span className="rule-change__label">Affects</span>
                       {change.affects}
@@ -1748,6 +1748,7 @@ const MethodologyPage: React.FC = () => {
         </CollapsibleSection>
 
         <CollapsibleSection
+          headingLevel={3}
           id="changelog"
           num="21"
           title="Changelog"

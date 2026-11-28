@@ -22,6 +22,9 @@ export interface CollapsibleSectionProps {
   num: string
   /** Section heading text. */
   title: string
+  /** Heading level for the title. 3 when the page groups sections under h2s
+   *  (How it works, #3275). Defaults to 2. */
+  headingLevel?: 2 | 3
   /** True on mobile — render the tap-to-expand disclosure. */
   collapsible: boolean
   /** Whether the section is expanded (only meaningful when collapsible). */
@@ -35,19 +38,21 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
   id,
   num,
   title,
+  headingLevel = 2,
   collapsible,
   open,
   onToggle,
   children,
 }) => {
+  const Heading = headingLevel === 3 ? 'h3' : 'h2'
   if (!collapsible) {
     // Desktop: unchanged static markup — no toggle, body always visible.
     return (
       <section id={id} className="methodology-section">
-        <h2 className="methodology-section__title">
+        <Heading className="methodology-section__title">
           <span className="methodology-section__num">{num}</span>
           {title}
-        </h2>
+        </Heading>
         {children}
       </section>
     )
@@ -59,7 +64,7 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
       id={id}
       className="methodology-section methodology-section--collapsible"
     >
-      <h2 className="methodology-section__title">
+      <Heading className="methodology-section__title">
         <button
           type="button"
           className="methodology-section__toggle"
@@ -71,7 +76,7 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
           <span className="methodology-section__toggle-text">{title}</span>
           <span className="methodology-section__chevron" aria-hidden="true" />
         </button>
-      </h2>
+      </Heading>
       <div
         id={contentId}
         className="methodology-section__content"
