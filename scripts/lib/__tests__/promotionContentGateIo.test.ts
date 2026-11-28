@@ -703,6 +703,55 @@ describe('full gate lists every directory the manifest is gated under (#2322)', 
     expect(result.failures[0]?.reason).toMatch(/missing from staging/)
   })
 
+  describe('an index that drops a year prod serves (#3314)', () => {
+    const recordedIndex = () =>
+      JSON.parse(fs.readFileSync(path.join(ROLLUP, 'index.json'), 'utf-8')) as {
+        programYears: Array<{ programYear: string }>
+      }
+    const shrunk = () => {
+      const v = recordedIndex()
+      v.programYears = v.programYears.filter(r => r.programYear !== '2025-2026')
+      return plain(v)
+    }
+
+    it('holds the report-sidecar promotion, naming the year', async () => {
+      const index = shrunk()
+      const { staging, prod } = buckets(
+        { [INDEX_PATH]: index },
+        { [INDEX_PATH]: recorded('index.json') }
+      )
+      const result = await runContentGate(staging, prod, () => {}, {
+        manifest: [entry(INDEX_PATH, index)],
+        manifestOnly: true,
+      })
+      expect(result.promote).toBe(false)
+      expect(result.failures.map(f => f.path)).toEqual([INDEX_PATH])
+      expect(result.failures[0]?.reason).toMatch(
+        /drops program year 2025-2026, which production's index names/
+      )
+    })
+
+    it('passes when that year is named as retired, and logs it', async () => {
+      const index = shrunk()
+      const { staging, prod } = buckets(
+        { [INDEX_PATH]: index },
+        { [INDEX_PATH]: recorded('index.json') }
+      )
+      const logs: string[] = []
+      const result = await runContentGate(staging, prod, m => logs.push(m), {
+        manifest: [entry(INDEX_PATH, index)],
+        manifestOnly: true,
+        retiredEducationProgramYears: ['2025-2026'],
+      })
+      expect(result.failures).toEqual([])
+      expect(result.promote).toBe(true)
+      expect(result.retiredEducationProgramYears).toEqual(['2025-2026'])
+      expect(logs.join('\n')).toMatch(
+        /retiring education program year.*2025-2026/
+      )
+    })
+  })
+
   it('still holds a present rollup object whose bytes are not what the run wrote', async () => {
     const year = recorded('2026-2027.json')
     const { staging, prod } = buckets({ [PY_PATH]: year })

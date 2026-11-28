@@ -23,7 +23,9 @@
  * (content_promote=false).
  *
  * Env: GCS_BUCKET (staging), GCS_BUCKET_PRODUCTION, RUN_MANIFEST_FILE,
- *      CONTENT_GATE_FILE (default /tmp/content-gate.json)
+ *      CONTENT_GATE_FILE (default /tmp/content-gate.json),
+ *      CONTENT_GATE_RETIRE_EDUCATION_YEARS (optional, #3314): program years
+ *      the education rollup index may drop, e.g. "2003-2004,2004-2005".
  *
  * `--manifest-only` (#1767): read the manifest's objects and nothing else —
  * no listing of the promoted prefixes, no sample of other changed objects.
@@ -38,6 +40,7 @@ import { Storage } from '@google-cloud/storage'
 import {
   buildContentGateSummary,
   evaluateContentGate,
+  parseRetiredEducationYears,
   type ContentGateResult,
 } from './lib/promotionContentGate.js'
 import {
@@ -83,7 +86,13 @@ async function run(): Promise<ContentGateResult> {
     gateBucket(storage, stagingName),
     gateBucket(storage, prodName),
     log,
-    { manifest, manifestOnly: process.argv.includes('--manifest-only') }
+    {
+      manifest,
+      manifestOnly: process.argv.includes('--manifest-only'),
+      retiredEducationProgramYears: parseRetiredEducationYears(
+        process.env.CONTENT_GATE_RETIRE_EDUCATION_YEARS
+      ),
+    }
   )
 }
 

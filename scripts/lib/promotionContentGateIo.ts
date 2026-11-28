@@ -355,6 +355,11 @@ export async function runContentGate(
      */
     manifestOnly?: boolean
     retry?: RetryOptions
+    /**
+     * Education rollup years being retired on purpose (#3314, #3337): the
+     * index may drop these, and only these, from the years prod names.
+     */
+    retiredEducationProgramYears?: readonly string[]
   } = {}
 ): Promise<ContentGateResult> {
   if (opts.manifestOnly && !opts.manifest) {
@@ -415,11 +420,18 @@ export async function runContentGate(
   const prodMeta = new Map(
     [...prodObjects, ...prodBeyond].map(o => [o.name, o])
   )
-  const { ctx, latest } = await readContext(
-    staging,
-    stagingMeta,
-    prodMeta.keys()
-  )
+  const context = await readContext(staging, stagingMeta, prodMeta.keys())
+  const { latest } = context
+  const retired = opts.retiredEducationProgramYears ?? []
+  const ctx: CheckContext = {
+    ...context.ctx,
+    retiredEducationProgramYears: retired,
+  }
+  if (retired.length > 0) {
+    log(
+      `[content-gate] retiring education program year(s) ${retired.join(', ')}: the rollup index may drop them`
+    )
+  }
 
   const results: CheckResult[] = await mapLimit(
     plan.checks,
@@ -538,5 +550,6 @@ export async function runContentGate(
     notJson: plan.notJson,
     sampledOut: plan.sampledOut,
     manifestCount: plan.manifestCount,
+    retiredEducationProgramYears: retired,
   })
 }
