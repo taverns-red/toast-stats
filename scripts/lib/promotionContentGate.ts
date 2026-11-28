@@ -1374,9 +1374,22 @@ function checkEducationRollupIndex(
   return prod === null ? null : checkEducationRollupKeepsYears(seen, prod, ctx)
 }
 
-/** CONTENT_GATE_RETIRE_EDUCATION_YEARS (#3314). */
-export function parseRetiredEducationYears(_raw: string | undefined): string[] {
-  return []
+/**
+ * CONTENT_GATE_RETIRE_EDUCATION_YEARS (#3314): program years, comma or
+ * space separated. Anything else throws, so the gate fails closed.
+ */
+export function parseRetiredEducationYears(raw: string | undefined): string[] {
+  const years = new Set<string>()
+  for (const token of (raw ?? '').split(/[\s,]+/).filter(Boolean)) {
+    const m = /^(\d{4})-(\d{4})$/.exec(token)
+    if (!m || Number(m[2]) !== Number(m[1]) + 1) {
+      throw new Error(
+        `CONTENT_GATE_RETIRE_EDUCATION_YEARS: "${token}" is not a program year (YYYY-YYYY)`
+      )
+    }
+    years.add(token)
+  }
+  return [...years].sort()
 }
 
 function checkEducationRollupKeepsYears(
