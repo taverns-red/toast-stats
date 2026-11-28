@@ -62,6 +62,11 @@
 #                   be <bucket>, and every removal is logged in the file
 #        GITHUB_RUN_ID  optional: when a file is removed, the removal record
 #                   is merged into and republished as runs/<id>/removed.jsonl
+#        CONTENT_GATE_RETIRE_EDUCATION_YEARS  optional (#3337): program years
+#                   the ledger may drop without a refusal, e.g. "2003-2004";
+#                   logged when set. The content gate reads it too (#3314)
+#        GITHUB_OUTPUT  a refusal that outlasted a run writes
+#                   refusal_persists=true here (#3337)
 #        TSX       tsx binary (default: the repo's node_modules/.bin/tsx)
 #        GITHUB_STEP_SUMMARY  counts and sizes are appended here
 #
@@ -174,6 +179,18 @@ if [ "${prev_rc}" -eq 0 ]; then
     LC_ALL=C comm -23 - "${WORK}/retired" | paste -sd, -)"
   if [ -n "${dropped}" ]; then
     echo "::error::build-education-rollup: raw-education-ledger/ in ${RAW_SOURCE_BUCKET} lists no files for ${dropped}, which the previous index names; not rebuilding without them, the previous copy stands" >&2
+    # Each daily run stages one new date. Two or more staged since the
+    # index's asOf mean the run before this one did not rebuild either, so
+    # the workflow fails the job on refusal_persists. An index with no asOf
+    # cannot show the refusal is new: flag it too.
+    as_of="$(jq -r '.asOf // empty' "${WORK}/prev-index.json")"
+    list "gs://${BUCKET}/snapshots/*/all-districts-rankings.json" || true
+    newer="$(sed -n -E 's#^gs://[^/]+/snapshots/([0-9]{4}-[0-9]{2}-[0-9]{2})/all-districts-rankings\.json$#\1#p' \
+      "${WORK}/ls.out" | awk -v a="${as_of}" '$0 > a' | wc -l | tr -d ' ')"
+    if [ -z "${as_of}" ] || [ "${newer}" -ge 2 ]; then
+      echo "::error::build-education-rollup: the rollup has been refused for more than one run (${newer} snapshot dates since its asOf ${as_of:-none}); restore raw-education-ledger/ for ${dropped}, or retire them with CONTENT_GATE_RETIRE_EDUCATION_YEARS" >&2
+      echo "refusal_persists=true" >>"${GITHUB_OUTPUT:-/dev/null}"
+    fi
     exit 1
   fi
 fi
@@ -288,14 +305,11 @@ if [ -n "${CURRENT}" ]; then
     copy_tolerant "gs://${BUCKET}/${TIMELINE_ROOT}/${other}/world.json" "${TL_IN}/${other}/"
     set -e
   done <"${WORK}/timeline.names"
-  # The last published index: a PY whose files cannot be read keeps its row.
-  set +e
-  copy_tolerant "${DEST}index.json" "${WORK}/previous-index.json"
-  rc=$?
-  set -e
+  # The last published index, read in step 1: a PY whose files cannot be
+  # read keeps its row.
   TL_ARGS=(--timeline-in "${TL_IN}" --timeline-current "${CURRENT}")
-  if [ "${rc}" -eq 0 ]; then
-    TL_ARGS+=(--previous-index "${WORK}/previous-index.json")
+  if [ "${prev_rc}" -eq 0 ]; then
+    TL_ARGS+=(--previous-index "${WORK}/prev-index.json")
   fi
 fi
 
