@@ -119,6 +119,25 @@ RETIRED="$(paste -sd, - <"${WORK}/retired")"
 if [ -n "${RETIRED}" ]; then
   echo "::warning::build-education-rollup: CONTENT_GATE_RETIRE_EDUCATION_YEARS retires ${RETIRED}: the rollup may drop them without refusing" >&2
   echo "- **Education program years retired by override** (CONTENT_GATE_RETIRE_EDUCATION_YEARS, #3337): ${RETIRED}" >>"${SUMMARY}"
+  # In a workflow run the override is kept in runs/<id>/, its own file: the
+  # written.jsonl readers refuse any line that is not an upload. Before any
+  # read or upload, so an unrecorded override builds nothing. The
+  # "retired-years record" tests in educationRollupPipeline.test.ts.
+  if [ -n "${GITHUB_RUN_ID:-}" ]; then
+    if ! [[ "${GITHUB_RUN_ID}" =~ ^[0-9A-Za-z_-]+$ ]]; then
+      echo "::error::build-education-rollup: GITHUB_RUN_ID '${GITHUB_RUN_ID}' is not a run id; the retired-education-years record cannot be written" >&2
+      exit 1
+    fi
+    RETIRED_RECORD="gs://${BUCKET}/runs/${GITHUB_RUN_ID}/retired-education-years.json"
+    jq -Rn --arg run "${GITHUB_RUN_ID}" \
+      '{kind: "retired-education-years", runId: $run, programYears: [inputs]}' \
+      <"${WORK}/retired" >"${WORK}/retired-education-years.json"
+    if ! "${GCLOUD}" storage cp --content-type="application/json" \
+      "${WORK}/retired-education-years.json" "${RETIRED_RECORD}"; then
+      echo "::error::build-education-rollup: could not write ${RETIRED_RECORD}; not building with an unrecorded override" >&2
+      exit 1
+    fi
+  fi
 fi
 
 # `ls`, telling "nothing there" (exit 3) from a real error (exit 1).
