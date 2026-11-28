@@ -3434,14 +3434,17 @@ jobs:
             echo "Nothing was removed. Prod keeps serving the stale points until someone decides. The names and counts are in the run's promote-reports log: ${RUN_URL}"
             echo ""
             echo "Ron decides. To remove them by hand, see docs/runbooks/data-restore.md (education timeline removals)."
-          } > /tmp/timeline-removals-alert.md
-          EXISTING=$(gh issue list --state open --limit 200 \
+          } > "${RUNNER_TEMP}/timeline-removals-alert.md"
+          # A title search, not a capped listing: with more open issues than
+          # the cap, a listing misses the alert and files a duplicate.
+          EXISTING=$(gh issue list --state open \
+            --search "in:title \"${TITLE}\"" \
             --json number,title \
             --jq "[.[] | select(.title == \"${TITLE}\")][0].number // empty")
           if [ -n "${EXISTING}" ]; then
-            gh issue comment "${EXISTING}" --body-file /tmp/timeline-removals-alert.md
+            gh issue comment "${EXISTING}" --body-file "${RUNNER_TEMP}/timeline-removals-alert.md"
           else
-            gh issue create --title "${TITLE}" --body-file /tmp/timeline-removals-alert.md
+            gh issue create --title "${TITLE}" --body-file "${RUNNER_TEMP}/timeline-removals-alert.md"
           fi
           echo "- 🎓 ❌ **Education timeline removals refused (#3350)**: none removed; alert filed" >> "$GITHUB_STEP_SUMMARY"
 

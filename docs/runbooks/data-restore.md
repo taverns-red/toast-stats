@@ -762,15 +762,19 @@ then removes the same file from prod. It only removes:
 - that prod's listing holds and staging's no longer does;
 - in a year whose `world.json` this promote copied.
 
-Before each removal it copies the prod object to
-`gs://toast-stats-data-staging/runs/<id>/prod-backup-a<attempt>/<path>`
-(kept 180 days under the `runs/` lifecycle rule), then writes a
-`kind: timeline` line with that `backup` URL to the prod removal record.
-The restore plan lists these as removed on purpose and never restores
-them.
+Before each removal it copies the prod object to its backup, then writes
+a `kind: timeline` line with that `backup` URL to the prod removal
+record. The restore plan lists these as removed on purpose and never
+restores them.
 
-More than 20 files, or more than 5% of a year's prod timeline files, in
-one run is refused: nothing is removed, the step fails, and the run files
+Retention: backups kept 90 days in the staging bucket at runs/<id>/prod-backup-a<attempt>/ (deleted with the run folder by the run-manifest prune).
+The staging bucket's `runs/` lifecycle rule is longer (180 days), so the
+prune decides. `timelineBackupRetention.test.ts` fails if either number
+drops below what this line states.
+
+More than 20 files in one run, or more than 5% of any one program year's
+prod timeline files, is refused (each year is checked against its own
+file count, so a small year cannot hide behind a big one): nothing is removed, the step fails, and the run files
 or refreshes the issue "Education timeline removals refused by the ceiling
 (#3350)". Ron decides. The names are in the promote step's log.
 
