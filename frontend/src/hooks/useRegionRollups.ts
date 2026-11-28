@@ -25,10 +25,24 @@ export interface UseRegionRollupsResult {
   isLoading: boolean
 }
 
+interface RollupsAnswer {
+  rollups: RegionRollups | null
+  date: string
+}
+
+export interface UseRegionRollupsOptions {
+  /** Keep the last answer while the next one loads, but only when it is for
+      the same date (or the request is "latest"), so a page that waits for the
+      rollups doesn't drop back to its shell when "latest" resolves, and never
+      shows another date's counts (R3, useRegionRollups.test.tsx). */
+  keepPrevious?: boolean
+}
+
 export function useRegionRollups(
-  date: SnapshotDate | undefined
+  date: SnapshotDate | undefined,
+  { keepPrevious = false }: UseRegionRollupsOptions = {}
 ): UseRegionRollupsResult {
-  const query = useQuery<{ rollups: RegionRollups | null; date: string }>({
+  const query = useQuery<RollupsAnswer>({
     queryKey: regionRollupsQueryKey(date),
     queryFn: async () => {
       const resolved = date ?? (await fetchLatestSnapshotDate())
@@ -36,6 +50,10 @@ export function useRegionRollups(
     },
     staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
+    ...(keepPrevious && {
+      placeholderData: (prev: RollupsAnswer | undefined) =>
+        prev && (date === undefined || prev.date === date) ? prev : undefined,
+    }),
   })
   return {
     rollups: query.data?.rollups ?? null,
