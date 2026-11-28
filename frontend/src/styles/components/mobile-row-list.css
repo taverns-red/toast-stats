@@ -131,23 +131,21 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Division and Area club rows (#3309): "23 members · Distinguished,
-   provisional" is wider than line 2 at 375 px. The count ellipsizes and the
-   tier never shrinks, so "provisional" is never the part cut
-   (ClubMiniList.legendMarks.test.tsx). */
-.club-mini-meta {
-  display: flex;
-  min-width: 0;
-}
-
-.club-mini-meta__count {
+/* Line 3, opt-in per row (`detail`, #3309): set like line 2. A row that has
+   it may grow to 22 title + 2 + 20 + 2 + 20 + 2 × 8 padding = 82 px; other
+   rows keep the 56–64 px contract (e2e/division-phone-rows.smoke.ts). */
+.mobile-row__line3 {
   min-width: 0;
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-3);
 }
 
-.club-mini-meta__tier {
-  flex: none;
+.mobile-row--three-line {
+  max-height: 82px;
 }
 
 .mobile-row__trailing {

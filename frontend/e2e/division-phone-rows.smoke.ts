@@ -41,8 +41,13 @@ function measure(page: Page) {
           )
           return {
             text: row.textContent ?? '',
+            // Joined with a space: adjacent lines' textContent runs together.
             hasTier: tier.test(
-              row.querySelector('.mobile-row__body')?.textContent ?? ''
+              Array.from(
+                row.querySelectorAll('.mobile-row__meta, .mobile-row__line3')
+              )
+                .map(el => el.textContent ?? '')
+                .join(' ')
             ),
             clipped: parts
               .filter(el => el.scrollWidth > el.clientWidth + 0.5)
