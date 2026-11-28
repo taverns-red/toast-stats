@@ -181,14 +181,24 @@ if [ "${prev_rc}" -eq 0 ]; then
     echo "::error::build-education-rollup: raw-education-ledger/ in ${RAW_SOURCE_BUCKET} lists no files for ${dropped}, which the previous index names; not rebuilding without them, the previous copy stands" >&2
     # Each daily run stages one new date. Two or more staged since the
     # index's asOf mean the run before this one did not rebuild either, so
-    # the workflow fails the job on refusal_persists. An index with no asOf
-    # cannot show the refusal is new: flag it too.
+    # the workflow fails the job on refusal_persists. No asOf, or a failed
+    # listing, cannot show the refusal is new: flag it too. Enforced by the
+    # "refusal_persists" tests in educationRollupPipeline.test.ts.
     as_of="$(jq -r '.asOf // empty' "${WORK}/prev-index.json")"
-    list "gs://${BUCKET}/snapshots/*/all-districts-rankings.json" || true
-    newer="$(sed -n -E 's#^gs://[^/]+/snapshots/([0-9]{4}-[0-9]{2}-[0-9]{2})/all-districts-rankings\.json$#\1#p' \
-      "${WORK}/ls.out" | awk -v a="${as_of}" '$0 > a' | wc -l | tr -d ' ')"
-    if [ -z "${as_of}" ] || [ "${newer}" -ge 2 ]; then
-      echo "::error::build-education-rollup: the rollup has been refused for more than one run (${newer} snapshot dates since its asOf ${as_of:-none}); restore raw-education-ledger/ for ${dropped}, or retire them with CONTENT_GATE_RETIRE_EDUCATION_YEARS" >&2
+    set +e
+    (list "gs://${BUCKET}/snapshots/*/all-districts-rankings.json")
+    list_rc=$?
+    set -e
+    : >"${WORK}/ls.dates"
+    if [ "${list_rc}" -eq 0 ]; then
+      sed -n -E 's#^gs://[^/]+/snapshots/([0-9]{4}-[0-9]{2}-[0-9]{2})/all-districts-rankings\.json$#\1#p' \
+        "${WORK}/ls.out" >"${WORK}/ls.dates"
+    fi
+    newer="$(awk -v a="${as_of}" '$0 > a' "${WORK}/ls.dates" | wc -l | tr -d ' ')"
+    if [ -z "${as_of}" ] || [ "${list_rc}" -eq 1 ] || [ "${newer}" -ge 2 ]; then
+      seen="${newer} snapshot dates since its asOf ${as_of:-none}"
+      [ "${list_rc}" -ne 1 ] || seen="the snapshot listing failed; asOf ${as_of:-none}"
+      echo "::error::build-education-rollup: the rollup has been refused for more than one run, or cannot show otherwise (${seen}); restore raw-education-ledger/ for ${dropped}, or retire them with CONTENT_GATE_RETIRE_EDUCATION_YEARS" >&2
       echo "refusal_persists=true" >>"${GITHUB_OUTPUT:-/dev/null}"
     fi
     exit 1
