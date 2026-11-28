@@ -1632,23 +1632,17 @@ export function createCLI(): Command {
       }) => {
         const { mergeFacIntoSnapshot } =
           await import('./services/FindAClubMerger.js')
-        const { readFile, writeFile, readdir } = await import('fs/promises')
+        const { discoverFacMergeDistricts } =
+          await import('./services/FindAClubMergeDistricts.js')
+        const { readFile, writeFile } = await import('fs/promises')
         const { join } = await import('path')
 
-        // Discover districts when not specified: intersection of FAC
-        // and snapshot files.
         let districts = options.districts ?? []
         if (districts.length === 0) {
-          const FILE_PATTERN = /^district_(.+)\.json$/
-          const facFiles = (await readdir(options.facDir).catch(() => []))
-            .map(f => FILE_PATTERN.exec(f)?.[1])
-            .filter((id): id is string => Boolean(id))
-          const snapshotFiles = new Set(
-            (await readdir(options.snapshotDir).catch(() => []))
-              .map(f => FILE_PATTERN.exec(f)?.[1])
-              .filter((id): id is string => Boolean(id))
+          districts = await discoverFacMergeDistricts(
+            options.facDir,
+            options.snapshotDir
           )
-          districts = facFiles.filter(id => snapshotFiles.has(id)).sort()
         }
 
         const results: Array<{
