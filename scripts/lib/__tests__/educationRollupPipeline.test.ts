@@ -409,6 +409,82 @@ describe('build-education-rollup.sh: staging derived/education-rollup/', () => {
     expect(rollupObjects()).toEqual([])
   })
 
+  /** Stage later snapshot dates, as the daily runs after the first build do. */
+  function stageLaterDates(...dates: string[]): void {
+    for (const d of dates) {
+      put(
+        `snapshots/${d}/all-districts-rankings.json`,
+        'snapshots/2026-10-12/all-districts-rankings.json',
+        true
+      )
+    }
+  }
+
+  it('a refusal the run before also met sets refusal_persists=true and says ::error:: (#3337)', () => {
+    seedAll()
+    expect(runScript().status).toBe(0)
+    fs.rmSync(path.join(root, BUCKET, 'raw-education-ledger/2018-2019'), {
+      recursive: true,
+    })
+    // Two dates staged since the index's asOf (2026-10-12): the run that
+    // staged 2026-10-13 did not rebuild either.
+    stageLaterDates('2026-10-13', '2026-10-14')
+    const out = path.join(tmp, 'github-output')
+    const r = runScript({ GITHUB_OUTPUT: out })
+    expect(r.status).toBe(1)
+    expect(lines(out)).toContain('refusal_persists=true')
+    expect(r.stderr).toMatch(/::error::.*more than one run.*2018-2019/)
+  })
+
+  it('a first refusal does not set refusal_persists (#3337)', () => {
+    seedAll()
+    expect(runScript().status).toBe(0)
+    fs.rmSync(path.join(root, BUCKET, 'raw-education-ledger/2018-2019'), {
+      recursive: true,
+    })
+    stageLaterDates('2026-10-13')
+    const out = path.join(tmp, 'github-output')
+    const r = runScript({ GITHUB_OUTPUT: out })
+    expect(r.status).toBe(1)
+    expect(lines(out)).not.toContain('refusal_persists=true')
+    expect(r.stderr).not.toMatch(/more than one run/)
+  })
+
+  it('a failed read of the previous index fails closed with nothing uploaded (#3337)', () => {
+    seedAll()
+    expect(runScript().status).toBe(0)
+    const before = rollupObjects().map(o => [
+      o,
+      fs.readFileSync(path.join(root, BUCKET, o), 'utf-8'),
+    ])
+    fs.rmSync(manifest, { force: true })
+    const r = runScript({
+      SHIM_FAIL_MATCH: '^cp .*education-rollup/index\\.json',
+    })
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/::error::.*index\.json/)
+    expect(lines(manifest)).toEqual([])
+    expect(
+      rollupObjects().map(o => [
+        o,
+        fs.readFileSync(path.join(root, BUCKET, o), 'utf-8'),
+      ])
+    ).toEqual(before)
+  })
+
+  it('downloads the previous index once (#3337)', () => {
+    seedAll()
+    expect(runScript().status).toBe(0)
+    fs.rmSync(shimLog, { force: true })
+    expect(runScript().status).toBe(0)
+    const reads = lines(shimLog).filter(l =>
+      /^storage cp gs:\/\/[^ ]+\/derived\/education-rollup\/index\.json /.test(
+        l
+      )
+    )
+    expect(reads).toHaveLength(1)
+  })
+
   it('without a region history, every region block is null; districts and world still build', () => {
     seedAll()
     fs.rmSync(path.join(root, BUCKET, 'config/district-region-history.json'))
