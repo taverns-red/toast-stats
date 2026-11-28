@@ -83,9 +83,12 @@
      its content and centres a hit area of at least 44px on it. Checked by
      infoTooltipLayout.test.ts; the touch-target smoke credits it because it
      keeps the .info-tooltip__trigger class. */
+  /* min-width: 44px gives a narrow value ("—", "Tied") a box as wide as its
+     hit area, so the area never reaches sideways over a neighbour. */
   .info-tooltip__trigger.info-tooltip__trigger--fit {
     width: auto;
     height: auto;
+    min-width: 44px;
     line-height: inherit;
   }
 
