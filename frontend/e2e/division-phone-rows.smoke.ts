@@ -25,6 +25,8 @@ interface RowGeometry {
   hasTier: boolean
   clipped: string[]
   height: number
+  /** px the body spills past the row's padding box (0 when it fits). */
+  spill: number
 }
 
 function measure(page: Page) {
@@ -53,6 +55,17 @@ function measure(page: Page) {
               .filter(el => el.scrollWidth > el.clientWidth + 0.5)
               .map(el => `${el.className}: ${el.textContent}`),
             height: Math.round(row.getBoundingClientRect().height),
+            spill: (() => {
+              const r = row.getBoundingClientRect()
+              const cs = getComputedStyle(row)
+              const b = (
+                row.querySelector('.mobile-row__body') as HTMLElement
+              ).getBoundingClientRect()
+              const top = r.top + parseFloat(cs.paddingTop) - b.top
+              const bottom =
+                b.bottom - (r.bottom - parseFloat(cs.paddingBottom))
+              return Math.max(0, Math.round(Math.max(top, bottom) * 10) / 10)
+            })(),
           }
         })
       return {
@@ -82,6 +95,9 @@ for (const theme of ['light', 'dark'] as const) {
         expect(r.clipped, rc).toEqual([])
         expect(r.height, rc).toBeGreaterThanOrEqual(56)
         expect(r.height, rc).toBeLessThanOrEqual(r.hasTier ? 82 : 64)
+        // The 82 px cap must hold the lines, not squeeze them past the
+        // padding (line 2 counts 20 px, as in #2335).
+        if (r.hasTier) expect(r.spill, rc).toBeLessThanOrEqual(0.5)
       }
     })
   }
