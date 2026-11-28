@@ -508,6 +508,34 @@ describe('buildReinstatableClubs (#3007 phase 2)', () => {
       const out = build('2028-10-01', list2028, [list2027, list2026])
       expect(out.districts['61']).toEqual([])
     })
+
+    it('without the 2026-06-30 list both are still listed, with no period (#3069)', () => {
+      const out = build('2028-06-30', list2027, [])
+      expect(numbers(out, '61')).toEqual(['3475582', '7270199'])
+      for (const c of out.districts['61']!) {
+        expect('inactivePeriod' in c, c.clubNumber).toBe(false)
+      }
+    })
+
+    it('a club suspended again after an older list is listed when the newer list is missing (#3069)', () => {
+      // Tunney's is on the 2026-06-30 list, reinstates, is suspended again
+      // on 2027-03-31 and leaves the roster at the July 2027 rollover. The
+      // 2027-06-30 list that has that date is missing. Counted from 2026
+      // it is past period 5 on 2029-04-15; counted from 2027 it is in 5.
+      const out = known({
+        snapshotDate: '2029-04-15',
+        suspended: suspendedList({ '61': [] }),
+        closed: closedIndex({
+          '2026-2027': {
+            '61': [['3475582', "Tunney's Toastmasters", '2027-06-30']],
+          },
+        }),
+        previousSuspended: list2028,
+        olderSuspended: [list2026],
+      })
+      expect(numbers(out, '61')).toEqual(['3475582'])
+      expect('inactivePeriod' in out.districts['61']![0]!).toBe(false)
+    })
   })
 
   describe('five inactive periods: where the suspension comes from (#3103)', () => {
