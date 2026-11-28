@@ -399,6 +399,44 @@ describe('build-education-rollup.sh: staging derived/education-rollup/', () => {
     expect(years).toContain('2003-2004')
   })
 
+  it('in a workflow run, the override writes the retired years to runs/<id>/retired-education-years.json (#3337)', () => {
+    seedAll()
+    const r = runScript({
+      CONTENT_GATE_RETIRE_EDUCATION_YEARS: '2018-2019, 2004-2005',
+      GITHUB_RUN_ID: '424242',
+    })
+    expect(r.status, r.stderr).toBe(0)
+    expect(readObject('runs/424242/retired-education-years.json')).toEqual({
+      kind: 'retired-education-years',
+      runId: '424242',
+      programYears: ['2004-2005', '2018-2019'],
+    })
+    // The run manifest stays one upload per line: its readers would refuse
+    // any other kind of line.
+    expect(lines(manifest).some(l => l.includes('retired-education'))).toBe(
+      false
+    )
+  })
+
+  it('without the override, a workflow run writes no retired-years record (#3337)', () => {
+    seedAll()
+    const r = runScript({ GITHUB_RUN_ID: '424242' })
+    expect(r.status, r.stderr).toBe(0)
+    expect(allObjects().filter(o => o.startsWith('runs/'))).toEqual([])
+  })
+
+  it('a retired-years record that cannot be written fails closed with nothing uploaded (#3337)', () => {
+    seedAll()
+    const r = runScript({
+      CONTENT_GATE_RETIRE_EDUCATION_YEARS: '2018-2019',
+      GITHUB_RUN_ID: '424242',
+      SHIM_FAIL_MATCH: '^cp .*retired-education-years',
+    })
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/::error::.*retired-education-years/)
+    expect(rollupObjects()).toEqual([])
+  })
+
   it('a CONTENT_GATE_RETIRE_EDUCATION_YEARS value that is not a program year fails closed with nothing uploaded (#3337)', () => {
     seedAll()
     const r = runScript({ CONTENT_GATE_RETIRE_EDUCATION_YEARS: '2018-2020' })
