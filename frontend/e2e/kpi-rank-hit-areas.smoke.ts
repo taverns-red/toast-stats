@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures/test'
+import { fixtureFetch } from './helpers/cdnFixtures'
 
 /* The KPI cards' rank and percentile triggers keep a clear 44px hit area
  * (#3281).
@@ -58,9 +59,13 @@ for (const { width, edge } of CASES) {
     test.setTimeout(90_000)
     if (edge) {
       await page.route('**/*performance-targets*', async route => {
-        const response = await route.fetch()
-        const json = edgeCaseRankings((await response.json()) as Json)
-        await route.fulfill({ response, json })
+        const res = await fixtureFetch(route)
+        const json = edgeCaseRankings((await res.json()) as Json)
+        await route.fulfill({
+          status: res.status(),
+          json,
+          headers: { 'access-control-allow-origin': '*' },
+        })
       })
     }
     await page.setViewportSize({ width, height: 900 })
