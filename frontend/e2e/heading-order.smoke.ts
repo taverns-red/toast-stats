@@ -28,6 +28,7 @@ const ROUTES = [
   '/district/61/council',
   '/district/61/division/B/print',
   '/district/61/division/A/area/01/print',
+  '/methodology',
 ]
 
 /* Each region and world rollup subpage names itself in the h1, in sentence

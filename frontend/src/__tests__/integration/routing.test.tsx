@@ -102,7 +102,7 @@ describe('Routing scaffolding (#355)', () => {
       renderRoute(MethodologyPage, '/methodology')
       const nav = screen.getByRole('navigation', { name: /on this page/i })
       expect(nav).toBeInTheDocument()
-      // Each section should be linked from the TOC and have a matching h2.
+      // Each section should be linked from the TOC and have a matching h3.
       ;[
         'Data source',
         'Refresh cadence',
@@ -117,10 +117,10 @@ describe('Routing scaffolding (#355)', () => {
         expect(
           screen.getByRole('link', { name: new RegExp(title, 'i') })
         ).toBeInTheDocument()
-        // Section h2
+        // Section h3, under its question group's h2 (#3275)
         expect(
           screen.getByRole('heading', {
-            level: 2,
+            level: 3,
             name: new RegExp(title, 'i'),
           })
         ).toBeInTheDocument()

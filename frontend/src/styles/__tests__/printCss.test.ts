@@ -90,6 +90,16 @@ describe('print.css (#427, #2299)', () => {
     )
   })
 
+  // How it works prints rule-change titles as h5 (#3275).
+  it('keeps h1 to h5 with the content after them', () => {
+    const m = printCss.match(
+      /((?:h[1-6]\s*,\s*)*h[1-6])\s*\{[^}]*break-after:\s*avoid/
+    )
+    expect(m, 'heading break-after rule').not.toBeNull()
+    const tags = m![1]!.split(',').map(s => s.trim())
+    expect(tags).toEqual(['h1', 'h2', 'h3', 'h4', 'h5'])
+  })
+
   it('lets the paper size follow the printer (A4 or Letter)', () => {
     expect(printCss).toMatch(/@page\s*\{[^}]*size:\s*auto/)
     expect(printCss).not.toMatch(/size:\s*letter/)

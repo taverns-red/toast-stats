@@ -16,7 +16,10 @@ test('methodology section link keeps its hash and scrolls to the heading at 1280
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1280, height: 800 })
 
-  const heading = page.locator('#glossary h2')
+  // Sections are h3 under their question group's h2 (#3275).
+  const heading = page
+    .locator('#glossary')
+    .getByRole('heading', { level: 3, name: /glossary/i })
 
   for (const step of ['first load', 'after reload'] as const) {
     if (step === 'first load') {
