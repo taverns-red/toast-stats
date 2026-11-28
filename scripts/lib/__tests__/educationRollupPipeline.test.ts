@@ -914,8 +914,9 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
     const removeEnv = (extra: Record<string, string> = {}) => ({
       GCS_BUCKET: BUCKET,
       RUN_REMOVALS_FILE: removals(),
-      // CI sets it; only the daily-record tests want one.
+      // CI sets them; only the daily-record tests want one.
       GITHUB_RUN_ID: '',
+      GITHUB_RUN_ATTEMPT: '',
       ...extra,
     })
     /** Today's files, plus district 99, whose only point is today's. */
@@ -962,7 +963,7 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
     it('on its own runner (daily), adds its removals to the run record the pipeline job published', () => {
       seedStale()
       const RUN = '777'
-      const record = `runs/${RUN}/removed.jsonl`
+      const record = `runs/${RUN}/removed-a1.jsonl`
       const earlier = JSON.stringify({
         path: 'snapshots/2026-10-12/district_U.json',
         date: '2026-10-12',
@@ -972,7 +973,9 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
       fs.mkdirSync(path.dirname(dest), { recursive: true })
       fs.writeFileSync(dest, `${earlier}\n`)
       // This runner has no record of its own yet.
-      const r = runScript(removeEnv({ GITHUB_RUN_ID: RUN }))
+      const r = runScript(
+        removeEnv({ GITHUB_RUN_ID: RUN, GITHUB_RUN_ATTEMPT: '1' })
+      )
       expect(r.status, r.stderr).toBe(0)
       expect(timelineObjects()).not.toContain(STALE)
       const published = fs
@@ -986,10 +989,12 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
     it('with nothing to remove, leaves the run record alone', () => {
       seedAll()
       putFiles('2026-2027', filesAt('2026-2027', '2026-10-12'))
-      const r = runScript(removeEnv({ GITHUB_RUN_ID: '777' }))
+      const r = runScript(
+        removeEnv({ GITHUB_RUN_ID: '777', GITHUB_RUN_ATTEMPT: '1' })
+      )
       expect(r.status, r.stderr).toBe(0)
       expect(
-        lines(shimLog).filter(l => l.includes('runs/777/removed.jsonl'))
+        lines(shimLog).filter(l => l.includes('runs/777/removed'))
       ).toEqual([])
     })
 
@@ -998,7 +1003,8 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
       const r = runScript(
         removeEnv({
           GITHUB_RUN_ID: '777',
-          SHIM_FAIL_MATCH: '^cp gs://[^ ]+/runs/777/removed\\.jsonl',
+          GITHUB_RUN_ATTEMPT: '1',
+          SHIM_FAIL_MATCH: '^cp gs://[^ ]+/runs/777/removed-a1\\.jsonl',
         })
       )
       expect(r.status).toBe(1)
@@ -1064,6 +1070,67 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
       expect(r.status, r.stderr).toBe(0)
       expect(timelineObjects()).toContain(other)
       expect(rms()).toEqual([`storage rm gs://${BUCKET}/${STALE}`])
+    })
+
+    // #3350, COO condition 1: without region history every region file the
+    // fold empties looks emptied, so the run refuses instead of warning.
+    it('without a region history, a run that would remove a file refuses, with nothing uploaded (#3350)', () => {
+      seedStale()
+      fs.rmSync(path.join(root, BUCKET, 'config/district-region-history.json'))
+      const r = runScript(removeEnv())
+      expect(r.status).toBe(1)
+      expect(r.stderr).toMatch(
+        /::error::build-education-rollup: no config\/district-region-history\.json/
+      )
+      expect(rollupObjects()).toEqual([])
+      expect(rms()).toEqual([])
+      expect(timelineObjects()).toContain(STALE)
+    })
+
+    it('counts only the files it removed in the summary, not names the listing lacks (#3350)', () => {
+      seedStale()
+      // The builder counts every name it lists, district-77 included (it is
+      // not in the bucket listing, so it is never removed).
+      const stub = path.join(tmp, 'tsx-overcounts')
+      const real = tsxAppending('2026-2027/district-77.json')
+      writeStubExecutable(
+        stub,
+        [
+          'if [ "$2" = build ]; then',
+          `  "${real}" "$@" | jq -c '.timelinesRemoved += 1'`,
+          '  exit "${PIPESTATUS[0]}"',
+          'fi',
+          `exec "${real}" "$@"`,
+        ].join('\n'),
+        '#!/usr/bin/env bash'
+      )
+      const r = runScript(removeEnv({ TSX: stub }))
+      expect(r.status, r.stderr).toBe(0)
+      const out = JSON.parse(r.stdout.trim().split('\n').at(-1) ?? '{}')
+      expect(out.timelinesRemoved).toBe(1)
+      expect(fs.readFileSync(summary, 'utf-8')).toMatch(/1 removed \(#3320\)/)
+    })
+
+    // #3350: "Re-run all jobs" runs the pipeline job again, which republishes
+    // its own record; one object per attempt keeps attempt 1's lines.
+    it('names the run record per attempt, so a re-run never overwrites an earlier attempt (#3350)', () => {
+      seedStale()
+      const RUN = '777'
+      const first = path.join(root, BUCKET, `runs/${RUN}/removed-a1.jsonl`)
+      fs.mkdirSync(path.dirname(first), { recursive: true })
+      fs.writeFileSync(first, '{"path":"a","date":null,"stage":"x"}\n')
+      const r = runScript(
+        removeEnv({ GITHUB_RUN_ID: RUN, GITHUB_RUN_ATTEMPT: '2' })
+      )
+      expect(r.status, r.stderr).toBe(0)
+      expect(fs.readFileSync(first, 'utf-8')).toBe(
+        '{"path":"a","date":null,"stage":"x"}\n'
+      )
+      const second = path.join(root, BUCKET, `runs/${RUN}/removed-a2.jsonl`)
+      expect(lines(second).map(l => JSON.parse(l).path)).toEqual([STALE])
+      expect(
+        fs.existsSync(path.join(root, BUCKET, `runs/${RUN}/removed.jsonl`))
+      ).toBe(false)
     })
 
     it('a failed removal fails the run after the uploads, and the record keeps it', () => {

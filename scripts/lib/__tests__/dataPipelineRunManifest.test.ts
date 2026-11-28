@@ -65,11 +65,13 @@ describe('data-pipeline run manifest (#1762)', () => {
       path.dirname(workflow.env?.RUN_MANIFEST_FILE ?? '')
     )
     const publish = byName('Publish run manifest (#1762)')?.run ?? ''
+    // One object per attempt (#3350): "Re-run all jobs" must not replace an
+    // earlier attempt's record.
     expect(publish).toMatch(
-      /"\$\{RUN_REMOVALS_FILE\}" "gs:\/\/\$\{GCS_BUCKET\}\/runs\/\$\{GITHUB_RUN_ID\}\/removed\.jsonl"/
+      /"\$\{RUN_REMOVALS_FILE\}" "gs:\/\/\$\{GCS_BUCKET\}\/runs\/\$\{GITHUB_RUN_ID\}\/removed-a\$\{GITHUB_RUN_ATTEMPT\}\.jsonl"/
     )
     // Published even when the run wrote nothing (L2).
-    expect(publish.indexOf('removed.jsonl')).toBeLessThan(
+    expect(publish.indexOf('removed-a')).toBeLessThan(
       publish.indexOf('nothing to publish')
     )
   })
