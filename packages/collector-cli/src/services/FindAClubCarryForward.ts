@@ -324,7 +324,7 @@ const DISTRICT_FILE = /^district_([A-Za-z0-9]+)\.json$/
  * For every district_<id>.json in `snapshotDir` with a counterpart in
  * `fromDir`, carry the counterpart's FAC fields onto it in place. A file
  * for a district the date's rankings don't name is left alone, so it is
- * not re-uploaded (rankedDistricts.ts, #3331). A district
+ * not re-uploaded (FindAClubCarryForward.test.ts, #3331). A district
  * fails (and is not rewritten) when its counterpart cannot be read, or is
  * enriched with FAC rows of which none matched the rebuild: carrying 0 rows
  * is the strip, never a success.

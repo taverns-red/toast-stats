@@ -1,7 +1,7 @@
 /**
  * The districts `collector-cli merge-find-a-club` merges when it is given no
  * --districts list: those with both a FAC file and a snapshot file, less
- * any the date's rankings don't name (rankedDistricts.ts, #3331).
+ * any the date's rankings don't name (FindAClubMergeDistricts.test.ts).
  */
 
 import { readdir } from 'node:fs/promises'

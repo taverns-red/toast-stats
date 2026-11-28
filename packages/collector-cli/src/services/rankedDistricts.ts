@@ -1,12 +1,9 @@
 /**
  * A date's district scope: the ids its all-districts-rankings.json names.
- *
- * A snapshot folder can hold a file for a district that did not exist on
- * the date (2026-06-30's district_201..231, #2439). Whatever rewrites
- * district files in place must leave those alone, or the upload re-sends
- * them. Ids are compared with canonicalDistrictId, so 2 never matches 20 or
- * 201, and 02 matches 2 (FindAClubMergeDistricts.test.ts and
- * FindAClubCarryForward.test.ts, #3331).
+ * A folder can hold a district that didn't exist on the date (#2439); an
+ * in-place rewrite of it would be re-uploaded. Ids match by
+ * canonicalDistrictId: 2 never matches 20 or 201, 02 matches 2
+ * (FindAClubMergeDistricts.test.ts, FindAClubCarryForward.test.ts).
  */
 
 import { readFile } from 'node:fs/promises'
