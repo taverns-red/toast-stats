@@ -36,7 +36,8 @@
 #     scan.
 # Missing inputs degrade per row (a PY without reports is omitted and named
 # in the index; no ledger or no region history is a warning); a listing or
-# transfer ERROR fails closed with nothing uploaded.
+# transfer ERROR fails closed with nothing uploaded, and so does a ledger
+# listing that misses a ledger year the previous index names (#3313).
 #
 # Output (plain JSON, no -Z; /region/:n/education reads it via the CDN):
 #   gs://<bucket>/derived/education-rollup/<PY>.json   one per program year
@@ -121,9 +122,34 @@ set +e
 list "gs://${RAW_SOURCE_BUCKET}/raw-education-ledger/**"
 rc=$?
 set -e
+: >"${WORK}/ledger.expected"
 if [ "${rc}" -eq 0 ]; then
   sed -n -E 's#^gs://[^/]+/raw-education-ledger/(.*[^/])$#\1#p' "${WORK}/ls.out" |
     LC_ALL=C sort >"${WORK}/ledger.expected"
+fi
+# #2695, #3313: a listing that misses a ledger year the previous index names
+# (all of them, or only some) would drop that year from the rollup. Refuse
+# before any transfer, so the previous copy stands. Enforced by the two
+# "previous copy stands" tests in educationRollupPipeline.test.ts.
+set +e
+copy_tolerant "${DEST}index.json" "${WORK}/prev-index.json"
+prev_rc=$?
+set -e
+if [ "${prev_rc}" -eq 0 ]; then
+  if ! jq -r '.programYears[] | select(.source == "ledger-history") | .programYear' \
+    "${WORK}/prev-index.json" >"${WORK}/ledger.prev-years"; then
+    echo "::error::build-education-rollup: could not read the ledger years from the previous ${DEST}index.json" >&2
+    exit 1
+  fi
+  dropped="$(LC_ALL=C comm -23 \
+    <(LC_ALL=C sort -u "${WORK}/ledger.prev-years") \
+    <(cut -d/ -f1 "${WORK}/ledger.expected" | LC_ALL=C sort -u) | paste -sd, -)"
+  if [ -n "${dropped}" ]; then
+    echo "::error::build-education-rollup: raw-education-ledger/ in ${RAW_SOURCE_BUCKET} lists no files for ${dropped}, which the previous index names; not rebuilding without them, the previous copy stands" >&2
+    exit 1
+  fi
+fi
+if [ "${rc}" -eq 0 ]; then
   "${GCLOUD}" storage rsync -r --checksums-only \
     "gs://${RAW_SOURCE_BUCKET}/raw-education-ledger/" "${LEDGER}/"
   # A seeded file with no object (a ledger file deleted or renamed since the
@@ -138,35 +164,9 @@ if [ "${rc}" -eq 0 ]; then
     echo "::error::build-education-rollup: ${missing} raw-education-ledger/ objects did not land in ${LEDGER}" >&2
     exit 1
   fi
-  # #3313: a partial listing would drop the ledger years it misses from the
-  # index. Every ledger year the previous index names must still be listed.
-  set +e
-  copy_tolerant "gs://${BUCKET}/derived/education-rollup/index.json" "${WORK}/prev-index.json"
-  prev_rc=$?
-  set -e
-  if [ "${prev_rc}" -eq 0 ]; then
-    jq -r '.programYears[] | select(.source == "ledger-history") | .programYear' \
-      "${WORK}/prev-index.json" | LC_ALL=C sort -u >"${WORK}/ledger.prev-years"
-    cut -d/ -f1 "${WORK}/ledger.expected" | LC_ALL=C sort -u >"${WORK}/ledger.listed-years"
-    dropped="$(LC_ALL=C comm -23 "${WORK}/ledger.prev-years" "${WORK}/ledger.listed-years" | paste -sd, -)"
-    if [ -n "${dropped}" ]; then
-      echo "::error::build-education-rollup: raw-education-ledger/ in ${RAW_SOURCE_BUCKET} lists no files for ${dropped}, which the previous index names; not rebuilding without them, the previous copy stands" >&2
-      exit 1
-    fi
-  fi
 else
   # No ledger in the bucket: a seed from an earlier one must not stand in.
   find "${LEDGER}" -mindepth 1 -delete
-  # #2695: but if the previous rollup already names ledger years, a rebuild
-  # without them would shrink the index. Fail, so the previous copy stands.
-  set +e
-  copy_tolerant "gs://${BUCKET}/derived/education-rollup/index.json" "${WORK}/prev-index.json"
-  prev_rc=$?
-  set -e
-  if [ "${prev_rc}" -eq 0 ] && grep -q '"ledger-history"' "${WORK}/prev-index.json"; then
-    echo "::error::build-education-rollup: no raw-education-ledger/ in ${RAW_SOURCE_BUCKET}, but the previous index names ledger years; not rebuilding without them, the previous copy stands" >&2
-    exit 1
-  fi
   echo "::warning::build-education-rollup: no raw-education-ledger/ in ${RAW_SOURCE_BUCKET}; the ledger years (2003-04 → 2018-19) are not rolled up" >&2
 fi
 
