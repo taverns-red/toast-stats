@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React from 'react'
 import { Link } from 'react-router-dom'
 import type {
@@ -132,9 +133,9 @@ export const RaceTable: React.FC<RaceTableProps> = ({
           </span>
         ) : undefined,
         meta,
-        ariaLabel: `${standing.rank}. ${row.clubName}, District ${
+        ariaLabel: `${standing.rank}. ${row.clubName}, ${districtDisplayName(
           row.districtId
-        }, reached ${reached}${
+        )}, reached ${reached}${
           current
             ? `, ${current.goalsMet} of 10 goals, ${current.members} members (${signed(
                 current.netGrowth

@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { formatCharterDate } from '../../utils/formatCharterDate'
@@ -117,7 +118,9 @@ export const ClubHero: React.FC<ClubHeroProps> = ({
                 }
               />
             ),
-            districtId && <span key="district">District {districtId}</span>,
+            districtId && (
+              <span key="district">{districtDisplayName(districtId)}</span>
+            ),
           ]
             .filter(Boolean)
             .map((part, i) => (

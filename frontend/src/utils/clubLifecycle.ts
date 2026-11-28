@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import type { ClubDistrictHistoryClub } from '@taverns-red/shared-contracts'
 
 /**
@@ -131,8 +132,7 @@ function monthYearOf(value: string | undefined): string | null {
 
 /** "01" → "District 1"; a lettered district keeps its letter. */
 export function lifecycleDistrictLabel(districtId: string): string {
-  const id = /^\d+$/.test(districtId) ? String(Number(districtId)) : districtId
-  return `District ${id}`
+  return districtDisplayName(districtId)
 }
 
 /* "01" and "1" are one district (as `sameDistrictId` in clubDistrictSpan.ts,

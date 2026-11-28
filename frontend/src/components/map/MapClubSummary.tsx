@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React, { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import type { ClubTrend } from '../../hooks/useDistrictAnalytics'
@@ -93,7 +94,7 @@ export const MapClubSummary: React.FC<{
             </h2>
             <p className="map-club__place">
               {[
-                district && `District ${district}`,
+                district && districtDisplayName(district),
                 club.divisionName,
                 club.areaName,
               ]

@@ -10,7 +10,7 @@ describe('retiredDistrictNote', () => {
 
   it('prints the row’s own date, whatever the day', () => {
     expect(retiredDistrictNote('09', '2025-03-15')).toBe(
-      'District 09 was retired on March 15, 2025.'
+      'District 9 was retired on March 15, 2025.'
     )
   })
 })

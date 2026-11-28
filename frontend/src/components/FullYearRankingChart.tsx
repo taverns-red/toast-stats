@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React from 'react'
 import {
   LineChart,
@@ -384,14 +385,14 @@ function generateChartDescription(
   )
 
   if (dataPointCount === 0) {
-    return `No ${metricConfig.label} data available for ${data.districtName} in the ${programYear.label} program year.`
+    return `No ${metricConfig.label} data available for ${districtDisplayName(data.districtName)} in the ${programYear.label} program year.`
   }
 
   const firstPoint = ranked[0]
   const lastPoint = ranked[ranked.length - 1]
 
   if (!firstPoint || !lastPoint) {
-    return `${metricConfig.label} chart for ${data.districtName} in the ${programYear.label} program year. ${ALL_TIED_MESSAGE}`
+    return `${metricConfig.label} chart for ${districtDisplayName(data.districtName)} in the ${programYear.label} program year. ${ALL_TIED_MESSAGE}`
   }
 
   // Calculate trend
@@ -409,7 +410,7 @@ function generateChartDescription(
     trendDescription = `remained at rank ${startValue}`
   }
 
-  return `Line chart showing ${metricConfig.label} progression for ${data.districtName} over the ${programYear.label} program year. The chart contains ${dataPointCount} data points. The district ${trendDescription}. The rank is displayed on the Y-axis with rank 1 at the top, and dates are shown on the X-axis.`
+  return `Line chart showing ${metricConfig.label} progression for ${districtDisplayName(data.districtName)} over the ${programYear.label} program year. The chart contains ${dataPointCount} data points. The district ${trendDescription}. The rank is displayed on the Y-axis with rank 1 at the top, and dates are shown on the X-axis.`
 }
 
 export default FullYearRankingChart

@@ -1,5 +1,8 @@
 import React, { useMemo } from 'react'
-import { normalizeClubId } from '@taverns-red/shared-contracts'
+import {
+  normalizeClubId,
+  districtDisplayName,
+} from '@taverns-red/shared-contracts'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useDistricts } from '../hooks/useDistricts'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -114,7 +117,7 @@ const DistrictProspectiveClubPage: React.FC = () => {
   }, [params])
 
   const rawName = selectedDistrict?.name || districtId || ''
-  const districtName = /^\d+$/.test(rawName) ? `District ${rawName}` : rawName
+  const districtName = districtDisplayName(rawName)
   const clubName = model?.kind === 'found' ? model.clubName : null
   useDocumentTitle(
     districtName && model

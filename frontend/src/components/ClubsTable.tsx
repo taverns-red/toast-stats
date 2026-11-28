@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -1240,7 +1241,7 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
             />
           </svg>
           <p className="clubs-text-muted font-medium">
-            {`No clubs recorded for District ${districtId}${
+            {`No clubs recorded for ${districtDisplayName(districtId)}${
               dataDate ? ` on ${formatDisplayDate(dataDate)}` : ''
             }.`}
           </p>
@@ -1365,7 +1366,7 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
           table={table}
           id="clubs-table"
           label="All clubs table"
-          caption={`All clubs in District ${districtId}${
+          caption={`All clubs in ${districtDisplayName(districtId)}${
             dataDate ? ` as of ${formatDisplayDate(dataDate)}` : ''
           }, ${clubs.length} ${clubs.length === 1 ? 'club' : 'clubs'}. Column headers with buttons are sortable.`}
           sort={{ field: sortField, direction: sortDirection }}

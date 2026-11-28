@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React, { useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
@@ -154,8 +155,9 @@ export const RollupMeetingHeatmap: React.FC<RollupMeetingHeatmapProps> = ({
 
       {unreadable.length > 0 && (
         <p className="meetings-note" data-testid="meetings-unreadable">
-          Meeting counts for {unreadable.map(id => `District ${id}`).join(', ')}{' '}
-          could not be read and are left out of every total on this page.
+          Meeting counts for{' '}
+          {unreadable.map(id => districtDisplayName(id)).join(', ')} could not
+          be read and are left out of every total on this page.
         </p>
       )}
 

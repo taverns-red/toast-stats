@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 /* CouncilPackPage (#2299) — the routed shell around a council print pack:
  * holds the document's place while both reads settle, shows the page's error
  * state, then renders CouncilPackDocument. Shared by the Area and Division
@@ -49,13 +50,19 @@ export const CouncilPackPage: React.FC<CouncilPackPageProps> = ({
   const crumbs =
     kind === 'area'
       ? [
-          { label: `District ${districtId}`, to: `/district/${districtId}` },
+          {
+            label: districtDisplayName(districtId),
+            to: `/district/${districtId}`,
+          },
           { label: parentName ?? 'Division', to: `${divisionPath}${search}` },
           { label: title, to: `${sourcePath}${search}` },
           { label: 'Print pack' },
         ]
       : [
-          { label: `District ${districtId}`, to: `/district/${districtId}` },
+          {
+            label: districtDisplayName(districtId),
+            to: `/district/${districtId}`,
+          },
           { label: title, to: `${sourcePath}${search}` },
           { label: 'Print pack' },
         ]

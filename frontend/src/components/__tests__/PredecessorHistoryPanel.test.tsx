@@ -204,7 +204,7 @@ describe('PredecessorHistoryPanel (#2427)', () => {
       })
     )
     const d01 = await screen.findByTestId('predecessor-01')
-    expect(within(d01).getByText('District 01')).toBeInTheDocument()
+    expect(within(d01).getByText('District 1')).toBeInTheDocument()
     expect(d01).toHaveTextContent('2 clubs')
     // 20 + 12 members at year end, against a base of 20 + 18.
     expect(d01).toHaveTextContent('32 members')

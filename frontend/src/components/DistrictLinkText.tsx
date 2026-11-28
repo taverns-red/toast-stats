@@ -1,4 +1,5 @@
 import React from 'react'
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import { hasDescriptiveName } from '../utils/districtName'
 
 /** Link text whose accessible name always says "District" and contains the
@@ -9,10 +10,10 @@ export const DistrictLinkText: React.FC<{ id: string; name: string }> = ({
 }) => {
   if (hasDescriptiveName(name)) {
     return /district/i.test(name) ? (
-      <>{name}</>
+      <>{districtDisplayName(name)}</>
     ) : (
       <>
-        <span className="sr-only">District {id}, </span>
+        <span className="sr-only">{districtDisplayName(id)}, </span>
         {name}
       </>
     )
@@ -21,7 +22,7 @@ export const DistrictLinkText: React.FC<{ id: string; name: string }> = ({
   const n = /^\d+$/.test(id) ? Number(id) : id
   return (
     <>
-      D{n} <span className="sr-only">(District {n})</span>
+      D{n} <span className="sr-only">({districtDisplayName(id)})</span>
     </>
   )
 }

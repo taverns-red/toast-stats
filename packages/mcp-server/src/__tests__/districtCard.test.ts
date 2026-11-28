@@ -37,6 +37,7 @@ describe('buildDistrictCard', () => {
     if (!r.available) return
     expect(r.card).toMatchObject({
       districtId: '61',
+      districtName: 'District 61',
       snapshotDate: '2026-06-08',
       totalClubs: 162,
       membership: 2779,

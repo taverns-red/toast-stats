@@ -59,6 +59,13 @@ describe('buildDistrictStubHtml', () => {
     expect(tag(stub, 'twitter:description')).toBe(tag(stub, 'og:description'))
   })
 
+  it('writes a padded id the way the site does, keeping the URL id (#3136)', () => {
+    const padded = buildDistrictStubHtml(INDEX, { ...opts, districtId: '09' })
+    expect(tag(padded, 'og:title')).toBe('District 9 — Toast Stats')
+    expect(tag(padded, 'og:description')).toMatch(/^Toastmasters District 9:/)
+    expect(tag(padded, 'og:url')).toBe('https://ts.taverns.red/district/09')
+  })
+
   it('keeps the large-image card and the 1200x630 size hints', () => {
     expect(tag(stub, 'twitter:card')).toBe('summary_large_image')
     expect(tag(stub, 'og:image:width')).toBe('1200')

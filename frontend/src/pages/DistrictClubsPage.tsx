@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React, { useCallback, useMemo, useState } from 'react'
 import { useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useDistricts } from '../hooks/useDistricts'
@@ -283,7 +284,7 @@ const DistrictClubsPage: React.FC = () => {
   }, [datesError, isError, refetchDates, refetch])
 
   const rawName = selectedDistrict?.name || districtId || ''
-  const districtName = /^\d+$/.test(rawName) ? `District ${rawName}` : rawName
+  const districtName = districtDisplayName(rawName)
   useDocumentTitle(districtName ? `${districtName} Clubs` : null)
 
   const availableDates = [...cachedDatesInProgramYear].sort((a, b) =>

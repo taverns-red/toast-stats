@@ -4,6 +4,7 @@ import {
   PROSPECT_CHECKLIST_STEPS,
   type ProspectiveStageCount,
   type ProspectiveStepsCount,
+  districtDisplayName,
 } from '@taverns-red/shared-contracts'
 import { ActionTable, type ActionTableColumn } from '../ActionTable'
 import {
@@ -281,7 +282,7 @@ export const RollupGrowthFunnelView: React.FC<RollupGrowthFunnelViewProps> = ({
                   funnel.coverage.withoutReports.length,
                   'district has',
                   'districts have'
-                )} no reports for this date (District ${funnel.coverage.withoutReports.join(', District ')})`
+                )} no reports for this date (${funnel.coverage.withoutReports.map(id => districtDisplayName(id)).join(', ')})`
               : ''}
             .
           </p>

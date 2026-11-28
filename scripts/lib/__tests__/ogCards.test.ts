@@ -107,6 +107,24 @@ describe('buildDistrictCards', () => {
     expect(c.asOfLabel).toBe('Jun 30, 2026')
   })
 
+  it('titles a padded id without its leading zero (#3136)', () => {
+    const padded = buildDistrictCards(
+      {
+        ...rankings,
+        rankings: [{ ...rankings.rankings[0], districtId: '09' }],
+      },
+      {
+        ...awards,
+        distinguishedDistrict: {
+          '09': { ...awards.distinguishedDistrict['10'], districtId: '09' },
+        },
+      }
+    )
+    expect(padded.map(c => [c.districtId, c.title])).toEqual([
+      ['09', 'District 9'],
+    ])
+  })
+
   it('a district below Distinguished counts down with the canonical *Remaining fields', () => {
     const c = byId.get('11')!
     const ca = awards.distinguishedDistrict['11']

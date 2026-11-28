@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import type {
   ProspectiveStageCount,
   ProspectiveStepsCount,
@@ -194,7 +195,7 @@ export function buildRollupGrowthFunnel({
       const d = reports?.districts[id] ?? null
       return childRow(
         id,
-        `District ${id}`,
+        districtDisplayName(id),
         `/district/${id}/growth${qs}`,
         d,
         rollups?.districts[id] ?? null,

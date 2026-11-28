@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React, { useMemo } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 import { useDistricts } from '../hooks/useDistricts'
@@ -219,7 +220,7 @@ const DistrictEducationPage: React.FC = () => {
   }, [trend, effectiveProgramYear, isPriorProgramYear])
 
   const rawName = selectedDistrict?.name || districtId || ''
-  const districtName = /^\d+$/.test(rawName) ? `District ${rawName}` : rawName
+  const districtName = districtDisplayName(rawName)
   useDocumentTitle(districtName ? `${districtName} Education` : null)
 
   const availableDates = cachedDatesInProgramYear.sort((a, b) =>

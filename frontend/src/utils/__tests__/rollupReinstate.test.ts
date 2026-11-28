@@ -263,9 +263,9 @@ describe('buildRollupReinstate', () => {
         file({ '09': [retired({ districtRetiredOn: '2025-07-01' })] }),
         'all'
       )!
-      expect(r.rows[0]!.label).toBe('District 09')
+      expect(r.rows[0]!.label).toBe('District 9')
       expect(r.rows[0]!.retiredNote).toBe(
-        'District 09 was retired on July 1, 2025.'
+        'District 9 was retired on July 1, 2025.'
       )
     })
 

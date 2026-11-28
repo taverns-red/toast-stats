@@ -13,6 +13,7 @@
  * assets. Subpages (`/district/<id>/clubs` …) keep the generic tags.
  */
 
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import { assertDistrictId, ogDistrictCardPath } from './ogCards.js'
 
 /** The share tags a stub rewrites; each must appear once in index.html. */
@@ -59,8 +60,8 @@ export function buildDistrictStubHtml(
 ): string {
   const id = assertDistrictId(opts.districtId)
   const cdn = opts.cdnBaseUrl.replace(/\/+$/, '')
-  const title = `District ${id} — Toast Stats`
-  const description = `Toastmasters District ${id}: Distinguished District status and the gap to the next tier, with club health, membership and payments. Updated daily.`
+  const title = `${districtDisplayName(id)} — Toast Stats`
+  const description = `Toastmasters ${districtDisplayName(id)}: Distinguished District status and the gap to the next tier, with club health, membership and payments. Updated daily.`
   const image = `${cdn}/${ogDistrictCardPath(id)}`
   const values: Record<ShareKey, string> = {
     'og:title': title,

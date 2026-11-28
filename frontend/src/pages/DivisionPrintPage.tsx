@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 /* DivisionPrintPage (#2299) — /district/:districtId/division/:divId/print.
    The Division Print Pack: a one-page summary (recognition and each area's
    standing, close-to-Distinguished clubs, club visits, Club Success Plans),
@@ -18,7 +19,7 @@ const DivisionPrintPage: React.FC = () => {
   }>()
   const { search } = useLocation()
   useDocumentTitle(
-    `Division ${divId?.toUpperCase()} Print Pack — District ${districtId}`
+    `Division ${divId?.toUpperCase()} Print Pack — ${districtDisplayName(districtId)}`
   )
   const data = useCouncilPack(districtId, { division: divId ?? '' })
   if (data.isNotFound) {

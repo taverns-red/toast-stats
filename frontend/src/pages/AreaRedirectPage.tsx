@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 /* AreaRedirectPage (#1017) — flat, shareable area URL.
 
    Resolves the flat `/district/:districtId/area/:areaId` to the canonical nested
@@ -66,7 +67,7 @@ const AreaRedirectPage: React.FC = () => {
   useDocumentTitle(
     error || (snapshot && !snapshotDate)
       ? 'Could not load area'
-      : `Area ${normalizedAreaId} — District ${districtId}`
+      : `Area ${normalizedAreaId} — ${districtDisplayName(districtId)}`
   )
 
   React.useEffect(() => {
@@ -113,12 +114,12 @@ const AreaRedirectPage: React.FC = () => {
   if (snapshot && !target) {
     return (
       <NotFoundPanel
-        heading={`Area ${normalizedAreaId} isn't in District ${districtId}`}
+        heading={`Area ${normalizedAreaId} isn't in ${districtDisplayName(districtId)}`}
         message="Check the area number in the link, or open the district to see its divisions."
-        suggestionsLead={`Go to District ${districtId}:`}
+        suggestionsLead={`Go to ${districtDisplayName(districtId)}:`}
         suggestions={[
           {
-            label: `District ${districtId} divisions`,
+            label: `${districtDisplayName(districtId)} divisions`,
             to: buildDistrictSectionUrl(districtId ?? '', 'divisions'),
           },
         ]}

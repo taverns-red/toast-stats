@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React, { useId, useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useDistricts } from '../hooks/useDistricts'
@@ -131,7 +132,7 @@ const DistrictCouncilPage: React.FC = () => {
     d => d.id === districtId
   )
   const rawName = selectedDistrict?.name || districtId || ''
-  const districtName = /^\d+$/.test(rawName) ? `District ${rawName}` : rawName
+  const districtName = districtDisplayName(rawName)
   useDocumentTitle(
     districtName ? `${districtName} — Council credentials` : null
   )

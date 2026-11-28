@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 /**
  * ClubHistoryPage (#1229, epic #1228) — the deep-linkable per-club historical
  * view at `/district/:districtId/club/:clubId/history`.
@@ -31,7 +32,7 @@ export default function ClubHistoryPage() {
     const match = districtsData?.districts?.find(d => d.id === districtId)
     return match?.name || districtId || ''
   }, [districtsData, districtId])
-  const districtName = /^\d+$/.test(rawName) ? `District ${rawName}` : rawName
+  const districtName = districtDisplayName(rawName)
 
   const { rows, gaps, clubName, isLoading, isError, error, refetch } =
     useClubHistory(districtId, clubId)

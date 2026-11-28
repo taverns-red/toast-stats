@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 /**
  * World territory colour modes (#1809): Region and District over every
  * club in the world.
@@ -126,6 +127,6 @@ export const worldDistrictModel = (clubs: readonly RegionClub[]) =>
     'District',
     clubs,
     districtOf,
-    k => `District ${k}`,
+    k => districtDisplayName(k),
     k => k
   )

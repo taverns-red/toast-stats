@@ -1,5 +1,8 @@
 import React, { useMemo } from 'react'
-import { normalizeClubId } from '@taverns-red/shared-contracts'
+import {
+  normalizeClubId,
+  districtDisplayName,
+} from '@taverns-red/shared-contracts'
 import { useParams } from 'react-router-dom'
 import { useDistricts } from '../hooks/useDistricts'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -178,7 +181,7 @@ const DistrictGrowthPage: React.FC = () => {
   ])
 
   const rawName = selectedDistrict?.name || districtId || ''
-  const districtName = /^\d+$/.test(rawName) ? `District ${rawName}` : rawName
+  const districtName = districtDisplayName(rawName)
   useDocumentTitle(districtName ? `${districtName} Club Growth` : null)
 
   const availableDates = cachedDatesInProgramYear.sort((a, b) =>

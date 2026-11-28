@@ -4,11 +4,14 @@
  * Distinguished is reported as published ({confirmed, provisional}, never
  * summed) or `null` when the analytics file does not carry it.
  */
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import type { CdnClient } from '../cdn/CdnClient.js'
 import { resolveDate } from './tools.js'
 
 export interface DistrictCard {
   districtId: string
+  /** Reader-facing name ("District 9"), as the site prints it. */
+  districtName: string
   snapshotDate: string
   totalClubs: number
   membership: number
@@ -52,6 +55,7 @@ export async function buildDistrictCard(
     available: true,
     card: {
       districtId: snap.data.data.districtId,
+      districtName: districtDisplayName(snap.data.data.districtId),
       snapshotDate: snap.data.data.snapshotDate,
       totalClubs: totals.totalClubs,
       membership: totals.totalMembership,

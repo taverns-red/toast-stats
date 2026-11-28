@@ -3,6 +3,8 @@
    nothing here resolves a program year or reads data. Dates live in
    `dateFormatting.formatDateText`. */
 
+import { districtDisplayName } from '@taverns-red/shared-contracts'
+
 const MINUS = '−'
 
 /** "+312", "−2,501", "0": true minus sign, thousands separators. `zero` lets a
@@ -53,5 +55,5 @@ export function formatDistrict(id: string): string {
 export function districtAriaLabel(id: string): string {
   const raw = id.trim()
   if (raw === 'U') return 'Undistricted'
-  return `District ${isNumericId(raw) ? Number(raw) : raw}`
+  return districtDisplayName(raw)
 }

@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React from 'react'
 import { useLocation } from 'react-router-dom'
 import NotFoundPanel from '../components/NotFoundPanel'
@@ -25,7 +26,7 @@ const NotFoundPage: React.FC = () => {
     <NotFoundPanel
       heading={HEADING}
       message={`Nothing is at ${pathname}. The link may be old or mistyped.`}
-      suggestionsLead={`Did you mean one of District ${recovery.districtId}'s pages?`}
+      suggestionsLead={`Did you mean one of ${districtDisplayName(recovery.districtId)}'s pages?`}
       suggestions={suggestions}
     />
   )

@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 /* CouncilPackDocument (#2299) — the printable Area pack (one page) and
  * Division pack (a one-page summary, then the full club roster on page 2).
  *
@@ -235,7 +236,7 @@ export const CouncilPackDocument: React.FC<CouncilPackDocumentProps> = ({
   const rec = pack.recognition
   const isDivision = kind === 'division'
   const eyebrow = [
-    `District ${districtId}`,
+    districtDisplayName(districtId),
     parentName,
     `PY ${programYear.label}`,
   ]

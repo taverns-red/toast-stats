@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React, { useMemo } from 'react'
 import {
   Link,
@@ -217,7 +218,7 @@ const DistrictDetailPageInner: React.FC = () => {
     )
 
   const rawName = selectedDistrict?.name || districtId || ''
-  const districtName = /^\d+$/.test(rawName) ? `District ${rawName}` : rawName
+  const districtName = districtDisplayName(rawName)
   useDocumentTitle(districtName)
 
   // Get all clubs from analytics
@@ -625,7 +626,7 @@ const DistrictDetailPageInner: React.FC = () => {
     ) {
       return (
         <NotFoundPanel
-          heading={`District ${districtId} isn't in Toast Stats`}
+          heading={`${districtDisplayName(districtId)} isn't in Toast Stats`}
           message="We have no data for a district with this number. Check the number in the link, or pick a district from the list."
         />
       )
