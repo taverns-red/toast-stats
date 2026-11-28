@@ -7,7 +7,7 @@
  * one the hook resolves latest itself. An absent artifact is `rollups:
  * null` — "not published for this date" — not an error.
  */
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import type { RegionRollups } from '@taverns-red/shared-contracts'
 import { fetchCdnRegionRollups, fetchLatestSnapshotDate } from '../services/cdn'
 import type { SnapshotDate } from '../types/snapshotDate'
@@ -25,10 +25,16 @@ export interface UseRegionRollupsResult {
   isLoading: boolean
 }
 
+interface RollupsAnswer {
+  rollups: RegionRollups | null
+  date: string
+}
+
 export interface UseRegionRollupsOptions {
-  /** Keep the last answer while a new date loads, so a page that waits for
-      the rollups doesn't drop back to its shell when its date resolves from
-      "latest" to a real one (useRegionRollups.test.tsx). */
+  /** Keep the last answer while the next one loads, but only when it is for
+      the same date (or the request is "latest"), so a page that waits for the
+      rollups doesn't drop back to its shell when "latest" resolves, and never
+      shows another date's counts (R3, useRegionRollups.test.tsx). */
   keepPrevious?: boolean
 }
 
@@ -36,7 +42,7 @@ export function useRegionRollups(
   date: SnapshotDate | undefined,
   { keepPrevious = false }: UseRegionRollupsOptions = {}
 ): UseRegionRollupsResult {
-  const query = useQuery<{ rollups: RegionRollups | null; date: string }>({
+  const query = useQuery<RollupsAnswer>({
     queryKey: regionRollupsQueryKey(date),
     queryFn: async () => {
       const resolved = date ?? (await fetchLatestSnapshotDate())
@@ -44,7 +50,10 @@ export function useRegionRollups(
     },
     staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
-    ...(keepPrevious && { placeholderData: keepPreviousData }),
+    ...(keepPrevious && {
+      placeholderData: (prev: RollupsAnswer | undefined) =>
+        prev && (date === undefined || prev.date === date) ? prev : undefined,
+    }),
   })
   return {
     rollups: query.data?.rollups ?? null,
