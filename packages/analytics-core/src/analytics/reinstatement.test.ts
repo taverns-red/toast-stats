@@ -483,6 +483,55 @@ describe('no suspend date and no deadline: eligibility from lastSeen bounds, per
   })
 })
 
+describe('a suspension the club outlived on the roster is not its last (#3069)', () => {
+  // TI drops a suspension from the roster by the end of the program year it
+  // was made in. A club seen later was reinstated and suspended again, and
+  // the list with that newer date was not read: the older date would count
+  // periods from the wrong suspension and drop a club that can reinstate.
+  it('TI date 2026-03-31, last seen 2027-06-30: decided from lastSeen bounds, still listed', () => {
+    const r = classifyReinstatement(
+      closedWithSuspend('2027-06-30', '2026-03-31'),
+      '2029-04-15'
+    )
+    expect(r.eligible).toBe(true)
+    expect(r.reason).toBe('closed_does_not_add')
+    expect('inactivePeriod' in r).toBe(false)
+    expect('lastChanceBy' in r).toBe(false)
+  })
+
+  it('a stale TI date does not hand over to a legacy deadline that is staler still', () => {
+    const r = classifyReinstatement(
+      {
+        status: 'closed',
+        lastSeen: '2027-06-30',
+        suspendDate: '2026-03-31',
+        suspensionDeadline: '2024-09-30',
+      },
+      '2029-04-15'
+    )
+    expect(r.eligible).toBe(true)
+    expect('inactivePeriod' in r).toBe(false)
+  })
+
+  it('a TI date seen to the June 30 of its own program year keeps its period', () => {
+    const r = classifyReinstatement(
+      closedWithSuspend('2027-06-30', '2027-03-31'),
+      '2029-04-15'
+    )
+    expect(r.inactivePeriod).toBe(5)
+  })
+
+  it('an off-cycle suspension seen to the June 30 of its own program year keeps its period', () => {
+    // 2025-08-15: period 1 is Apr-Sep 2025; the club stays on the roster
+    // until the July 2026 rollover.
+    const r = classifyReinstatement(
+      closedWithSuspend('2026-06-30', '2025-08-15'),
+      '2026-11-19'
+    )
+    expect(r.inactivePeriod).toBe(4)
+  })
+})
+
 describe('input checks', () => {
   it('rejects an asOf that is not an ISO date', () => {
     expect(() =>

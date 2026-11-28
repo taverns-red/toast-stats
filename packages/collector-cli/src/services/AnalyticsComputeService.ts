@@ -2351,7 +2351,7 @@ export class AnalyticsComputeService {
         const list = await readList(date)
         if (list !== null) marchSuspended.push(list)
       }
-      const legacyDeadlines = await this.readLegacyDeadlines(snapshotDate)
+      const legacy = await this.readLegacyDeadlines(snapshotDate)
 
       // The date's roster: who is on it, and in what status.
       const roster = new Map<string, RosterEntry>()
@@ -2388,7 +2388,8 @@ export class AnalyticsComputeService {
         previousSuspended,
         olderSuspended,
         marchSuspended,
-        legacyDeadlines,
+        legacyDeadlines: legacy?.rows ?? null,
+        legacyDeadlinesThrough: legacy?.through ?? null,
         roster,
         districtIds,
       })
@@ -2429,14 +2430,14 @@ export class AnalyticsComputeService {
 
   /**
    * The synced `config/legacy-suspension-deadlines.json` (#3103) as club
-   * number → suspension deadline, or null. Best effort: a missing file is
-   * normal before the one-off generator runs, and an unreadable one is
-   * logged and ignored. Either way the rule falls back to lastSeen bounds,
+   * number → suspension deadline, with the last snapshot date it read
+   * (#3069), or null. Best effort: a missing file is normal before the
+   * one-off generator runs, and an unreadable one is logged and ignored. Either way the rule falls back to lastSeen bounds,
    * so the list is still right, only without some inactive periods.
    */
   private async readLegacyDeadlines(
     snapshotDate: string
-  ): Promise<Map<string, string> | null> {
+  ): Promise<{ rows: Map<string, string>; through: string } | null> {
     let raw: string
     try {
       raw = await fs.readFile(
@@ -2448,7 +2449,10 @@ export class AnalyticsComputeService {
     }
     try {
       const parsed = LegacySuspensionDeadlinesSchema.parse(JSON.parse(raw))
-      return new Map(Object.entries(parsed.rows))
+      return {
+        rows: new Map(Object.entries(parsed.rows)),
+        through: [...parsed.sourceDates].sort().reverse()[0]!,
+      }
     } catch (error) {
       this.logger.warn(
         'Unreadable legacy-suspension-deadlines.json — closed clubs without a TI suspend date get no inactive period',

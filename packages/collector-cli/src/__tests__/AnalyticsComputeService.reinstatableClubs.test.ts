@@ -419,7 +419,9 @@ describe('AnalyticsComputeService — reinstatable-clubs.json is point in time (
       _format: { version: '1.0.0', type: 'legacy-suspension-deadlines' },
       generatedAt: '2026-11-21T12:00:00.000Z',
       expires: '2027-10-01',
-      sourceDates: ['2025-03-31', '2025-04-30'],
+      // The generator reads July 2024 to June 2025 (#3069: a club seen
+      // after the last date is not dated from the file).
+      sourceDates: ['2025-05-31', '2025-06-30'],
       rowCount: 1,
       rowsSha256: 'a'.repeat(64),
       rows: { '3778': '2025-03-31' },
@@ -477,6 +479,19 @@ describe('AnalyticsComputeService — reinstatable-clubs.json is point in time (
         inactivePeriod: 4,
         lastChanceBy: '2027-09-30',
       })
+    })
+
+    it('a club seen after the legacy file’s last source date is not dated from it (#3069)', async () => {
+      const dir = await seed(NOV19, NOV19)
+      await fs.writeFile(
+        path.join(cacheDir, 'config/closed-club-names.json'),
+        closedWith([['3778', 'Club Le Marquis', '2025-07-31']])
+      )
+      await fs.writeFile(legacyPath(), JSON.stringify(LEGACY))
+      await compute(NOV19)
+      const row = await rowOf(dir, '3778')
+      expect(row).toBeDefined()
+      expect(row!.inactivePeriod).toBeUndefined()
     })
 
     it('without the legacy file the club is listed with no period', async () => {

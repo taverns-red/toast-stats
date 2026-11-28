@@ -508,6 +508,34 @@ describe('buildReinstatableClubs (#3007 phase 2)', () => {
       const out = build('2028-10-01', list2028, [list2027, list2026])
       expect(out.districts['61']).toEqual([])
     })
+
+    it('without the 2026-06-30 list both are still listed, with no period (#3069)', () => {
+      const out = build('2028-06-30', list2027, [])
+      expect(numbers(out, '61')).toEqual(['3475582', '7270199'])
+      for (const c of out.districts['61']!) {
+        expect('inactivePeriod' in c, c.clubNumber).toBe(false)
+      }
+    })
+
+    it('a club suspended again after an older list is listed when the newer list is missing (#3069)', () => {
+      // Tunney's is on the 2026-06-30 list, reinstates, is suspended again
+      // on 2027-03-31 and leaves the roster at the July 2027 rollover. The
+      // 2027-06-30 list that has that date is missing. Counted from 2026
+      // it is past period 5 on 2029-04-15; counted from 2027 it is in 5.
+      const out = known({
+        snapshotDate: '2029-04-15',
+        suspended: suspendedList({ '61': [] }),
+        closed: closedIndex({
+          '2026-2027': {
+            '61': [['3475582', "Tunney's Toastmasters", '2027-06-30']],
+          },
+        }),
+        previousSuspended: list2028,
+        olderSuspended: [list2026],
+      })
+      expect(numbers(out, '61')).toEqual(['3475582'])
+      expect('inactivePeriod' in out.districts['61']![0]!).toBe(false)
+    })
   })
 
   describe('five inactive periods: where the suspension comes from (#3103)', () => {
@@ -589,6 +617,24 @@ describe('buildReinstatableClubs (#3007 phase 2)', () => {
 
     it('with the legacy map, a period-6 club is left out', () => {
       expect(row(build({ legacyDeadlines: legacy }), '9000006')).toBeUndefined()
+    })
+
+    it('a club seen after the legacy file’s window had a later suspension: its legacy deadline is not used (#3069)', () => {
+      // Suspended from Sept 30 2024, reinstated, suspended again Mar 31
+      // 2026 and gone at the July 2026 rollover. The 2026-06-30 list is
+      // missing. Counted from 2024 it is period 6 on 2027-04-15.
+      const out = known({
+        snapshotDate: '2027-04-15',
+        suspended: suspendedList({ '61': [] }),
+        closed: closedIndex({
+          '2025-2026': { '61': [['9000007', 'Back Again Club', '2026-06-30']] },
+        }),
+        legacyDeadlines: new Map([['9000007', '2024-09-30']]),
+        legacyDeadlinesThrough: '2025-06-30',
+      })
+      const r = row(out, '9000007')
+      expect(r).toBeDefined()
+      expect('inactivePeriod' in r!).toBe(false)
     })
 
     it('without the map, the same clubs are listed with no period or last chance', () => {
