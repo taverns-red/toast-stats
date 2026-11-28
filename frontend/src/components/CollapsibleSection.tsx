@@ -3,14 +3,16 @@ import React from 'react'
 /* CollapsibleSection — long-text page section (#877, epic #880 Sprint 1).
 
    Long-text pages (Methodology) render as a tall wall of prose (CC-8 in the
-   mobile UX audit). On mobile each H2 section becomes a tap-to-expand
+   mobile UX audit). On mobile each section becomes a tap-to-expand
    disclosure so readers can scan the TOC and open only what they want;
    desktop earns the density and is left untouched.
 
+   The title is an h2 by default, or the `headingLevel` the page passes
+   (How it works uses h3 under its group h2s).
+
    `collapsible` is driven by useIsMobile() at the page level. When false
-   (desktop, and the jsdom default) this renders the exact static markup the
-   page shipped before — a plain <h2> with the body always visible, no button
-   — so there is provably no desktop effect. When true it renders the
+   (desktop, and the jsdom default) this renders a plain heading with the
+   body always visible, no button. When true it renders the
    WAI-ARIA disclosure pattern: a heading-wrapped toggle button with
    aria-expanded + aria-controls (Lesson 128 — a show/hide control is a
    disclosure button, never a tab; nothing here is a panel swap). */

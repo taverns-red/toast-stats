@@ -102,7 +102,7 @@ describe('Routing scaffolding (#355)', () => {
       renderRoute(MethodologyPage, '/methodology')
       const nav = screen.getByRole('navigation', { name: /on this page/i })
       expect(nav).toBeInTheDocument()
-      // Each section should be linked from the TOC and have a matching h2.
+      // Each section should be linked from the TOC and have a matching h3.
       ;[
         'Data source',
         'Refresh cadence',

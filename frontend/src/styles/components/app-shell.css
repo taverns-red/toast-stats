@@ -6757,8 +6757,8 @@
 
   /* Mobile disclosure (#877). These classes are only emitted by
      CollapsibleSection when useIsMobile() is true, so they match nothing on
-     desktop (class-emission-gated, not media-gated) — desktop renders the
-     plain <h2>+body above. */
+     desktop (class-emission-gated, not media-gated) — desktop renders a
+     plain heading (h2, or the headingLevel the page passes) + body above. */
   .methodology-section--collapsible {
     margin-bottom: 0;
     border-bottom: 1px solid var(--line);
