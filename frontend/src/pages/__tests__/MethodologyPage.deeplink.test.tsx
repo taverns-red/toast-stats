@@ -13,7 +13,7 @@
 
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 
@@ -115,6 +115,32 @@ describe('MethodologyPage — #fragment auto-expand on mount (#981)', () => {
       .getAllByRole('button')
       .filter(b => b.getAttribute('aria-expanded') === 'true')
     expect(open).toHaveLength(0)
+  })
+
+  it('keeps the hash in the URL and scrolls to the section (#3274)', async () => {
+    const scrolled: string[] = []
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id)
+    }
+    try {
+      renderAt('/methodology#glossary')
+      expect(toggleFor(/Glossary/i)).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByTestId('loc').textContent).toBe(
+        '/methodology?openSections=glossary#glossary'
+      )
+      await waitFor(() => expect(scrolled).toContain('glossary'))
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
+  })
+
+  it('drops the old hash when the reader opens another section (#3274)', async () => {
+    renderAt('/methodology#glossary')
+    await userEvent.click(toggleFor(/Caveats/i))
+    expect(screen.getByTestId('loc').textContent).toBe(
+      '/methodology?openSections=glossary%2Ccaveats'
+    )
   })
 
   it('expands the fragment target even when ?openSections lists others', () => {
