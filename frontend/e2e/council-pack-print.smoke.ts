@@ -1,4 +1,5 @@
 import { test, expect, type Page } from './fixtures/test'
+import { fixtureFetch } from './helpers/cdnFixtures'
 
 /* Council print packs (#2299): the page count is the acceptance criterion.
  *
@@ -47,6 +48,58 @@ function printOverflow(page: Page): Promise<number> {
       document.documentElement.scrollWidth -
       document.documentElement.clientWidth
   )
+}
+
+/** Marks every club "Intervention required", the longest health label, so a
+ *  roster's widest health cell is in every row whatever the live mix is. */
+async function interventionHeavy(page: Page): Promise<void> {
+  await page.route('**/analytics/district_61_analytics.json', async route => {
+    const res = await fixtureFetch(route)
+    const file = (await res.json()) as {
+      data: { allClubs?: { currentStatus: string }[] }
+    }
+    for (const club of file.data.allClubs ?? [])
+      club.currentStatus = 'intervention-required'
+    await route.fulfill({
+      status: res.status(),
+      json: file,
+      headers: { 'access-control-allow-origin': '*' },
+    })
+  })
+}
+
+/** Health cells of the printed roster that wrap onto a second line or whose
+ *  text is wider than the cell (it would print over the Members column). */
+function badHealthCells(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const table = document.querySelector('[data-testid="council-pack-roster"]')
+    const col = [...(table?.querySelectorAll('thead th') ?? [])].findIndex(
+      th => th.textContent?.trim() === 'Health'
+    )
+    const rows = [
+      ...(table?.querySelectorAll<HTMLTableRowElement>('tbody tr') ?? []),
+    ]
+    if (col < 0 || rows.length === 0) return ['no Health column']
+    return rows
+      .map(tr => {
+        const cell = tr.children[col] as HTMLElement | undefined
+        if (!cell) return 'no Health cell'
+        const range = document.createRange()
+        range.selectNodeContents(cell)
+        const rects = [...range.getClientRects()]
+        const lines = new Set(rects.map(r => Math.round(r.top))).size
+        const style = getComputedStyle(cell)
+        const box = cell.getBoundingClientRect()
+        const right = box.right - parseFloat(style.paddingRight)
+        const textRight = Math.max(...rects.map(r => r.right))
+        const text = cell.textContent ?? ''
+        if (lines > 1) return `${text}: ${lines} lines`
+        if (textRight > right + 0.5)
+          return `${text}: ${Math.round(textRight - right)}px past its cell`
+        return null
+      })
+      .filter((t): t is string => t !== null)
+  })
 }
 
 async function areaPackPaths(page: Page): Promise<string[]> {
@@ -136,6 +189,32 @@ test.describe('council packs print to their page budget (Chromium PDF)', () => {
         .filter((t): t is string => t !== null)
     })
     expect(wrapped).toEqual([])
+  })
+
+  // #3312: with every club at "Intervention required", each health cell is
+  // still one line inside its own column, and the packs keep their pages.
+  test('an all-intervention roster keeps one-line health cells and its page budget (#3312)', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    await interventionHeavy(page)
+    const division = `${LARGEST_DIVISION}/print`
+    const packs: [string, number][] = [
+      [division, 2],
+      ...(await areaPackPaths(page)).map((p): [string, number] => [p, 1]),
+    ]
+    for (const [path, pages] of packs) {
+      await page.setViewportSize({ width: PRINT_BOX.width, height: 1000 })
+      await page.emulateMedia({ media: 'screen' })
+      await openPack(page, path)
+      await page.emulateMedia({ media: 'print' })
+      expect(await badHealthCells(page), `${path} health cells`).toEqual([])
+      expect(await printOverflow(page), `${path} width`).toBeLessThanOrEqual(0)
+      for (const format of ['Letter', 'A4'] as const) {
+        const pdf = await page.pdf({ format, margin: MARGIN })
+        expect(pdfPageCount(pdf), `${path} on ${format}`).toBe(pages)
+      }
+    }
   })
 
   test('the printed pack carries its dates and source, and no app chrome', async ({
