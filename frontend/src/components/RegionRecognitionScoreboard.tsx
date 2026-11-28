@@ -206,7 +206,7 @@ export const RegionRecognitionScoreboard: React.FC<Props> = ({
         collapsible ? 'region-recognition-name' : 'region-recognition-heading'
       }
       data-testid="region-recognition"
-      style={{ marginBottom: 24 }}
+      style={{ marginBottom: 'var(--region-recognition-space-after)' }}
     >
       {collapsible ? (
         <>

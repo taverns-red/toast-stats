@@ -50,11 +50,14 @@
 
   /* Region page: recognition scoreboard and district table, as measured on
      /region/04 loaded at 375 / 768 / 1280. */
-  /* Below 768 (#2653) the scoreboard is one collapsed summary line (50px plus
-     its 24px margin, measured on /region/04 at 375; the block's own margin is
-     16px, so 58px), not four stacked cards (817px). */
-  .shell-block--recognition {
-    min-height: 58px;
+  /* Below 768 (#2653) the scoreboard is one closed line, not four stacked
+     cards (817px). Its height and margin are the line's own parts (#3303,
+     app-shell.css), checked by landing-region-layout.smoke.ts. */
+  @media (max-width: 767px) {
+    .shell-block--recognition {
+      min-height: var(--region-recognition-closed-height);
+      margin-bottom: var(--region-recognition-space-after);
+    }
   }
 
   .shell-block--table {
