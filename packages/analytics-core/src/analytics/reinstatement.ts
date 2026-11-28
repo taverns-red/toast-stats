@@ -50,6 +50,11 @@
  *    is left out when even that reading is past period 5, and listed with no
  *    period otherwise. Toastmasters makes the final call.
  *
+ * A TI date whose program year ended before `lastSeen` is skipped: the club
+ * was reinstated and suspended again, and the list with that newer date was
+ * not read (#3069). The caller vets `suspensionDeadline` the same way
+ * against the legacy file's window.
+ *
  * ## Base year
  *
  * The club base belongs to a program year and is fixed on July 1.
@@ -284,11 +289,33 @@ function classifySuspended(
     : { addsToBase: false, reason: 'suspended_mar31_after_oct1' }
 }
 
+/** June 30 that ends the program year containing day `t`. */
+function programYearEndDay(t: number): number {
+  const y = yearOf(t)
+  return monthOf(t) >= 7 ? day(y + 1, 6, 30) : day(y, 6, 30)
+}
+
 /** The suspension deadline from a TI date or a status-history deadline. */
 function knownDeadline(value: string | undefined, asOf: number): number | null {
   if (value === undefined) return null
   const d = parseIso(value)
   return d === null ? null : deadlineFor(d, asOf)
+}
+
+/**
+ * The TI suspend date, unless the club outlived it on the roster. TI drops
+ * a suspension from the roster by the end of the program year it was made
+ * in, so a club last seen after that was reinstated and suspended again
+ * (#3069). Tested in reinstatement.test.ts, "a suspension the club outlived
+ * on the roster".
+ */
+function lastSuspendDate(
+  suspendDate: string | undefined,
+  lastSeen: number
+): string | undefined {
+  if (suspendDate === undefined) return undefined
+  const d = parseIso(suspendDate)
+  return d !== null && lastSeen > programYearEndDay(d) ? undefined : suspendDate
 }
 
 /**
@@ -355,7 +382,7 @@ export function classifyReinstatement(
     reason: 'closed_outside_window' as const,
   }
   const deadline =
-    knownDeadline(input.suspendDate, asOfDay) ??
+    knownDeadline(lastSuspendDate(input.suspendDate, lastSeen), asOfDay) ??
     knownDeadline(input.suspensionDeadline, asOfDay)
   if (deadline !== null) {
     const fields = periodFields(deadline, asOfDay)
