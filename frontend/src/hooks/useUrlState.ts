@@ -24,7 +24,7 @@
  */
 
 import { useCallback, useMemo } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
 interface UseUrlStateOptions<T> {
   /** Parse URL string to target type. Return undefined to fall back to default. */
@@ -34,6 +34,11 @@ interface UseUrlStateOptions<T> {
 }
 
 type SetStateAction<T> = T | ((prev: T) => T)
+
+interface SetUrlStateOptions {
+  /** Keep the location hash on this write. setSearchParams drops it. */
+  keepHash?: boolean
+}
 
 /**
  * Hook that syncs a single piece of state with a URL search parameter.
@@ -47,7 +52,7 @@ export function useUrlState<T = string>(
   key: string,
   defaultValue: T,
   options?: UseUrlStateOptions<T>
-): [T, (action: SetStateAction<T>) => void] {
+): [T, (action: SetStateAction<T>, opts?: SetUrlStateOptions) => void] {
   const [searchParams, setSearchParams] = useSearchParams()
 
   // Parse current value from URL. Memoized on the raw string so a custom
@@ -66,51 +71,60 @@ export function useUrlState<T = string>(
     return rawValue as unknown as T
   }, [rawValue, defaultValue, options])
 
+  const navigate = useNavigate()
+  const { hash } = useLocation()
+
   const setValue = useCallback(
-    (action: SetStateAction<T>) => {
-      setSearchParams(
-        prev => {
-          const next = new URLSearchParams(prev)
+    (action: SetStateAction<T>, opts?: SetUrlStateOptions) => {
+      const update = (prev: URLSearchParams): URLSearchParams => {
+        const next = new URLSearchParams(prev)
 
-          // Resolve functional update
-          const prevRaw = prev.get(key)
-          let prevValue: T
-          if (prevRaw === null) {
-            prevValue = defaultValue
-          } else if (options?.parse) {
-            const parsed = options.parse(prevRaw)
-            prevValue = parsed !== undefined ? parsed : defaultValue
-          } else {
-            prevValue = prevRaw as unknown as T
-          }
+        // Resolve functional update
+        const prevRaw = prev.get(key)
+        let prevValue: T
+        if (prevRaw === null) {
+          prevValue = defaultValue
+        } else if (options?.parse) {
+          const parsed = options.parse(prevRaw)
+          prevValue = parsed !== undefined ? parsed : defaultValue
+        } else {
+          prevValue = prevRaw as unknown as T
+        }
 
-          const newValue =
-            typeof action === 'function'
-              ? (action as (prev: T) => T)(prevValue)
-              : action
+        const newValue =
+          typeof action === 'function'
+            ? (action as (prev: T) => T)(prevValue)
+            : action
 
-          // Serialize
-          const serialized = options?.serialize
-            ? options.serialize(newValue)
-            : String(newValue)
+        // Serialize
+        const serialized = options?.serialize
+          ? options.serialize(newValue)
+          : String(newValue)
 
-          // Remove from URL if it equals the default (keeps URLs clean)
-          const defaultSerialized = options?.serialize
-            ? options.serialize(defaultValue)
-            : String(defaultValue)
+        // Remove from URL if it equals the default (keeps URLs clean)
+        const defaultSerialized = options?.serialize
+          ? options.serialize(defaultValue)
+          : String(defaultValue)
 
-          if (serialized === defaultSerialized) {
-            next.delete(key)
-          } else {
-            next.set(key, serialized)
-          }
+        if (serialized === defaultSerialized) {
+          next.delete(key)
+        } else {
+          next.set(key, serialized)
+        }
 
-          return next
-        },
-        { replace: true }
-      )
+        return next
+      }
+
+      if (opts?.keepHash) {
+        navigate(
+          { search: `?${update(searchParams)}`, hash },
+          { replace: true }
+        )
+      } else {
+        setSearchParams(update, { replace: true })
+      }
     },
-    [key, defaultValue, options, setSearchParams]
+    [key, defaultValue, options, setSearchParams, navigate, searchParams, hash]
   )
 
   return [currentValue, setValue]

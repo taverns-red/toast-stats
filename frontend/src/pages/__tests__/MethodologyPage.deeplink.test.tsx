@@ -135,6 +135,14 @@ describe('MethodologyPage — #fragment auto-expand on mount (#981)', () => {
     }
   })
 
+  it('drops the old hash when the reader opens another section (#3274)', async () => {
+    renderAt('/methodology#glossary')
+    await userEvent.click(toggleFor(/Caveats/i))
+    expect(screen.getByTestId('loc').textContent).toBe(
+      '/methodology?openSections=glossary%2Ccaveats'
+    )
+  })
+
   it('expands the fragment target even when ?openSections lists others', () => {
     renderAt('/methodology?openSections=glossary#borda-count')
     expect(toggleFor(/Glossary/i)).toHaveAttribute('aria-expanded', 'true')

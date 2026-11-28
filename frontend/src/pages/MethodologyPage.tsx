@@ -161,9 +161,9 @@ const MethodologyPage: React.FC = () => {
   // ?openSections there would drop the #fragment from the URL and make the
   // link unshareable (#2656, REF-05).
   const expand = useCallback(
-    (id: string) => {
+    (id: string, opts?: { keepHash?: boolean }) => {
       if (!isMobile) return
-      setOpenSections(prev => (prev.includes(id) ? prev : [...prev, id]))
+      setOpenSections(prev => (prev.includes(id) ? prev : [...prev, id]), opts)
     },
     [isMobile, setOpenSections]
   )
@@ -181,7 +181,10 @@ const MethodologyPage: React.FC = () => {
     const target = resolveHashTarget(hash, SECTION_ID_SET, RULE_CHANGE_ANCHORS)
     if (!target) return
     const { sectionId, scrollToId: id } = target
-    expand(sectionId)
+    // Keep the fragment so the link stays shareable and scroll restoration
+    // lands on it. Only here: a later toggle drops it, or every REPLACE would
+    // jump back to the old anchor (MethodologyPage.deeplink.test.tsx, #3274).
+    expand(sectionId, { keepHash: true })
     // Scroll after the expand paints. scrollIntoView (unlike the native locked
     // hash scroll) honours scroll-margin-top on .methodology-section, so the
     // heading clears the sticky chip bar (Lessons 138/139). Double rAF lets the
