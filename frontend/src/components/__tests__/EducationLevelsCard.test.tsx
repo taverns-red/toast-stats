@@ -107,6 +107,29 @@ describe('EducationLevelsCard (#426)', () => {
     })
   })
 
+  it('every info icon is a named button, so keyboard and touch users can open it (#3281)', () => {
+    const totals: EducationLevelsTotals = {
+      level1: 1,
+      level2: 1,
+      level3: 1,
+      level4PathDtm: 1,
+      total: 4,
+      contributingClubs: 1,
+      totalClubs: 1,
+    }
+    renderCard(<EducationLevelsCard totals={totals} />)
+    const names = screen
+      .getAllByRole('button')
+      .map(b => b.getAttribute('aria-label'))
+    expect(names).toEqual([
+      'About education levels',
+      'About Level 1',
+      'About Level 2',
+      'About Level 3',
+      'About Level 4+ · Path · DTM',
+    ])
+  })
+
   it('computes per-row percentages from total', () => {
     const totals: EducationLevelsTotals = {
       level1: 50,
