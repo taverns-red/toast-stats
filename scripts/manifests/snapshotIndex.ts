@@ -43,7 +43,6 @@ const SNAPSHOT_DATE = /snapshots\/(\d{4}-\d{2}-\d{2})\//
  * on the canonical id so 2 never matches 20 or 201. A date with no entry,
  * or an empty one, keeps every file. Pinned by manifestEdges.test.ts (#3322).
  */
-
 export function snapshotIndexFromListing(
   listingText: string,
   generatedAt: string,
@@ -79,6 +78,31 @@ export function snapshotIndexFromListing(
       ' districts, ' +
       dates.length +
       ' dates',
+  }
+}
+
+/**
+ * The --from-listing build. A missing or empty rankings dir, or a date with
+ * no rankings file, is unscoped, byte-equal to a build without the dir, so a
+ * missing pull never drops every district (rankedByDate.test.ts). `mode` is
+ * what the run logs; the #2439 cleanup needs a run that says "scoped".
+ */
+export function snapshotIndexFromListingAndRankings(
+  listingText: string,
+  generatedAt: string,
+  rankingsDir: string | undefined
+): BuiltIndex & { mode: string } {
+  const ranked =
+    rankingsDir && existsSync(rankingsDir)
+      ? rankedByDateFromDir(rankingsDir)
+      : {}
+  const scopedDates = Object.values(ranked).filter(ids => ids.length > 0)
+  return {
+    ...snapshotIndexFromListing(listingText, generatedAt, ranked),
+    mode:
+      scopedDates.length > 0
+        ? `scoped (${scopedDates.length} dates with rankings)`
+        : 'unscoped (no rankings)',
   }
 }
 
@@ -120,18 +144,24 @@ export function mergeSnapshotIndex(
 }
 
 /**
- * Read `<dir>/<YYYY-MM-DD>/all-districts-rankings.json` into date → ranked
- * district ids, for snapshotIndexFromListing. A folder with no rankings file
- * is skipped, so its date keeps every file. A file that cannot be parsed
- * throws: an unreadable scope must not quietly re-admit unranked districts.
+ * Read `<dir>/<YYYY-MM-DD>/all-districts-rankings.json`, or the flat
+ * `<dir>/<YYYY-MM-DD>.json` that pull-rank-history.ts writes, into date →
+ * ranked district ids, for snapshotIndexFromListing. A folder with no
+ * rankings file is skipped, so its date keeps every file. A file that cannot
+ * be parsed throws: an unreadable scope must not quietly re-admit unranked
+ * districts (rankedByDate.test.ts).
  */
 export function rankedByDateFromDir(
   dir: string
 ): Record<string, readonly string[]> {
   const out: Record<string, readonly string[]> = {}
-  for (const date of readdirSync(dir).sort()) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue
-    const file = join(dir, date, 'all-districts-rankings.json')
+  for (const entry of readdirSync(dir).sort()) {
+    const dated = /^(\d{4}-\d{2}-\d{2})(\.json)?$/.exec(entry)
+    if (!dated?.[1]) continue
+    const date = dated[1]
+    const file = dated[2]
+      ? join(dir, entry)
+      : join(dir, entry, 'all-districts-rankings.json')
     if (!existsSync(file)) continue
     const parsed = JSON.parse(readFileSync(file, 'utf-8')) as {
       rankings?: Array<{ districtId: string }>

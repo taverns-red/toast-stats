@@ -1522,9 +1522,13 @@ jobs:
             # #1743). It keeps the district-id guard that stops the
             # district_{id}_reports.json sidecar becoming a phantom
             # "61_reports" district (#1428).
+            # --rankings-dir: the rankings "Generate CDN manifests" pulled,
+            # fail-closed, so the index leaves out districts a date's
+            # rankings don't name (#3322, dataPipelineSnapshotIndexRankings.test.ts).
             npx tsx scripts/manifests/build-snapshot-index.ts \
               --from-listing /tmp/snapshot-files.txt \
-              --out /tmp/district-snapshot-index.json
+              --out /tmp/district-snapshot-index.json \
+              --rankings-dir /tmp/rank-history-src
             ;;
           daily)
             # Daily: merge today's snapshot date into existing index

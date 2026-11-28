@@ -46,6 +46,7 @@ import {
   scrubFacStreet,
   scrubFacText,
 } from './FacMeetingSchedule.js'
+import { onlyRanked, readRankedDistricts } from './rankedDistricts.js'
 
 /**
  * The fields mergeFacIntoSnapshot writes onto both a `clubPerformance[]` row
@@ -321,7 +322,9 @@ const DISTRICT_FILE = /^district_([A-Za-z0-9]+)\.json$/
 
 /**
  * For every district_<id>.json in `snapshotDir` with a counterpart in
- * `fromDir`, carry the counterpart's FAC fields onto it in place. A district
+ * `fromDir`, carry the counterpart's FAC fields onto it in place. A file
+ * for a district the date's rankings don't name is left alone, so it is
+ * not re-uploaded (FindAClubCarryForward.test.ts, #3331). A district
  * fails (and is not rewritten) when its counterpart cannot be read, or is
  * enriched with FAC rows of which none matched the rebuild: carrying 0 rows
  * is the strip, never a success.
@@ -331,10 +334,11 @@ export async function carryForwardFacDir(options: {
   snapshotDir: string
   log?: (line: string) => void
 }): Promise<CarryForwardDirSummary> {
-  const ids = (await readdir(options.snapshotDir))
+  const onDisk = (await readdir(options.snapshotDir))
     .map(f => DISTRICT_FILE.exec(f)?.[1])
     .filter((id): id is string => Boolean(id))
     .sort()
+  const ids = onlyRanked(onDisk, await readRankedDistricts(options.snapshotDir))
   const results: CarryForwardDirSummary['results'] = []
   let priorEnriched = 0
 

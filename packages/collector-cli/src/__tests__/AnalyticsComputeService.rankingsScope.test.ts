@@ -138,6 +138,36 @@ describe('AnalyticsComputeService — district set comes from the date’s ranki
     expect(result.districtsProcessed).toEqual(RANKED)
   })
 
+  it('takes every district file when the rankings name no district (#3331)', async () => {
+    await fs.writeFile(
+      path.join(snapshotDir(), 'all-districts-rankings.json'),
+      JSON.stringify(rankingsFile([]))
+    )
+
+    const result = await service.compute({ date: DATE })
+
+    expect(result.districtsProcessed).toEqual([...RANKED, OUT_OF_RANGE])
+  })
+
+  it('keeps a ranked letter id and skips an unranked one (#3331)', async () => {
+    for (const id of ['F', 'U']) {
+      await fs.writeFile(
+        path.join(snapshotDir(), `district_${id}.json`),
+        JSON.stringify(districtSnapshot(id))
+      )
+    }
+    await fs.writeFile(
+      path.join(snapshotDir(), 'all-districts-rankings.json'),
+      JSON.stringify(rankingsFile([...RANKED, 'F']))
+    )
+
+    const result = await service.compute({ date: DATE })
+
+    expect([...result.districtsProcessed].sort()).toEqual(
+      [...RANKED, 'F'].sort()
+    )
+  })
+
   it('takes every district file when the date has no rankings file', async () => {
     const result = await service.compute({ date: DATE })
 
