@@ -29,6 +29,7 @@ import {
   type CheckResult,
   type ContentGateResult,
   type GcsObjectMeta,
+  type RetriesSpent,
   type StoredObject,
 } from './promotionContentGate.js'
 import type { RunManifestEntry } from './runManifest.js'
@@ -52,31 +53,57 @@ export interface GateBucket {
 export interface RetryOptions {
   /** Total tries per storage call, the first included. */
   attempts?: number
-  /** Retries the whole run may spend, across every call and both buckets. */
+  /**
+   * Retries the whole run may spend, across every call and both buckets.
+   * Fixed when set; otherwise sized to the plan (sizeRetryBudget).
+   */
   runRetryBudget?: number
   sleep?: (ms: number) => Promise<void>
 }
 
 export const DEFAULT_READ_ATTEMPTS = 3
 /**
- * The storage client already retries underneath us, so on a slow day each
- * of our retries multiplies a long wait. Capping the run's retries keeps the
- * gate inside its job timeout, so it still writes a result with a reason.
+ * The storage client already retries underneath us, so each of our retries
+ * multiplies its waits. The run-wide budget bounds how many retries we add
+ * and, once spent, fails the next transient read with a reason that names
+ * it. It does not bound a single call's own wait.
  * Covered by "a run-wide retry budget (#3269)" in promotionContentGateIo.test.ts.
  */
-export const DEFAULT_RUN_RETRY_BUDGET = 20
+export const MIN_RUN_RETRY_BUDGET = 20
+/** Share of the planned reads the budget may retry, so large plans scale. */
+export const RUN_RETRY_SHARE = 0.05
 const BACKOFF_BASE_MS = 1000
 
-/** Retries left for one gate run, shared by every retrying bucket in it. */
+/** Retries for one gate run, shared by every retrying bucket in it. */
 export interface RetryBudget {
-  readonly total: number
+  total: number
   left: number
+  /** Set by an explicit runRetryBudget: sizeRetryBudget leaves it alone. */
+  readonly fixed: boolean
 }
 
-export function retryBudget(
-  total: number = DEFAULT_RUN_RETRY_BUDGET
-): RetryBudget {
-  return { total, left: total }
+export function retryBudget(total?: number): RetryBudget {
+  const t = total ?? MIN_RUN_RETRY_BUDGET
+  return { total: t, left: t, fixed: total !== undefined }
+}
+
+/**
+ * Raise an unfixed budget to RUN_RETRY_SHARE of the planned reads, once the
+ * plan is known. Listing retries already spent still count against it.
+ */
+export function sizeRetryBudget(budget: RetryBudget, plannedReads: number) {
+  if (budget.fixed) return
+  const total = Math.max(
+    MIN_RUN_RETRY_BUDGET,
+    Math.ceil(RUN_RETRY_SHARE * plannedReads)
+  )
+  if (total <= budget.total) return
+  budget.left += total - budget.total
+  budget.total = total
+}
+
+function spentOf(budget: RetryBudget): RetriesSpent {
+  return { spent: budget.total - budget.left, budget: budget.total }
 }
 
 const TRANSIENT_CODES = new Set([
@@ -442,6 +469,7 @@ export async function runContentGate(
         ...planContentChecks(changed, { random: opts.random }),
         manifestCount: 0,
       }
+  sizeRetryBudget(budget, plan.checks.length)
   log(
     `[content-gate] ${plan.manifestCount} written by this run (all read); ` +
       `${plan.changedCount} changed; checking ${plan.checks.length} ` +
@@ -578,6 +606,10 @@ export async function runContentGate(
     }
   }
 
+  const retries = spentOf(budget)
+  log(
+    `[content-gate] storage retries: ${retries.spent} of ${retries.budget} spent`
+  )
   return evaluateContentGate({
     changedCount: plan.changedCount,
     results,
@@ -585,5 +617,6 @@ export async function runContentGate(
     sampledOut: plan.sampledOut,
     manifestCount: plan.manifestCount,
     retiredEducationProgramYears: retired,
+    retries,
   })
 }

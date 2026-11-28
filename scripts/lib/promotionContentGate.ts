@@ -1712,6 +1712,13 @@ export interface ContentGateInput {
   error?: string
   /** Education years retired by override (#3314), for the record. */
   retiredEducationProgramYears?: readonly string[]
+  /** Storage retries the run spent, against its budget (#3269). */
+  retries?: RetriesSpent
+}
+
+export interface RetriesSpent {
+  spent: number
+  budget: number
 }
 
 export interface ContentGateResult {
@@ -1725,6 +1732,8 @@ export interface ContentGateResult {
   reason: string
   /** Education years retired by override (#3314). */
   retiredEducationProgramYears: string[]
+  /** Null when the gate stopped before it could count them. */
+  retries: RetriesSpent | null
 }
 
 export function evaluateContentGate(
@@ -1742,6 +1751,7 @@ export function evaluateContentGate(
     retiredEducationProgramYears: [
       ...(input.retiredEducationProgramYears ?? []),
     ],
+    retries: input.retries ? { ...input.retries } : null,
   }
 
   if (input.error) {
@@ -1827,6 +1837,11 @@ export function buildContentGateSummary(result: ContentGateResult): string {
     '',
     `- **Result**: ${result.promote ? '✅ pass' : '❌ **HOLD**'} — ${result.reason}`,
     `- Written by this run (run manifest, every one read): ${result.manifestCount} · changed objects vs production: ${result.changedCount} · checked: ${result.checked.length} · not JSON: ${result.notJson} · not written by this run and outside the sample: ${result.sampledOut}`,
+    ...(result.retries
+      ? [
+          `- Storage retries: ${result.retries.spent} of ${result.retries.budget} spent`,
+        ]
+      : []),
     ...(result.retiredEducationProgramYears.length > 0
       ? [
           `- **Education program years retired by override** (CONTENT_GATE_RETIRE_EDUCATION_YEARS, #3314): ${result.retiredEducationProgramYears.join(', ')}`,
