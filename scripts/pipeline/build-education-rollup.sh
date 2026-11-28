@@ -96,6 +96,26 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# The same rule as parseRetiredEducationYears in promotionContentGate.ts, so
+# one value passes both: a token that is not a program year fails closed.
+: >"${WORK}/retired"
+RETIRE_RAW="${CONTENT_GATE_RETIRE_EDUCATION_YEARS:-}"
+read -r -a RETIRE_TOKENS <<<"${RETIRE_RAW//,/ }"
+for token in ${RETIRE_TOKENS[@]+"${RETIRE_TOKENS[@]}"}; do
+  if ! [[ "${token}" =~ ^([0-9]{4})-([0-9]{4})$ ]] ||
+    [ "$((10#${BASH_REMATCH[2]}))" -ne "$((10#${BASH_REMATCH[1]} + 1))" ]; then
+    echo "::error::build-education-rollup: CONTENT_GATE_RETIRE_EDUCATION_YEARS: \"${token}\" is not a program year (YYYY-YYYY)" >&2
+    exit 1
+  fi
+  printf '%s\n' "${token}" >>"${WORK}/retired"
+done
+LC_ALL=C sort -u -o "${WORK}/retired" "${WORK}/retired"
+RETIRED="$(paste -sd, - <"${WORK}/retired")"
+if [ -n "${RETIRED}" ]; then
+  echo "::warning::build-education-rollup: CONTENT_GATE_RETIRE_EDUCATION_YEARS retires ${RETIRED}: the rollup may drop them without refusing" >&2
+  echo "- **Education program years retired by override** (CONTENT_GATE_RETIRE_EDUCATION_YEARS, #3337): ${RETIRED}" >>"${SUMMARY}"
+fi
+
 # `ls`, telling "nothing there" (exit 3) from a real error (exit 1).
 list() {
   if "${GCLOUD}" storage ls "$1" >"${WORK}/ls.out" 2>"${WORK}/ls.err"; then
@@ -150,7 +170,8 @@ if [ "${prev_rc}" -eq 0 ]; then
   fi
   dropped="$(LC_ALL=C comm -23 \
     <(LC_ALL=C sort -u "${WORK}/ledger.prev-years") \
-    <(cut -d/ -f1 "${WORK}/ledger.expected" | LC_ALL=C sort -u) | paste -sd, -)"
+    <(cut -d/ -f1 "${WORK}/ledger.expected" | LC_ALL=C sort -u) |
+    LC_ALL=C comm -23 - "${WORK}/retired" | paste -sd, -)"
   if [ -n "${dropped}" ]; then
     echo "::error::build-education-rollup: raw-education-ledger/ in ${RAW_SOURCE_BUCKET} lists no files for ${dropped}, which the previous index names; not rebuilding without them, the previous copy stands" >&2
     exit 1
