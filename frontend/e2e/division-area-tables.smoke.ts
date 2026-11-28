@@ -5,8 +5,9 @@ import { test, expect, type Page } from './fixtures/test'
  *
  * Layout facts jsdom cannot measure:
  *  - the print-pack roster fits its page at 1280 with no sideways scroll;
- *  - every sideways scroller on the division, area and print-pack pages is a
- *    named, focusable region (axe scrollable-region-focusable);
+ *  - every sideways scroller on the division, area, print-pack and phone
+ *    Divisions and Map pages is a named, focusable region (axe
+ *    scrollable-region-focusable);
  *  - the phone gutter is 16px and the area table is not squeezed to 261px;
  *  - the area table has no sub-14px text and no five-line headers at 1024.
  */
@@ -50,6 +51,20 @@ for (const [name, path, ready] of [
     page,
   }) => {
     await page.setViewportSize({ width: 768, height: 1024 })
+    await open(page, path, ready)
+    expect(await unlabelledScrollers(page)).toEqual([])
+  })
+}
+
+// #3286 (HUB-36): the phone Divisions list and the Map legend peek.
+for (const [name, path, ready] of [
+  ['divisions page', '/district/61/divisions', 'ul[aria-label="Divisions"]'],
+  ['map peek', '/district/61/map', '.district-map__peek .map-legend__chip'],
+] as const) {
+  test(`${name} at 375: every sideways scroller is named and focusable`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
     await open(page, path, ready)
     expect(await unlabelledScrollers(page)).toEqual([])
   })

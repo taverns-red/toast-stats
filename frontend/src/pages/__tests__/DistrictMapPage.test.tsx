@@ -737,6 +737,18 @@ describe('DistrictMapPage — list view', () => {
 })
 
 describe('DistrictMapPage — phone', () => {
+  // The peek row scrolls sideways at 375; axe scrollable-region-focusable
+  // and arrow-key scrolling need a named, focusable region (#3286).
+  it('the legend peek is a named region the keyboard can scroll', async () => {
+    mockIsMobile = true
+    const { container } = renderAt('/district/61/map')
+    await screen.findByRole('button', { name: 'Legend and lists' })
+    const peek = container.querySelector('.district-map__peek')
+    expect(peek).toHaveAttribute('role', 'region')
+    expect(peek).toHaveAttribute('aria-label', 'Map legend, scrolls sideways')
+    expect(peek).toHaveAttribute('tabindex', '0')
+  })
+
   it('opens the mode picker from the "Colour" pill as a sheet', async () => {
     mockIsMobile = true
     renderAt('/district/61/map')
