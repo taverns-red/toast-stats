@@ -43,7 +43,6 @@ const SNAPSHOT_DATE = /snapshots\/(\d{4}-\d{2}-\d{2})\//
  * on the canonical id so 2 never matches 20 or 201. A date with no entry,
  * or an empty one, keeps every file. Pinned by manifestEdges.test.ts (#3322).
  */
-
 export function snapshotIndexFromListing(
   listingText: string,
   generatedAt: string,
