@@ -1066,7 +1066,8 @@
     min-width: 0;
   }
 
-  /* The base span rule sets line-height 1.4; the name keeps the h2's. */
+  /* responsive.css (@layer base) gives spans max(1.4,
+     var(--tm-line-height-normal)), which is 1.5; the name keeps the h2's. */
   .region-recognition__toggle-text,
   .region-recognition__name {
     line-height: inherit;
