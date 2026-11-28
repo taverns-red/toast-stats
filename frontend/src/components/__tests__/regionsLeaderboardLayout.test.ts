@@ -117,6 +117,29 @@ describe('regions leaderboard layout', () => {
     }
   )
 
+  /* Header label + 4px gap + 8px sort icon, in px, as Linux Chromium draws
+     them: it rounds each glyph to whole pixels, so it is the widest of the
+     engines (macOS: Districts 61.4, Payments 71.5). Measured with Playwright
+     1.64.1's Linux image on the regions page, Source Sans 3 loaded, 14px. The
+     classic-scrollbar smoke checks the same thing in CI. */
+  const LINUX_HEADER_PX: Readonly<Record<string, number>> = {
+    districts: 65,
+    paidClubs: 45,
+    payments: 74,
+    score: 48,
+  }
+
+  it.each(
+    TIERS.flatMap(tier =>
+      Object.keys(LINUX_HEADER_PX).map(id => [tier, id] as const)
+    )
+  )('fits the %s %s header inside its sort button', (tier, id) => {
+    expect(
+      (leaderboardSizes(tier)[id] ?? 0) - CELL_PADDING_PX,
+      `${tier} ${id}`
+    ).toBeGreaterThanOrEqual(LINUX_HEADER_PX[id] ?? Infinity)
+  })
+
   it('keeps Trend where it fits', () => {
     expect(leaderboardShowsTrend('desktop', true, true)).toBe(true)
     expect(leaderboardShowsTrend('tablet', true, false)).toBe(true)
