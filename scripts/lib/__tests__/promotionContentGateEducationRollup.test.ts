@@ -18,6 +18,7 @@ import * as path from 'node:path'
 import {
   checkObject,
   classifyObject,
+  parseRetiredEducationYears,
   planManifestChecks,
   type CheckContext,
   type ObjectKind,
@@ -229,5 +230,23 @@ describe('planning — every rollup object a manifest lists is read (#2222)', ()
         compareWithProd: true,
       },
     ])
+  })
+})
+
+describe('parseRetiredEducationYears — the retirement override (#3314)', () => {
+  it('is empty when unset or blank', () => {
+    expect(parseRetiredEducationYears(undefined)).toEqual([])
+    expect(parseRetiredEducationYears('  ')).toEqual([])
+  })
+
+  it('reads a comma or space separated list, sorted and once each', () => {
+    expect(
+      parseRetiredEducationYears('2018-2019, 2017-2018 2018-2019')
+    ).toEqual(['2017-2018', '2018-2019'])
+  })
+
+  it('throws on anything that is not a program year, so the gate holds', () => {
+    expect(() => parseRetiredEducationYears('2018')).toThrow(/"2018"/)
+    expect(() => parseRetiredEducationYears('2018-2020')).toThrow(/"2018-2020"/)
   })
 })

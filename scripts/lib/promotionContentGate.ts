@@ -1374,6 +1374,11 @@ function checkEducationRollupIndex(
   return prod === null ? null : checkEducationRollupKeepsYears(seen, prod, ctx)
 }
 
+/** CONTENT_GATE_RETIRE_EDUCATION_YEARS (#3314). */
+export function parseRetiredEducationYears(_raw: string | undefined): string[] {
+  return []
+}
+
 function checkEducationRollupKeepsYears(
   staged: ReadonlySet<string>,
   prod: StoredObject,
