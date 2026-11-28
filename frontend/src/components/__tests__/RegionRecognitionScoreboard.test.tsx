@@ -144,13 +144,15 @@ describe('RegionRecognitionScoreboard (#2307)', () => {
         />
       </MemoryRouter>
     )
-    const details = container.querySelector('details')!
-    expect(details).not.toHaveAttribute('open')
-    expect(details.querySelector('summary')).toHaveTextContent(
+    const toggle = screen.getByRole('button', { expanded: false })
+    expect(toggle).toHaveTextContent(
       'District Recognition2 of 7 districts Distinguished or higher'
     )
     expect(
-      screen.getByRole('region', { name: /district recognition/i })
+      container.querySelector('#region-recognition-panel')
+    ).not.toBeVisible()
+    expect(
+      screen.getByRole('region', { name: 'District Recognition' })
     ).toBeInTheDocument()
   })
 
@@ -189,12 +191,15 @@ describe('RegionRecognitionScoreboard (#2307)', () => {
   })
 
   it('is not a disclosure by default', () => {
-    const { container } = renderBoard(board)
-    expect(container.querySelector('details')).toBeNull()
+    renderBoard(board)
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'District Recognition' })
+    ).toBeInTheDocument()
   })
 
   it('says in the summary when the scoreboard is not available', () => {
-    const { container } = render(
+    render(
       <MemoryRouter>
         <RegionRecognitionScoreboard
           scoreboard={null}
@@ -203,7 +208,7 @@ describe('RegionRecognitionScoreboard (#2307)', () => {
         />
       </MemoryRouter>
     )
-    expect(container.querySelector('summary')).toHaveTextContent(
+    expect(screen.getByRole('button', { expanded: false })).toHaveTextContent(
       /not available for this date/i
     )
   })

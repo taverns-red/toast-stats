@@ -59,7 +59,12 @@ test('/region/04 on a phone: KPIs are a 2x2 grid and recognition is collapsed', 
   const recognition = page.getByTestId('region-recognition')
   await expect(recognition).toBeVisible()
   await expect(page.getByTestId('recognition-tier').first()).toBeHidden()
-  await recognition.locator('summary').click()
+  const toggle = page
+    .getByRole('heading', { level: 2, name: /^District Recognition/ })
+    .getByRole('button')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
   await expect(page.getByTestId('recognition-tier').first()).toBeVisible()
 })
 

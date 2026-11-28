@@ -1021,17 +1021,43 @@
     }
   }
 
-  /* #2653 — District Recognition on phones: closed behind one summary line
-     (the heading and the Distinguished count), opened by a tap. The summary
-     is a 44px target. */
-  .region-recognition__summary {
+  /* #2653 — District Recognition on phones: closed behind one line (the
+     heading and the Distinguished count), opened by a tap. The toggle is a
+     44px target; the chevron is the Methodology disclosure's (#3303). */
+  .region-recognition__toggle {
     display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
     min-height: 44px;
+    margin: 0;
     padding: 6px 0;
+    background: none;
+    border: none;
+    font: inherit;
+    line-height: inherit;
+    color: inherit;
+    text-align: left;
     cursor: pointer;
+  }
+
+  .region-recognition__toggle-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  /* The base span rule sets line-height 1.4; the name keeps the h2's. */
+  .region-recognition__toggle-text,
+  .region-recognition__name {
+    line-height: inherit;
+  }
+
+  .region-recognition__toggle[aria-expanded='true']
+    .methodology-section__chevron {
+    transform: rotate(-135deg);
   }
 
   /* A real section heading, not an eyebrow (#2650). */
@@ -1040,17 +1066,20 @@
     color: var(--ink);
   }
 
-  .region-recognition__summary .region-recognition__title {
+  .region-recognition__title--toggle {
     margin: 0;
   }
 
   .region-recognition__glance {
+    font-family: var(--sans);
     font-size: 14px;
+    font-weight: 400;
+    letter-spacing: normal;
     line-height: 1.3;
     color: var(--ink-2);
   }
 
-  .region-recognition__summary:focus-visible {
+  .region-recognition__toggle:focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
