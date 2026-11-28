@@ -1,9 +1,11 @@
 /**
  * The districts `collector-cli merge-find-a-club` merges when it is given no
- * --districts list: those with both a FAC file and a snapshot file.
+ * --districts list: those with both a FAC file and a snapshot file, less
+ * any the date's rankings don't name (rankedDistricts.ts, #3331).
  */
 
 import { readdir } from 'node:fs/promises'
+import { onlyRanked, readRankedDistricts } from './rankedDistricts.js'
 
 const FILE_PATTERN = /^district_(.+)\.json$/
 
@@ -18,5 +20,6 @@ export async function discoverFacMergeDistricts(
   snapshotDir: string
 ): Promise<string[]> {
   const snapshotIds = new Set(await districtIds(snapshotDir))
-  return (await districtIds(facDir)).filter(id => snapshotIds.has(id)).sort()
+  const paired = (await districtIds(facDir)).filter(id => snapshotIds.has(id))
+  return onlyRanked(paired, await readRankedDistricts(snapshotDir)).sort()
 }
