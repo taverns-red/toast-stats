@@ -499,6 +499,20 @@ describe('a suspension the club outlived on the roster is not its last (#3069)',
     expect('lastChanceBy' in r).toBe(false)
   })
 
+  it('a stale TI date does not hand over to a legacy deadline that is staler still', () => {
+    const r = classifyReinstatement(
+      {
+        status: 'closed',
+        lastSeen: '2027-06-30',
+        suspendDate: '2026-03-31',
+        suspensionDeadline: '2024-09-30',
+      },
+      '2029-04-15'
+    )
+    expect(r.eligible).toBe(true)
+    expect('inactivePeriod' in r).toBe(false)
+  })
+
   it('a TI date seen to the June 30 of its own program year keeps its period', () => {
     const r = classifyReinstatement(
       closedWithSuspend('2027-06-30', '2027-03-31'),
