@@ -121,7 +121,7 @@ describe('RegionEducationPage', () => {
     const table = await screen.findByRole('table', {
       name: 'Region 01 districts, education awards',
     })
-    const link = within(table).getByRole('link', { name: 'District 02' })
+    const link = within(table).getByRole('link', { name: 'District 2' })
     expect(link).toHaveAttribute('href', '/district/02/education?py=2026-2027')
     const row = link.closest('tr')!
     expect(within(row).getByText('285')).toBeInTheDocument()
@@ -136,7 +136,7 @@ describe('RegionEducationPage', () => {
     })
     expect(rollupFn).toHaveBeenCalledWith('2022-2023')
     const row = within(table)
-      .getByRole('link', { name: 'District 09' })
+      .getByRole('link', { name: 'District 9' })
       .closest('tr')!
     expect(within(row).getByText(/Not available/)).toBeInTheDocument()
     expect(screen.getByTestId('education-provenance')).toHaveTextContent(

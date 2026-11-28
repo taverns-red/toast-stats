@@ -9,7 +9,11 @@ import {
 import { useQuery } from '@tanstack/react-query'
 // One shared definition of "the same club" (#1440) — this file used to hold
 // two comparisons that disagreed with each other sixteen lines apart.
-import { clubIdsMatch, findClubEntry } from '@taverns-red/shared-contracts'
+import {
+  clubIdsMatch,
+  findClubEntry,
+  districtDisplayName,
+} from '@taverns-red/shared-contracts'
 import { fetchCdnClubIndex } from '../services/cdn'
 import { manifestQueryOptions } from '../hooks/usePublishedThrough'
 import { useDistrictAnalytics, ClubTrend } from '../hooks/useDistrictAnalytics'
@@ -223,7 +227,7 @@ const ClubDetailPage: React.FC = () => {
     d => d.id === urlDistrictId
   )
   const rawName = selectedDistrict?.name || urlDistrictId || ''
-  const districtName = /^\d+$/.test(rawName) ? `District ${rawName}` : rawName
+  const districtName = districtDisplayName(rawName)
 
   // Fetch district analytics to get this club's data
   const {
@@ -379,7 +383,7 @@ const ClubDetailPage: React.FC = () => {
       d => d.id === movedTo.districtId
     )
     const raw = match?.name || movedTo.districtId
-    return /^\d+$/.test(raw) ? `District ${raw}` : raw
+    return districtDisplayName(raw)
   }, [movedTo, districtsData])
 
   // Find matching raw CSV record for per-goal progress (#242)

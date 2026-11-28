@@ -1,7 +1,10 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react'
 import { formatDateText } from '../utils/dateFormatting'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { clubIdsMatch } from '@taverns-red/shared-contracts'
+import {
+  clubIdsMatch,
+  districtDisplayName,
+} from '@taverns-red/shared-contracts'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { MapFilter } from '../components/map/MapFilterPanel'
 import { useDistricts } from '../hooks/useDistricts'
@@ -392,8 +395,8 @@ const DistrictMapPage: React.FC = () => {
 
   const rawName = districtsData?.districts?.find(d => d.id === districtId)?.name
   const districtName = /^\d+$/.test(rawName || districtId)
-    ? `District ${rawName || districtId}`
-    : rawName || ''
+    ? districtDisplayName(rawName || districtId)
+    : districtDisplayName(rawName || '')
   useDocumentTitle(districtName ? `${districtName} Club Map` : null)
   const modeLabel = MAP_COLOR_MODES.find(m => m.id === mode)!.label
   const closeModes = React.useCallback(() => setSheet(null), [setSheet])

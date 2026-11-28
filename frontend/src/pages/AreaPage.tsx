@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 /* AreaPage (#425) — narrowest hierarchy page: a single area within a division
    within a district. Shows the same recognition-aware data as the Divisions
    overview's per-area row (status badge, paid/distinguished, First/Second Round
@@ -46,7 +47,7 @@ const AreaPage: React.FC = () => {
     areaId: string
   }>()
   useDocumentTitle(
-    `Area ${areaId} — Division ${divId?.toUpperCase()} — District ${districtId}`
+    `Area ${areaId} — Division ${divId?.toUpperCase()} — ${districtDisplayName(districtId)}`
   )
   const { search } = useLocation()
   const isMobile = useIsMobile()
@@ -172,7 +173,10 @@ const AreaPage: React.FC = () => {
       <div className="app-shell__page entity-page district-detail-page-root">
         <SubpageBreadcrumb
           crumbs={[
-            { label: `District ${districtId}`, to: `/district/${districtId}` },
+            {
+              label: districtDisplayName(districtId),
+              to: `/district/${districtId}`,
+            },
             {
               label: `Division ${divId}`,
               to: `/district/${districtId}/division/${divId}`,
@@ -295,7 +299,7 @@ const AreaPage: React.FC = () => {
         about={lede}
         trail={[
           { label: 'Districts', to: '/' },
-          { label: `District ${districtId}`, to: districtUrl },
+          { label: districtDisplayName(districtId), to: districtUrl },
           { label: divisionName, to: divisionUrl },
           { label: areaName },
         ]}
@@ -305,7 +309,10 @@ const AreaPage: React.FC = () => {
           affordance, and aria-current on the leaf are consistent (#1017). */}
       <SubpageBreadcrumb
         crumbs={[
-          { label: `District ${districtId}`, to: `/district/${districtId}` },
+          {
+            label: districtDisplayName(districtId),
+            to: `/district/${districtId}`,
+          },
           {
             label: divisionName,
             to: `/district/${districtId}/division/${divId}`,

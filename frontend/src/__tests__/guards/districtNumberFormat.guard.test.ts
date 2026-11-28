@@ -7,7 +7,7 @@ const frontend = join(dirname(fileURLToPath(import.meta.url)), '../../..')
 // TI ids are zero-padded ("09"), so text built as `District ${id}` reads
 // "District 09" beside "District 9" elsewhere (#3136). Every district name a
 // reader sees goes through `districtDisplayName` from shared-contracts.
-const HAND_BUILT = /District \$\{|District \{|'District ' \+|"District " \+/
+const HAND_BUILT = /\bDistrict \$\{|\bDistrict \{|'District ' \+|"District " \+/
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*|\{\/\*)/
 
 function sourceFiles(directory: string): string[] {

@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import type {
   ReinstatableClub,
   ReinstatableClubs,
@@ -90,7 +91,7 @@ export function buildRollupReinstate({
     const retiredOn = clubs.find(c => c.districtRetiredOn)?.districtRetiredOn
     rows.push({
       id,
-      label: `District ${id}`,
+      label: districtDisplayName(id),
       ...(retiredOn
         ? { retiredNote: retiredDistrictNote(id, retiredOn) }
         : { to: `/district/${id}/growth${qs}#growth-reinstate` }),

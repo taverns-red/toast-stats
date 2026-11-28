@@ -20,7 +20,10 @@
 import React, { useId, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { clubDistrictHistoryShardKey } from '@taverns-red/shared-contracts'
+import {
+  clubDistrictHistoryShardKey,
+  districtDisplayName,
+} from '@taverns-red/shared-contracts'
 import { useNearViewport } from '../hooks/useNearViewport'
 import { clubDistrictHistoryShardQuery } from '../hooks/clubDistrictHistoryQuery'
 import {
@@ -101,7 +104,7 @@ const GroupCard: React.FC<{ g: PredecessorGroupSummary; py: number }> = ({
         to={`/district/${g.districtId}?py=${py}`}
         className="predecessor-history__link"
       >
-        District {g.districtId}
+        {districtDisplayName(g.districtId)}
       </Link>
       <span className="predecessor-history__count">
         {plural(g.clubs, 'club')}
@@ -109,7 +112,8 @@ const GroupCard: React.FC<{ g: PredecessorGroupSummary; py: number }> = ({
     </h3>
     {g.yearEndDate === null ? (
       <p className="predecessor-history__note">
-        District {g.districtId}&apos;s year-end report is not available.
+        {districtDisplayName(g.districtId)}&apos;s year-end report is not
+        available.
       </p>
     ) : (
       <>

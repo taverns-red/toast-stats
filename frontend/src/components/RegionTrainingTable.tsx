@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 /**
  * RegionTrainingTable (#2296, #2733): a region's districts compared on club
  * officer training, on the shared DataTable (#2676, spec §14 M6).
@@ -93,7 +94,7 @@ export const RegionTrainingTable: React.FC<RegionTrainingTableProps> = ({
           to={districtHref(info.row.original.districtId)}
           className="clubs-name-link inline-flex items-center min-h-[44px]"
         >
-          District {info.row.original.districtId}
+          {districtDisplayName(info.row.original.districtId)}
         </Link>
       ),
     }),

@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React from 'react'
 import NotFoundPanel from './NotFoundPanel'
 import { buildDistrictSectionUrl } from '../config/districtSections'
@@ -13,16 +14,16 @@ export const DivisionNotFound: React.FC<DivisionNotFoundProps> = ({
   divId,
 }) => (
   <NotFoundPanel
-    heading={`Division ${divId.toUpperCase()} isn't in District ${districtId}`}
+    heading={`Division ${divId.toUpperCase()} isn't in ${districtDisplayName(districtId)}`}
     message="Check the division letter in the link, or open the district to see its divisions."
-    suggestionsLead={`Go to District ${districtId}:`}
+    suggestionsLead={`Go to ${districtDisplayName(districtId)}:`}
     suggestions={[
       {
-        label: `District ${districtId} divisions`,
+        label: `${districtDisplayName(districtId)} divisions`,
         to: buildDistrictSectionUrl(districtId, 'divisions'),
       },
       {
-        label: `District ${districtId} overview`,
+        label: `${districtDisplayName(districtId)} overview`,
         to: buildDistrictSectionUrl(districtId, ''),
       },
     ]}
@@ -40,7 +41,7 @@ export const AreaNotFound: React.FC<AreaNotFoundProps> = ({
   areaId,
 }) => (
   <NotFoundPanel
-    heading={`Area ${areaId.toUpperCase()} isn't in Division ${divId.toUpperCase()} of District ${districtId}`}
+    heading={`Area ${areaId.toUpperCase()} isn't in Division ${divId.toUpperCase()} of ${districtDisplayName(districtId)}`}
     message="Check the area number in the link, or open the division to see its areas."
     suggestionsLead="Go to:"
     suggestions={[
@@ -49,7 +50,7 @@ export const AreaNotFound: React.FC<AreaNotFoundProps> = ({
         to: `/district/${districtId}/division/${divId}`,
       },
       {
-        label: `District ${districtId} divisions`,
+        label: `${districtDisplayName(districtId)} divisions`,
         to: buildDistrictSectionUrl(districtId, 'divisions'),
       },
     ]}

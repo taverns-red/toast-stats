@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React, { useMemo } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { getOfficerTrainingRounds } from '@taverns-red/analytics-core'
@@ -364,7 +365,7 @@ const DistrictTrainingPage: React.FC = () => {
   }, [allClubs, division])
 
   const rawName = selectedDistrict?.name || districtId || ''
-  const districtName = /^\d+$/.test(rawName) ? `District ${rawName}` : rawName
+  const districtName = districtDisplayName(rawName)
   useDocumentTitle(districtName ? `${districtName} Officer Training` : null)
 
   const availableDates = cachedDatesInProgramYear.sort((a, b) =>

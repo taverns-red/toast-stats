@@ -4,6 +4,7 @@ import {
   normalizeClubId,
   type DiffEvent,
   type DiffEventCategory,
+  districtDisplayName,
 } from '@taverns-red/shared-contracts'
 import { Button } from './ui/Button'
 
@@ -111,7 +112,7 @@ const TransferRest: React.FC<{
       {rest.slice(0, at)}
       {rewrite.preposition}{' '}
       <Link to={`/district/${counterpart}`} className="clubs-name-link">
-        District {counterpart}
+        {districtDisplayName(counterpart)}
       </Link>
       {rest.slice(at + rewrite.phrase.length)}
     </>

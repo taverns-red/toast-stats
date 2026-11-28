@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 /**
  * ClubGrowthRecipientsSection (#1537) — who earned the District Club Growth
  * Achievement, worldwide, on `/awards`.
@@ -111,7 +112,7 @@ const TierGroups: React.FC<{
                     to={`/district/${r.districtId}`}
                     className="awards-page-card__district"
                   >
-                    {r.districtName}
+                    {districtDisplayName(r.districtName)}
                   </Link>
                 </span>
                 <span className="awards-page-card__region">R{r.region}</span>

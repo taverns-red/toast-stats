@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { ErrorDisplay } from './ErrorDisplay'
@@ -136,7 +137,7 @@ export const ProgramYearSummaryCards: React.FC<
                     {d.overallRank}
                   </span>
                   <span className="history-year-card__top-name">
-                    {d.districtName}
+                    {districtDisplayName(d.districtName)}
                   </span>
                   <span className="history-year-card__top-region">
                     Region {d.region}

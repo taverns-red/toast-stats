@@ -19,6 +19,7 @@ import { getProgramYearForDate } from '../utils/programYear'
 import {
   normalizeClubId,
   type ClosedClubNameIndex,
+  districtDisplayName,
 } from '@taverns-red/shared-contracts'
 
 export type SearchEntityType =
@@ -221,7 +222,7 @@ export function buildSearchIndex(
       type: 'club',
       id: clubId,
       label: club.clubName,
-      context: `District ${club.districtId}`,
+      context: districtDisplayName(club.districtId),
       route: `/district/${club.districtId}/club/${clubId}`,
       terms: dedupeTerms([clubId, club.clubName]),
     })
@@ -244,7 +245,7 @@ export function buildSearchIndex(
         type: 'division',
         id: `${districtId}/${divisionId}`,
         label: `Division ${divisionId}`,
-        context: `District ${districtId}`,
+        context: districtDisplayName(districtId),
         route: `/district/${districtId}/division/${divisionId}`,
         terms: dedupeTerms([`division ${div}`, `division ${div} ${dist}`]),
         exactTerms: dedupeTerms([
@@ -259,7 +260,7 @@ export function buildSearchIndex(
           type: 'area',
           id: `${districtId}/${divisionId}/${areaId}`,
           label: `Area ${areaId}`,
-          context: `District ${districtId} · Division ${divisionId}`,
+          context: `${districtDisplayName(districtId)} · Division ${divisionId}`,
           route: `/district/${districtId}/division/${divisionId}/area/${areaId}`,
           terms: dedupeTerms([`area ${area}`, `area ${area} ${dist}`]),
           exactTerms: dedupeTerms([
@@ -400,7 +401,7 @@ export function closedClubEntity(
     type: 'club',
     id: clubId,
     label: club.name,
-    context: `closed ${club.closedYear} · last in District ${club.lastDistrictId}`,
+    context: `closed ${club.closedYear} · last in ${districtDisplayName(club.lastDistrictId)}`,
     route: `/district/${club.lastDistrictId}/club/${clubId}?py=${py.year}`,
     terms: dedupeTerms([clubId, club.name]),
   }

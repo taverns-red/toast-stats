@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 /**
  * Utility functions for exporting data to CSV format
  */
@@ -98,7 +99,7 @@ export const exportMembershipHistory = (
   const rows = data.map(point => [point.date, point.count])
 
   const csvData = [
-    [`District: ${districtName} (${districtId})`],
+    [`District: ${districtDisplayName(districtName)} (${districtId})`],
     [`Export Date: ${new Date().toISOString()}`],
     [],
     headers,
@@ -169,7 +170,7 @@ export const exportClubs = (
   ])
 
   const csvData = [
-    [`District: ${districtName} (${districtId})`],
+    [`District: ${districtDisplayName(districtName)} (${districtId})`],
     [`Export Date: ${new Date().toISOString()}`],
     [`Total Clubs: ${clubs.length}`],
     [],
@@ -196,7 +197,7 @@ export const exportEducationalAwards = (
   districtName: string
 ): void => {
   const csvData: (string | number)[][] = [
-    [`District: ${districtName} (${districtId})`],
+    [`District: ${districtDisplayName(districtName)} (${districtId})`],
     [`Export Date: ${new Date().toISOString()}`],
     [`Total Awards: ${data.totalAwards}`],
     [],
@@ -265,7 +266,7 @@ export const exportDailyReports = (
   ])
 
   const csvData = [
-    [`District: ${districtName} (${districtId})`],
+    [`District: ${districtDisplayName(districtName)} (${districtId})`],
     [`Export Date: ${new Date().toISOString()}`],
     [
       `Date Range: ${reports[0]?.date || 'N/A'} to ${reports[reports.length - 1]?.date || 'N/A'}`,
@@ -313,7 +314,7 @@ export const exportDailyReportDetail = (
   districtName: string
 ): void => {
   const csvData: (string | number)[][] = [
-    [`District: ${districtName} (${districtId})`],
+    [`District: ${districtDisplayName(districtName)} (${districtId})`],
     [`Date: ${report.date}`],
     [`Export Date: ${new Date().toISOString()}`],
     [],
@@ -417,17 +418,19 @@ export const exportHistoricalRankData = (
     ])
   }
 
-  csvData.push([`Districts: ${data.map(d => d.districtName).join(', ')}`])
+  csvData.push([
+    `Districts: ${data.map(d => districtDisplayName(d.districtName)).join(', ')}`,
+  ])
   csvData.push([])
 
   // Create headers
   const headers = ['Date']
   data.forEach(district => {
     headers.push(
-      `${district.districtName} - Overall Score`,
-      `${district.districtName} - Clubs Rank`,
-      `${district.districtName} - Payments Rank`,
-      `${district.districtName} - Distinguished Rank`
+      `${districtDisplayName(district.districtName)} - Overall Score`,
+      `${districtDisplayName(district.districtName)} - Clubs Rank`,
+      `${districtDisplayName(district.districtName)} - Payments Rank`,
+      `${districtDisplayName(district.districtName)} - Distinguished Rank`
     )
   })
   csvData.push(headers)
@@ -519,7 +522,9 @@ export const exportDistrictAnalytics = async (
     )
 
     const csvData: (string | number)[][] = [
-      [`District ${districtId} - ${snapshot.districtName || 'Analytics'}`],
+      [
+        `${districtDisplayName(districtId)} - ${districtDisplayName(snapshot.districtName || 'Analytics')}`,
+      ],
       [`Export Date: ${new Date().toISOString()}`],
       [`Data As Of: ${snapshot.metadata?.sourceCsvDate || date}`],
       [`Total Clubs: ${rows.length}`],
@@ -625,7 +630,7 @@ export const exportClubPerformance = (
   })
 
   const csvData = [
-    [`District ${districtId} - Club Performance`],
+    [`${districtDisplayName(districtId)} - Club Performance`],
     [`Export Date: ${new Date().toISOString()}`],
     [`Total Clubs: ${clubs.length}`],
     [],
@@ -703,7 +708,7 @@ export const exportSnapshotDiff = (diff: SnapshotDiff): void => {
   ])
 
   const csvData: (string | number)[][] = [
-    [`District ${districtId} - What Changed`],
+    [`${districtDisplayName(districtId)} - What Changed`],
     [`From: ${from.date}  To: ${to.date}`],
     [`Export Date: ${new Date().toISOString()}`],
     [],
@@ -823,7 +828,7 @@ export const exportRankingsDiff = (args: {
     ],
     ...diff.districts.map(c => [
       c.districtId,
-      c.districtName,
+      districtDisplayName(c.districtName),
       c.region,
       c.presence === 'both'
         ? 'Yes'

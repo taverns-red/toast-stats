@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import type {
   RegionRollupFigures,
   RegionRollups,
@@ -217,7 +218,7 @@ export function regionBreakdown(
   return [...region.districtIds].sort(byNumericId).flatMap(id => {
     const figures = rollups.districts[id]
     return figures
-      ? [{ id, label: `District ${id}`, to: `/district/${id}`, figures }]
+      ? [{ id, label: districtDisplayName(id), to: `/district/${id}`, figures }]
       : []
   })
 }

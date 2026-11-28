@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 /**
  * Cell renderers for the landing rankings table (#2689). Components only, so
  * the column model in `rankingsColumns.tsx` stays a plain module.
@@ -44,8 +45,8 @@ export const DistrictCell: React.FC<{
         onClick={() => meta.setMyDistrict(isMine ? null : id)}
         aria-label={
           isMine
-            ? `Unset District ${id} as my district`
-            : `Set District ${id} as my district`
+            ? `Unset ${districtDisplayName(id)} as my district`
+            : `Set ${districtDisplayName(id)} as my district`
         }
         aria-pressed={isMine}
         aria-describedby={`rankings-star-tip-${id}`}

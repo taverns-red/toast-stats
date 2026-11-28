@@ -407,12 +407,12 @@ describe('ChangeGroup transfer counterpart (#1806)', () => {
       '201',
       new Map([['977', '01']])
     )
-    expect(screen.getByRole('link', { name: 'District 01' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'District 1' })).toHaveAttribute(
       'href',
       '/district/01'
     )
     expect(container.querySelector('li')?.textContent).toBe(
-      'Professional Women Toastmasters (Active) transferred from District 01 in the 2026 district realignment'
+      'Professional Women Toastmasters (Active) transferred from District 1 in the 2026 district realignment'
     )
   })
 

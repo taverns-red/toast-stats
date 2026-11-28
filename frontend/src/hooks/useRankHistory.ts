@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import { useQuery } from '@tanstack/react-query'
 import { fetchCdnRankHistory } from '../services/cdn'
 import { CdnFetchError } from '../services/cdnFetchError'
@@ -56,7 +57,7 @@ export const useRankHistory = ({
             }
             return {
               districtId: id,
-              districtName: `District ${id}`,
+              districtName: districtDisplayName(id),
               history: [],
               programYear: deriveProgramYear(startDate, endDate, []),
             } satisfies RankHistoryResponse

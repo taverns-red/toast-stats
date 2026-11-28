@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import { Component, lazy, Suspense, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -153,7 +154,7 @@ export function ClubMiniMap({
   // instead; no timezone is known, so none is shown (or guessed).
   if (meetsOnline) return <OnlineCard when={when} />
   if (!fit || !svg) return null
-  const districtLabel = `District ${districtId}`
+  const districtLabel = districtDisplayName(districtId)
   const shown = fit.inView.length
   const othersLeftOut = fit.trimmed - (fit.focusIsOutlier ? 1 : 0)
   const label = fit.focusIsOutlier

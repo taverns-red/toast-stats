@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React from 'react'
 import { Link } from 'react-router-dom'
 import type {
@@ -123,7 +124,7 @@ export const RacePodium: React.FC<RacePodiumProps> = ({
                 <Link
                   to={`/district/${club.districtId}`}
                   className="race-podium__district"
-                  aria-label={`District ${club.districtId}`}
+                  aria-label={districtDisplayName(club.districtId)}
                 >
                   D{club.districtId}
                 </Link>

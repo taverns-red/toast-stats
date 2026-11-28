@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React, { useMemo } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useDistricts } from '../hooks/useDistricts'
@@ -273,7 +274,7 @@ const DistrictChangesPage: React.FC = () => {
     d => d.id === districtId
   )
   const rawName = selectedDistrict?.name || districtId || ''
-  const districtName = /^\d+$/.test(rawName) ? `District ${rawName}` : rawName
+  const districtName = districtDisplayName(rawName)
   useDocumentTitle(districtName ? `${districtName} — What Changed` : null)
 
   const { data: cachedDates, isLoading: datesLoading } = useDistrictCachedDates(

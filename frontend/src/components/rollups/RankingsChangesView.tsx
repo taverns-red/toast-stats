@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React, { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { KpiDeltaCard } from '../KpiDeltaCard'
@@ -80,14 +81,12 @@ function rankCell(r: RankMove): string {
 
 function eventLine(e: NotableEvent): string {
   const label = e.kind === 'suspended' ? 'suspended clubs' : 'new charters'
-  return `${e.districtName}: ${label} ${num(e.from)} → ${num(e.to)} (${signed(e.delta)})`
+  return `${districtDisplayName(e.districtName)}: ${label} ${num(e.from)} → ${num(e.to)} (${signed(e.delta)})`
 }
 
 /** A district's name as the rankings row gives it ("61" → "District 61"). */
 function districtLabel(c: Pick<DistrictChange, 'districtName'>): string {
-  return /^\d+$/.test(c.districtName)
-    ? `District ${c.districtName}`
-    : c.districtName
+  return districtDisplayName(c.districtName)
 }
 
 export const RankingsChangesView: React.FC<RankingsChangesViewProps> = ({

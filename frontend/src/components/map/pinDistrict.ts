@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 /**
  * District colour mode (#1808) — the mode the region map adds to #1784's:
  * one category per district, coloured by adjacency over the shared
@@ -27,7 +28,7 @@ export function districtModel(clubs: readonly RegionClub[]): ModeModel {
     .sort(compareLabel)
     .map(key => ({
       key,
-      label: `District ${key}`,
+      label: districtDisplayName(key),
       fill: colours.get(key)!,
       shape: 'circle',
       code: key,

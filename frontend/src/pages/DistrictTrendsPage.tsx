@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React, { useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import { useDistricts } from '../hooks/useDistricts'
@@ -226,7 +227,7 @@ const DistrictTrendsPage: React.FC = () => {
   const latestPayments = paymentsSparkline[paymentsSparkline.length - 1] ?? null
 
   const rawName = selectedDistrict?.name || districtId || ''
-  const districtName = /^\d+$/.test(rawName) ? `District ${rawName}` : rawName
+  const districtName = districtDisplayName(rawName)
   useDocumentTitle(districtName ? `${districtName} Trends` : null)
 
   const availableDates = cachedDatesInProgramYear.sort((a, b) =>

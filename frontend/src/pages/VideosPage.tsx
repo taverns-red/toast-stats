@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -88,7 +89,7 @@ const VideoCard: React.FC<{
   // Without a saved district the link opens the video's example district, so say so.
   const linkText =
     example !== undefined && !myDistrictId
-      ? `Open this page (District ${example} example)`
+      ? `Open this page (${districtDisplayName(example)} example)`
       : 'Open this page'
   const headingId = `video-${video.id}-title`
   return (

@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 /* AreaPrintPage (#2299) — /district/:districtId/division/:divId/area/:areaId/print.
    The one-page Area Print Pack: recognition, close-to-Distinguished clubs,
    club visits, Club Success Plans and the area's clubs, dated. A real routed
@@ -19,7 +20,7 @@ const AreaPrintPage: React.FC = () => {
   }>()
   const { search } = useLocation()
   useDocumentTitle(
-    `Area ${areaId} Print Pack — Division ${divId?.toUpperCase()} — District ${districtId}`
+    `Area ${areaId} Print Pack — Division ${divId?.toUpperCase()} — ${districtDisplayName(districtId)}`
   )
   const data = useCouncilPack(districtId, {
     division: divId ?? '',

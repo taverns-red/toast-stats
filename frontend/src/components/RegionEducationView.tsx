@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React, { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import type { EducationAwardTotals } from '@taverns-red/shared-contracts'
@@ -189,7 +190,7 @@ const districtLink = (r: RegionEducationDistrictRow, programYear: string) => (
     to={`/district/${r.id}/education?py=${programYear}`}
     className="education-district__link"
   >
-    District {r.id}
+    {districtDisplayName(r.id)}
   </Link>
 )
 

@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 /* Region and world meeting-time heatmaps (#1814, epic #1781) — pure layer.
 
    Reads `snapshots/{date}/meeting-times.json`: per district, the district
@@ -202,7 +203,7 @@ export function scopeMeetingTimes(
       scope,
       all,
       districts: filter ? all.filter(d => d.id === filter) : all,
-      options: all.map(d => ({ id: d.id, label: `District ${d.id}` })),
+      options: all.map(d => ({ id: d.id, label: districtDisplayName(d.id) })),
       filter,
     }
   }

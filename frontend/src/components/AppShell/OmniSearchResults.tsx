@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 /* OmniSearchResults (epic #1055 Sprint 3, #1058) — the grouped ARIA listbox
    shared by the modal palette and the desktop header combobox. Presentational:
    it renders the result groups it is handed and reports hover/click; all state
@@ -147,7 +148,7 @@ function renderEntity(entity: SearchEntity, query: string) {
             reads as a code: say "District 61" (#2652). */}
         {!hasDescriptiveName(entity.label) && (
           <span className="command-palette__result-name">
-            District {entity.id}
+            {districtDisplayName(entity.id)}
           </span>
         )}
         {entity.inactive && entity.context && (

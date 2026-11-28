@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 /* DivisionPage (#424) — landing for a single division within a district.
    Shows the same division + areas recognition data as the Divisions overview
    (status, Gap-to-D/S/P, per-area visit metrics) via the shared
@@ -39,7 +40,9 @@ const DivisionPage: React.FC = () => {
     districtId: string
     divId: string
   }>()
-  useDocumentTitle(`Division ${divId?.toUpperCase()} — District ${districtId}`)
+  useDocumentTitle(
+    `Division ${divId?.toUpperCase()} — ${districtDisplayName(districtId)}`
+  )
   const { search } = useLocation()
   const isMobile = useIsMobile()
 
@@ -155,7 +158,10 @@ const DivisionPage: React.FC = () => {
       <div className="app-shell__page entity-page district-detail-page-root">
         <SubpageBreadcrumb
           crumbs={[
-            { label: `District ${districtId}`, to: `/district/${districtId}` },
+            {
+              label: districtDisplayName(districtId),
+              to: `/district/${districtId}`,
+            },
             { label: `Division ${divId}` },
           ]}
         />
@@ -245,7 +251,7 @@ const DivisionPage: React.FC = () => {
           the header below; PY/date are this page's own state (R3). */}
       <ContextBar
         title={divisionName}
-        back={{ label: `District ${districtId}`, to: districtUrl }}
+        back={{ label: districtDisplayName(districtId), to: districtUrl }}
         programYear={effectiveProgramYear ?? selectedProgramYear}
         date={viewedDate}
         controls={
@@ -266,7 +272,7 @@ const DivisionPage: React.FC = () => {
         about={lede}
         trail={[
           { label: 'Districts', to: '/' },
-          { label: `District ${districtId}`, to: districtUrl },
+          { label: districtDisplayName(districtId), to: districtUrl },
           { label: divisionName },
         ]}
       />
@@ -275,7 +281,10 @@ const DivisionPage: React.FC = () => {
           the trail, link affordance, and aria-current are consistent (#1017). */}
       <SubpageBreadcrumb
         crumbs={[
-          { label: `District ${districtId}`, to: `/district/${districtId}` },
+          {
+            label: districtDisplayName(districtId),
+            to: `/district/${districtId}`,
+          },
           { label: divisionName },
         ]}
       />
@@ -384,7 +393,7 @@ const DivisionPage: React.FC = () => {
         <p className="placeholder-page__body">
           No clubs are currently listed in this division.{' '}
           <Link to={`/district/${districtId}`}>
-            Back to District {districtId}
+            Back to {districtDisplayName(districtId)}
           </Link>
           .
         </p>

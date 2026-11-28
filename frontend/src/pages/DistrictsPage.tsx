@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React, { useState, useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -125,8 +126,8 @@ const PhoneDistrictIdentity: React.FC<{
       onClick={onToggleMine}
       aria-label={
         isMine
-          ? `Unset District ${district.districtId} as my district`
-          : `Set District ${district.districtId} as my district`
+          ? `Unset ${districtDisplayName(district.districtId)} as my district`
+          : `Set ${districtDisplayName(district.districtId)} as my district`
       }
       aria-pressed={isMine}
       className={`districts-rankings-table__touch-btn flex-shrink-0 inline-flex items-center justify-center rounded ${

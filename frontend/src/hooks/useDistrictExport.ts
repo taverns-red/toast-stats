@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import { useState, useCallback } from 'react'
 import {
   fetchLatestSnapshotDate,
@@ -96,7 +97,9 @@ export const useDistrictExport = (
         ])
 
         const csvData: (string | number)[][] = [
-          [`District ${districtId} - ${snapshot.districtName || 'Analytics'}`],
+          [
+            `${districtDisplayName(districtId)} - ${snapshot.districtName || 'Analytics'}`,
+          ],
           [`Export Date: ${new Date().toISOString()}`],
           [`Data As Of: ${snapshot.metadata?.sourceCsvDate || date}`],
           [`Total Clubs: ${rows.length}`],

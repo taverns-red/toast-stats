@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React from 'react'
 import { Link } from 'react-router-dom'
 import type { DistrictRecognitionTier } from '@taverns-red/analytics-core'
@@ -39,7 +40,7 @@ function nearestText(n: NearestDistrict): string {
     parts.length === 0
       ? 'metrics met, prerequisites outstanding'
       : `${parts.join(', ')} to go`
-  return `Nearest: District ${n.districtId} — ${gap}`
+  return `Nearest: ${districtDisplayName(n.districtId)} — ${gap}`
 }
 
 interface Props {

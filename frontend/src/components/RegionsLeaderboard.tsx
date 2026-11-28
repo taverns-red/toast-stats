@@ -1,3 +1,4 @@
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React, { useMemo } from 'react'
 import {
   columnSizingFeature,
@@ -546,7 +547,7 @@ export const RegionsLeaderboard: React.FC<RegionsLeaderboardProps> = ({
         return (
           <Link
             to={`/region/${r.region}`}
-            aria-label={`Region ${r.region} \u2014 leader ${r.leadingDistrictName}`}
+            aria-label={`Region ${r.region} \u2014 leader ${districtDisplayName(r.leadingDistrictName)}`}
             className="flex flex-wrap items-center gap-x-3 gap-y-1 min-h-[44px] text-tm-loyal-blue hover:underline"
           >
             <span
@@ -556,7 +557,7 @@ export const RegionsLeaderboard: React.FC<RegionsLeaderboardProps> = ({
               Region {r.region}
             </span>
             <span className="whitespace-nowrap text-gray-700 theme-dark:text-gray-200 text-sm">
-              leader: {r.leadingDistrictName}
+              leader: {districtDisplayName(r.leadingDistrictName)}
             </span>
           </Link>
         )
@@ -646,7 +647,7 @@ export const RegionsLeaderboard: React.FC<RegionsLeaderboardProps> = ({
       renderIdentity={r => (
         <Link
           to={`/region/${r.region}`}
-          aria-label={`Region ${r.region} — leader ${r.leadingDistrictName}`}
+          aria-label={`Region ${r.region} — leader ${districtDisplayName(r.leadingDistrictName)}`}
           className={showTrend ? 'region-identity' : undefined}
         >
           <span className="font-semibold">Region {r.region}</span>

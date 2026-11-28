@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { formatDateText } from '../utils/dateFormatting'
 import { Link, useSearchParams } from 'react-router-dom'
-import { clubIdsMatch } from '@taverns-red/shared-contracts'
+import {
+  clubIdsMatch,
+  districtDisplayName,
+} from '@taverns-red/shared-contracts'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useProgramYearControls } from '../hooks/useProgramYearControls'
 import { useWorldClubs } from '../hooks/useWorldClubs'
@@ -352,7 +355,10 @@ const WorldMapPage: React.FC = () => {
     {
       id: 'district',
       label: 'District',
-      options: districtIds.map(d => ({ value: d, label: `District ${d}` })),
+      options: districtIds.map(d => ({
+        value: d,
+        label: districtDisplayName(d),
+      })),
       selected: facetValues(searchParams, 'district'),
       onChange: (v: string[]) => setFacet('district', v),
     },
