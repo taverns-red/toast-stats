@@ -1522,19 +1522,13 @@ jobs:
             # #1743). It keeps the district-id guard that stops the
             # district_{id}_reports.json sidecar becoming a phantom
             # "61_reports" district (#1428).
-            # R2: pull every date's rankings so the index leaves out a
-            # district its date's rankings don't name (#3322). If the pull
-            # fails, the index is built unscoped, as before, with a warning.
-            RANKINGS_DIR=/tmp/snapshot-index-rankings
-            if ! npx tsx scripts/pull-rank-history.ts "${GCS_BUCKET}" "${RANKINGS_DIR}"; then
-              echo "::warning::Could not pull the rankings; the snapshot index is not scoped to them (#3331)"
-              rm -rf "${RANKINGS_DIR}"
-              mkdir -p "${RANKINGS_DIR}"
-            fi
+            # --rankings-dir: the rankings "Generate CDN manifests" pulled,
+            # fail-closed, so the index leaves out districts a date's
+            # rankings don't name (#3322, dataPipelineSnapshotIndexRankings.test.ts).
             npx tsx scripts/manifests/build-snapshot-index.ts \
               --from-listing /tmp/snapshot-files.txt \
               --out /tmp/district-snapshot-index.json \
-              --rankings-dir "${RANKINGS_DIR}"
+              --rankings-dir /tmp/rank-history-src
             ;;
           daily)
             # Daily: merge today's snapshot date into existing index
