@@ -8,19 +8,22 @@
  */
 
 const NUMERIC_ID = /^\d+$/
-const LETTER_ID = /^[A-Z]$/
+const NAMED = /^District\b/i
 const PADDED_NAME = /^District\s+0+(?=\d)/i
 
 /**
  * Takes a district id ("09", "61", "F", "U") or a stored name ("District 09")
- * and returns the reader-facing name. Anything else, such as a descriptive
- * name, comes back unchanged. A missing route param gives ''.
+ * and returns the reader-facing name. A name of several words that does not
+ * start with "District" is descriptive and comes back unchanged. A missing
+ * route param gives ''.
  */
 export function districtDisplayName(
   idOrName: string | null | undefined
 ): string {
   const raw = (idOrName ?? '').trim()
+  if (raw === '') return ''
   if (NUMERIC_ID.test(raw)) return `District ${Number(raw)}`
-  if (LETTER_ID.test(raw)) return `District ${raw}`
-  return raw.replace(PADDED_NAME, 'District ')
+  if (NAMED.test(raw)) return raw.replace(PADDED_NAME, 'District ')
+  if (/\s/.test(raw)) return raw
+  return `District ${raw}`
 }

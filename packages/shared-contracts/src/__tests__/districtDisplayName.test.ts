@@ -18,6 +18,10 @@ describe('districtDisplayName', () => {
     expect(districtDisplayName('U')).toBe('District U')
   })
 
+  it('names any other one-word id the way the old template did', () => {
+    expect(districtDisplayName('test-district')).toBe('District test-district')
+  })
+
   it('normalizes a stored "District 09" name the same way', () => {
     expect(districtDisplayName('District 09')).toBe('District 9')
     expect(districtDisplayName('District 61')).toBe('District 61')
@@ -28,7 +32,7 @@ describe('districtDisplayName', () => {
     expect(districtDisplayName('District 57 Carolinas')).toBe(
       'District 57 Carolinas'
     )
-    expect(districtDisplayName('Founders')).toBe('Founders')
+    expect(districtDisplayName('Founders District')).toBe('Founders District')
     expect(districtDisplayName('')).toBe('')
     expect(districtDisplayName(undefined)).toBe('')
   })
