@@ -160,6 +160,12 @@ on:
         required: false
         type: boolean
         default: false
+      retire_education_years:
+        description: >-
+          Daily: program years (e.g. 2003-2004,2004-2005) the education rollup may drop on purpose.
+          The daily rollup build and its content gate both read it and log it (#3337). Default none.
+        required: false
+        type: string
 
 # Prevent overlapping pipeline runs
 concurrency:
@@ -3168,6 +3174,8 @@ jobs:
 
       - name: '[rollup] Build the education rollup (#1801)'
         id: education
+        env:
+          CONTENT_GATE_RETIRE_EDUCATION_YEARS: ${{ inputs.retire_education_years }}
         run: |
           echo "## 🎓 Education rollup (#1801, #2028)" >> "$GITHUB_STEP_SUMMARY"
           bash scripts/pipeline/build-education-rollup.sh "${GCS_BUCKET}" \
@@ -3196,6 +3204,18 @@ jobs:
         run: |
           gcloud storage cp --content-type="application/x-ndjson" \
             "${RUN_MANIFEST_FILE}" "gs://${GCS_BUCKET}/runs/${GITHUB_RUN_ID}/written.jsonl"
+
+      # A refusal is a warning the first time. Once it has outlasted a run
+      # the job fails, so the run alerts. promote-reports does not need this
+      # job to succeed, so nothing else is held. Enforced by "fails the job,
+      # after the manifest is republished…" in educationRollupPipeline.test.ts.
+      - name: '[rollup] Fail on a refusal that outlasted a run (#3337)'
+        if: >-
+          !cancelled()
+          && steps.education.outputs.refusal_persists == 'true'
+        run: |
+          echo "::error title=Education rollup refused::refused for more than one run; see the build step's log"
+          exit 1
 
   # ══════════════════════════════════════════════════════════
   # PROMOTE THE REPORT SIDECARS (#1767, ADR-015 step 9; #1763, #2144)
@@ -3350,6 +3370,7 @@ jobs:
         env:
           RUN_MANIFEST_FILE: ${{ env.EDUCATION_ROLLUP_MANIFEST_FILE }}
           CONTENT_GATE_FILE: /tmp/education-rollup/content-gate.json
+          CONTENT_GATE_RETIRE_EDUCATION_YEARS: ${{ inputs.retire_education_years }}
         run: npx tsx scripts/promotion-content-gate.ts --manifest-only
 
       # The years, then the index (R15). --education-rollup: the only

@@ -62,6 +62,11 @@
 #                   be <bucket>, and every removal is logged in the file
 #        GITHUB_RUN_ID  optional: when a file is removed, the removal record
 #                   is merged into and republished as runs/<id>/removed.jsonl
+#        CONTENT_GATE_RETIRE_EDUCATION_YEARS  optional (#3337): program years
+#                   the ledger may drop without a refusal, e.g. "2003-2004";
+#                   logged when set. The content gate reads it too (#3314)
+#        GITHUB_OUTPUT  a refusal that outlasted a run writes
+#                   refusal_persists=true here (#3337)
 #        TSX       tsx binary (default: the repo's node_modules/.bin/tsx)
 #        GITHUB_STEP_SUMMARY  counts and sizes are appended here
 #
@@ -95,6 +100,45 @@ cleanup() {
   return 0
 }
 trap cleanup EXIT
+
+# The same rule as parseRetiredEducationYears in promotionContentGate.ts, so
+# one value passes both: a token that is not a program year fails closed.
+: >"${WORK}/retired"
+RETIRE_RAW="${CONTENT_GATE_RETIRE_EDUCATION_YEARS:-}"
+read -r -a RETIRE_TOKENS <<<"${RETIRE_RAW//,/ }"
+for token in ${RETIRE_TOKENS[@]+"${RETIRE_TOKENS[@]}"}; do
+  if ! [[ "${token}" =~ ^([0-9]{4})-([0-9]{4})$ ]] ||
+    [ "$((10#${BASH_REMATCH[2]}))" -ne "$((10#${BASH_REMATCH[1]} + 1))" ]; then
+    echo "::error::build-education-rollup: CONTENT_GATE_RETIRE_EDUCATION_YEARS: \"${token}\" is not a program year (YYYY-YYYY)" >&2
+    exit 1
+  fi
+  printf '%s\n' "${token}" >>"${WORK}/retired"
+done
+LC_ALL=C sort -u -o "${WORK}/retired" "${WORK}/retired"
+RETIRED="$(paste -sd, - <"${WORK}/retired")"
+if [ -n "${RETIRED}" ]; then
+  echo "::warning::build-education-rollup: CONTENT_GATE_RETIRE_EDUCATION_YEARS retires ${RETIRED}: the rollup may drop them without refusing" >&2
+  echo "- **Education program years retired by override** (CONTENT_GATE_RETIRE_EDUCATION_YEARS, #3337): ${RETIRED}" >>"${SUMMARY}"
+  # In a workflow run the override is kept in runs/<id>/, its own file: the
+  # written.jsonl readers refuse any line that is not an upload. Before any
+  # read or upload, so an unrecorded override builds nothing. The
+  # "retired-years record" tests in educationRollupPipeline.test.ts.
+  if [ -n "${GITHUB_RUN_ID:-}" ]; then
+    if ! [[ "${GITHUB_RUN_ID}" =~ ^[0-9A-Za-z_-]+$ ]]; then
+      echo "::error::build-education-rollup: GITHUB_RUN_ID '${GITHUB_RUN_ID}' is not a run id; the retired-education-years record cannot be written" >&2
+      exit 1
+    fi
+    RETIRED_RECORD="gs://${BUCKET}/runs/${GITHUB_RUN_ID}/retired-education-years.json"
+    jq -Rn --arg run "${GITHUB_RUN_ID}" \
+      '{kind: "retired-education-years", runId: $run, programYears: [inputs]}' \
+      <"${WORK}/retired" >"${WORK}/retired-education-years.json"
+    if ! "${GCLOUD}" storage cp --content-type="application/json" \
+      "${WORK}/retired-education-years.json" "${RETIRED_RECORD}"; then
+      echo "::error::build-education-rollup: could not write ${RETIRED_RECORD}; not building with an unrecorded override" >&2
+      exit 1
+    fi
+  fi
+fi
 
 # `ls`, telling "nothing there" (exit 3) from a real error (exit 1).
 list() {
@@ -150,9 +194,32 @@ if [ "${prev_rc}" -eq 0 ]; then
   fi
   dropped="$(LC_ALL=C comm -23 \
     <(LC_ALL=C sort -u "${WORK}/ledger.prev-years") \
-    <(cut -d/ -f1 "${WORK}/ledger.expected" | LC_ALL=C sort -u) | paste -sd, -)"
+    <(cut -d/ -f1 "${WORK}/ledger.expected" | LC_ALL=C sort -u) |
+    LC_ALL=C comm -23 - "${WORK}/retired" | paste -sd, -)"
   if [ -n "${dropped}" ]; then
     echo "::error::build-education-rollup: raw-education-ledger/ in ${RAW_SOURCE_BUCKET} lists no files for ${dropped}, which the previous index names; not rebuilding without them, the previous copy stands" >&2
+    # Each daily run stages one new date. Two or more staged since the
+    # index's asOf mean the run before this one did not rebuild either, so
+    # the workflow fails the job on refusal_persists. No asOf, or a failed
+    # listing, cannot show the refusal is new: flag it too. Enforced by the
+    # "refusal_persists" tests in educationRollupPipeline.test.ts.
+    as_of="$(jq -r '.asOf // empty' "${WORK}/prev-index.json")"
+    set +e
+    (list "gs://${BUCKET}/snapshots/*/all-districts-rankings.json")
+    list_rc=$?
+    set -e
+    : >"${WORK}/ls.dates"
+    if [ "${list_rc}" -eq 0 ]; then
+      sed -n -E 's#^gs://[^/]+/snapshots/([0-9]{4}-[0-9]{2}-[0-9]{2})/all-districts-rankings\.json$#\1#p' \
+        "${WORK}/ls.out" >"${WORK}/ls.dates"
+    fi
+    newer="$(awk -v a="${as_of}" '$0 > a' "${WORK}/ls.dates" | wc -l | tr -d ' ')"
+    if [ -z "${as_of}" ] || [ "${list_rc}" -eq 1 ] || [ "${newer}" -ge 2 ]; then
+      seen="${newer} snapshot dates since its asOf ${as_of:-none}"
+      [ "${list_rc}" -ne 1 ] || seen="the snapshot listing failed; asOf ${as_of:-none}"
+      echo "::error::build-education-rollup: the rollup has been refused for more than one run, or cannot show otherwise (${seen}); restore raw-education-ledger/ for ${dropped}, or retire them with CONTENT_GATE_RETIRE_EDUCATION_YEARS" >&2
+      echo "refusal_persists=true" >>"${GITHUB_OUTPUT:-/dev/null}"
+    fi
     exit 1
   fi
 fi
@@ -267,14 +334,11 @@ if [ -n "${CURRENT}" ]; then
     copy_tolerant "gs://${BUCKET}/${TIMELINE_ROOT}/${other}/world.json" "${TL_IN}/${other}/"
     set -e
   done <"${WORK}/timeline.names"
-  # The last published index: a PY whose files cannot be read keeps its row.
-  set +e
-  copy_tolerant "${DEST}index.json" "${WORK}/previous-index.json"
-  rc=$?
-  set -e
+  # The last published index, read in step 1: a PY whose files cannot be
+  # read keeps its row.
   TL_ARGS=(--timeline-in "${TL_IN}" --timeline-current "${CURRENT}")
-  if [ "${rc}" -eq 0 ]; then
-    TL_ARGS+=(--previous-index "${WORK}/previous-index.json")
+  if [ "${prev_rc}" -eq 0 ]; then
+    TL_ARGS+=(--previous-index "${WORK}/prev-index.json")
   fi
 fi
 

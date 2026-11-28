@@ -377,6 +377,184 @@ describe('build-education-rollup.sh: staging derived/education-rollup/', () => {
     expect(fs.readFileSync(indexPath, 'utf-8')).toBe(before)
   })
 
+  it('CONTENT_GATE_RETIRE_EDUCATION_YEARS lets the rollup drop a ledger year on purpose, and says which years it retired (#3337)', () => {
+    seedAll()
+    expect(runScript().status).toBe(0)
+    fs.rmSync(path.join(root, BUCKET, 'raw-education-ledger/2018-2019'), {
+      recursive: true,
+    })
+    const r = runScript({ CONTENT_GATE_RETIRE_EDUCATION_YEARS: '2018-2019' })
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.stderr).toMatch(
+      /::warning::.*CONTENT_GATE_RETIRE_EDUCATION_YEARS.*2018-2019/
+    )
+    expect(fs.readFileSync(summary, 'utf-8')).toMatch(
+      /retired.*CONTENT_GATE_RETIRE_EDUCATION_YEARS.*2018-2019/i
+    )
+    const index = EducationRollupIndexSchema.parse(
+      readObject(`${PREFIX}index.json`)
+    )
+    const years = index.programYears.map(p => p.programYear)
+    expect(years).not.toContain('2018-2019')
+    expect(years).toContain('2003-2004')
+  })
+
+  it('in a workflow run, the override writes the retired years to runs/<id>/retired-education-years.json (#3337)', () => {
+    seedAll()
+    const r = runScript({
+      CONTENT_GATE_RETIRE_EDUCATION_YEARS: '2018-2019, 2004-2005',
+      GITHUB_RUN_ID: '424242',
+    })
+    expect(r.status, r.stderr).toBe(0)
+    expect(readObject('runs/424242/retired-education-years.json')).toEqual({
+      kind: 'retired-education-years',
+      runId: '424242',
+      programYears: ['2004-2005', '2018-2019'],
+    })
+    // The run manifest stays one upload per line: its readers would refuse
+    // any other kind of line.
+    expect(lines(manifest).some(l => l.includes('retired-education'))).toBe(
+      false
+    )
+  })
+
+  it('without the override, a workflow run writes no retired-years record (#3337)', () => {
+    seedAll()
+    const r = runScript({ GITHUB_RUN_ID: '424242' })
+    expect(r.status, r.stderr).toBe(0)
+    expect(allObjects().filter(o => o.startsWith('runs/'))).toEqual([])
+  })
+
+  it('a retired-years record that cannot be written fails closed with nothing uploaded (#3337)', () => {
+    seedAll()
+    const r = runScript({
+      CONTENT_GATE_RETIRE_EDUCATION_YEARS: '2018-2019',
+      GITHUB_RUN_ID: '424242',
+      SHIM_FAIL_MATCH: '^cp .*retired-education-years',
+    })
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/::error::.*retired-education-years/)
+    expect(rollupObjects()).toEqual([])
+  })
+
+  it('a CONTENT_GATE_RETIRE_EDUCATION_YEARS value that is not a program year fails closed with nothing uploaded (#3337)', () => {
+    seedAll()
+    const r = runScript({ CONTENT_GATE_RETIRE_EDUCATION_YEARS: '2018-2020' })
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(
+      /::error::.*CONTENT_GATE_RETIRE_EDUCATION_YEARS.*2018-2020/
+    )
+    expect(rollupObjects()).toEqual([])
+  })
+
+  /** Stage later snapshot dates, as the daily runs after the first build do. */
+  function stageLaterDates(...dates: string[]): void {
+    for (const d of dates) {
+      put(
+        `snapshots/${d}/all-districts-rankings.json`,
+        'snapshots/2026-10-12/all-districts-rankings.json',
+        true
+      )
+    }
+  }
+
+  it('a refusal the run before also met sets refusal_persists=true and says ::error:: (#3337)', () => {
+    seedAll()
+    expect(runScript().status).toBe(0)
+    fs.rmSync(path.join(root, BUCKET, 'raw-education-ledger/2018-2019'), {
+      recursive: true,
+    })
+    // Two dates staged since the index's asOf (2026-10-12): the run that
+    // staged 2026-10-13 did not rebuild either.
+    stageLaterDates('2026-10-13', '2026-10-14')
+    const out = path.join(tmp, 'github-output')
+    const r = runScript({ GITHUB_OUTPUT: out })
+    expect(r.status).toBe(1)
+    expect(lines(out)).toContain('refusal_persists=true')
+    expect(r.stderr).toMatch(/::error::.*more than one run.*2018-2019/)
+  })
+
+  it('a first refusal does not set refusal_persists (#3337)', () => {
+    seedAll()
+    expect(runScript().status).toBe(0)
+    fs.rmSync(path.join(root, BUCKET, 'raw-education-ledger/2018-2019'), {
+      recursive: true,
+    })
+    stageLaterDates('2026-10-13')
+    const out = path.join(tmp, 'github-output')
+    const r = runScript({ GITHUB_OUTPUT: out })
+    expect(r.status).toBe(1)
+    expect(lines(out)).not.toContain('refusal_persists=true')
+    expect(r.stderr).not.toMatch(/more than one run/)
+  })
+
+  it('a refusal whose snapshot listing fails sets refusal_persists=true: it cannot show the refusal is new (#3337)', () => {
+    seedAll()
+    expect(runScript().status).toBe(0)
+    fs.rmSync(path.join(root, BUCKET, 'raw-education-ledger/2018-2019'), {
+      recursive: true,
+    })
+    stageLaterDates('2026-10-13')
+    const out = path.join(tmp, 'github-output')
+    const r = runScript({
+      GITHUB_OUTPUT: out,
+      SHIM_FAIL_MATCH: '^ls .*all-districts-rankings',
+    })
+    expect(r.status).toBe(1)
+    expect(lines(out)).toContain('refusal_persists=true')
+  })
+
+  it('a refusal against an index with no asOf sets refusal_persists=true (#3337)', () => {
+    seedAll()
+    expect(runScript().status).toBe(0)
+    const indexPath = path.join(root, BUCKET, `${PREFIX}index.json`)
+    const index = JSON.parse(fs.readFileSync(indexPath, 'utf-8'))
+    fs.writeFileSync(indexPath, JSON.stringify({ ...index, asOf: null }))
+    fs.rmSync(path.join(root, BUCKET, 'raw-education-ledger/2018-2019'), {
+      recursive: true,
+    })
+    const out = path.join(tmp, 'github-output')
+    const r = runScript({ GITHUB_OUTPUT: out })
+    expect(r.status).toBe(1)
+    expect(lines(out)).toContain('refusal_persists=true')
+    expect(r.stderr).toMatch(/::error::.*more than one run.*asOf none/)
+  })
+
+  it('a failed read of the previous index fails closed with nothing uploaded (#3337)', () => {
+    seedAll()
+    expect(runScript().status).toBe(0)
+    const before = rollupObjects().map(o => [
+      o,
+      fs.readFileSync(path.join(root, BUCKET, o), 'utf-8'),
+    ])
+    fs.rmSync(manifest, { force: true })
+    const r = runScript({
+      SHIM_FAIL_MATCH: '^cp .*education-rollup/index\\.json',
+    })
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/::error::.*index\.json/)
+    expect(lines(manifest)).toEqual([])
+    expect(
+      rollupObjects().map(o => [
+        o,
+        fs.readFileSync(path.join(root, BUCKET, o), 'utf-8'),
+      ])
+    ).toEqual(before)
+  })
+
+  it('downloads the previous index once (#3337)', () => {
+    seedAll()
+    expect(runScript().status).toBe(0)
+    fs.rmSync(shimLog, { force: true })
+    expect(runScript().status).toBe(0)
+    const reads = lines(shimLog).filter(l =>
+      /^storage cp gs:\/\/[^ ]+\/derived\/education-rollup\/index\.json /.test(
+        l
+      )
+    )
+    expect(reads).toHaveLength(1)
+  })
+
   it('without a region history, every region block is null; districts and world still build', () => {
     seedAll()
     fs.rmSync(path.join(root, BUCKET, 'config/district-region-history.json'))
@@ -1100,6 +1278,7 @@ describe('daily builds the rollup with the same script, after the reports land (
     run?: string
     uses?: string
     with?: Record<string, string>
+    env?: Record<string, string>
   }
   interface Job {
     needs?: string | string[]
@@ -1170,6 +1349,39 @@ describe('daily builds the rollup with the same script, after the reports land (
     expect(seed).toBeLessThan(rollup)
     expect(publish).toBeGreaterThan(rollup)
     expect(steps[publish]?.if).toContain('!cancelled()')
+  })
+
+  it('fails the job, after the manifest is republished, when a refusal outlasted a run (#3337)', () => {
+    const publish = at(s => flat(s).includes(`${LOCAL} ${MANIFEST}`))
+    const fail = at(s =>
+      (s.if ?? '').includes(
+        "steps.education.outputs.refusal_persists == 'true'"
+      )
+    )
+    expect(steps[rollup]?.id).toBe('education')
+    expect(fail, 'no step fails the job').toBeGreaterThan(publish)
+    expect(steps[fail]?.if).toContain('!cancelled()')
+    expect(steps[fail]?.run).toMatch(/::error[^\n]*\n[\s\S]*exit 1/)
+  })
+
+  it('passes the retire_education_years input to the build and the rollup content gate, and nowhere else (#3337)', () => {
+    const raw = fs.readFileSync(
+      path.join(REPO, '.github/workflows/data-pipeline.yml'),
+      'utf-8'
+    )
+    const doc = parse(raw) as {
+      on: { workflow_dispatch: { inputs: Record<string, { type?: string }> } }
+    }
+    expect(doc.on.workflow_dispatch.inputs.retire_education_years?.type).toBe(
+      'string'
+    )
+    const VALUE = '${{ inputs.retire_education_years }}'
+    expect(steps[rollup]?.env?.CONTENT_GATE_RETIRE_EDUCATION_YEARS).toBe(VALUE)
+    const gate = (wf.jobs['promote-reports']?.steps ?? []).find(
+      s => s.id === 'rollupgate'
+    )
+    expect(gate?.env?.CONTENT_GATE_RETIRE_EDUCATION_YEARS).toBe(VALUE)
+    expect(raw.split('inputs.retire_education_years').length - 1).toBe(2)
   })
 })
 
