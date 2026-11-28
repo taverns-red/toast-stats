@@ -193,8 +193,9 @@ test('club name link shows a ring (dark)', async ({ page }) => {
   await expectVisibleRing(page, 'club name link (dark)')
 })
 
-/** How far the focused element's outline (offset plus width) pokes out of
- *  each ancestor that clips it, in px. Empty when the whole ring shows. */
+/** Each side where the focused element's outline (offset plus width) comes
+ *  within 1px of an ancestor that clips it. Empty when the whole ring shows
+ *  with at least 1px to spare. */
 async function clippedRing(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const el = document.activeElement as HTMLElement
@@ -229,17 +230,53 @@ async function clippedRing(page: Page): Promise<string[]> {
         bottom: ring.bottom - clip.bottom,
       }
       for (const [side, px] of Object.entries(over)) {
-        if (px > 0.5) out.push(`${p.className}: ${side} ${px.toFixed(1)}px`)
+        if (px > -1) out.push(`${p.className}: ${side} ${px.toFixed(1)}px`)
       }
     }
     return out
   })
 }
 
+/** Each "·" that starts a footer line and sits less than 2px outside its
+ *  group's clip edge, so part of it could show. Measured from the glyph's
+ *  own box, which is what the clip has to hide. */
+async function visibleLineStartSeps(page: Page, host: string) {
+  return page.evaluate(h => {
+    const out: string[] = []
+    let checked = 0
+    const groups = document.querySelectorAll<HTMLElement>(
+      `${h} .app-shell-footer__group`
+    )
+    for (const g of groups) {
+      const clipLeft = g.getBoundingClientRect().left + g.clientLeft
+      const items = [
+        ...g.querySelectorAll<HTMLElement>('.app-shell-footer__item'),
+      ]
+      items.forEach((item, i) => {
+        const sep = item.querySelector('.app-shell-footer__sep')
+        const prev = items[i - 1]
+        if (!sep || !prev) return
+        const top = item.getBoundingClientRect().top
+        if (top < prev.getBoundingClientRect().bottom - 1) return
+        checked++
+        const range = document.createRange()
+        range.selectNodeContents(sep)
+        const glyph = range.getBoundingClientRect()
+        const margin = clipLeft - glyph.right
+        if (margin < 2) {
+          out.push(`${item.innerText.trim()}: ${margin.toFixed(1)}px`)
+        }
+      })
+    }
+    return { showing: out, checked }
+  }, host)
+}
+
 /* #3304: the footer group clips its "·" gutter, and with it the left edge
  * of the ring on a link that starts a line. Every footer control, at the
- * footer's widths and in the phone About menu, shows its whole ring. */
-for (const width of [375, 768, 1280]) {
+ * footer's widths and in the phone About menu, shows its whole ring, and
+ * the "·" before a line-start item stays clipped. */
+for (const width of [320, 375, 768, 1280]) {
   test(`footer links show their whole ring at ${width}px`, async ({ page }) => {
     test.setTimeout(90_000)
     await open(page, '/regions', 'light', width)
@@ -276,7 +313,14 @@ for (const width of [375, 768, 1280]) {
         clipped.push(`${name} -> ${line}`)
       }
     }
-    expect(clipped, 'focus ring clipped').toEqual([])
+    expect.soft(clipped, 'focus ring clipped').toEqual([])
+
+    const seps = await visibleLineStartSeps(page, host)
+    if (width < 768) {
+      // The phone About menu wraps both groups, so the check is not vacuous.
+      expect(seps.checked, 'line-start items found').toBeGreaterThan(0)
+    }
+    expect(seps.showing, 'a line-start "·" is not clipped').toEqual([])
   })
 }
 
