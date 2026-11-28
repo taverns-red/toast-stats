@@ -736,6 +736,8 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
     const removeEnv = (extra: Record<string, string> = {}) => ({
       GCS_BUCKET: BUCKET,
       RUN_REMOVALS_FILE: removals(),
+      // CI sets it; only the daily-record tests want one.
+      GITHUB_RUN_ID: '',
       ...extra,
     })
     /** Today's files, plus district 99, whose only point is today's. */
@@ -777,6 +779,100 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
       expect(readEntity(DISTRICT).points.map(p => p.date)).toEqual([
         '2026-10-12',
       ])
+    })
+
+    it('on its own runner (daily), adds its removals to the run record the pipeline job published', () => {
+      seedStale()
+      const RUN = '777'
+      const record = `runs/${RUN}/removed.jsonl`
+      const earlier = JSON.stringify({
+        path: 'snapshots/2026-10-12/district_U.json',
+        date: '2026-10-12',
+        stage: 'process-dates:daily',
+      })
+      const dest = path.join(root, BUCKET, record)
+      fs.mkdirSync(path.dirname(dest), { recursive: true })
+      fs.writeFileSync(dest, `${earlier}\n`)
+      // This runner has no record of its own yet.
+      const r = runScript(removeEnv({ GITHUB_RUN_ID: RUN }))
+      expect(r.status, r.stderr).toBe(0)
+      expect(timelineObjects()).not.toContain(STALE)
+      const published = fs
+        .readFileSync(dest, 'utf-8')
+        .split('\n')
+        .filter(Boolean)
+      expect(published[0]).toBe(earlier)
+      expect(published.slice(1).map(l => JSON.parse(l).path)).toEqual([STALE])
+    })
+
+    it('with nothing to remove, leaves the run record alone', () => {
+      seedAll()
+      putFiles('2026-2027', filesAt('2026-2027', '2026-10-12'))
+      const r = runScript(removeEnv({ GITHUB_RUN_ID: '777' }))
+      expect(r.status, r.stderr).toBe(0)
+      expect(
+        lines(shimLog).filter(l => l.includes('runs/777/removed.jsonl'))
+      ).toEqual([])
+    })
+
+    it('a run record it cannot read stops the removals, so the record is never overwritten', () => {
+      seedStale()
+      const r = runScript(
+        removeEnv({
+          GITHUB_RUN_ID: '777',
+          SHIM_FAIL_MATCH: '^cp gs://\\S+/runs/777/removed\\.jsonl',
+        })
+      )
+      expect(r.status).toBe(1)
+      expect(timelineObjects()).toContain(STALE)
+      expect(rms()).toEqual([])
+      expect(rollupObjects()).toContain(`${PREFIX}index.json`)
+    })
+
+    /** The real builder, then `extra` appended to its removal list. */
+    const tsxAppending = (extra: string): string => {
+      const stub = path.join(tmp, 'tsx-appends')
+      const real = path.join(REPO, 'node_modules/.bin/tsx')
+      writeStubExecutable(
+        stub,
+        [
+          `"${real}" "$@" || exit $?`,
+          'out=""',
+          'prev=""',
+          'for a in "$@"; do',
+          '  [ "${prev}" = --out ] && out="${a}"',
+          '  prev="${a}"',
+          'done',
+          `[ -n "\${out}" ] && printf '%s\\n' '${extra}' >>"\${out}/timeline-removed.txt"`,
+          'exit 0',
+        ].join('\n'),
+        '#!/usr/bin/env bash'
+      )
+      return stub
+    }
+
+    it.each([
+      ['world.json of the current PY', '2026-2027/world.json'],
+      ['a file of another PY', '2025-2026/district-99.json'],
+      ['a prefix', '2026-2027/'],
+      ['a glob', '2026-2027/district-*.json'],
+    ])('refuses a removal list naming %s, before any upload', (_what, rel) => {
+      seedStale()
+      const r = runScript(removeEnv({ TSX: tsxAppending(rel) }))
+      expect(r.status).toBe(1)
+      expect(r.stderr).toMatch(/::error::.*refusing to remove/)
+      expect(rollupObjects()).toEqual([])
+      expect(rms()).toEqual([])
+      expect(timelineObjects()).toContain(STALE)
+    })
+
+    it('skips a listed-for-removal name the bucket listing does not hold', () => {
+      seedStale()
+      const r = runScript(
+        removeEnv({ TSX: tsxAppending('2026-2027/district-77.json') })
+      )
+      expect(r.status, r.stderr).toBe(0)
+      expect(rms()).toEqual([`storage rm gs://${BUCKET}/${STALE}`])
     })
 
     it('never removes a file of another program year', () => {
