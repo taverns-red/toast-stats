@@ -68,6 +68,39 @@ test('/region/04 on a phone: KPIs are a 2x2 grid and recognition is collapsed', 
   await expect(page.getByTestId('recognition-tier').first()).toBeVisible()
 })
 
+// #3303 — the loading shell's recognition block must be the closed line's
+// height, margin included, or the table jumps when the data lands. The
+// reserve is drawn on the loaded page, in the section's own container.
+for (const width of [320, 375]) {
+  test(`/region/04 at ${width}px: the recognition reserve is the loaded height`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 640 })
+    await load(page, '/region/04')
+    await page
+      .getByRole('heading', { level: 2, name: /^District Recognition/ })
+      .waitFor({ state: 'visible', timeout: 30_000 })
+    const m = await page.evaluate(() => {
+      const section = document.querySelector<HTMLElement>(
+        '[data-testid="region-recognition"]'
+      )!
+      const shell = document.createElement('div')
+      shell.className = 'shell-block shell-block--recognition'
+      section.parentElement!.insertBefore(shell, section)
+      const outer = (el: HTMLElement) =>
+        el.getBoundingClientRect().height +
+        parseFloat(getComputedStyle(el).marginBottom)
+      const r = { loaded: outer(section), reserved: outer(shell) }
+      shell.remove()
+      return r
+    })
+    expect(
+      Math.abs(m.loaded - m.reserved),
+      `loaded ${m.loaded}px vs reserved ${m.reserved}px`
+    ).toBeLessThanOrEqual(1)
+  })
+}
+
 test('/regions on a phone: a row is visible above the bottom nav', async ({
   page,
 }) => {
