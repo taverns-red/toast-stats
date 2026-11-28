@@ -902,6 +902,51 @@ describe('runContentGate retries transient read errors (#3188)', () => {
     expect(bucket.reads()).toBe(1)
   })
 
+  describe('a run-wide retry budget (#3269)', () => {
+    const MANY = 30
+    const paths = Array.from(
+      { length: MANY },
+      (_, i) => `snapshots/${DATE}/district_${i + 1}_reports.json`
+    )
+
+    /** Every download of every object fails with a timeout. */
+    function storageDown(bucket: GateBucket) {
+      let reads = 0
+      const wrapped: GateBucket & { reads: () => number } = {
+        getFiles: q => bucket.getFiles(q),
+        file() {
+          return {
+            async download() {
+              reads++
+              throw timeout()
+            },
+          }
+        },
+        reads: () => reads,
+      }
+      return wrapped
+    }
+
+    it('stops retrying once 20 retries are spent, and holds naming the budget', async () => {
+      const good = gz(SIDECAR)
+      const { staging, prod } = buckets(
+        Object.fromEntries(paths.map(p => [p, good]))
+      )
+      const bucket = storageDown(staging)
+      const result = await runContentGate(bucket, prod, () => {}, {
+        manifest: paths.map(p => ({ ...entry(good), path: p })),
+        manifestOnly: true,
+        retry: noSleep,
+      })
+      expect(bucket.reads()).toBe(MANY + 20)
+      expect(result.promote).toBe(false)
+      expect(result.failures).toHaveLength(MANY)
+      expect(
+        result.failures.filter(f => /retry budget/.test(f.reason)).length
+      ).toBeGreaterThan(0)
+    })
+  })
+
   it('does not retry an object that fails to decode', async () => {
     const nested: Stored = {
       bytes: gzipSync(gzipSync(Buffer.from('{}'))),
