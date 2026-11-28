@@ -364,7 +364,9 @@ const DistrictsPage: React.FC = () => {
   // rollups file WorldPulse already loads (same key, one request). The page's
   // pinned date is passed in (R3). Until it is published, the headline is the
   // rankings sum and there is no extra.
-  const { rollups } = useRegionRollups(effectiveRankingsDate)
+  const { rollups, isLoading: rollupsLoading } = useRegionRollups(
+    effectiveRankingsDate
+  )
   const worldCounts = worldDistinguishedCounts(rollups)
   const provisionalByDistrict = React.useMemo(
     () => districtProvisionalMap(rollups),
@@ -916,7 +918,9 @@ const DistrictsPage: React.FC = () => {
     </div>
   )
 
-  if (isLoading) {
+  // The rollups add "+N qualifying today" to the KPI and the rows, so the
+  // rows wait for their answer (DistrictsPage.rollupsGate.test.tsx).
+  if (isLoading || (rollupsLoading && !isError)) {
     return renderShell(
       <div
         className="animate-pulse"

@@ -298,7 +298,7 @@ const RegionPage: React.FC = () => {
   // The pipeline's confirmed / qualifying-today pairs (#2553, #2580) for this
   // region and its districts, from the page's pinned date (R3). Absent until
   // the daily run publishes them: then no extra is shown.
-  const { rollups } = useRegionRollups(effectiveDate)
+  const { rollups, isLoading: rollupsLoading } = useRegionRollups(effectiveDate)
   const regionCounts = regionDistinguishedCounts(rollups, region)
   const provisionalByDistrict = React.useMemo(
     () => districtProvisionalMap(rollups),
@@ -382,10 +382,13 @@ const RegionPage: React.FC = () => {
   // One transition from the structural shell to the page (#2634): the
   // membership (region history), the awards and the pace decide the KPI
   // strip, the recognition cards and the rows, so the page is not drawn
-  // until they have answered (a missing file answers too).
+  // until they have answered (a missing file answers too). The rollups add
+  // "+N qualifying today" to the rows, so they are waited for too
+  // (RegionPage.rollupsGate.test.tsx).
   if (
     isLoading ||
-    (!error && (awardsPending || historyPending || pace.isPending))
+    (!error &&
+      (awardsPending || historyPending || pace.isPending || rollupsLoading))
   ) {
     return <RegionPageLoadingShell region={region} />
   }
