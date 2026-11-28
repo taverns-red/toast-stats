@@ -1,5 +1,5 @@
 import React from 'react'
-import { Tooltip, InfoIcon } from './Tooltip'
+import InfoTooltip from './InfoTooltip'
 import type { EducationLevelsTotals } from '../utils/extractEducationLevels'
 
 /* Education Levels rollup card (#426).
@@ -86,9 +86,10 @@ export const EducationLevelsCard: React.FC<EducationLevelsCardProps> = ({
           className="flex items-center gap-1 text-sm font-semibold text-gray-800"
         >
           Education Levels
-          <Tooltip content="Total education awards earned this program year, summed across all clubs. Source: clubPerformance.csv columns Level 1s, Level 2s or EOM, Level 3s, and the bundled Level 4 / Path Completion / DTM column. From PY 2026-27 the Level 2 column also counts Online Meeting Mastery completions — TI combines them with no split. TI does not publish per-Pathway breakdowns in the district dashboard.">
-            <InfoIcon />
-          </Tooltip>
+          <InfoTooltip
+            label="education levels"
+            text="Total education awards earned this program year, summed across all clubs. Source: clubPerformance.csv columns Level 1s, Level 2s or EOM, Level 3s, and the bundled Level 4 / Path Completion / DTM column. From PY 2026-27 the Level 2 column also counts Online Meeting Mastery completions — TI combines them with no split. TI does not publish per-Pathway breakdowns in the district dashboard."
+          />
         </h3>
         <p className="text-xs text-gray-600 mt-1">
           <strong className="text-gray-900">
@@ -110,9 +111,7 @@ export const EducationLevelsCard: React.FC<EducationLevelsCardProps> = ({
             >
               <span className="flex items-center gap-1 text-gray-700">
                 {spec.label}
-                <Tooltip content={spec.description}>
-                  <InfoIcon />
-                </Tooltip>
+                <InfoTooltip label={spec.label} text={spec.description} />
               </span>
               <span
                 className="h-2 rounded-full bg-tm-loyal-blue/80"
