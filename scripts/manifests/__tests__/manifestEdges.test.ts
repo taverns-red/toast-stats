@@ -180,6 +180,18 @@ describe('snapshotIndexFromListing', () => {
       expect(districts[id]).toEqual(['2026-06-30', '2026-07-26'])
     }
   })
+
+  it('keeps a ranked letter id and drops an unranked one (#3331)', () => {
+    const listing = ['F', 'U', '61']
+      .map(id => `gs://b/snapshots/2026-06-30/district_${id}.json`)
+      .join('\n')
+
+    const { json } = snapshotIndexFromListing(listing, AT, {
+      '2026-06-30': ['f', '61'],
+    })
+
+    expect(Object.keys(JSON.parse(json).districts).sort()).toEqual(['61', 'F'])
+  })
 })
 
 describe('mergeSnapshotIndex', () => {
