@@ -48,7 +48,7 @@ const SCRIPT = `
   function render(c){
     if(!c || typeof c.districtId !== 'string'){ $('sub').textContent = 'No data for this district.'; return }
     current = c;
-    $('title').textContent = 'District ' + c.districtId;
+    $('title').textContent = c.districtName || ('District ' + c.districtId);
     $('sub').textContent = 'Snapshot ' + c.snapshotDate;
     $('clubs').textContent = fmt(c.totalClubs);
     $('members').textContent = fmt(c.membership);
