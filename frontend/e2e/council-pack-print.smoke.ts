@@ -56,10 +56,15 @@ async function interventionHeavy(page: Page): Promise<void> {
   await page.route('**/analytics/district_61_analytics.json', async route => {
     const res = await fixtureFetch(route)
     const file = (await res.json()) as {
-      data: { allClubs?: { currentStatus: string }[] }
+      data?: { allClubs?: { currentStatus: string }[] }
     }
-    for (const club of file.data.allClubs ?? [])
-      club.currentStatus = 'intervention-required'
+    const clubs = file.data?.allClubs
+    if (!clubs?.length) {
+      throw new Error(
+        `interventionHeavy: ${route.request().url()} has no allClubs to mark`
+      )
+    }
+    for (const club of clubs) club.currentStatus = 'intervention-required'
     await route.fulfill({
       status: res.status(),
       json: file,
