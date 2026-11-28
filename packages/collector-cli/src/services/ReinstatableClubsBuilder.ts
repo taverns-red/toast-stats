@@ -92,6 +92,8 @@ export interface BuildReinstatableClubsInput {
   marchSuspended?: readonly SuspendedClubs[]
   /** Club number → suspension deadline from status history (#3103). */
   legacyDeadlines?: ReadonlyMap<string, string> | null
+  /** The last snapshot date the legacy file read (its `sourceDates`). */
+  legacyDeadlinesThrough?: string | null
   /** The date's roster: club number → its district and club status. */
   roster?: ReadonlyMap<string, RosterEntry> | null
   /**

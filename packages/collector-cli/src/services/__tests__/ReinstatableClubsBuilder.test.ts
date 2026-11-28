@@ -619,6 +619,24 @@ describe('buildReinstatableClubs (#3007 phase 2)', () => {
       expect(row(build({ legacyDeadlines: legacy }), '9000006')).toBeUndefined()
     })
 
+    it('a club seen after the legacy file’s window had a later suspension: its legacy deadline is not used (#3069)', () => {
+      // Suspended from Sept 30 2024, reinstated, suspended again Mar 31
+      // 2026 and gone at the July 2026 rollover. The 2026-06-30 list is
+      // missing. Counted from 2024 it is period 6 on 2027-04-15.
+      const out = known({
+        snapshotDate: '2027-04-15',
+        suspended: suspendedList({ '61': [] }),
+        closed: closedIndex({
+          '2025-2026': { '61': [['9000007', 'Back Again Club', '2026-06-30']] },
+        }),
+        legacyDeadlines: new Map([['9000007', '2024-09-30']]),
+        legacyDeadlinesThrough: '2025-06-30',
+      })
+      const r = row(out, '9000007')
+      expect(r).toBeDefined()
+      expect('inactivePeriod' in r!).toBe(false)
+    })
+
     it('without the map, the same clubs are listed with no period or last chance', () => {
       const out = build()
       for (const n of [...PERIOD4, ...PERIOD5]) {
