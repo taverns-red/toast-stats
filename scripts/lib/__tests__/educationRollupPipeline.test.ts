@@ -377,6 +377,38 @@ describe('build-education-rollup.sh: staging derived/education-rollup/', () => {
     expect(fs.readFileSync(indexPath, 'utf-8')).toBe(before)
   })
 
+  it('CONTENT_GATE_RETIRE_EDUCATION_YEARS lets the rollup drop a ledger year on purpose, and says which years it retired (#3337)', () => {
+    seedAll()
+    expect(runScript().status).toBe(0)
+    fs.rmSync(path.join(root, BUCKET, 'raw-education-ledger/2018-2019'), {
+      recursive: true,
+    })
+    const r = runScript({ CONTENT_GATE_RETIRE_EDUCATION_YEARS: '2018-2019' })
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.stderr).toMatch(
+      /::warning::.*CONTENT_GATE_RETIRE_EDUCATION_YEARS.*2018-2019/
+    )
+    expect(fs.readFileSync(summary, 'utf-8')).toMatch(
+      /retired.*CONTENT_GATE_RETIRE_EDUCATION_YEARS.*2018-2019/i
+    )
+    const index = EducationRollupIndexSchema.parse(
+      readObject(`${PREFIX}index.json`)
+    )
+    const years = index.programYears.map(p => p.programYear)
+    expect(years).not.toContain('2018-2019')
+    expect(years).toContain('2003-2004')
+  })
+
+  it('a CONTENT_GATE_RETIRE_EDUCATION_YEARS value that is not a program year fails closed with nothing uploaded (#3337)', () => {
+    seedAll()
+    const r = runScript({ CONTENT_GATE_RETIRE_EDUCATION_YEARS: '2018-2020' })
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(
+      /::error::.*CONTENT_GATE_RETIRE_EDUCATION_YEARS.*2018-2020/
+    )
+    expect(rollupObjects()).toEqual([])
+  })
+
   it('without a region history, every region block is null; districts and world still build', () => {
     seedAll()
     fs.rmSync(path.join(root, BUCKET, 'config/district-region-history.json'))
