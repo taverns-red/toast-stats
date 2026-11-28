@@ -1208,6 +1208,7 @@ describe('daily builds the rollup with the same script, after the reports land (
     run?: string
     uses?: string
     with?: Record<string, string>
+    env?: Record<string, string>
   }
   interface Job {
     needs?: string | string[]
@@ -1278,6 +1279,39 @@ describe('daily builds the rollup with the same script, after the reports land (
     expect(seed).toBeLessThan(rollup)
     expect(publish).toBeGreaterThan(rollup)
     expect(steps[publish]?.if).toContain('!cancelled()')
+  })
+
+  it('fails the job, after the manifest is republished, when a refusal outlasted a run (#3337)', () => {
+    const publish = at(s => flat(s).includes(`${LOCAL} ${MANIFEST}`))
+    const fail = at(s =>
+      (s.if ?? '').includes(
+        "steps.education.outputs.refusal_persists == 'true'"
+      )
+    )
+    expect(steps[rollup]?.id).toBe('education')
+    expect(fail, 'no step fails the job').toBeGreaterThan(publish)
+    expect(steps[fail]?.if).toContain('!cancelled()')
+    expect(steps[fail]?.run).toMatch(/::error[^\n]*\n[\s\S]*exit 1/)
+  })
+
+  it('passes the retire_education_years input to the build and the rollup content gate, and nowhere else (#3337)', () => {
+    const raw = fs.readFileSync(
+      path.join(REPO, '.github/workflows/data-pipeline.yml'),
+      'utf-8'
+    )
+    const doc = parse(raw) as {
+      on: { workflow_dispatch: { inputs: Record<string, { type?: string }> } }
+    }
+    expect(doc.on.workflow_dispatch.inputs.retire_education_years?.type).toBe(
+      'string'
+    )
+    const VALUE = '${{ inputs.retire_education_years }}'
+    expect(steps[rollup]?.env?.CONTENT_GATE_RETIRE_EDUCATION_YEARS).toBe(VALUE)
+    const gate = (wf.jobs['promote-reports']?.steps ?? []).find(
+      s => s.id === 'rollupgate'
+    )
+    expect(gate?.env?.CONTENT_GATE_RETIRE_EDUCATION_YEARS).toBe(VALUE)
+    expect(raw.split('inputs.retire_education_years').length - 1).toBe(2)
   })
 })
 
