@@ -520,6 +520,93 @@ describe('planTimelineUpdates (the daily, incremental step)', () => {
     expect(r.written).toEqual([])
   })
 
+  describe('a re-fold that empties an entity file (#3320)', () => {
+    // Every district reported on D3 in the first fold; the re-fold of D3
+    // has only D49, so D61, D85 and their regions have no point left.
+    const existing = () => filesOf([D3])
+    const refold = () =>
+      planTimelineUpdates(
+        [rollupAt(PY, D3, 81)],
+        new Map([[PY, existing()]]),
+        PY
+      )
+
+    it('names the emptied files for removal, and only those', () => {
+      const r = refold()
+      expect(r.removed).toEqual([
+        {
+          programYear: PY,
+          files: [
+            'district-61.json',
+            'district-85.json',
+            'region-05.json',
+            'region-14.json',
+          ],
+        },
+      ])
+      const written = [...(r.written[0]?.files.keys() ?? [])]
+      for (const name of r.removed[0]?.files ?? []) {
+        expect(written).not.toContain(name)
+      }
+    })
+
+    it('a second fold over the result does not bring the stale point back', () => {
+      const first = refold()
+      const gone = new Set(first.removed.flatMap(x => x.files))
+      const stored: TimelineFiles = new Map(
+        [...existing(), ...(first.written[0]?.files ?? [])].filter(
+          ([name]) => !gone.has(name)
+        )
+      )
+      const second = planTimelineUpdates(
+        [rollupAt(PY, D3, 81)],
+        new Map([[PY, stored]]),
+        PY
+      )
+      expect(second.written).toEqual([])
+      expect(second.removed).toEqual([])
+      expect([...stored.keys()].sort()).toEqual([
+        'district-49.json',
+        'region-01.json',
+        'world.json',
+      ])
+    })
+
+    it('never names a file of a PY it does not write, nor of a blocked PY', () => {
+      const other = '2025-2026'
+      // The prior year has a district (61) that nobody reports this year.
+      const prior = splitTimeline(
+        upsertTimelineDate(
+          null,
+          other,
+          '2025-10-12',
+          foldReportsDate({
+            programYear: other,
+            date: '2025-10-12',
+            reports: [{ ...dataset('61', 10), programYear: other }],
+            regionHistory,
+          })
+        )
+      )
+      const r = planTimelineUpdates(
+        [rollupAt(PY, D3, 81)],
+        new Map<string, TimelineFiles>([
+          [PY, existing()],
+          [other, prior],
+        ]),
+        PY
+      )
+      expect(r.removed.map(x => x.programYear)).toEqual([PY])
+      const blocked = planTimelineUpdates(
+        [rollupAt(PY, D3, 81)],
+        new Map([[PY, existing()]]),
+        PY,
+        new Set([PY])
+      )
+      expect(blocked.removed).toEqual([])
+    })
+  })
+
   it('touches only the current PY, even if an older reports PY rolled up', () => {
     const old = rollupAt('2025-2026', '2026-06-30')
     const r = planTimelineUpdates(

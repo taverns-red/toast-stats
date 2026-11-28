@@ -466,6 +466,12 @@ export interface TimelineUpdatePlan {
    * the prior year's prefix (if they exist there) and plan again.
    */
   needsPrior: string[]
+  /**
+   * Per program year, the stored entity files the fold left with no point
+   * (#3320). The caller removes exactly these, or the next run reads the
+   * stale point back. Enforced by educationTimeline.test.ts.
+   */
+  removed: { programYear: string; files: string[] }[]
 }
 
 /** One entity's prior-year series, from that entity's own prior-year file. */
@@ -517,6 +523,7 @@ export function planTimelineUpdates(
   const written: TimelineUpdatePlan['written'] = []
   const skipped: TimelineUpdatePlan['skipped'] = []
   const needsPrior: string[] = []
+  const removed: TimelineUpdatePlan['removed'] = []
 
   const rollup = rollups.find(
     r =>
@@ -563,6 +570,11 @@ export function planTimelineUpdates(
         bundles.set(current, joinTimeline(finalFiles) ?? next)
         if (changed.size > 0)
           written.push({ programYear: current, files: changed })
+        const emptied = [...stored.keys()]
+          .filter(name => !finalFiles.has(name))
+          .sort(byString)
+        if (emptied.length > 0)
+          removed.push({ programYear: current, files: emptied })
       } catch (err) {
         skipped.push({ programYear: current, reason: (err as Error).message })
       }
@@ -581,6 +593,7 @@ export function planTimelineUpdates(
     ),
     skipped,
     needsPrior: needsPrior.sort(byString),
+    removed,
   }
 }
 
