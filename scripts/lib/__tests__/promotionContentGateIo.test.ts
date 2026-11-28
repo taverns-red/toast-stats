@@ -945,6 +945,27 @@ describe('runContentGate retries transient read errors (#3188)', () => {
         result.failures.filter(f => /retry budget/.test(f.reason)).length
       ).toBeGreaterThan(0)
     })
+
+    it('shares one budget between staging and prod, and fails closed when it runs out', async () => {
+      const { staging, prod } = buckets()
+      let listings = 0
+      const down = (b: GateBucket): GateBucket => ({
+        async getFiles() {
+          listings++
+          throw timeout()
+        },
+        file: name => b.file(name),
+      })
+      await expect(
+        runContentGate(down(staging), down(prod), () => {}, {
+          manifest: [entry(gz(SIDECAR))],
+          manifestOnly: true,
+          retry: { ...noSleep, runRetryBudget: 1 },
+        })
+      ).rejects.toThrow(/retry budget of 1 is spent/)
+      await new Promise(r => setTimeout(r, 0))
+      expect(listings).toBe(3)
+    })
   })
 
   it('does not retry an object that fails to decode', async () => {
