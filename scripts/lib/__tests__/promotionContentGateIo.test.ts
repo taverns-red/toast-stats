@@ -902,6 +902,111 @@ describe('runContentGate retries transient read errors (#3188)', () => {
     expect(bucket.reads()).toBe(1)
   })
 
+  describe('a run-wide retry budget (#3269)', () => {
+    const MANY = 30
+    const paths = Array.from(
+      { length: MANY },
+      (_, i) => `snapshots/${DATE}/district_${i + 1}_reports.json`
+    )
+
+    /** Every download of every object fails with a timeout. */
+    function storageDown(bucket: GateBucket) {
+      let reads = 0
+      const wrapped: GateBucket & { reads: () => number } = {
+        getFiles: q => bucket.getFiles(q),
+        file() {
+          return {
+            async download() {
+              reads++
+              throw timeout()
+            },
+          }
+        },
+        reads: () => reads,
+      }
+      return wrapped
+    }
+
+    it('stops retrying once 20 retries are spent, and holds naming the budget', async () => {
+      const good = gz(SIDECAR)
+      const { staging, prod } = buckets(
+        Object.fromEntries(paths.map(p => [p, good]))
+      )
+      const bucket = storageDown(staging)
+      const result = await runContentGate(bucket, prod, () => {}, {
+        manifest: paths.map(p => ({ ...entry(good), path: p })),
+        manifestOnly: true,
+        retry: noSleep,
+      })
+      expect(bucket.reads()).toBe(MANY + 20)
+      expect(result.promote).toBe(false)
+      expect(result.failures).toHaveLength(MANY)
+      expect(
+        result.failures.filter(f => /retry budget/.test(f.reason)).length
+      ).toBeGreaterThan(0)
+    })
+
+    it('reports the retries spent and the budget in the result', async () => {
+      const good = gz(SIDECAR)
+      const { staging, prod } = buckets(
+        Object.fromEntries(paths.map(p => [p, good]))
+      )
+      const result = await runContentGate(
+        storageDown(staging),
+        prod,
+        () => {},
+        {
+          manifest: paths.map(p => ({ ...entry(good), path: p })),
+          manifestOnly: true,
+          retry: noSleep,
+        }
+      )
+      expect(result).toMatchObject({ retries: { spent: 20, budget: 20 } })
+    })
+
+    it('gives a large plan 5% of its reads as the budget, not 20', async () => {
+      const LARGE = 600
+      const large = Array.from(
+        { length: LARGE },
+        (_, i) => `snapshots/${DATE}/district_${i + 1}_reports.json`
+      )
+      const good = gz(SIDECAR)
+      const { staging, prod } = buckets(
+        Object.fromEntries(large.map(p => [p, good]))
+      )
+      const bucket = storageDown(staging)
+      const result = await runContentGate(bucket, prod, () => {}, {
+        manifest: large.map(p => ({ ...entry(good), path: p })),
+        manifestOnly: true,
+        retry: noSleep,
+      })
+      expect(bucket.reads()).toBe(LARGE + 30)
+      expect(result).toMatchObject({ retries: { spent: 30, budget: 30 } })
+      expect(result.promote).toBe(false)
+    })
+
+    it('shares one budget between staging and prod, and fails closed when it runs out', async () => {
+      const { staging, prod } = buckets()
+      let listings = 0
+      const down = (b: GateBucket): GateBucket => ({
+        async getFiles() {
+          listings++
+          throw timeout()
+        },
+        file: name => b.file(name),
+      })
+      await expect(
+        runContentGate(down(staging), down(prod), () => {}, {
+          manifest: [entry(gz(SIDECAR))],
+          manifestOnly: true,
+          retry: { ...noSleep, runRetryBudget: 1 },
+        })
+      ).rejects.toThrow(/retry budget of 1 is spent/)
+      await new Promise(r => setTimeout(r, 0))
+      expect(listings).toBe(3)
+    })
+  })
+
   it('does not retry an object that fails to decode', async () => {
     const nested: Stored = {
       bytes: gzipSync(gzipSync(Buffer.from('{}'))),
