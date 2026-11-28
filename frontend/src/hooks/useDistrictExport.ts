@@ -98,7 +98,7 @@ export const useDistrictExport = (
 
         const csvData: (string | number)[][] = [
           [
-            `${districtDisplayName(districtId)} - ${snapshot.districtName || 'Analytics'}`,
+            `${districtDisplayName(snapshot.districtName || districtId)} - Analytics`,
           ],
           [`Export Date: ${new Date().toISOString()}`],
           [`Data As Of: ${snapshot.metadata?.sourceCsvDate || date}`],

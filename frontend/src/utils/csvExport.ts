@@ -523,7 +523,7 @@ export const exportDistrictAnalytics = async (
 
     const csvData: (string | number)[][] = [
       [
-        `${districtDisplayName(districtId)} - ${districtDisplayName(snapshot.districtName || 'Analytics')}`,
+        `${districtDisplayName(snapshot.districtName || districtId)} - Analytics`,
       ],
       [`Export Date: ${new Date().toISOString()}`],
       [`Data As Of: ${snapshot.metadata?.sourceCsvDate || date}`],
