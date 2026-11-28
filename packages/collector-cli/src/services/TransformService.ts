@@ -2104,17 +2104,26 @@ export class TransformService {
 
     const byDistrict = new Map(baseline.rankings.map(r => [r.districtId, r]))
     let joined = 0
+    const skipped: string[] = []
     for (const ranking of rankings) {
       const march = byDistrict.get(ranking.districtId)
       if (
         typeof march?.newPayments !== 'number' ||
         typeof march.charterPayments !== 'number'
       ) {
+        skipped.push(ranking.districtId)
         continue
       }
       ranking.marchCloseNewPayments = march.newPayments
       ranking.marchCloseCharterPayments = march.charterPayments
       joined++
+    }
+    if (skipped.length > 0) {
+      this.logger.warn('March-close baseline skipped districts', {
+        logicalDate,
+        baselineDate,
+        skipped,
+      })
     }
     this.logger.info('March-close baseline joined', {
       logicalDate,

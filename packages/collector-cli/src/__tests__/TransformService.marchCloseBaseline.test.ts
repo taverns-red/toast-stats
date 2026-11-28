@@ -159,19 +159,25 @@ async function awardFor(cacheDir: string, date: string): Promise<Award> {
   return data['membershipRetentionAward'] as Award
 }
 
-function capturingLogger(): { logger: Logger; warnings: string[] } {
+function capturingLogger(): {
+  logger: Logger
+  warnings: string[]
+  warnContexts: Map<string, unknown>
+} {
   const warnings: string[] = []
+  const warnContexts = new Map<string, unknown>()
   const logger: Logger = {
     info: () => {},
     debug: () => {},
-    warn: (message: string) => {
+    warn: (message: string, context?: unknown) => {
       warnings.push(message)
+      warnContexts.set(message, context)
     },
     error: (message: string) => {
       warnings.push(message)
     },
   }
-  return { logger, warnings }
+  return { logger, warnings, warnContexts }
 }
 
 describe('TransformService — March-close baseline join (#1614)', () => {
@@ -350,7 +356,7 @@ describe('TransformService — March-close baseline join (#1614)', () => {
     expect(warnings.some(w => /march.close baseline/i.test(w))).toBe(true)
   })
 
-  it('a baseline that fails the rankings schema leaves the fields absent', async () => {
+  it('a baseline that fails the rankings schema leaves the fields absent and logs', async () => {
     const bad = baselineFile()
     ;(bad['rankings'] as Array<Record<string, unknown>>)[0]!['newPayments'] =
       'two hundred'
@@ -359,17 +365,44 @@ describe('TransformService — March-close baseline join (#1614)', () => {
       date: '2026-05-15',
       isClosingPeriod: false,
     })
+    const { logger, warnings } = capturingLogger()
 
-    const result = await new TransformService({ cacheDir: tempDir }).transform({
-      date: '2026-05-15',
-      force: true,
-    })
+    const result = await new TransformService({
+      cacheDir: tempDir,
+      logger,
+    }).transform({ date: '2026-05-15', force: true })
     expect(result.success).toBe(true)
 
     const rows = await rowsFor(tempDir, '2026-05-15')
     for (const r of rows) {
       expect(r).not.toHaveProperty('marchCloseNewPayments')
     }
+    expect(warnings).toContain('March-close baseline failed schema validation')
+  })
+
+  it('logs the IDs of districts with no usable March-close row', async () => {
+    const file = baselineFile()
+    const rows = file['rankings'] as Array<Record<string, unknown>>
+    file['rankings'] = rows.filter(r => r['districtId'] !== 'F')
+    await writeBaseline(tempDir, '2026-03-31.json', JSON.stringify(file))
+    await writeRaw(tempDir, '2026-04-25', {
+      date: '2026-04-25',
+      isClosingPeriod: false,
+    })
+    const { logger, warnContexts } = capturingLogger()
+
+    await new TransformService({ cacheDir: tempDir, logger }).transform({
+      date: '2026-04-25',
+      force: true,
+    })
+
+    const d104 = (await rowsFor(tempDir, '2026-04-25')).find(
+      r => r.districtId === '104'
+    )
+    expect(d104?.marchCloseNewPayments).toBe(200)
+    expect(
+      warnContexts.get('March-close baseline skipped districts')
+    ).toMatchObject({ baselineDate: '2026-03-31', skipped: ['F'] })
   })
 
   it('reads a baseline copied with its gzip Content-Encoding still applied', async () => {
