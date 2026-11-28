@@ -1,6 +1,7 @@
 /**
  * `--rankings-dir` input for build-snapshot-index.ts (#3322): a directory of
- * `<date>/all-districts-rankings.json` files read into date → ranked ids.
+ * `<date>/all-districts-rankings.json` or flat `<date>.json` files read into
+ * date → ranked ids.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -43,6 +44,22 @@ describe('rankedByDateFromDir', () => {
     mkdirSync(join(dir, 'tmp'))
 
     expect(rankedByDateFromDir(dir)).toEqual({ '2026-06-30': ['2'] })
+  })
+
+  it('reads the flat <date>.json files pull-rank-history.ts writes (#3331)', () => {
+    writeFileSync(
+      join(dir, '2026-06-30.json'),
+      JSON.stringify({ rankings: [{ districtId: '2' }, { districtId: 'F' }] })
+    )
+    writeFileSync(join(dir, 'notes.json'), '{}')
+
+    expect(rankedByDateFromDir(dir)).toEqual({ '2026-06-30': ['2', 'F'] })
+  })
+
+  it('fails on a flat rankings file it cannot parse (#3331)', () => {
+    writeFileSync(join(dir, '2026-06-30.json'), '{')
+
+    expect(() => rankedByDateFromDir(dir)).toThrow()
   })
 
   it('fails on a rankings file it cannot parse', () => {
