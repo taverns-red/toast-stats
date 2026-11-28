@@ -77,7 +77,7 @@ export interface PlanEntry {
  */
 export interface RemovalRecord {
   path: string
-  kind: 'gap' | 'prune'
+  kind: 'gap' | 'prune' | 'timeline'
 }
 
 /**
