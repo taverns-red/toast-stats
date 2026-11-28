@@ -52,11 +52,32 @@ export interface GateBucket {
 export interface RetryOptions {
   /** Total tries per storage call, the first included. */
   attempts?: number
+  /** Retries the whole run may spend, across every call and both buckets. */
+  runRetryBudget?: number
   sleep?: (ms: number) => Promise<void>
 }
 
 export const DEFAULT_READ_ATTEMPTS = 3
+/**
+ * The storage client already retries underneath us, so on a slow day each
+ * of our retries multiplies a long wait. Capping the run's retries keeps the
+ * gate inside its job timeout, so it still writes a result with a reason.
+ * Covered by "a run-wide retry budget (#3269)" in promotionContentGateIo.test.ts.
+ */
+export const DEFAULT_RUN_RETRY_BUDGET = 20
 const BACKOFF_BASE_MS = 1000
+
+/** Retries left for one gate run, shared by every retrying bucket in it. */
+export interface RetryBudget {
+  readonly total: number
+  left: number
+}
+
+export function retryBudget(
+  total: number = DEFAULT_RUN_RETRY_BUDGET
+): RetryBudget {
+  return { total, left: total }
+}
 
 const TRANSIENT_CODES = new Set([
   'ETIMEDOUT',
@@ -84,7 +105,8 @@ export function isTransientReadError(err: unknown): boolean {
 
 async function withRetry<T>(
   fn: () => Promise<T>,
-  { attempts = DEFAULT_READ_ATTEMPTS, sleep }: RetryOptions
+  { attempts = DEFAULT_READ_ATTEMPTS, sleep }: RetryOptions,
+  budget: RetryBudget
 ): Promise<T> {
   const wait =
     sleep ?? ((ms: number) => new Promise<void>(r => setTimeout(r, ms)))
@@ -93,28 +115,39 @@ async function withRetry<T>(
       return await fn()
     } catch (err) {
       if (!isTransientReadError(err)) throw err
+      const message = err instanceof Error ? err.message : String(err)
       if (attempt >= attempts) {
-        const message = err instanceof Error ? err.message : String(err)
         throw new Error(`${message} (gave up after ${attempts} attempts)`, {
           cause: err,
         })
       }
+      if (budget.left <= 0) {
+        throw new Error(
+          `${message} (not retried: the run's retry budget of ${budget.total} is spent)`,
+          { cause: err }
+        )
+      }
+      budget.left--
       await wait(BACKOFF_BASE_MS * 2 ** (attempt - 1))
     }
   }
 }
 
-/** The same bucket, with every list and download retried on transient errors. */
+/**
+ * The same bucket, with every list and download retried on transient errors.
+ * Pass one `budget` to every bucket in a run so they draw on the same retries.
+ */
 export function retryingBucket(
   bucket: GateBucket,
-  opts: RetryOptions = {}
+  opts: RetryOptions = {},
+  budget: RetryBudget = retryBudget(opts.runRetryBudget)
 ): GateBucket {
   return {
-    getFiles: query => withRetry(() => bucket.getFiles(query), opts),
+    getFiles: query => withRetry(() => bucket.getFiles(query), opts, budget),
     file(name) {
       const file = bucket.file(name)
       return {
-        download: o => withRetry(() => file.download(o), opts),
+        download: o => withRetry(() => file.download(o), opts, budget),
       }
     },
   }
@@ -365,8 +398,9 @@ export async function runContentGate(
   if (opts.manifestOnly && !opts.manifest) {
     throw new Error('manifestOnly needs a run manifest')
   }
-  const staging = retryingBucket(stagingBucket, opts.retry)
-  const prod = retryingBucket(prodBucket, opts.retry)
+  const budget = retryBudget(opts.retry?.runRetryBudget)
+  const staging = retryingBucket(stagingBucket, opts.retry, budget)
+  const prod = retryingBucket(prodBucket, opts.retry, budget)
   const started = Date.now()
   // The full gate also lists the manifest's directories outside the
   // promoted prefixes (#2322). The planner reads every manifest object under
