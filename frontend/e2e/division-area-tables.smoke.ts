@@ -25,7 +25,8 @@ async function open(page: Page, path: string, ready: string): Promise<void> {
 }
 
 /** Scrollers (overflow-x auto|scroll) that actually scroll sideways and are
- *  not reachable by keyboard or have no accessible name. */
+ *  not reachable by keyboard or have no accessible name, plus Tab stops
+ *  inside an aria-hidden panel that is not inert. */
 function unlabelledScrollers(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const bad: string[] = []
@@ -37,6 +38,15 @@ function unlabelledScrollers(page: Page): Promise<string[]> {
         el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby')
       if (el.tabIndex < 0 || !named) {
         bad.push(`${el.tagName.toLowerCase()}.${el.className}`)
+      }
+    }
+    // A scroller in a collapsed, aria-hidden panel must not be a Tab stop
+    // (axe aria-hidden-focus, #3286): the panel has to be inert.
+    for (const el of document.querySelectorAll<HTMLElement>(
+      '[aria-hidden="true"] [tabindex="0"]'
+    )) {
+      if (!el.closest('[inert]')) {
+        bad.push(`hidden but focusable: ${el.className}`)
       }
     }
     return bad
