@@ -81,15 +81,28 @@ export function snapshotIndexFromListing(
   }
 }
 
+/**
+ * The --from-listing build. A missing or empty rankings dir, or a date with
+ * no rankings file, is unscoped, byte-equal to a build without the dir, so a
+ * missing pull never drops every district (rankedByDate.test.ts). `mode` is
+ * what the run logs; the #2439 cleanup needs a run that says "scoped".
+ */
 export function snapshotIndexFromListingAndRankings(
   listingText: string,
   generatedAt: string,
   rankingsDir: string | undefined
 ): BuiltIndex & { mode: string } {
-  const ranked = rankingsDir ? rankedByDateFromDir(rankingsDir) : {}
+  const ranked =
+    rankingsDir && existsSync(rankingsDir)
+      ? rankedByDateFromDir(rankingsDir)
+      : {}
+  const scopedDates = Object.values(ranked).filter(ids => ids.length > 0)
   return {
     ...snapshotIndexFromListing(listingText, generatedAt, ranked),
-    mode: '',
+    mode:
+      scopedDates.length > 0
+        ? `scoped (${scopedDates.length} dates with rankings)`
+        : 'unscoped (no rankings)',
   }
 }
 
