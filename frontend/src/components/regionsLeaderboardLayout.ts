@@ -32,15 +32,17 @@ export const LEADERBOARD_SIZES: Readonly<Record<string, number>> = {
   // The widest region cell ("Region 14" chip, nowrap "leader:" line) is
   // 108px with padding (Chromium, Source Sans 3); the smoke named below
   // checks it.
-  region: 156,
+  region: 152,
   trend: 80,
-  districts: 80,
-  // The header wraps to "Paid / clubs"; "clubs", the 4px gap and the 8px
-  // sort icon need about 44px inside the sort button's 8px padding.
-  // regions-classic-scrollbar.smoke.ts fails if header text or an icon
-  // leaves the button's content box, or cell text leaves the cell's.
-  paidClubs: 60,
-  payments: 88,
+  // A header's label, 4px gap and 8px sort icon, plus the button's 16px of
+  // padding. Linux Chromium draws them widest: Districts 65px, "clubs" of
+  // "Paid / clubs" 45, Payments 74. regionsLeaderboardLayout.test.ts holds
+  // the sizes to those widths; regions-classic-scrollbar.smoke.ts fails if
+  // header text or an icon leaves the button's content box, a header wraps
+  // to an extra line, or cell text leaves its cell.
+  districts: 81,
+  paidClubs: 61,
+  payments: 90,
   distinguished: 120,
   score: 64,
   r1Dcp: 88,
