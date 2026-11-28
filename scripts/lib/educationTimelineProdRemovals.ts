@@ -1,20 +1,9 @@
 /**
- * Which education timeline files promotion removes from prod (#3350). Pure;
- * the I/O is in ./promoteRunManifestRunner.ts (`--education-rollup`).
- *
- * build-education-rollup.sh removes from staging the current year's region
- * and district files a re-fold left with no point (#3320), and logs each in
- * the run's staging record, runs/<id>/removed-a<attempt>.jsonl. Promotion
- * only copies what staging holds, so without this prod would keep serving
- * the stale point. The COO's conditions (2026-11-28), each enforced by
- * educationTimelineProdRemovals.test.ts:
- *   - only names staging removed in this run (stage `education-rollup`, a
- *     region or district file), matched exactly against prod's listing,
- *     never one staging holds again, and only for a year whose timeline set
- *     this promote carried (its world.json is in the manifest);
- *   - more than TIMELINE_REMOVAL_MAX files, or more than
- *     TIMELINE_REMOVAL_MAX_PERCENT of the year's prod files, refuses all of
- *     them: Ron decides.
+ * Which education timeline files promotion removes from prod (#3350): only
+ * names staging removed in this run, prod still holds and staging does not.
+ * Promotion copies, never deletes, so without this prod keeps stale points.
+ * The COO's conditions and the ceiling are in runbooks/data-restore.md
+ * ("Education timeline removals"); educationTimelineProdRemovals.test.ts.
  */
 
 import { EDUCATION_TIMELINE_PREFIX } from '@taverns-red/shared-contracts'
@@ -92,15 +81,22 @@ export function planTimelineProdRemovals(inputs: {
     years.add(year)
     return true
   })
-  const base = [...inputs.prodHolds].filter(p =>
-    [...years].some(y => p.startsWith(`${EDUCATION_TIMELINE_PREFIX}/${y}/`))
-  ).length
   const n = candidates.length
   let refused: string | null = null
   if (n > TIMELINE_REMOVAL_MAX) {
     refused = `${n} timeline files to remove, more than the ${TIMELINE_REMOVAL_MAX} one run may remove`
-  } else if (n * 100 > base * TIMELINE_REMOVAL_MAX_PERCENT) {
-    refused = `${n} of the ${base} prod timeline files of ${[...years].sort().join(', ')}, more than ${TIMELINE_REMOVAL_MAX_PERCENT}%`
+  }
+  // Each year against its own prod files, so a small year cannot hide
+  // behind a big one (the per-year ceiling test).
+  for (const year of [...years].sort()) {
+    if (refused !== null) break
+    const inYear = (p: string) =>
+      p.startsWith(`${EDUCATION_TIMELINE_PREFIX}/${year}/`)
+    const k = candidates.filter(inYear).length
+    const base = [...inputs.prodHolds].filter(inYear).length
+    if (k * 100 > base * TIMELINE_REMOVAL_MAX_PERCENT) {
+      refused = `${k} of the ${base} prod timeline files of ${year}, more than ${TIMELINE_REMOVAL_MAX_PERCENT}%`
+    }
   }
   const sorted = [...candidates].sort()
   return refused === null
