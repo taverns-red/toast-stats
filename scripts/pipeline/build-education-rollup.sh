@@ -138,6 +138,22 @@ if [ "${rc}" -eq 0 ]; then
     echo "::error::build-education-rollup: ${missing} raw-education-ledger/ objects did not land in ${LEDGER}" >&2
     exit 1
   fi
+  # #3313: a partial listing would drop the ledger years it misses from the
+  # index. Every ledger year the previous index names must still be listed.
+  set +e
+  copy_tolerant "gs://${BUCKET}/derived/education-rollup/index.json" "${WORK}/prev-index.json"
+  prev_rc=$?
+  set -e
+  if [ "${prev_rc}" -eq 0 ]; then
+    jq -r '.programYears[] | select(.source == "ledger-history") | .programYear' \
+      "${WORK}/prev-index.json" | LC_ALL=C sort -u >"${WORK}/ledger.prev-years"
+    cut -d/ -f1 "${WORK}/ledger.expected" | LC_ALL=C sort -u >"${WORK}/ledger.listed-years"
+    dropped="$(LC_ALL=C comm -23 "${WORK}/ledger.prev-years" "${WORK}/ledger.listed-years" | paste -sd, -)"
+    if [ -n "${dropped}" ]; then
+      echo "::error::build-education-rollup: raw-education-ledger/ in ${RAW_SOURCE_BUCKET} lists no files for ${dropped}, which the previous index names; not rebuilding without them, the previous copy stands" >&2
+      exit 1
+    fi
+  fi
 else
   # No ledger in the bucket: a seed from an earlier one must not stand in.
   find "${LEDGER}" -mindepth 1 -delete
