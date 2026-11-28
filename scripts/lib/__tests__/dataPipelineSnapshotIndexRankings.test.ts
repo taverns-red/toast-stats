@@ -3,9 +3,12 @@
  * date's rankings (#3322, #3331).
  *
  * build-snapshot-index.ts --from-listing leaves out a date's district files
- * that the date's all-districts-rankings.json does not name, but only when
- * it is given --rankings-dir. The runner starts empty (R2), so the step must
- * pull the rankings itself, before the build reads them.
+ * that the date's rankings do not name, but only when given --rankings-dir.
+ * The runner starts empty (R2). "Generate CDN manifests" already pulls every
+ * date's rankings, fail-closed, into /tmp/rank-history-src, earlier in the
+ * same job under the same `if`, so the index step reads that and adds no
+ * second pull. A second, fail-soft pull could re-admit the #2439 orphans on
+ * a transient GCS error.
  *
  * Sourced from the workflow YAML so the wiring cannot drift.
  */
@@ -22,15 +25,21 @@ const WORKFLOW_PATH = path.resolve(
 
 interface Step {
   name?: string
+  if?: string
   run?: string
 }
 
 const workflow = parse(fs.readFileSync(WORKFLOW_PATH, 'utf-8')) as {
   jobs: Record<string, { steps?: Step[] }>
 }
-const step = Object.values(workflow.jobs)
-  .flatMap(job => job.steps ?? [])
-  .find(s => s.name === 'Update district-snapshot-index')
+
+function located(name: string): { job: string; index: number; step: Step } {
+  for (const [job, def] of Object.entries(workflow.jobs)) {
+    const index = (def.steps ?? []).findIndex(s => s.name === name)
+    if (index >= 0) return { job, index, step: def.steps![index]! }
+  }
+  throw new Error(`step not found: ${name}`)
+}
 
 /** The body of one `case` arm, from its label to its `;;`. */
 function caseArm(run: string, label: string): string {
@@ -41,28 +50,33 @@ function caseArm(run: string, label: string): string {
   return lines.slice(start + 1, end).join('\n')
 }
 
+const PULL =
+  /^\s*npx tsx scripts\/pull-rank-history\.ts "\$\{GCS_BUCKET\}" \/tmp\/rank-history-src\s*$/m
+
 describe('Update district-snapshot-index scopes a regenerated index to the rankings (#3331)', () => {
-  const run = step?.run ?? ''
+  const index = located('Update district-snapshot-index')
+  const manifests = located('Generate CDN manifests')
+  const run = index.step.run ?? ''
   const regenerate = caseArm(run, 'rebuild|prune|rescrape|rescrape-historical')
 
-  it('pulls every date’s rankings in the step, before the build', () => {
-    const pull = regenerate.search(
-      /npx tsx scripts\/pull-rank-history\.ts "\$\{GCS_BUCKET\}" "\$\{RANKINGS_DIR\}"/
-    )
-    const build = regenerate.search(
-      /scripts\/manifests\/build-snapshot-index\.ts/
-    )
-    expect(pull).toBeGreaterThan(-1)
-    expect(build).toBeGreaterThan(pull)
+  it('passes the CDN-manifests rankings pull to the build as --rankings-dir', () => {
+    expect(regenerate).toMatch(/--rankings-dir \/tmp\/rank-history-src\b/)
   })
 
-  it('passes the pulled rankings to the build as --rankings-dir', () => {
-    expect(regenerate).toMatch(/--rankings-dir "\$\{RANKINGS_DIR\}"/)
-    expect(regenerate).toMatch(/^\s*RANKINGS_DIR=\/tmp\/\S+$/m)
+  it('adds no second rankings pull', () => {
+    expect(run).not.toMatch(/pull-rank-history|gcloud storage cp .*rankings/)
+  })
+
+  it('reads a pull that runs before it, fail-closed, whenever it runs', () => {
+    expect(manifests.job).toBe(index.job)
+    expect(manifests.index).toBeLessThan(index.index)
+    expect(manifests.step.if).toBe(index.step.if)
+    // Not `|| true` or inside an `if`: under bash -e a failed pull fails
+    // the CDN-manifests step, and this step never runs.
+    expect(manifests.step.run).toMatch(PULL)
   })
 
   it('leaves the daily merge alone', () => {
-    const daily = caseArm(run, 'daily')
-    expect(daily).not.toMatch(/rankings/i)
+    expect(caseArm(run, 'daily')).not.toMatch(/rankings/i)
   })
 })
