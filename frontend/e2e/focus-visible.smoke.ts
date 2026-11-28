@@ -244,8 +244,15 @@ for (const width of [375, 768, 1280]) {
     test.setTimeout(90_000)
     await open(page, '/regions', 'light', width)
     if (width < 768) {
-      await page.locator('.app-shell-nav-toggle').click()
-      await page.locator('.app-shell-nav-about__summary').click()
+      // Open the About menu from the keyboard: a click would leave WebKit in
+      // mouse modality, and the links would then not match :focus-visible.
+      for (const opener of [
+        '.app-shell-nav-toggle',
+        '.app-shell-nav-about__summary',
+      ]) {
+        await page.locator(opener).focus()
+        await page.keyboard.press('Enter')
+      }
     }
     const host = width < 768 ? '.app-shell-nav-about__content' : 'footer'
     const controls = page.locator(
