@@ -116,3 +116,9 @@ export function mergeSnapshotIndex(
       date,
   }
 }
+
+export function rankedByDateFromDir(
+  _dir: string
+): Record<string, readonly string[]> {
+  return {}
+}

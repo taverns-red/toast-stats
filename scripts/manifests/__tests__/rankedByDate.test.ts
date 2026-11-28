@@ -1,0 +1,54 @@
+/**
+ * `--rankings-dir` input for build-snapshot-index.ts (#3322): a directory of
+ * `<date>/all-districts-rankings.json` files read into date → ranked ids.
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { rankedByDateFromDir } from '../snapshotIndex'
+
+let dir: string
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'ranked-by-date-'))
+})
+
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true })
+})
+
+function writeRankings(date: string, ids: string[]): void {
+  mkdirSync(join(dir, date), { recursive: true })
+  writeFileSync(
+    join(dir, date, 'all-districts-rankings.json'),
+    JSON.stringify({ rankings: ids.map(districtId => ({ districtId })) })
+  )
+}
+
+describe('rankedByDateFromDir', () => {
+  it('reads each date’s ranked district ids', () => {
+    writeRankings('2026-06-30', ['2', '20', '29'])
+    writeRankings('2026-07-26', ['2', '201'])
+
+    expect(rankedByDateFromDir(dir)).toEqual({
+      '2026-06-30': ['2', '20', '29'],
+      '2026-07-26': ['2', '201'],
+    })
+  })
+
+  it('skips a folder that is not a date or has no rankings file', () => {
+    writeRankings('2026-06-30', ['2'])
+    mkdirSync(join(dir, '2026-07-01'))
+    mkdirSync(join(dir, 'tmp'))
+
+    expect(rankedByDateFromDir(dir)).toEqual({ '2026-06-30': ['2'] })
+  })
+
+  it('fails on a rankings file it cannot parse', () => {
+    mkdirSync(join(dir, '2026-06-30'))
+    writeFileSync(join(dir, '2026-06-30', 'all-districts-rankings.json'), '{')
+
+    expect(() => rankedByDateFromDir(dir)).toThrow()
+  })
+})
