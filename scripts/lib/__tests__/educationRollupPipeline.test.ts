@@ -50,6 +50,7 @@ import {
 } from '../educationTimeline.js'
 import { prodWriteReasons, type Workflow } from '../prodWriteGuard.js'
 import { PROMOTED_PREFIXES } from '../promotionContentGate.js'
+import { writeStubExecutable } from './stubExecutable.js'
 
 const REPO = process.cwd()
 const SCRIPT = path.join(REPO, 'scripts/pipeline/build-education-rollup.sh')
@@ -725,6 +726,92 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
     expect(r.status).toBe(1)
     expect(rollupObjects()).toEqual([])
     expect(timelineObjects()).toEqual([])
+  })
+
+  // #3320: a same-day re-fold that leaves an entity no point must remove its
+  // file, or the next run reads the stale point back.
+  describe('an entity file the re-fold empties (#3320)', () => {
+    const STALE = `${TLP}/2026-2027/district-99.json`
+    const removals = () => path.join(tmp, 'removed.jsonl')
+    const removeEnv = (extra: Record<string, string> = {}) => ({
+      GCS_BUCKET: BUCKET,
+      RUN_REMOVALS_FILE: removals(),
+      ...extra,
+    })
+    /** Today's files, plus district 99, whose only point is today's. */
+    const seedStale = (): void => {
+      seedAll()
+      const today = filesAt('2026-2027', '2026-10-12')
+      putFiles('2026-2027', today)
+      const d = today.get('district-49.json')
+      if (!d) throw new Error('district-49 file')
+      putJson(STALE, { ...d, entity: { kind: 'district', id: '99' } })
+    }
+    const rms = () => lines(shimLog).filter(l => l.startsWith('storage rm '))
+
+    it('removes the emptied file from staging, logged, and a second run does not bring it back', () => {
+      seedStale()
+      const r = runScript(removeEnv())
+      expect(r.status, r.stderr).toBe(0)
+      expect(timelineObjects()).not.toContain(STALE)
+      expect(rms()).toEqual([`storage rm gs://${BUCKET}/${STALE}`])
+      expect(r.stderr).toContain(`gs://${BUCKET}/${STALE}`)
+      expect(lines(removals()).map(l => JSON.parse(l).path)).toEqual([STALE])
+      // Removed after the index, which stays the last upload.
+      const log = lines(shimLog)
+      const index = log.findIndex(l =>
+        /^storage cp .*index\.json gs:\/\/\S+\/derived\/education-rollup\/$/.test(
+          l
+        )
+      )
+      expect(index).toBeGreaterThan(-1)
+      expect(log.findIndex(l => l.startsWith('storage rm '))).toBeGreaterThan(
+        index
+      )
+
+      fs.rmSync(shimLog)
+      const again = runScript(removeEnv())
+      expect(again.status, again.stderr).toBe(0)
+      expect(timelineObjects()).not.toContain(STALE)
+      expect(rms()).toEqual([])
+      expect(readEntity(DISTRICT).points.map(p => p.date)).toEqual([
+        '2026-10-12',
+      ])
+    })
+
+    it('never removes a file of another program year', () => {
+      seedStale()
+      const other = `${TLP}/2025-2026/district-99.json`
+      putJson(other, {
+        ...readEntity(STALE),
+        programYear: '2025-2026',
+      })
+      const r = runScript(removeEnv())
+      expect(r.status, r.stderr).toBe(0)
+      expect(timelineObjects()).toContain(other)
+      expect(rms()).toEqual([`storage rm gs://${BUCKET}/${STALE}`])
+    })
+
+    it('a failed removal fails the run after the uploads, and the record keeps it', () => {
+      seedStale()
+      const stub = path.join(tmp, 'gcloud-rm-fails')
+      writeStubExecutable(
+        stub,
+        [
+          'if [ "$1" = storage ] && [ "$2" = rm ]; then',
+          '  echo "ERROR: (gcloud.storage.rm) 503 Service Unavailable" >&2',
+          '  exit 1',
+          'fi',
+          `exec "${SHIM}" "$@"`,
+        ].join('\n'),
+        '#!/usr/bin/env bash'
+      )
+      const r = runScript(removeEnv({ GCLOUD: stub }))
+      expect(r.status).toBe(1)
+      expect(timelineObjects()).toContain(STALE)
+      expect(rollupObjects()).toContain(`${PREFIX}index.json`)
+      expect(lines(removals()).map(l => JSON.parse(l).path)).toEqual([STALE])
+    })
   })
 })
 

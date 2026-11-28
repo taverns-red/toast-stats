@@ -466,6 +466,12 @@ export interface TimelineUpdatePlan {
    * the prior year's prefix (if they exist there) and plan again.
    */
   needsPrior: string[]
+  /**
+   * Per program year, the stored entity files the fold left with no point
+   * (#3320). The caller removes exactly these, or the next run reads the
+   * stale point back. Enforced by educationTimeline.test.ts.
+   */
+  removed: { programYear: string; files: string[] }[]
 }
 
 /** One entity's prior-year series, from that entity's own prior-year file. */
@@ -581,6 +587,7 @@ export function planTimelineUpdates(
     ),
     skipped,
     needsPrior: needsPrior.sort(byString),
+    removed: [],
   }
 }
 

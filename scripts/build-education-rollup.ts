@@ -228,6 +228,7 @@ function foldTimelines(rollups: readonly EducationRollupProgramYear[]) {
       rows: [],
       skipped: [],
       needsPrior: [],
+      removed: [],
     } as ReturnType<typeof planTimelineUpdates>
   }
   const { existing, blocked } = readExistingTimelines()
