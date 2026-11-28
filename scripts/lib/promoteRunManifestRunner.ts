@@ -10,6 +10,12 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import {
+  planTimelineProdRemovals,
+  removableTimelineYear,
+  stagedTimelineRemovals,
+  type TimelineRemovalPlan,
+} from './educationTimelineProdRemovals.js'
 import { planBucketGapRemovals } from './gapRemovalIo.js'
 import {
   MAX_SOURCES_PER_COPY,
@@ -158,15 +164,55 @@ export async function runPromoteRunManifest(
       child.on('close', code => resolve(code === 0))
     })
 
+  /** `rm` exact objects (#3350); false on failure. */
+  const removeUrls = (urls: readonly string[]) =>
+    new Promise<boolean>(resolve => {
+      const child = spawn(gcloud, ['storage', 'rm', ...urls], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env,
+      })
+      child.stdout.on('data', d => io.err(String(d)))
+      child.stderr.on('data', d => io.err(String(d)))
+      child.on('error', e => {
+        log(`[promote] rm: ${String(e)}`)
+        resolve(false)
+      })
+      child.on('close', code => resolve(code === 0))
+    })
+
+  /**
+   * `ls` one URL: the object URLs it names (no prefix rows), [] when it
+   * matches nothing; throws on any other failure.
+   */
+  const listUrls = (url: string): string[] => {
+    const r = spawnSync(gcloud, ['storage', 'ls', url], {
+      encoding: 'utf-8',
+      env,
+    })
+    if (r.status === 0) {
+      return (r.stdout ?? '')
+        .split('\n')
+        .map(l => l.trim())
+        .filter(l => l !== '' && !l.endsWith('/'))
+    }
+    if (/matched no objects/.test(r.stderr ?? '')) return []
+    throw new Error(`could not list ${url}: ${(r.stderr ?? '').trim()}`)
+  }
+
   /**
    * The prod removal record (#2856): one line per object or prefix this run
    * removes from prod on purpose, appended BEFORE the removal so a removal
    * that fails part way is still on record. The workflow publishes it to
    * runs/<id>/prod-removed-a<attempt>.jsonl; the restore plan reads it, and a prod
-   * deletion that is not in it is unexplained and restorable.
+   * deletion that is not in it is unexplained and restorable. A `timeline`
+   * line (#3350) also names the backup taken before the removal.
    */
   const recordRemovals = (
-    items: ReadonlyArray<{ path: string; kind: 'gap' | 'prune' }>
+    items: ReadonlyArray<{
+      path: string
+      kind: 'gap' | 'prune' | 'timeline'
+      backup?: string
+    }>
   ) => {
     const file = env.PROD_REMOVALS_FILE
     if (!file || items.length === 0) return
@@ -182,6 +228,7 @@ export async function runPromoteRunManifest(
               /^(?:snapshots|raw-csv)\/(\d{4}-\d{2}-\d{2})(?:\/|$)/.exec(
                 i.path
               )?.[1] ?? null,
+            ...(i.backup ? { backup: i.backup } : {}),
           })
         )
         .join('\n') + '\n'
@@ -401,6 +448,68 @@ export async function runPromoteRunManifest(
   }
   emit('removals_planned', removalsPlanned)
 
+  // Education timeline removals (#3350): the files staging's rollup build
+  // removed in this run (every attempt's record), checked against both
+  // listings and the ceiling (./educationTimelineProdRemovals.ts). A read
+  // error removes nothing and fails the step; the copies still run.
+  const educationRollup = args.has('--education-rollup')
+  const runId = env.GITHUB_RUN_ID ?? ''
+  const readTimelineRemovals = (run: string): TimelineRemovalPlan => {
+    let text = ''
+    for (const url of listUrls(`gs://${staging}/runs/${run}/removed*.jsonl`)) {
+      const one = gcloudRead(['storage', 'cat', url])
+      if (one === null) throw new Error(`could not read ${url}`)
+      text += one.endsWith('\n') || one === '' ? one : `${one}\n`
+    }
+    const staged = stagedTimelineRemovals(text)
+    const years = [
+      ...new Set(staged.map(p => removableTimelineYear(p) as string)),
+    ]
+    const holds = (bucket: string) =>
+      new Set(
+        years.flatMap(y =>
+          listUrls(`gs://${bucket}/derived/education-timeline/${y}/*.json`).map(
+            u => u.slice(`gs://${bucket}/`.length)
+          )
+        )
+      )
+    return planTimelineProdRemovals({
+      staged,
+      promoted: entries.map(e => e.path),
+      stagingHolds: holds(staging),
+      prodHolds: holds(prod),
+    })
+  }
+
+  let timeline: TimelineRemovalPlan = { remove: [], held: [], refused: null }
+  let timelineError = false
+  if (educationRollup && !plan.heldAll) {
+    if (!runId) {
+      log(
+        '[promote] GITHUB_RUN_ID is not set: no staging removal record to read, so no education timeline file is removed'
+      )
+    } else {
+      try {
+        timeline = readTimelineRemovals(runId)
+      } catch (e) {
+        timelineError = true
+        log(
+          `::error title=Education timeline removals::${e instanceof Error ? e.message : String(e)}; none removed from prod`
+        )
+      }
+    }
+    if (timeline.refused !== null) {
+      log(
+        `::error title=Education timeline removals::${timeline.refused}; none removed from prod, Ron decides (#3350): ${timeline.held.join(' ')}`
+      )
+    }
+    if (!execute) {
+      for (const p of timeline.remove) io.out(`remove\tgs://${prod}/${p}\n`)
+    }
+    emit('timeline_removals_planned', timeline.remove.length)
+    emit('timeline_removals_refused', timeline.refused !== null)
+  }
+
   if (!execute) return 0
   if (plan.heldAll) {
     // latest.json held back is a clean skip: the held-promotion alert
@@ -426,7 +535,8 @@ export async function runPromoteRunManifest(
   if (
     !env.PROD_REMOVALS_FILE &&
     ((plan.deletes.promote && plan.deletes.paths.length > 0) ||
-      removalsPlanned > 0)
+      removalsPlanned > 0 ||
+      timeline.remove.length > 0)
   ) {
     log(
       '::error title=Prod removals::PROD_REMOVALS_FILE is not set; refusing an unrecorded removal from prod (#2856) — nothing promoted'
@@ -508,6 +618,60 @@ export async function runPromoteRunManifest(
   } else if (removalsPlanned > 0) {
     removalsOk = false
   }
+  // Timeline removals last (#3350), after every copy: each file is backed
+  // up into staging's run folder, then recorded, then removed. A failed
+  // backup removes nothing; the next run's record no longer names the file,
+  // so a person decides (docs/runbooks/data-restore.md).
+  let timelineRemoved = 0
+  let timelineOk = !timelineError && timeline.refused === null
+  const attempt = env.GITHUB_RUN_ATTEMPT ?? ''
+  if (ok && timeline.remove.length > 0 && !attempt) {
+    timelineOk = false
+    log(
+      '::error title=Education timeline removals::GITHUB_RUN_ATTEMPT is not set, so the backups cannot be named; none removed from prod'
+    )
+  } else if (ok && timeline.remove.length > 0) {
+    const backupOf = (p: string) =>
+      `gs://${staging}/runs/${runId}/prod-backup-a${attempt}/${p}`
+    let backedUp = true
+    for (const p of timeline.remove) {
+      const r = spawnSync(
+        gcloud,
+        ['storage', 'cp', `gs://${prod}/${p}`, backupOf(p)],
+        { encoding: 'utf-8', env }
+      )
+      if (r.status !== 0) {
+        backedUp = false
+        log(
+          `::error title=Education timeline removals::could not back up gs://${prod}/${p} (${(r.stderr ?? '').trim()}); none removed from prod`
+        )
+        break
+      }
+    }
+    if (!backedUp) {
+      timelineOk = false
+    } else {
+      recordRemovals(
+        timeline.remove.map(p => ({
+          path: p,
+          kind: 'timeline' as const,
+          backup: backupOf(p),
+        }))
+      )
+      if (await removeUrls(timeline.remove.map(p => `gs://${prod}/${p}`))) {
+        timelineRemoved = timeline.remove.length
+      } else {
+        timelineOk = false
+        log(
+          `::error title=Education timeline removals::removing ${timeline.remove.length} file(s) from prod failed; each is recorded and backed up`
+        )
+      }
+    }
+  } else if (timeline.remove.length > 0) {
+    timelineOk = false
+  }
+  if (educationRollup) emit('timeline_removed', timelineRemoved)
+
   const complete =
     ok &&
     plan.heldDates.length === 0 &&
@@ -534,10 +698,14 @@ export async function runPromoteRunManifest(
         : '') +
       (removalsPlanned > 0 || removalError
         ? `- **Stale #1671 gap-district objects removed (#2232)**: ${removed} of ${removalsPlanned}${removalsOk ? '' : ' — ❌ not all; the next promote of the date converges'}\n`
+        : '') +
+      (timeline.remove.length > 0 || !timelineOk
+        ? `- **Education timeline files removed (#3350)**: ${timelineRemoved} of ${timeline.remove.length}${timeline.refused ? ` — ❌ refused: ${timeline.refused}; Ron decides` : timelineOk ? '' : ' — ❌ see the step log'}\n`
         : '')
   )
   if (!ok) return 1
   if (!removalsOk) return 1
+  if (!timelineOk) return 1
   // A reconcile that could not delete is a failed reconcile: prod keeps
   // dates staging pruned, and the next daily's count gate would freeze.
   return deletesHeld ? 1 : 0

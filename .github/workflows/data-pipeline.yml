@@ -3415,6 +3415,36 @@ jobs:
           echo "- 🎓 ❌ **Education rollup step failed (#2222)**: hold=${HOLD}, gate=${GATE}, promote=${PROMOTE}. Prod keeps its previous rollup; see that step's log." \
             >> "$GITHUB_STEP_SUMMARY"
 
+      # The rollup promote refused to remove more education timeline files
+      # than its ceiling allows (#3350: over 20, or over 5% of a year's):
+      # none were removed, and Ron decides. One open alert, refreshed by
+      # comment. Pinned by educationTimelineProdRemovals.test.ts.
+      - name: '[rollup] Alert on refused timeline removals (#3350)'
+        if: >-
+          !cancelled()
+          && steps.rolluppromote.outputs.timeline_removals_refused == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="Education timeline removals refused by the ceiling (#3350)"
+          {
+            echo "Promotion refused to remove education timeline files from prod: more than 20, or more than 5% of a program year's files, in one run."
+            echo ""
+            echo "Nothing was removed. Prod keeps serving the stale points until someone decides. The names and counts are in the run's promote-reports log: ${RUN_URL}"
+            echo ""
+            echo "Ron decides. To remove them by hand, see docs/runbooks/data-restore.md (education timeline removals)."
+          } > /tmp/timeline-removals-alert.md
+          EXISTING=$(gh issue list --state open --limit 200 \
+            --json number,title \
+            --jq "[.[] | select(.title == \"${TITLE}\")][0].number // empty")
+          if [ -n "${EXISTING}" ]; then
+            gh issue comment "${EXISTING}" --body-file /tmp/timeline-removals-alert.md
+          else
+            gh issue create --title "${TITLE}" --body-file /tmp/timeline-removals-alert.md
+          fi
+          echo "- 🎓 ❌ **Education timeline removals refused (#3350)**: none removed; alert filed" >> "$GITHUB_STEP_SUMMARY"
+
       # The one prod-write mechanism: the same promoter as the pipeline job,
       # on the sidecar manifest, holding the dates the verdict holds.
       # No --education-rollup: the rollup is promoted by its own step.
