@@ -28,6 +28,16 @@ describe('districtDisplayName', () => {
     expect(districtDisplayName('District F')).toBe('District F')
   })
 
+  it('capitalizes a lowercase "district 9"', () => {
+    expect(districtDisplayName('district 9')).toBe('District 9')
+    expect(districtDisplayName('district 09')).toBe('District 9')
+  })
+
+  it('splits "District09" instead of prefixing it again', () => {
+    expect(districtDisplayName('District09')).toBe('District 9')
+    expect(districtDisplayName('District61')).toBe('District 61')
+  })
+
   it('leaves descriptive names and empty input alone', () => {
     expect(districtDisplayName('District 57 Carolinas')).toBe(
       'District 57 Carolinas'

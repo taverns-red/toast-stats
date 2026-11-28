@@ -30,13 +30,36 @@ function hits(path: string): string[] {
     )
 }
 
+// A stored `districtName` reads "District 09", so printing it raw beside a
+// formatted id says the district twice in two spellings.
+const INTERPOLATION = /\$\{([^{}]*)\}/g
+
+function rawNameBesideFormatted(path: string): string[] {
+  return readFileSync(path, 'utf8')
+    .split('\n')
+    .flatMap((line, index) => {
+      if (COMMENT_LINE.test(line) || !line.includes('districtDisplayName('))
+        return []
+      const raw = [...line.matchAll(INTERPOLATION)].some(
+        ([, body]) =>
+          /\bdistrictName\b/.test(body!) &&
+          !body!.includes('districtDisplayName(')
+      )
+      return raw ? [`${relative(frontend, path)}:${index + 1}`] : []
+    })
+}
+
+const scanned = () =>
+  ['src/pages', 'src/components', 'src/utils', 'src/hooks']
+    .concat('src/services')
+    .flatMap(dir => sourceFiles(join(frontend, dir)))
+
 describe('district names go through districtDisplayName', () => {
   it('has no hand-built "District <id>" text outside comments', () => {
-    const found = ['src/pages', 'src/components', 'src/utils', 'src/hooks']
-      .concat('src/services')
-      .flatMap(dir => sourceFiles(join(frontend, dir)))
-      .flatMap(hits)
+    expect(scanned().flatMap(hits)).toEqual([])
+  })
 
-    expect(found).toEqual([])
+  it('never prints a raw districtName beside a formatted district', () => {
+    expect(scanned().flatMap(rawNameBesideFormatted)).toEqual([])
   })
 })
