@@ -131,6 +131,25 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Division and Area club rows (#3309): "23 members · Distinguished,
+   provisional" is wider than line 2 at 375 px. The count ellipsizes and the
+   tier never shrinks, so "provisional" is never the part cut
+   (ClubMiniList.legendMarks.test.tsx). */
+.club-mini-meta {
+  display: flex;
+  min-width: 0;
+}
+
+.club-mini-meta__count {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.club-mini-meta__tier {
+  flex: none;
+}
+
 .mobile-row__trailing {
   flex-shrink: 0;
   display: flex;

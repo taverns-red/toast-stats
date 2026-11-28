@@ -1,19 +1,10 @@
-/* ClubMiniList (#871, epic #873 Sprint 1 — CC-4).
+/* ClubMiniList: the phone (<768px) club list on the Division and Area pages.
  *
- * Mobile (<768px) replacement for the Division / Area club mini-tables. The
- * 4-column table (Club | Status | Members | Distinguished) is wider than a
- * 375px phone, so the Status column scrolls off the right edge and the chip
- * clips to "✗ Intervention R…". Per the audit ("let it be a chip, don't try to
- * table it") and Lesson 105 (browse-one-row lists card-collapse on mobile),
- * each club becomes a stacked card: name + a fully visible health label, with
- * Members / Distinguished as a muted meta line so no column data is lost.
- *
- * Reuses the themed `.clubs-card` chrome (--surface / --line / --ink) so dark
- * mode just works (R10). CC-7 (#872, epic #873 Sprint 2): each card is now a
- * real `<Link>` (was a JS-navigating `<button>` via onSelect), so long-press /
- * open-in-new-tab work on mobile — the surface this list serves — and the
- * destination is announced to assistive tech. The caller supplies `clubTo` to
- * build the href (the pages own the districtId). */
+ * The 4-column table (Club | Health | Members | Distinguished) is wider than a
+ * 375px phone, so phones get MobileRowList rows instead: the name on line 1,
+ * then health, members and tier on line 2, so no column is lost. Each row is a
+ * real `<Link>` (long-press and open-in-new-tab work; the destination is
+ * announced). The caller supplies `clubTo`, since the pages own districtId. */
 
 import React from 'react'
 import type { ClubTrend } from '../hooks/useDistrictAnalytics'
@@ -33,7 +24,8 @@ interface ClubMiniListProps {
 /* #1833: compact rows, the name on line 1, then health, members and tier on
    line 2; the whole row links to the club page. The pages put HealthLegend
    above this list, so health uses the table's own cell (the same SVG shapes)
-   and a provisional tier says so (#3309, ClubMiniList.legendMarks.test.tsx). */
+   and a provisional tier says so. Line 2 ellipsizes, so only the member count
+   may shrink and the tier stays whole (#3309, ClubMiniList.legendMarks.test). */
 export const ClubMiniList: React.FC<ClubMiniListProps> = ({
   clubs,
   clubTo,
@@ -58,9 +50,14 @@ export const ClubMiniList: React.FC<ClubMiniListProps> = ({
         ...(clubState !== undefined ? { state: clubState } : {}),
         title: c.clubName,
         chip: <HealthStatusCell status={c.currentStatus} />,
-        meta: distinguished
-          ? `${memberText} \u00b7 ${distinguished}`
-          : memberText,
+        meta: distinguished ? (
+          <span className="club-mini-meta">
+            <span className="club-mini-meta__count">{memberText}</span>
+            <span className="club-mini-meta__tier">{`\u00a0\u00b7 ${distinguished}`}</span>
+          </span>
+        ) : (
+          memberText
+        ),
         ariaLabel: `${c.clubName} \u2014 ${getClubHealthStatusLabel(
           c.currentStatus
         )}, ${members ?? 0} members${distinguished ? `, ${distinguished}` : ''}`,
