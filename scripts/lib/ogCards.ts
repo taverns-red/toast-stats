@@ -25,6 +25,7 @@
  * ink and surface neutrals. No --rt-stats amber, no --rt-paper.
  */
 
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import { remainingToDistrictTier } from '@taverns-red/analytics-core'
 import type { DistrictRecognitionTier } from '@taverns-red/analytics-core'
 import { createHash } from 'node:crypto'
@@ -270,7 +271,7 @@ export function buildDistrictCards(
     const gaps = gapsFor(s, raw as unknown as RankingRow, py)
     cards.push({
       districtId: id,
-      title: `District ${id}`,
+      title: districtDisplayName(id),
       region: regionLabel(raw['region']),
       tier,
       statusLabel: TIER_LABELS[tier],
