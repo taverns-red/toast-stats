@@ -550,5 +550,6 @@ export async function runContentGate(
     notJson: plan.notJson,
     sampledOut: plan.sampledOut,
     manifestCount: plan.manifestCount,
+    retiredEducationProgramYears: retired,
   })
 }

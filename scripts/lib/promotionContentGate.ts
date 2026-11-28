@@ -1337,7 +1337,9 @@ function checkEducationRollupYear(path: string, value: unknown): string | null {
  * schema, and every row pointing at its own year's object, each year once,
  * so the index never sends the frontend anywhere else. It also keeps every
  * program year prod's index names (#3314), unless that year is named as
- * retired; a prod index that cannot be read is not compared.
+ * retired, and holds when prod's years cannot be read. Enforced by
+ * "checkObject — an index must not drop a year prod names (#3314)" in
+ * promotionContentGateEducationRollup.test.ts.
  */
 function checkEducationRollupIndex(
   value: unknown,
@@ -1376,7 +1378,9 @@ function checkEducationRollupIndex(
 
 /**
  * CONTENT_GATE_RETIRE_EDUCATION_YEARS (#3314): program years, comma or
- * space separated. Anything else throws, so the gate fails closed.
+ * space separated. Anything else throws, so the gate fails closed
+ * ("parseRetiredEducationYears" tests in
+ * promotionContentGateEducationRollup.test.ts).
  */
 export function parseRetiredEducationYears(raw: string | undefined): string[] {
   const years = new Set<string>()
@@ -1392,18 +1396,37 @@ export function parseRetiredEducationYears(raw: string | undefined): string[] {
   return [...years].sort()
 }
 
+/**
+ * `programYears[].programYear` only, without the full schema: prod's index
+ * was written by the previous release, which a tightened schema may reject
+ * (ADR 0019 expand/contract). Null when even that cannot be read.
+ */
+function readProgramYearsLoosely(prod: StoredObject): string[] | null {
+  const decoded = decodeStoredObject(prod)
+  if (!decoded.ok) return null
+  const rows = (decoded.value as { programYears?: unknown } | null)
+    ?.programYears
+  if (!Array.isArray(rows)) return null
+  const years: string[] = []
+  for (const row of rows) {
+    const py = (row as { programYear?: unknown } | null)?.programYear
+    if (typeof py !== 'string') return null
+    years.push(py)
+  }
+  return years
+}
+
 function checkEducationRollupKeepsYears(
   staged: ReadonlySet<string>,
   prod: StoredObject,
   ctx: CheckContext
 ): string | null {
-  const decoded = decodeStoredObject(prod)
-  if (!decoded.ok) return null
-  const parsed = EducationRollupIndexSchema.safeParse(decoded.value)
-  if (!parsed.success) return null
+  const prodYears = readProgramYearsLoosely(prod)
+  if (prodYears === null) {
+    return "cannot read the program years production's index names, so it cannot show this index keeps them"
+  }
   const retired = new Set(ctx.retiredEducationProgramYears ?? [])
-  const dropped = parsed.data.programYears
-    .map(r => r.programYear)
+  const dropped = prodYears
     .filter(py => !staged.has(py) && !retired.has(py))
     .sort()
   if (dropped.length === 0) return null
@@ -1701,7 +1724,7 @@ export interface ContentGateResult {
   manifestCount: number
   reason: string
   /** Education years retired by override (#3314). */
-  retiredEducationProgramYears?: string[]
+  retiredEducationProgramYears: string[]
 }
 
 export function evaluateContentGate(
@@ -1716,6 +1739,9 @@ export function evaluateContentGate(
     notJson: input.notJson ?? 0,
     sampledOut: input.sampledOut ?? 0,
     manifestCount: input.manifestCount ?? 0,
+    retiredEducationProgramYears: [
+      ...(input.retiredEducationProgramYears ?? []),
+    ],
   }
 
   if (input.error) {
@@ -1801,6 +1827,11 @@ export function buildContentGateSummary(result: ContentGateResult): string {
     '',
     `- **Result**: ${result.promote ? '✅ pass' : '❌ **HOLD**'} — ${result.reason}`,
     `- Written by this run (run manifest, every one read): ${result.manifestCount} · changed objects vs production: ${result.changedCount} · checked: ${result.checked.length} · not JSON: ${result.notJson} · not written by this run and outside the sample: ${result.sampledOut}`,
+    ...(result.retiredEducationProgramYears.length > 0
+      ? [
+          `- **Education program years retired by override** (CONTENT_GATE_RETIRE_EDUCATION_YEARS, #3314): ${result.retiredEducationProgramYears.join(', ')}`,
+        ]
+      : []),
     '',
     '| Kind | Checked | Failed | Asserted |',
     '| --- | ---: | ---: | --- |',
