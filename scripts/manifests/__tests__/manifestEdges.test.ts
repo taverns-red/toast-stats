@@ -160,6 +160,26 @@ describe('snapshotIndexFromListing', () => {
     expect(JSON.parse(json).districts).toEqual({})
     expect(summary).toBe('Generated snapshot index: 0 districts, 0 dates')
   })
+
+  it('drops a district the date’s rankings do not name, by exact id (#3322)', () => {
+    const ranked = ['2', '20', '21', '22', '23', '24', '25', '26', '27', '28']
+    const listing = [...ranked, '29', '201']
+      .flatMap(id => [
+        `gs://b/snapshots/2026-06-30/district_${id}.json`,
+        `gs://b/snapshots/2026-07-26/district_${id}.json`,
+      ])
+      .join('\n')
+
+    const { json } = snapshotIndexFromListing(listing, AT, {
+      '2026-06-30': ['02', ...ranked.slice(1), '29'],
+    })
+
+    const districts = JSON.parse(json).districts as Record<string, string[]>
+    expect(districts['201']).toEqual(['2026-07-26'])
+    for (const id of [...ranked, '29']) {
+      expect(districts[id]).toEqual(['2026-06-30', '2026-07-26'])
+    }
+  })
 })
 
 describe('mergeSnapshotIndex', () => {
