@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures/test'
+import { test, expect, type Page } from './fixtures/test'
 import {
   NOT_PROSE_LINKS,
   describeTarget,
@@ -235,6 +235,149 @@ test.describe('768×1024 touch tablet (#2645)', () => {
     expect(found.length).toBeGreaterThan(0)
     expect(found.filter(f => f.h < FLOOR).map(describeTarget)).toEqual([])
   })
+})
+
+/* #3317: two citation links that close a sentence. "Item 1490" in the trophy
+ * case measured 57×15 at 768 touch, "How this is counted" 135×18. They are
+ * inline, so the hit area has to grow without the line growing, and it must
+ * not land on a neighbouring control. */
+const CITE_ITEM_1490 =
+  '[data-testid="distinguished-tier-gaps"] a[href$="1490-district-recognition-program.pdf"]'
+const CITE_TRAINING_REGIONS =
+  '.regions-training-world a[href="/methodology#officer-training"]'
+const CITE_TRAINING_REGION =
+  '.training-note a[href="/methodology#officer-training"]'
+const CITE_ROUTES: { path: string; sel: string; open?: string }[] = [
+  {
+    path: '/district/61',
+    sel: CITE_ITEM_1490,
+    // Below 768 the tier table folds behind "Every tier".
+    open: 'button[aria-controls="distinguished-tier-gaps"]',
+  },
+  { path: '/regions', sel: CITE_TRAINING_REGIONS },
+  { path: '/region/1/training', sel: CITE_TRAINING_REGION },
+]
+
+interface CiteBox {
+  h: number
+  w: number
+  offCentre: number
+  misses: string[]
+  overlaps: string[]
+}
+
+async function measureCite(
+  page: Page,
+  path: string,
+  sel: string,
+  open?: string
+): Promise<CiteBox[]> {
+  await page.goto(path, { waitUntil: 'networkidle', timeout: 60_000 })
+  if (open) {
+    const toggle = page.locator(open)
+    await toggle.first().waitFor({ state: 'attached', timeout: 30_000 })
+    if (await toggle.first().isVisible()) await toggle.first().click()
+  }
+  await page.locator(sel).first().waitFor({ state: 'visible', timeout: 30_000 })
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(300)
+  return page.locator(sel).evaluateAll(
+    (els, interactive) => {
+      const out: CiteBox[] = []
+      for (const el of els as HTMLElement[]) {
+        el.scrollIntoView({ block: 'center', behavior: 'instant' })
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const textRects = Array.from(range.getClientRects())
+        const others = Array.from(
+          document.querySelectorAll(interactive.join(', '))
+        ).filter(o => o !== el && !el.contains(o) && !o.contains(el))
+        for (const [i, r] of Array.from(el.getClientRects()).entries()) {
+          const t = textRects[i] ?? r
+          const misses: string[] = []
+          const points: [string, number, number][] = [
+            ['centre', r.left + r.width / 2, r.top + r.height / 2],
+            ['top-left', r.left + 1, r.top + 1],
+            ['top-right', r.right - 1, r.top + 1],
+            ['bottom-left', r.left + 1, r.bottom - 1],
+            ['bottom-right', r.right - 1, r.bottom - 1],
+          ]
+          for (const [name, x, y] of points) {
+            const hit = document.elementFromPoint(x, y)
+            if (!(hit === el || (hit && el.contains(hit)))) {
+              const c = (hit?.getAttribute('class') || '').split(/\s+/)[0]
+              misses.push(`${name}→${hit?.tagName.toLowerCase()}.${c}`)
+            }
+          }
+          const overlaps: string[] = []
+          for (const o of others) {
+            const cs = getComputedStyle(o)
+            if (cs.display === 'none' || cs.visibility === 'hidden') continue
+            for (const q of Array.from(o.getClientRects())) {
+              if (q.width <= 1 || q.height <= 1) continue
+              const ix = Math.min(r.right, q.right) - Math.max(r.left, q.left)
+              const iy = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top)
+              if (ix > 0.5 && iy > 0.5) {
+                overlaps.push(
+                  `${o.tagName.toLowerCase()} "${(o.textContent || '').trim().slice(0, 24)}"`
+                )
+              }
+            }
+          }
+          out.push({
+            h: Math.round(r.height),
+            w: Math.round(r.width),
+            offCentre:
+              Math.round(
+                Math.abs(r.top + r.height / 2 - (t.top + t.height / 2)) * 10
+              ) / 10,
+            misses,
+            overlaps,
+          })
+        }
+      }
+      return out
+    },
+    [...INTERACTIVE_SELECTORS]
+  )
+}
+
+for (const { label, viewport, hasTouch } of [
+  { label: '375px', viewport: VIEWPORT, hasTouch: false },
+  { label: '768×1024 touch', viewport: TABLET, hasTouch: true },
+] as const) {
+  test.describe(`citation links at ${label} (#3317)`, () => {
+    test.use({ viewport, hasTouch })
+    for (const { path, sel, open } of CITE_ROUTES) {
+      test(`${path} citation link clears ${FLOOR}px, centred, no overlap`, async ({
+        page,
+      }) => {
+        test.setTimeout(90_000)
+        const boxes = await measureCite(page, path, sel, open)
+        expect(boxes.length, `${sel} did not render`).toBeGreaterThan(0)
+        for (const b of boxes) {
+          expect(b.h, `${sel} box ${b.w}×${b.h}`).toBeGreaterThanOrEqual(FLOOR)
+          expect(b.offCentre, `${sel} text off centre`).toBeLessThanOrEqual(2)
+          expect(b.misses, `${sel} hit area not tappable`).toEqual([])
+          expect(b.overlaps, `${sel} hit area overlaps`).toEqual([])
+        }
+      })
+    }
+  })
+}
+
+test.describe('citation links at 1280 mouse (#3317)', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false })
+  for (const { path, sel } of CITE_ROUTES) {
+    test(`${path} citation link keeps its compact mouse size`, async ({
+      page,
+    }) => {
+      test.setTimeout(90_000)
+      const boxes = await measureCite(page, path, sel)
+      expect(boxes.length, `${sel} did not render`).toBeGreaterThan(0)
+      expect(boxes.filter(b => b.h > 24)).toEqual([])
+    })
+  }
 })
 
 test.describe('1280 mouse World pulse (#2645)', () => {
