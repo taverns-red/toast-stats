@@ -1687,6 +1687,8 @@ export interface ContentGateInput {
   manifestCount?: number
   /** Set when the gate could not list or read: fail closed. */
   error?: string
+  /** Education years retired by override (#3314), for the record. */
+  retiredEducationProgramYears?: readonly string[]
 }
 
 export interface ContentGateResult {
@@ -1698,6 +1700,8 @@ export interface ContentGateResult {
   sampledOut: number
   manifestCount: number
   reason: string
+  /** Education years retired by override (#3314). */
+  retiredEducationProgramYears?: string[]
 }
 
 export function evaluateContentGate(

@@ -16,7 +16,9 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import * as path from 'node:path'
 import {
+  buildContentGateSummary,
   checkObject,
+  evaluateContentGate,
   classifyObject,
   parseRetiredEducationYears,
   planManifestChecks,
@@ -194,15 +196,34 @@ describe('checkObject — an index must not drop a year prod names (#3314)', () 
     ).toMatch(/drops program year 2017-2018,/)
   })
 
-  it('does not compare with a prod index it cannot read', () => {
-    expect(
+  // Spec change (review of #3339): an unreadable prod index holds, named,
+  // instead of passing uncompared.
+  it('holds when it cannot read the years prod’s index names', () => {
+    const prodBytes = (bytes: string) =>
       checkObject(
         { path: INDEX_PATH, kind: 'education-rollup-index' },
         stored(withYears('2026-2027')),
-        { bytes: new Uint8Array(Buffer.from('not json')) },
+        { bytes: new Uint8Array(Buffer.from(bytes)) },
         ctx
       )
-    ).toBeNull()
+    expect(prodBytes('not json')).toMatch(
+      /cannot read the program years production's index names/
+    )
+    expect(prodBytes('{"programYears":"2018-2019"}')).toMatch(
+      /cannot read the program years production's index names/
+    )
+    expect(prodBytes('{"programYears":[{"programYear":7}]}')).toMatch(
+      /cannot read the program years production's index names/
+    )
+  })
+
+  it('still compares a prod index that fails today’s schema (expand/contract)', () => {
+    const old = withYears('2018-2019', '2026-2027') as Record<string, unknown>
+    delete old._format
+    delete old.trend
+    expect(against(withYears('2026-2027'), old)).toMatch(
+      /drops program year 2018-2019,/
+    )
   })
 })
 
@@ -248,5 +269,28 @@ describe('parseRetiredEducationYears — the retirement override (#3314)', () =>
   it('throws on anything that is not a program year, so the gate holds', () => {
     expect(() => parseRetiredEducationYears('2018')).toThrow(/"2018"/)
     expect(() => parseRetiredEducationYears('2018-2020')).toThrow(/"2018-2020"/)
+  })
+})
+
+describe('the retirement override is in the result and the summary (#3314)', () => {
+  it('records the retired years and names them in the step summary', () => {
+    const result = evaluateContentGate({
+      changedCount: 0,
+      results: [],
+      retiredEducationProgramYears: ['2003-2004', '2004-2005'],
+    })
+    expect(result.retiredEducationProgramYears).toEqual([
+      '2003-2004',
+      '2004-2005',
+    ])
+    expect(buildContentGateSummary(result)).toMatch(
+      /Education program years retired by override.*2003-2004, 2004-2005/
+    )
+  })
+
+  it('says nothing about retirement when no year is retired', () => {
+    const result = evaluateContentGate({ changedCount: 0, results: [] })
+    expect(result.retiredEducationProgramYears).toEqual([])
+    expect(buildContentGateSummary(result)).not.toMatch(/retired/)
   })
 })

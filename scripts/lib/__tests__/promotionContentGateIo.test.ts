@@ -745,6 +745,7 @@ describe('full gate lists every directory the manifest is gated under (#2322)', 
       })
       expect(result.failures).toEqual([])
       expect(result.promote).toBe(true)
+      expect(result.retiredEducationProgramYears).toEqual(['2025-2026'])
       expect(logs.join('\n')).toMatch(
         /retiring education program year.*2025-2026/
       )
