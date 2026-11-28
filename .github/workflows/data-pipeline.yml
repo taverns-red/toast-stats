@@ -3209,9 +3209,11 @@ jobs:
       # the job fails, so the run alerts (#3337). promote-reports does not
       # need this job to succeed, so nothing else is held.
       - name: '[rollup] Fail on a refusal that outlasted a run (#3337)'
-        if: ${{ !cancelled() && steps.education.outputs.refusal_persists == 'true' }}
+        if: >-
+          !cancelled()
+          && steps.education.outputs.refusal_persists == 'true'
         run: |
-          echo "::error title=Education rollup refused::the rollup has been refused for more than one run; see the build step's log"
+          echo "::error title=Education rollup refused::refused for more than one run; see the build step's log"
           exit 1
 
   # ══════════════════════════════════════════════════════════
