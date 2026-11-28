@@ -394,9 +394,7 @@ const DistrictMapPage: React.FC = () => {
   }
 
   const rawName = districtsData?.districts?.find(d => d.id === districtId)?.name
-  const districtName = /^\d+$/.test(rawName || districtId)
-    ? districtDisplayName(rawName || districtId)
-    : districtDisplayName(rawName || '')
+  const districtName = districtDisplayName(rawName || districtId)
   useDocumentTitle(districtName ? `${districtName} Club Map` : null)
   const modeLabel = MAP_COLOR_MODES.find(m => m.id === mode)!.label
   const closeModes = React.useCallback(() => setSheet(null), [setSheet])

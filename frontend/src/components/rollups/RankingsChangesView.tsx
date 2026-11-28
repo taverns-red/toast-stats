@@ -84,11 +84,6 @@ function eventLine(e: NotableEvent): string {
   return `${districtDisplayName(e.districtName)}: ${label} ${num(e.from)} → ${num(e.to)} (${signed(e.delta)})`
 }
 
-/** A district's name as the rankings row gives it ("61" → "District 61"). */
-function districtLabel(c: Pick<DistrictChange, 'districtName'>): string {
-  return districtDisplayName(c.districtName)
-}
-
 export const RankingsChangesView: React.FC<RankingsChangesViewProps> = ({
   scopeLabel,
   region,
@@ -198,7 +193,7 @@ export const RankingsChangesView: React.FC<RankingsChangesViewProps> = ({
                         <Link
                           to={`/district/${c.districtId}/changes${pairQuery}`}
                         >
-                          {districtLabel(c)}
+                          {districtDisplayName(c.districtName)}
                         </Link>
                       </th>
                       <td>{valueCell(c.paidClubs, from, to)}</td>
@@ -322,7 +317,7 @@ const MoverList: React.FC<{
         {rows.map(c => (
           <li key={c.districtId}>
             <Link to={`/district/${c.districtId}/changes${pairQuery}`}>
-              {districtLabel(c)}
+              {districtDisplayName(c.districtName)}
             </Link>{' '}
             <span className="rankings-changes__meta">
               (Region {c.region}) · {line(c)}
