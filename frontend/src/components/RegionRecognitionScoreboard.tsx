@@ -68,6 +68,24 @@ export const RegionRecognitionScoreboard: React.FC<Props> = ({
   collapsible = false,
 }) => {
   const [open, setOpen] = React.useState(false)
+  const panelRef = React.useRef<HTMLDivElement>(null)
+  // hidden="until-found" lets find-in-page match the closed panel and fire
+  // beforematch, as the old <details> did. React 19.3 renders `hidden` as a
+  // boolean and has no onBeforeMatch, so both go through the ref
+  // (RegionRecognitionScoreboard.test.tsx).
+  React.useLayoutEffect(() => {
+    const panel = panelRef.current
+    if (!panel) return
+    if (open) panel.removeAttribute('hidden')
+    else panel.setAttribute('hidden', 'until-found')
+  }, [open, collapsible])
+  React.useEffect(() => {
+    const panel = panelRef.current
+    if (!panel) return
+    const reveal = () => setOpen(true)
+    panel.addEventListener('beforematch', reveal)
+    return () => panel.removeEventListener('beforematch', reveal)
+  }, [collapsible])
   const heading = (
     <h2
       id="region-recognition-heading"
@@ -211,7 +229,7 @@ export const RegionRecognitionScoreboard: React.FC<Props> = ({
       {collapsible ? (
         <>
           {toggleHeading}
-          <div id="region-recognition-panel" hidden={!open}>
+          <div id="region-recognition-panel" ref={panelRef}>
             {body}
           </div>
         </>
