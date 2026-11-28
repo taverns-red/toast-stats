@@ -820,7 +820,7 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
       const r = runScript(
         removeEnv({
           GITHUB_RUN_ID: '777',
-          SHIM_FAIL_MATCH: '^cp gs://\\S+/runs/777/removed\\.jsonl',
+          SHIM_FAIL_MATCH: '^cp gs://[^ ]+/runs/777/removed\\.jsonl',
         })
       )
       expect(r.status).toBe(1)

@@ -60,6 +60,8 @@
 #        GCS_BUCKET, RUN_REMOVALS_FILE  required only when a file is removed
 #                   (scripts/pipeline/gcs-remove.sh, #2232): GCS_BUCKET must
 #                   be <bucket>, and every removal is logged in the file
+#        GITHUB_RUN_ID  optional: when a file is removed, the removal record
+#                   is merged into and republished as runs/<id>/removed.jsonl
 #        TSX       tsx binary (default: the repo's node_modules/.bin/tsx)
 #        GITHUB_STEP_SUMMARY  counts and sizes are appended here
 #
@@ -356,7 +358,22 @@ fi
 #    place and the next run, folding the same files, removes them again.
 #    Through gcs-remove.sh: staging only, exact objects, each one logged in
 #    RUN_REMOVALS_FILE before it goes (#2232).
+#    In a workflow run (GITHUB_RUN_ID), the record is runs/<id>/removed.jsonl.
+#    Daily runs this script on its own runner, which no workflow step
+#    publishes the record from, so: with no local record yet, start from the
+#    published one (read error = no removal, never an overwrite), then
+#    publish it again. The "run record" tests in educationRollupPipeline.test.ts.
 if [ "${#REMOVE[@]}" -gt 0 ]; then
+  RUN_RECORD=""
+  if [ -n "${GITHUB_RUN_ID:-}" ] && [ -n "${RUN_REMOVALS_FILE:-}" ]; then
+    RUN_RECORD="gs://${BUCKET}/runs/${GITHUB_RUN_ID}/removed.jsonl"
+    if [ ! -s "${RUN_REMOVALS_FILE}" ]; then
+      mkdir -p "$(dirname "${RUN_REMOVALS_FILE}")"
+      set +e
+      copy_tolerant "${RUN_RECORD}" "${RUN_REMOVALS_FILE}"
+      set -e
+    fi
+  fi
   for url in "${REMOVE[@]}"; do
     echo "build-education-rollup: removing ${url}: the fold left it no point (#3320)" >&2
   done
@@ -364,11 +381,17 @@ if [ "${#REMOVE[@]}" -gt 0 ]; then
     echo "::error::build-education-rollup: could not remove ${#REMOVE[@]} emptied timeline file(s); the next run removes them" >&2
     exit 1
   fi
+  if [ -n "${RUN_RECORD}" ] &&
+    ! "${GCLOUD}" storage cp --content-type="application/x-ndjson" \
+      "${RUN_REMOVALS_FILE}" "${RUN_RECORD}"; then
+    echo "::error::build-education-rollup: removed ${#REMOVE[@]} emptied timeline file(s) but could not publish ${RUN_RECORD}" >&2
+    exit 1
+  fi
 fi
 
 jq -r '
   "- **Education rollup** (staging derived/, #1801): \(.programYears) program years (\(.first) → \(.last)), " +
-  "\(.omitted) omitted, reports as of \(.asOf // "none"); \(.timelinesWritten // 0) timeline file(s) written (#2591), \(.timelinesRemoved // 0) removed (#3320);\(.rawBytes) B raw, \(.gzipBytes) B gzip " +
+  "\(.omitted) omitted, reports as of \(.asOf // "none"); \(.timelinesWritten // 0) timeline file(s) written (#2591), \(.timelinesRemoved // 0) removed (#3320); \(.rawBytes) B raw, \(.gzipBytes) B gzip " +
   "(largest object \(.maxGzipBytes) B gzip)"' \
   "${WORK}/summary.json" >>"${SUMMARY}"
 cat "${WORK}/summary.json"
