@@ -34,7 +34,8 @@ const SNAPSHOT_DATE = /snapshots\/(\d{4}-\d{2}-\d{2})\//
 
 export function snapshotIndexFromListing(
   listingText: string,
-  generatedAt: string
+  generatedAt: string,
+  _rankedByDate: Readonly<Record<string, readonly string[]>> = {}
 ): BuiltIndex {
   const lines = listingText.trim().split('\n').filter(Boolean)
   const index: Districts = {}
