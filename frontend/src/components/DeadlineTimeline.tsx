@@ -72,9 +72,20 @@ export const DeadlineTimeline: React.FC<DeadlineTimelineProps> = ({
                       : 'deadline-timeline__item'
                   }
                 >
-                  <time className="deadline-timeline__date" dateTime={d.date}>
-                    {formatShortDate(d.date)}
-                  </time>
+                  {/* The source button sits by the date, clear of the owner
+                      link: its 44px hit area overflows the line (#3283,
+                      deadline-timeline-hit-areas.smoke.ts). */}
+                  <span className="deadline-timeline__when">
+                    <time className="deadline-timeline__date" dateTime={d.date}>
+                      {formatShortDate(d.date)}
+                    </time>
+                    {/* The source and the citation were `title`s: touch and
+                        keyboard now open them (#2644). */}
+                    <InfoTooltip
+                      label={`${d.label} source`}
+                      text={`Source: ${d.source}`}
+                    />
+                  </span>
                   <span className="deadline-timeline__body">
                     <span className="deadline-timeline__label">{d.label}</span>
                     {passed && (
@@ -83,27 +94,24 @@ export const DeadlineTimeline: React.FC<DeadlineTimelineProps> = ({
                         · passed
                       </span>
                     )}
-                    {/* The source and the citation were `title`s: touch and
-                        keyboard now open them (#2644). */}
-                    <InfoTooltip
-                      label={`${d.label} source`}
-                      text={`Source: ${d.source}`}
-                    />
                     {d.owner && (
                       <span className="deadline-timeline__owner">
-                        Owner: {d.owner.role} (
-                        <a
-                          href={d.owner.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {d.owner.short}
-                        </a>
-                        )
-                        <InfoTooltip
-                          label={`${d.owner.short} citation`}
-                          text={d.owner.citation}
-                        />
+                        Owner: {d.owner.role}{' '}
+                        <span className="deadline-timeline__cite">
+                          (
+                          <a
+                            href={d.owner.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {d.owner.short}
+                          </a>
+                          )
+                          <InfoTooltip
+                            label={`${d.owner.short} citation`}
+                            text={d.owner.citation}
+                          />
+                        </span>
                       </span>
                     )}
                   </span>
