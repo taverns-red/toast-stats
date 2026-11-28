@@ -3438,7 +3438,7 @@ jobs:
           # A title search, not a capped listing: with more open issues than
           # the cap, a listing misses the alert and files a duplicate.
           EXISTING=$(gh issue list --state open \
-            --search "in:title \"${TITLE}\"" \
+            --search "in:title \"${TITLE}\"" --limit 100 \
             --json number,title \
             --jq "[.[] | select(.title == \"${TITLE}\")][0].number // empty")
           if [ -n "${EXISTING}" ]; then
