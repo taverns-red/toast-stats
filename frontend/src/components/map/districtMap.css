@@ -254,6 +254,15 @@
   mask-image: linear-gradient(to right, #000 88%, transparent);
 }
 
+/* Inset: the strip sits on the canvas's bottom edge, which clips an
+   outside ring. The fade mask would hide the ring's right side. */
+.district-map__peek:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: -3px;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
 .district-map__peek .map-legend__title {
   display: none;
 }

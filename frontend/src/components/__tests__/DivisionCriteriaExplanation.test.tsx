@@ -231,6 +231,23 @@ describe('DivisionCriteriaExplanation', () => {
   })
 
   describe('Expand/Collapse Functionality', () => {
+    // A collapsed panel is only max-h-0 and aria-hidden, so its scroll
+    // regions stayed Tab stops nobody could see (axe aria-hidden-focus,
+    // #3286). inert takes them out of the tab order until it opens.
+    it('keeps the collapsed scroll regions out of the tab order', () => {
+      const { container } = renderComponent(<DivisionCriteriaExplanation />)
+      const regions = container.querySelectorAll('.dt-scroll')
+      expect(regions.length).toBeGreaterThan(0)
+      for (const r of regions) expect(r.closest('[inert]')).not.toBeNull()
+
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: /Distinguished Division Program Criteria/i,
+        })
+      )
+      for (const r of regions) expect(r.closest('[inert]')).toBeNull()
+    })
+
     /**
      * Tests that component starts collapsed by default
      */
