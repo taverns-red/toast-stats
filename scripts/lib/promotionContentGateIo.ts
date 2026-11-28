@@ -420,11 +420,18 @@ export async function runContentGate(
   const prodMeta = new Map(
     [...prodObjects, ...prodBeyond].map(o => [o.name, o])
   )
-  const { ctx, latest } = await readContext(
-    staging,
-    stagingMeta,
-    prodMeta.keys()
-  )
+  const context = await readContext(staging, stagingMeta, prodMeta.keys())
+  const { latest } = context
+  const retired = opts.retiredEducationProgramYears ?? []
+  const ctx: CheckContext = {
+    ...context.ctx,
+    retiredEducationProgramYears: retired,
+  }
+  if (retired.length > 0) {
+    log(
+      `[content-gate] retiring education program year(s) ${retired.join(', ')}: the rollup index may drop them`
+    )
+  }
 
   const results: CheckResult[] = await mapLimit(
     plan.checks,

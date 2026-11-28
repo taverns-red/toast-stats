@@ -149,6 +149,11 @@ export interface CheckContext {
    * `config/club-district-history/` (#1782), from the two listings.
    */
   clubHistoryShards: { staging: readonly string[]; prod: readonly string[] }
+  /**
+   * Education rollup years retired on purpose (#3314, #3337): the staged
+   * index may drop these from the years prod's index names, and no others.
+   */
+  retiredEducationProgramYears?: readonly string[]
 }
 
 export interface CheckResult {
@@ -540,7 +545,10 @@ export function planManifestChecks(
       path: e.path,
       kind,
       expectedSha256: e.sha256,
-      ...(kind === 'time-series-program-year' ? { compareWithProd: true } : {}),
+      ...(kind === 'time-series-program-year' ||
+      kind === 'education-rollup-index'
+        ? { compareWithProd: true }
+        : {}),
     })
   }
   // A changed sidecar the run did not write is left out (#2227): scoped
@@ -1327,9 +1335,15 @@ function checkEducationRollupYear(path: string, value: unknown): string | null {
 /**
  * derived/education-rollup/index.json (#1807; gated since #2222): the
  * schema, and every row pointing at its own year's object, each year once,
- * so the index never sends the frontend anywhere else.
+ * so the index never sends the frontend anywhere else. It also keeps every
+ * program year prod's index names (#3314), unless that year is named as
+ * retired; a prod index that cannot be read is not compared.
  */
-function checkEducationRollupIndex(value: unknown): string | null {
+function checkEducationRollupIndex(
+  value: unknown,
+  prod: StoredObject | null,
+  ctx: CheckContext
+): string | null {
   const parsed = EducationRollupIndexSchema.safeParse(value)
   if (!parsed.success) {
     return `schema validation failed: ${summarizeZodIssues(parsed.error.issues)}`
@@ -1357,7 +1371,26 @@ function checkEducationRollupIndex(value: unknown): string | null {
     }
     seenTimelines.add(row.programYear)
   }
-  return null
+  return prod === null ? null : checkEducationRollupKeepsYears(seen, prod, ctx)
+}
+
+function checkEducationRollupKeepsYears(
+  staged: ReadonlySet<string>,
+  prod: StoredObject,
+  ctx: CheckContext
+): string | null {
+  const decoded = decodeStoredObject(prod)
+  if (!decoded.ok) return null
+  const parsed = EducationRollupIndexSchema.safeParse(decoded.value)
+  if (!parsed.success) return null
+  const retired = new Set(ctx.retiredEducationProgramYears ?? [])
+  const dropped = parsed.data.programYears
+    .map(r => r.programYear)
+    .filter(py => !staged.has(py) && !retired.has(py))
+    .sort()
+  if (dropped.length === 0) return null
+  const years = dropped.length === 1 ? 'year' : 'years'
+  return `drops program ${years} ${dropped.join(', ')}, which production's index names; to retire a year on purpose, name it in CONTENT_GATE_RETIRE_EDUCATION_YEARS`
 }
 
 /**
@@ -1552,7 +1585,7 @@ export function checkObject(
     case 'education-rollup-program-year':
       return checkEducationRollupYear(check.path, value)
     case 'education-rollup-index':
-      return checkEducationRollupIndex(value)
+      return checkEducationRollupIndex(value, prod, ctx)
     case 'education-timeline':
       return checkEducationTimeline(check.path, value)
     case 'reconciliation-revision-index':
@@ -1722,7 +1755,7 @@ export const ASSERTIONS: Record<ObjectKind | 'cross-check', string> = {
   'education-rollup-program-year':
     'decoded, EducationRollupProgramYearSchema (what the frontend reads), the program year its path names (#2222)',
   'education-rollup-index':
-    'decoded, EducationRollupIndexSchema, every program year once, each row at derived/education-rollup/<PY>.json (#2222)',
+    'decoded, EducationRollupIndexSchema, every program year once, each row at derived/education-rollup/<PY>.json (#2222), no program year production’s index names dropped unless named as retired (#3314)',
   'education-timeline':
     'decoded, EducationTimelineEntitySchema (strict: counts only), the program year and entity its path names (#2591)',
   'meeting-times':
