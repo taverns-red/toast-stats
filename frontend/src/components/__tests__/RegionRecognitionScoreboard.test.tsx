@@ -1,7 +1,7 @@
 /* Region page District Recognition scoreboard (#2307). */
 
 import { describe, it, expect } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { RegionRecognitionScoreboard } from '../RegionRecognitionScoreboard'
 import type { RecognitionScoreboard } from '../../utils/regionRecognition'
@@ -188,6 +188,31 @@ describe('RegionRecognitionScoreboard (#2307)', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(panel).toBeVisible()
     expect(within(panel!).getAllByTestId('recognition-tier')).toHaveLength(3)
+  })
+
+  // #3303 — the old <details> opened when find-in-page matched inside it.
+  it('stays findable while closed and opens on a find-in-page match', () => {
+    render(
+      <MemoryRouter>
+        <RegionRecognitionScoreboard
+          scoreboard={board}
+          programYear="2026-2027"
+          pace={PACE}
+          collapsible
+        />
+      </MemoryRouter>
+    )
+    const toggle = screen.getByRole('button', { expanded: false })
+    const panel = document.getElementById(
+      toggle.getAttribute('aria-controls')!
+    )!
+    expect(panel).toHaveAttribute('hidden', 'until-found')
+
+    act(() => {
+      panel.dispatchEvent(new Event('beforematch'))
+    })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(panel).not.toHaveAttribute('hidden')
   })
 
   it('is not a disclosure by default', () => {
