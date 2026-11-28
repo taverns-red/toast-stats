@@ -13,6 +13,8 @@
  * original inline code.
  */
 
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { canonicalDistrictId } from '../../packages/analytics-core/src/rollup/globalRollup.js'
 
 export interface BuiltIndex {
@@ -117,8 +119,24 @@ export function mergeSnapshotIndex(
   }
 }
 
+/**
+ * Read `<dir>/<YYYY-MM-DD>/all-districts-rankings.json` into date → ranked
+ * district ids, for snapshotIndexFromListing. A folder with no rankings file
+ * is skipped, so its date keeps every file. A file that cannot be parsed
+ * throws: an unreadable scope must not quietly re-admit unranked districts.
+ */
 export function rankedByDateFromDir(
-  _dir: string
+  dir: string
 ): Record<string, readonly string[]> {
-  return {}
+  const out: Record<string, readonly string[]> = {}
+  for (const date of readdirSync(dir).sort()) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue
+    const file = join(dir, date, 'all-districts-rankings.json')
+    if (!existsSync(file)) continue
+    const parsed = JSON.parse(readFileSync(file, 'utf-8')) as {
+      rankings?: Array<{ districtId: string }>
+    }
+    out[date] = (parsed.rankings ?? []).map(r => r.districtId)
+  }
+  return out
 }
