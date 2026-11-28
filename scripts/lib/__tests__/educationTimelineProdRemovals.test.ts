@@ -400,9 +400,12 @@ describe('promote-reports alerts on a refused timeline removal (#3350)', () => {
     expect(steps[alertAt]?.env?.GH_TOKEN).toBe('${{ github.token }}')
   })
 
-  // The step itself, against a `gh` stub with 250 other open issues listed
-  // first: only a title search finds the open alert, so a capped listing
-  // would file a duplicate on every refusal.
+  // The step itself, against a `gh` stub holding 250 other open issues: 40
+  // whose titles contain the alert's (a title search returns those too,
+  // ahead of it) and 210 unrelated. The stub applies --search, --limit
+  // (default 30, as gh does) and the step's own --jq with real jq, so the
+  // step finds the alert only by searching, with a high enough limit, and
+  // matching the title exactly.
   describe('run against a gh stub', () => {
     let dir: string
     beforeEach(() => {
@@ -413,15 +416,38 @@ describe('promote-reports alerts on a refused timeline removal (#3350)', () => {
         [
           'printf "%s\\n" "$*" >>"${GH_LOG}"',
           'search=""',
+          'limit=30',
+          'expr=""',
           'prev=""',
           'for a in "$@"; do',
-          '  [ "${prev}" = --search ] && search="${a}"',
+          '  case "${prev}" in',
+          '    --search) search="${a}" ;;',
+          '    --limit) limit="${a}" ;;',
+          '    --jq) expr="${a}" ;;',
+          '  esac',
           '  prev="${a}"',
           'done',
           'case "$1 $2" in',
           '  "issue list")',
-          '    if [ "${search}" = "in:title \\"${EXPECT_TITLE}\\"" ] && [ -s "${GH_STATE}" ]; then',
-          '      cat "${GH_STATE}"',
+          '    ours=""',
+          '    [ -s "${GH_STATE}" ] && ours="$(cat "${GH_STATE}")"',
+          '    phrase=""',
+          '    if [ -n "${search}" ]; then',
+          '      phrase="${search#in:title \\"}"',
+          '      phrase="${phrase%\\"}"',
+          '    fi',
+          '    json="$(jq -cn --arg t "${EXPECT_TITLE}" --arg ours "${ours}" \\',
+          '      --arg phrase "${phrase}" --arg search "${search}" \\',
+          '      --argjson limit "${limit}" \'',
+          '      ([range(40) | {number: (1000 + .), title: ($t + " (follow-up \\(.))")}]',
+          '       + [range(210) | {number: (2000 + .), title: "Unrelated issue \\(.)"}]',
+          '       + (if $ours == "" then [] else [{number: ($ours | tonumber), title: $t}] end))',
+          '      | if $search == "" then . else map(select(.title | contains($phrase))) end',
+          '      | .[:$limit]\')"',
+          '    if [ -n "${expr}" ]; then',
+          '      printf "%s" "${json}" | jq -r "${expr}"',
+          '    else',
+          '      printf "%s\\n" "${json}"',
           '    fi',
           '    exit 0 ;;',
           '  "issue create")',
