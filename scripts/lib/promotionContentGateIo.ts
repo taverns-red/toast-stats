@@ -355,6 +355,11 @@ export async function runContentGate(
      */
     manifestOnly?: boolean
     retry?: RetryOptions
+    /**
+     * Education rollup years being retired on purpose (#3314, #3337): the
+     * index may drop these, and only these, from the years prod names.
+     */
+    retiredEducationProgramYears?: readonly string[]
   } = {}
 ): Promise<ContentGateResult> {
   if (opts.manifestOnly && !opts.manifest) {

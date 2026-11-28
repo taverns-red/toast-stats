@@ -117,6 +117,94 @@ describe('checkObject — education-rollup-index (#2222)', () => {
   })
 })
 
+describe('checkObject — an index must not drop a year prod names (#3314)', () => {
+  const withYears = (...years: string[]) => {
+    const v = recorded('index.json')
+    v.programYears = years.map(py => ({
+      programYear: py,
+      source: 'ledger-history',
+      sourceDate: null,
+      path: `derived/education-rollup/${py}.json`,
+      world: { awards: 0, pathways: 0, legacy: 0, dtm: 0, other: 0 },
+      districtsAvailable: 0,
+      districtsNotAvailable: 0,
+    }))
+    return v
+  }
+  const against = (
+    staged: unknown,
+    prodIndex: unknown,
+    c: CheckContext = ctx
+  ) =>
+    checkObject(
+      { path: INDEX_PATH, kind: 'education-rollup-index' },
+      stored(staged),
+      stored(prodIndex),
+      c
+    )
+
+  it('holds an index that names fewer program years than prod, naming them', () => {
+    const reason = against(
+      withYears('2019-2020', '2026-2027'),
+      withYears('2017-2018', '2018-2019', '2019-2020', '2026-2027')
+    )
+    expect(reason).toMatch(
+      /drops program years 2017-2018, 2018-2019, which production's index names/
+    )
+    expect(reason).toMatch(/CONTENT_GATE_RETIRE_EDUCATION_YEARS/)
+  })
+
+  it('holds a swap: same count, but a year prod names is gone', () => {
+    expect(
+      against(
+        withYears('2019-2020', '2026-2027'),
+        withYears('2018-2019', '2026-2027')
+      )
+    ).toMatch(/drops program year 2018-2019,/)
+  })
+
+  it('passes an index that grows or stays the same', () => {
+    const prodIndex = withYears('2018-2019', '2026-2027')
+    expect(against(withYears('2018-2019', '2026-2027'), prodIndex)).toBeNull()
+    expect(
+      against(withYears('2017-2018', '2018-2019', '2026-2027'), prodIndex)
+    ).toBeNull()
+  })
+
+  it('passes a drop of exactly the years named as retired', () => {
+    const retiring = { ...ctx, retiredEducationProgramYears: ['2018-2019'] }
+    expect(
+      against(
+        withYears('2026-2027'),
+        withYears('2018-2019', '2026-2027'),
+        retiring
+      )
+    ).toBeNull()
+  })
+
+  it('still holds a drop the retired list does not cover', () => {
+    const retiring = { ...ctx, retiredEducationProgramYears: ['2018-2019'] }
+    expect(
+      against(
+        withYears('2026-2027'),
+        withYears('2017-2018', '2018-2019', '2026-2027'),
+        retiring
+      )
+    ).toMatch(/drops program year 2017-2018,/)
+  })
+
+  it('does not compare with a prod index it cannot read', () => {
+    expect(
+      checkObject(
+        { path: INDEX_PATH, kind: 'education-rollup-index' },
+        stored(withYears('2026-2027')),
+        { bytes: new Uint8Array(Buffer.from('not json')) },
+        ctx
+      )
+    ).toBeNull()
+  })
+})
+
 describe('planning — every rollup object a manifest lists is read (#2222)', () => {
   it('with its hash', () => {
     const e = (p: string) => ({
@@ -137,6 +225,8 @@ describe('planning — every rollup object a manifest lists is read (#2222)', ()
         path: INDEX_PATH,
         kind: 'education-rollup-index',
         expectedSha256: 'a'.repeat(64),
+        // #3314: the index is compared with prod's, like a time-series year.
+        compareWithProd: true,
       },
     ])
   })
