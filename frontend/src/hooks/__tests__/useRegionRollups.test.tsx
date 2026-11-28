@@ -19,6 +19,7 @@ vi.mock('../../services/cdn', () => ({
 
 type Rollups = Awaited<ReturnType<typeof fetchCdnRegionRollups>>
 const first = { regions: null, districts: {} } as unknown as Rollups
+const noDate: { date: SnapshotDate | undefined } = { date: undefined }
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider
@@ -40,7 +41,7 @@ describe('useRegionRollups', () => {
     const { result, rerender } = renderHook(
       ({ date }: { date: SnapshotDate | undefined }) =>
         useRegionRollups(date, { keepPrevious: true }),
-      { wrapper, initialProps: { date: undefined } }
+      { wrapper, initialProps: noDate }
     )
     await waitFor(() => expect(result.current.rollups).toBe(first))
 
@@ -56,7 +57,7 @@ describe('useRegionRollups', () => {
       .mockReturnValueOnce(new Promise<Rollups>(() => {}))
     const { result, rerender } = renderHook(
       ({ date }: { date: SnapshotDate | undefined }) => useRegionRollups(date),
-      { wrapper, initialProps: { date: undefined } }
+      { wrapper, initialProps: noDate }
     )
     await waitFor(() => expect(result.current.rollups).toBe(first))
 

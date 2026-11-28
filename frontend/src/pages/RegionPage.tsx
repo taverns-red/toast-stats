@@ -298,7 +298,10 @@ const RegionPage: React.FC = () => {
   // The pipeline's confirmed / qualifying-today pairs (#2553, #2580) for this
   // region and its districts, from the page's pinned date (R3). Absent until
   // the daily run publishes them: then no extra is shown.
-  const { rollups, isLoading: rollupsLoading } = useRegionRollups(effectiveDate)
+  const { rollups, isLoading: rollupsLoading } = useRegionRollups(
+    effectiveDate,
+    { keepPrevious: true }
+  )
   const regionCounts = regionDistinguishedCounts(rollups, region)
   const provisionalByDistrict = React.useMemo(
     () => districtProvisionalMap(rollups),

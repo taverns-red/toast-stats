@@ -365,7 +365,8 @@ const DistrictsPage: React.FC = () => {
   // pinned date is passed in (R3). Until it is published, the headline is the
   // rankings sum and there is no extra.
   const { rollups, isLoading: rollupsLoading } = useRegionRollups(
-    effectiveRankingsDate
+    effectiveRankingsDate,
+    { keepPrevious: true }
   )
   const worldCounts = worldDistinguishedCounts(rollups)
   const provisionalByDistrict = React.useMemo(

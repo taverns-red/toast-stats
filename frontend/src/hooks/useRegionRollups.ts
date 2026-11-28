@@ -7,7 +7,7 @@
  * one the hook resolves latest itself. An absent artifact is `rollups:
  * null` — "not published for this date" — not an error.
  */
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { RegionRollups } from '@taverns-red/shared-contracts'
 import { fetchCdnRegionRollups, fetchLatestSnapshotDate } from '../services/cdn'
 import type { SnapshotDate } from '../types/snapshotDate'
@@ -25,8 +25,16 @@ export interface UseRegionRollupsResult {
   isLoading: boolean
 }
 
+export interface UseRegionRollupsOptions {
+  /** Keep the last answer while a new date loads, so a page that waits for
+      the rollups doesn't drop back to its shell when its date resolves from
+      "latest" to a real one (useRegionRollups.test.tsx). */
+  keepPrevious?: boolean
+}
+
 export function useRegionRollups(
-  date: SnapshotDate | undefined
+  date: SnapshotDate | undefined,
+  { keepPrevious = false }: UseRegionRollupsOptions = {}
 ): UseRegionRollupsResult {
   const query = useQuery<{ rollups: RegionRollups | null; date: string }>({
     queryKey: regionRollupsQueryKey(date),
@@ -36,6 +44,7 @@ export function useRegionRollups(
     },
     staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
+    ...(keepPrevious && { placeholderData: keepPreviousData }),
   })
   return {
     rollups: query.data?.rollups ?? null,
