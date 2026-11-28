@@ -654,7 +654,12 @@ const DistrictMapPage: React.FC = () => {
                   </React.Suspense>
                 )}
                 {isPhone && (
-                  <div className="district-map__peek">
+                  <div
+                    className="district-map__peek"
+                    role="region"
+                    aria-label="Map legend, scrolls sideways"
+                    tabIndex={0}
+                  >
                     {legend(CHIP_PEEK, () => setSheet('legend'))}
                     <button
                       type="button"

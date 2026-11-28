@@ -254,6 +254,13 @@
   mask-image: linear-gradient(to right, #000 88%, transparent);
 }
 
+/* Inset: the strip sits on the canvas's bottom edge, which clips an
+   outside ring. */
+.district-map__peek:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: -3px;
+}
+
 .district-map__peek .map-legend__title {
   display: none;
 }
