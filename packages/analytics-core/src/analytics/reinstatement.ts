@@ -52,8 +52,10 @@
  *
  * A TI date whose program year ended before `lastSeen` is skipped: the club
  * was reinstated and suspended again, and the list with that newer date was
- * not read (#3069). The caller vets `suspensionDeadline` the same way
- * against the legacy file's window.
+ * not read (#3069). With a TI date, skipped or not, `suspensionDeadline` is
+ * never used: it is older still. The caller vets `suspensionDeadline`
+ * against the legacy file's window. Tested in reinstatement.test.ts, "a
+ * suspension the club outlived on the roster".
  *
  * ## Base year
  *
@@ -382,8 +384,9 @@ export function classifyReinstatement(
     reason: 'closed_outside_window' as const,
   }
   const deadline =
-    knownDeadline(lastSuspendDate(input.suspendDate, lastSeen), asOfDay) ??
-    knownDeadline(input.suspensionDeadline, asOfDay)
+    input.suspendDate !== undefined
+      ? knownDeadline(lastSuspendDate(input.suspendDate, lastSeen), asOfDay)
+      : knownDeadline(input.suspensionDeadline, asOfDay)
   if (deadline !== null) {
     const fields = periodFields(deadline, asOfDay)
     if (fields === null) return outside
