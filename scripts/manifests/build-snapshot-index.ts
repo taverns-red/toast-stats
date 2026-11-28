@@ -10,8 +10,9 @@
  *   npx tsx scripts/manifests/build-snapshot-index.ts \
  *     --from-listing /tmp/snapshot-files.txt --out /tmp/district-snapshot-index.json \
  *     [--rankings-dir /tmp/rankings]
- *   --rankings-dir holds <date>/all-districts-rankings.json; a date's
- *   districts outside its rankings are left out (#3322).
+ *   --rankings-dir holds <date>/all-districts-rankings.json or the flat
+ *   <date>.json files pull-rank-history.ts writes; a date's districts
+ *   outside its rankings are left out (#3322).
  *
  * Usage (daily — rewrites the existing index file in place):
  *   npx tsx scripts/manifests/build-snapshot-index.ts \

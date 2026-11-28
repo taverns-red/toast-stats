@@ -120,18 +120,24 @@ export function mergeSnapshotIndex(
 }
 
 /**
- * Read `<dir>/<YYYY-MM-DD>/all-districts-rankings.json` into date → ranked
- * district ids, for snapshotIndexFromListing. A folder with no rankings file
- * is skipped, so its date keeps every file. A file that cannot be parsed
- * throws: an unreadable scope must not quietly re-admit unranked districts.
+ * Read `<dir>/<YYYY-MM-DD>/all-districts-rankings.json`, or the flat
+ * `<dir>/<YYYY-MM-DD>.json` that pull-rank-history.ts writes, into date →
+ * ranked district ids, for snapshotIndexFromListing. A folder with no
+ * rankings file is skipped, so its date keeps every file. A file that cannot
+ * be parsed throws: an unreadable scope must not quietly re-admit unranked
+ * districts (rankedByDate.test.ts).
  */
 export function rankedByDateFromDir(
   dir: string
 ): Record<string, readonly string[]> {
   const out: Record<string, readonly string[]> = {}
-  for (const date of readdirSync(dir).sort()) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue
-    const file = join(dir, date, 'all-districts-rankings.json')
+  for (const entry of readdirSync(dir).sort()) {
+    const dated = /^(\d{4}-\d{2}-\d{2})(\.json)?$/.exec(entry)
+    if (!dated?.[1]) continue
+    const date = dated[1]
+    const file = dated[2]
+      ? join(dir, entry)
+      : join(dir, entry, 'all-districts-rankings.json')
     if (!existsSync(file)) continue
     const parsed = JSON.parse(readFileSync(file, 'utf-8')) as {
       rankings?: Array<{ districtId: string }>
