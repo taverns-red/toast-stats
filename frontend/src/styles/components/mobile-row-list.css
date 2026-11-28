@@ -148,6 +148,17 @@
   max-height: 82px;
 }
 
+/* The budget counts line 2 as 20 px. An inline chip on a text baseline made
+   it 24.5, so lay the chip out as a box, as #2335 does for wrapped rows; the
+   global span line-height still makes a chip label 21, so pin the line. */
+.mobile-row--three-line .mobile-row__line2 {
+  height: 20px;
+}
+
+.mobile-row--three-line .mobile-row__line2 .mobile-row__chip {
+  display: flex;
+}
+
 .mobile-row__trailing {
   flex-shrink: 0;
   display: flex;
