@@ -67,12 +67,61 @@ export const RegionRecognitionScoreboard: React.FC<Props> = ({
   pace = null,
   collapsible = false,
 }) => {
+  const [open, setOpen] = React.useState(false)
+  const panelRef = React.useRef<HTMLDivElement>(null)
+  // hidden="until-found" lets find-in-page match the closed panel and fire
+  // beforematch, as the old <details> did. React 19.3 renders `hidden` as a
+  // boolean and has no onBeforeMatch, so both go through the ref
+  // (RegionRecognitionScoreboard.test.tsx).
+  React.useLayoutEffect(() => {
+    const panel = panelRef.current
+    if (!panel) return
+    if (open) panel.removeAttribute('hidden')
+    else panel.setAttribute('hidden', 'until-found')
+  }, [open, collapsible])
+  React.useEffect(() => {
+    const panel = panelRef.current
+    if (!panel) return
+    const reveal = () => setOpen(true)
+    panel.addEventListener('beforematch', reveal)
+    return () => panel.removeEventListener('beforematch', reveal)
+  }, [collapsible])
   const heading = (
     <h2
       id="region-recognition-heading"
       className="heading-section region-recognition__title"
     >
       District Recognition
+    </h2>
+  )
+  // The toggle sits inside the h2, not the h2 inside a <summary>: a summary
+  // has a button role, so screen readers dropped the heading from heading
+  // navigation (#3303, RegionRecognitionScoreboard.test.tsx).
+  const toggleHeading = (
+    <h2
+      id="region-recognition-heading"
+      className="heading-section region-recognition__title region-recognition__title--toggle"
+    >
+      <button
+        type="button"
+        className="region-recognition__toggle"
+        aria-expanded={open}
+        aria-controls="region-recognition-panel"
+        onClick={() => setOpen(o => !o)}
+      >
+        <span className="region-recognition__toggle-text">
+          <span
+            id="region-recognition-name"
+            className="region-recognition__name"
+          >
+            District Recognition
+          </span>
+          <span className="region-recognition__glance">
+            {glance(scoreboard)}
+          </span>
+        </span>
+        <span className="methodology-section__chevron" aria-hidden="true" />
+      </button>
     </h2>
   )
   const body = (
@@ -171,20 +220,19 @@ export const RegionRecognitionScoreboard: React.FC<Props> = ({
   )
   return (
     <section
-      aria-labelledby="region-recognition-heading"
+      aria-labelledby={
+        collapsible ? 'region-recognition-name' : 'region-recognition-heading'
+      }
       data-testid="region-recognition"
-      style={{ marginBottom: 24 }}
+      style={{ marginBottom: 'var(--region-recognition-space-after)' }}
     >
       {collapsible ? (
-        <details className="region-recognition__details">
-          <summary className="region-recognition__summary">
-            {heading}
-            <span className="region-recognition__glance">
-              {glance(scoreboard)}
-            </span>
-          </summary>
-          {body}
-        </details>
+        <>
+          {toggleHeading}
+          <div id="region-recognition-panel" ref={panelRef}>
+            {body}
+          </div>
+        </>
       ) : (
         <>
           {heading}

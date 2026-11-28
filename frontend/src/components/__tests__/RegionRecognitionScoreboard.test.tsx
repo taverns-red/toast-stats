@@ -1,7 +1,7 @@
 /* Region page District Recognition scoreboard (#2307). */
 
 import { describe, it, expect } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { RegionRecognitionScoreboard } from '../RegionRecognitionScoreboard'
 import type { RecognitionScoreboard } from '../../utils/regionRecognition'
@@ -144,23 +144,87 @@ describe('RegionRecognitionScoreboard (#2307)', () => {
         />
       </MemoryRouter>
     )
-    const details = container.querySelector('details')!
-    expect(details).not.toHaveAttribute('open')
-    expect(details.querySelector('summary')).toHaveTextContent(
+    const toggle = screen.getByRole('button', { expanded: false })
+    expect(toggle).toHaveTextContent(
       'District Recognition2 of 7 districts Distinguished or higher'
     )
     expect(
-      screen.getByRole('region', { name: /district recognition/i })
+      container.querySelector('#region-recognition-panel')
+    ).not.toBeVisible()
+    expect(
+      screen.getByRole('region', { name: 'District Recognition' })
     ).toBeInTheDocument()
   })
 
+  // #3303 — a <summary> has a button role, so an <h2> inside it dropped out
+  // of heading navigation, and its flex layout hid the marker.
+  it('keeps its heading and toggles a chevron button when collapsible', () => {
+    render(
+      <MemoryRouter>
+        <RegionRecognitionScoreboard
+          scoreboard={board}
+          programYear="2026-2027"
+          pace={PACE}
+          collapsible
+        />
+      </MemoryRouter>
+    )
+    const heading = screen.getByRole('heading', {
+      level: 2,
+      name: /^district recognition/i,
+    })
+    const toggle = within(heading).getByRole('button', {
+      name: /district recognition.*2 of 7 districts distinguished or higher/i,
+    })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(
+      toggle.querySelector('.methodology-section__chevron[aria-hidden="true"]')
+    ).not.toBeNull()
+    const panel = document.getElementById(toggle.getAttribute('aria-controls')!)
+    expect(panel).not.toBeNull()
+    expect(panel).not.toBeVisible()
+
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(panel).toBeVisible()
+    expect(within(panel!).getAllByTestId('recognition-tier')).toHaveLength(3)
+  })
+
+  // #3303 — the old <details> opened when find-in-page matched inside it.
+  it('stays findable while closed and opens on a find-in-page match', () => {
+    render(
+      <MemoryRouter>
+        <RegionRecognitionScoreboard
+          scoreboard={board}
+          programYear="2026-2027"
+          pace={PACE}
+          collapsible
+        />
+      </MemoryRouter>
+    )
+    const toggle = screen.getByRole('button', { expanded: false })
+    const panel = document.getElementById(
+      toggle.getAttribute('aria-controls')!
+    )!
+    expect(panel).toHaveAttribute('hidden', 'until-found')
+
+    act(() => {
+      panel.dispatchEvent(new Event('beforematch'))
+    })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(panel).not.toHaveAttribute('hidden')
+  })
+
   it('is not a disclosure by default', () => {
-    const { container } = renderBoard(board)
-    expect(container.querySelector('details')).toBeNull()
+    renderBoard(board)
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'District Recognition' })
+    ).toBeInTheDocument()
   })
 
   it('says in the summary when the scoreboard is not available', () => {
-    const { container } = render(
+    render(
       <MemoryRouter>
         <RegionRecognitionScoreboard
           scoreboard={null}
@@ -169,7 +233,7 @@ describe('RegionRecognitionScoreboard (#2307)', () => {
         />
       </MemoryRouter>
     )
-    expect(container.querySelector('summary')).toHaveTextContent(
+    expect(screen.getByRole('button', { expanded: false })).toHaveTextContent(
       /not available for this date/i
     )
   })
