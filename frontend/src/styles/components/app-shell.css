@@ -585,12 +585,15 @@
   /* #2653 (CHR-28) — one unbreakable box per item. Each "·" is drawn in the
      gutter before its item, and the group clips that gutter (the list is
      shifted left by it), so the item that starts a wrapped line shows no
-     leading "·" and no line ends with one. The 2px block padding keeps link
-     focus rings inside the clip. */
+     leading "·" and no line ends with one. The 5px padding holds the widest
+     link focus ring (3px + 2px offset, .consent-reopen) inside the clip, and
+     the negative margin keeps the box where it was. focus-visible.smoke.ts
+     checks every footer ring is whole (#3304). */
   .app-shell-footer__group {
     min-width: 0;
     overflow: hidden;
-    padding: 2px 0;
+    padding: 5px;
+    margin: -3px -5px;
   }
 
   .app-shell-footer__list {
