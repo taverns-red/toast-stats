@@ -615,6 +615,9 @@ export {
   findClubEntry,
 } from './naming/clubId.js'
 
+// Reader-facing district names (#3136): "District 9", never "District 09".
+export { districtDisplayName } from './naming/districtName.js'
+
 // Club location validity (#2153) — the one rule for whether a lat/lng pair
 // is a real location. FAC's ungeocoded (0, 0) sentinel, non-finite and
 // out-of-range values all count as "no coordinates".

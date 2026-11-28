@@ -30,5 +30,6 @@ describe('districtDisplayName', () => {
     )
     expect(districtDisplayName('Founders')).toBe('Founders')
     expect(districtDisplayName('')).toBe('')
+    expect(districtDisplayName(undefined)).toBe('')
   })
 })
