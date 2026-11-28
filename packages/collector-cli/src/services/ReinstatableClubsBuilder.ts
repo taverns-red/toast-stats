@@ -367,7 +367,8 @@ export function buildReinstatableClubs(
       juneRow?.districtId === row.districtId ? juneRow.club : undefined
     // A club seen after the legacy file's last date had a later run of
     // Suspended, whose TI list was not read (#3069): its legacy deadline
-    // dates the wrong suspension.
+    // dates the wrong suspension. Tested in ReinstatableClubsBuilder.test.ts,
+    // "a club seen after the legacy file’s window had a later suspension".
     const through = input.legacyDeadlinesThrough
     const suspensionDeadline =
       through != null && row.lastSeen > through

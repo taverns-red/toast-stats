@@ -2431,9 +2431,8 @@ export class AnalyticsComputeService {
   /**
    * The synced `config/legacy-suspension-deadlines.json` (#3103) as club
    * number → suspension deadline, with the last snapshot date it read
-   * (#3069), or null. Best effort: a missing file is
-   * normal before the one-off generator runs, and an unreadable one is
-   * logged and ignored. Either way the rule falls back to lastSeen bounds,
+   * (#3069), or null. Best effort: a missing file is normal before the
+   * one-off generator runs, and an unreadable one is logged and ignored. Either way the rule falls back to lastSeen bounds,
    * so the list is still right, only without some inactive periods.
    */
   private async readLegacyDeadlines(
