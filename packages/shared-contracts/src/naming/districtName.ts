@@ -8,8 +8,8 @@
  */
 
 const NUMERIC_ID = /^\d+$/
-const NAMED = /^District\b/i
-const PADDED_NAME = /^District\s+0+(?=\d)/i
+const NAMED = /^District(?=\s|\d|$)/i
+const NAMED_NUMBER = /^District\s*0*(\d+)/i
 
 /**
  * Takes a district id ("09", "61", "F", "U") or a stored name ("District 09")
@@ -23,7 +23,10 @@ export function districtDisplayName(
   const raw = (idOrName ?? '').trim()
   if (raw === '') return ''
   if (NUMERIC_ID.test(raw)) return `District ${Number(raw)}`
-  if (NAMED.test(raw)) return raw.replace(PADDED_NAME, 'District ')
+  if (NAMED.test(raw)) {
+    const named = raw.replace(NAMED_NUMBER, (_, n: string) => `District ${n}`)
+    return named.replace(/^district/, 'District')
+  }
   if (/\s/.test(raw)) return raw
   return `District ${raw}`
 }
