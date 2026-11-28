@@ -946,6 +946,45 @@ describe('runContentGate retries transient read errors (#3188)', () => {
       ).toBeGreaterThan(0)
     })
 
+    it('reports the retries spent and the budget in the result', async () => {
+      const good = gz(SIDECAR)
+      const { staging, prod } = buckets(
+        Object.fromEntries(paths.map(p => [p, good]))
+      )
+      const result = await runContentGate(
+        storageDown(staging),
+        prod,
+        () => {},
+        {
+          manifest: paths.map(p => ({ ...entry(good), path: p })),
+          manifestOnly: true,
+          retry: noSleep,
+        }
+      )
+      expect(result).toMatchObject({ retries: { spent: 20, budget: 20 } })
+    })
+
+    it('gives a large plan 5% of its reads as the budget, not 20', async () => {
+      const LARGE = 600
+      const large = Array.from(
+        { length: LARGE },
+        (_, i) => `snapshots/${DATE}/district_${i + 1}_reports.json`
+      )
+      const good = gz(SIDECAR)
+      const { staging, prod } = buckets(
+        Object.fromEntries(large.map(p => [p, good]))
+      )
+      const bucket = storageDown(staging)
+      const result = await runContentGate(bucket, prod, () => {}, {
+        manifest: large.map(p => ({ ...entry(good), path: p })),
+        manifestOnly: true,
+        retry: noSleep,
+      })
+      expect(bucket.reads()).toBe(LARGE + 30)
+      expect(result).toMatchObject({ retries: { spent: 30, budget: 30 } })
+      expect(result.promote).toBe(false)
+    })
+
     it('shares one budget between staging and prod, and fails closed when it runs out', async () => {
       const { staging, prod } = buckets()
       let listings = 0

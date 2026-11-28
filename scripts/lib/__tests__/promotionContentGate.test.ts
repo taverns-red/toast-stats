@@ -1125,6 +1125,19 @@ describe('evaluateContentGate', () => {
     expect(summary).toContain(PY_PATH)
     expect(summary).toMatch(/last point/i)
   })
+
+  it('records the storage retries spent against the budget (#3269)', () => {
+    const input = {
+      changedCount: 0,
+      results: [],
+      retries: { spent: 3, budget: 57 },
+    }
+    const result = evaluateContentGate(input)
+    expect(result).toMatchObject({ retries: { spent: 3, budget: 57 } })
+    expect(buildContentGateSummary(result)).toMatch(
+      /storage retries: 3 of 57 spent/i
+    )
+  })
 })
 
 // #2183: the 2026-10-19 incident shape. A shard row that lost its required
