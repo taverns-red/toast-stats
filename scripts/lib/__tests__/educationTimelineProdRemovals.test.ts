@@ -21,8 +21,11 @@ import { createHash } from 'node:crypto'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
+import { spawnSync } from 'node:child_process'
 import { parse } from 'yaml'
 import { runPromoteRunManifest } from '../promoteRunManifestRunner.js'
+import { planTimelineProdRemovals } from '../educationTimelineProdRemovals.js'
+import { writeStubExecutable } from './stubExecutable.js'
 
 const REPO = process.cwd()
 const SHIM = path.join(
@@ -395,5 +398,106 @@ describe('promote-reports alerts on a refused timeline removal (#3350)', () => {
     expect(run).toMatch(/gh issue create/)
     expect(run).toMatch(/gh issue comment/)
     expect(steps[alertAt]?.env?.GH_TOKEN).toBe('${{ github.token }}')
+  })
+
+  // The step itself, against a `gh` stub with 250 other open issues listed
+  // first: only a title search finds the open alert, so a capped listing
+  // would file a duplicate on every refusal.
+  describe('run against a gh stub', () => {
+    let dir: string
+    beforeEach(() => {
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timeline-alert-'))
+      fs.mkdirSync(path.join(dir, 'bin'))
+      writeStubExecutable(
+        path.join(dir, 'bin', 'gh'),
+        [
+          'printf "%s\\n" "$*" >>"${GH_LOG}"',
+          'search=""',
+          'prev=""',
+          'for a in "$@"; do',
+          '  [ "${prev}" = --search ] && search="${a}"',
+          '  prev="${a}"',
+          'done',
+          'case "$1 $2" in',
+          '  "issue list")',
+          '    if [ "${search}" = "in:title \\"${EXPECT_TITLE}\\"" ] && [ -s "${GH_STATE}" ]; then',
+          '      cat "${GH_STATE}"',
+          '    fi',
+          '    exit 0 ;;',
+          '  "issue create")',
+          '    echo 501 >"${GH_STATE}"',
+          '    exit 0 ;;',
+          '  "issue comment") exit 0 ;;',
+          'esac',
+          'exit 1',
+        ].join('\n'),
+        '#!/usr/bin/env bash'
+      )
+    })
+    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
+
+    const runStep = () => {
+      const run = steps[alertAt]?.run ?? ''
+      const title = /TITLE="([^"]+)"/.exec(run)?.[1] ?? ''
+      return spawnSync('bash', ['-e', '-o', 'pipefail', '-c', run], {
+        encoding: 'utf-8',
+        env: {
+          PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`,
+          GH_TOKEN: 'x',
+          RUN_URL: 'https://example.test/runs/1',
+          RUNNER_TEMP: dir,
+          GITHUB_STEP_SUMMARY: path.join(dir, 'summary.md'),
+          GH_LOG: path.join(dir, 'gh.log'),
+          GH_STATE: path.join(dir, 'open-alert'),
+          EXPECT_TITLE: title,
+        },
+      })
+    }
+    const calls = (verb: string) =>
+      lines(path.join(dir, 'gh.log')).filter(l => l.startsWith(`issue ${verb}`))
+
+    it('a first refusal files exactly one issue; a rerun only comments on it', () => {
+      const first = runStep()
+      expect(first.status, first.stderr).toBe(0)
+      expect(calls('create')).toHaveLength(1)
+      expect(calls('comment')).toHaveLength(0)
+      const again = runStep()
+      expect(again.status, again.stderr).toBe(0)
+      expect(calls('create')).toHaveLength(1)
+      expect(calls('comment')).toEqual([
+        `issue comment 501 --body-file ${path.join(dir, 'timeline-removals-alert.md')}`,
+      ])
+    })
+  })
+})
+
+// The 5% base is each year's own prod files: a small year must not hide
+// behind a big one (review finding on #3357).
+describe('planTimelineProdRemovals: the 5% ceiling, per year (#3350)', () => {
+  const files = (year: string, n: number) =>
+    Array.from({ length: n }, (_, i) => `${TL}${year}/district-${100 + i}.json`)
+  const plan = (big: number, small: number) => {
+    const bigYear = files('2026-2027', big)
+    const smallYear = files('2025-2026', small)
+    return planTimelineProdRemovals({
+      staged: [bigYear[0]!, smallYear[0]!],
+      promoted: [`${TL}2026-2027/world.json`, `${TL}2025-2026/world.json`],
+      stagingHolds: new Set(),
+      prodHolds: new Set([...bigYear, ...smallYear]),
+    })
+  }
+
+  it('refuses when one year is over 5%, even if all years pooled are not', () => {
+    // 1 of 40 is 2.5%; 1 of 10 is 10%; pooled, 2 of 50 is 4%.
+    const p = plan(40, 10)
+    expect(p.remove).toEqual([])
+    expect(p.refused).toMatch(/2025-2026/)
+    expect(p.refused).toMatch(/5%/)
+  })
+
+  it('removes both when each year is within 5%', () => {
+    const p = plan(40, 20)
+    expect(p.refused).toBeNull()
+    expect(p.remove).toHaveLength(2)
   })
 })
