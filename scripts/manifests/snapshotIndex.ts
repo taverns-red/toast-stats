@@ -81,6 +81,18 @@ export function snapshotIndexFromListing(
   }
 }
 
+export function snapshotIndexFromListingAndRankings(
+  listingText: string,
+  generatedAt: string,
+  rankingsDir: string | undefined
+): BuiltIndex & { mode: string } {
+  const ranked = rankingsDir ? rankedByDateFromDir(rankingsDir) : {}
+  return {
+    ...snapshotIndexFromListing(listingText, generatedAt, ranked),
+    mode: '',
+  }
+}
+
 /**
  * Merge `date` into the existing index for every id in the comma-separated
  * `districtList`. Accepts the legacy flat format (`{ "61": [...] }`) and

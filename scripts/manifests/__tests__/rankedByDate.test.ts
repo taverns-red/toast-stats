@@ -7,7 +7,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { rankedByDateFromDir } from '../snapshotIndex'
+import {
+  rankedByDateFromDir,
+  snapshotIndexFromListing,
+  snapshotIndexFromListingAndRankings,
+} from '../snapshotIndex'
 
 let dir: string
 
@@ -67,5 +71,62 @@ describe('rankedByDateFromDir', () => {
     writeFileSync(join(dir, '2026-06-30', 'all-districts-rankings.json'), '{')
 
     expect(() => rankedByDateFromDir(dir)).toThrow()
+  })
+})
+
+const AT = '2026-11-28T00:00:00.000Z'
+const LISTING = ['2', '20', '201', 'F']
+  .flatMap(id => [
+    `gs://b/snapshots/2026-06-30/district_${id}.json`,
+    `gs://b/snapshots/2026-07-26/district_${id}.json`,
+  ])
+  .join('\n')
+
+describe('snapshotIndexFromListingAndRankings (#3331)', () => {
+  const unscoped = snapshotIndexFromListing(LISTING, AT).json
+
+  it('an empty rankings dir builds exactly the unscoped index', () => {
+    const built = snapshotIndexFromListingAndRankings(LISTING, AT, dir)
+
+    expect(built.json).toBe(unscoped)
+    expect(built.mode).toBe('unscoped (no rankings)')
+  })
+
+  it('a missing rankings dir builds exactly the unscoped index', () => {
+    const built = snapshotIndexFromListingAndRankings(
+      LISTING,
+      AT,
+      join(dir, 'never-created')
+    )
+
+    expect(built.json).toBe(unscoped)
+    expect(built.mode).toBe('unscoped (no rankings)')
+  })
+
+  it('no --rankings-dir at all is unscoped', () => {
+    const built = snapshotIndexFromListingAndRankings(LISTING, AT, undefined)
+
+    expect(built.json).toBe(unscoped)
+    expect(built.mode).toBe('unscoped (no rankings)')
+  })
+
+  it('scopes only the dates that have rankings, and says how many', () => {
+    writeRankings('2026-06-30', ['2', '20', 'F'])
+
+    const built = snapshotIndexFromListingAndRankings(LISTING, AT, dir)
+
+    const districts = JSON.parse(built.json).districts
+    expect(districts['201']).toEqual(['2026-07-26'])
+    expect(districts['2']).toEqual(['2026-06-30', '2026-07-26'])
+    expect(built.mode).toBe('scoped (1 dates with rankings)')
+  })
+
+  it('a rankings file that names no district does not count as scoped', () => {
+    writeRankings('2026-06-30', [])
+
+    const built = snapshotIndexFromListingAndRankings(LISTING, AT, dir)
+
+    expect(built.json).toBe(unscoped)
+    expect(built.mode).toBe('unscoped (no rankings)')
   })
 })
