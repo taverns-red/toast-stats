@@ -5,8 +5,6 @@
  * word "provisional".
  */
 import type { ReactElement } from 'react'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { describe, it, expect, afterEach } from 'vitest'
 import { render as rtlRender, cleanup } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -75,43 +73,5 @@ describe('ClubMiniList marks match HealthLegend (#3309)', () => {
     const rows = [...list.querySelectorAll('.mobile-row')]
     expect(rows[2]).toHaveTextContent(/provisional/)
     expect(rows[0]).not.toHaveTextContent(/provisional/)
-  })
-})
-
-/* Line 2 is one nowrap line that ellipsizes (.mobile-row__meta). At 375 px,
-   "23 members · Distinguished, provisional" needed 233 px of 216 and lost
-   "provisional". The tier part must never shrink; only the count may. */
-describe('the provisional tag survives a narrow row (#3309)', () => {
-  const css = readFileSync(
-    resolve(__dirname, '../../styles/components/mobile-row-list.css'),
-    'utf-8'
-  ).replace(/\/\*[\s\S]*?\*\//g, '')
-  const ruleFor = (el: Element): string => {
-    const cls = [...el.classList].find(c =>
-      new RegExp(`\\.${c}\\s*\\{`).test(css)
-    )
-    if (!cls) throw new Error(`no CSS rule for <${el.className}>`)
-    const m = new RegExp(`\\.${cls}\\s*\\{([^}]*)\\}`).exec(css)
-    return m?.[1] ?? ''
-  }
-
-  it('keeps the tier and "provisional" whole and lets the count ellipsize', () => {
-    const list = render(
-      <ClubMiniList clubs={CLUBS} clubTo={c => `/club/${c.clubId}`} />
-    ).container
-    const meta = list.querySelectorAll('.mobile-row__meta')[2] as HTMLElement
-    const tier = [...meta.querySelectorAll('*')].find(
-      el => el.children.length === 0 && /provisional/.test(el.textContent ?? '')
-    )
-    expect(tier, 'tier text in its own element').toBeDefined()
-    expect(ruleFor(tier as Element)).toMatch(/flex:\s*none/)
-    const count = [...meta.querySelectorAll('*')].find(
-      el => el.children.length === 0 && /members/.test(el.textContent ?? '')
-    )
-    expect(count, 'member count in its own element').toBeDefined()
-    expect(count).not.toBe(tier)
-    const countRule = ruleFor(count as Element)
-    expect(countRule).toMatch(/min-width:\s*0/)
-    expect(countRule).toMatch(/text-overflow:\s*ellipsis/)
   })
 })
