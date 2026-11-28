@@ -3206,8 +3206,9 @@ jobs:
             "${RUN_MANIFEST_FILE}" "gs://${GCS_BUCKET}/runs/${GITHUB_RUN_ID}/written.jsonl"
 
       # A refusal is a warning the first time. Once it has outlasted a run
-      # the job fails, so the run alerts (#3337). promote-reports does not
-      # need this job to succeed, so nothing else is held.
+      # the job fails, so the run alerts. promote-reports does not need this
+      # job to succeed, so nothing else is held. Enforced by "fails the job,
+      # after the manifest is republished…" in educationRollupPipeline.test.ts.
       - name: '[rollup] Fail on a refusal that outlasted a run (#3337)'
         if: >-
           !cancelled()
