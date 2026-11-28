@@ -247,11 +247,19 @@ const CITE_TRAINING_REGIONS =
   '.regions-training-world a[href="/methodology#officer-training"]'
 const CITE_TRAINING_REGION =
   '.training-note a[href="/methodology#officer-training"]'
-const CITE_ROUTES: { path: string; sel: string; open?: string }[] = [
+interface CiteRoute {
+  path: string
+  sel: string
+  /** Scrolled to first: the trophy case reads its data only near the viewport. */
+  reveal?: string
+  /** Clicked when visible: below 768 the tier table folds behind "Every tier". */
+  open?: string
+}
+const CITE_ROUTES: CiteRoute[] = [
   {
     path: '/district/61',
     sel: CITE_ITEM_1490,
-    // Below 768 the tier table folds behind "Every tier".
+    reveal: '[data-testid="trophy-case-slot"]',
     open: 'button[aria-controls="distinguished-tier-gaps"]',
   },
   { path: '/regions', sel: CITE_TRAINING_REGIONS },
@@ -268,11 +276,14 @@ interface CiteBox {
 
 async function measureCite(
   page: Page,
-  path: string,
-  sel: string,
-  open?: string
+  { path, sel, reveal, open }: CiteRoute
 ): Promise<CiteBox[]> {
   await page.goto(path, { waitUntil: 'networkidle', timeout: 60_000 })
+  if (reveal) {
+    const slot = page.locator(reveal).first()
+    await slot.waitFor({ state: 'attached', timeout: 30_000 })
+    await slot.scrollIntoViewIfNeeded()
+  }
   if (open) {
     const toggle = page.locator(open)
     await toggle.first().waitFor({ state: 'attached', timeout: 30_000 })
@@ -348,12 +359,13 @@ for (const { label, viewport, hasTouch } of [
 ] as const) {
   test.describe(`citation links at ${label} (#3317)`, () => {
     test.use({ viewport, hasTouch })
-    for (const { path, sel, open } of CITE_ROUTES) {
+    for (const route of CITE_ROUTES) {
+      const { path, sel } = route
       test(`${path} citation link clears ${FLOOR}px, centred, no overlap`, async ({
         page,
       }) => {
         test.setTimeout(90_000)
-        const boxes = await measureCite(page, path, sel, open)
+        const boxes = await measureCite(page, route)
         expect(boxes.length, `${sel} did not render`).toBeGreaterThan(0)
         for (const b of boxes) {
           expect(b.h, `${sel} box ${b.w}×${b.h}`).toBeGreaterThanOrEqual(FLOOR)
@@ -368,12 +380,13 @@ for (const { label, viewport, hasTouch } of [
 
 test.describe('citation links at 1280 mouse (#3317)', () => {
   test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false })
-  for (const { path, sel } of CITE_ROUTES) {
+  for (const route of CITE_ROUTES) {
+    const { path, sel } = route
     test(`${path} citation link keeps its compact mouse size`, async ({
       page,
     }) => {
       test.setTimeout(90_000)
-      const boxes = await measureCite(page, path, sel)
+      const boxes = await measureCite(page, route)
       expect(boxes.length, `${sel} did not render`).toBeGreaterThan(0)
       expect(boxes.filter(b => b.h > 24)).toEqual([])
     })
