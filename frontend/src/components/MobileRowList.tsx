@@ -6,6 +6,7 @@
  *
  *   line 1  name (ellipsizes, or wraps to 2 lines with `wrapTitle`) ... chip ›
  *   line 2  two or three key numbers
+ *   line 3  optional `detail`, only on rows that set it (up to 82 px)
  *
  * and the WHOLE row is one real <Link> to the entity's routed page (ADR-005,
  * CC-7), so long-press / open-in-new-tab work and there is no nested control.
@@ -43,6 +44,12 @@ export interface MobileRow {
   badge?: React.ReactNode
   /** Line 2: two or three key numbers. */
   meta?: React.ReactNode
+  /**
+   * Line 3, only on rows that need it: a fact that would not fit beside the
+   * numbers without cutting them (the club tier, #3309). The row grows to
+   * 82 px; rows without it keep the 56–64 px contract.
+   */
+  detail?: React.ReactNode
   /** Optional trailing visual before the chevron (e.g. a sparkline). */
   trailing?: React.ReactNode
   /** Accessible name override; defaults to the row's text content. */
@@ -132,7 +139,8 @@ const RowItem: React.FC<{ row: MobileRow; chipPlacement: ChipPlacement }> = ({
   const chip = row.chip != null && (
     <span className="mobile-row__chip">{row.chip}</span>
   )
-  const className = `mobile-row${row.current ? ' mobile-row--current' : ''}`
+  const lines = row.detail != null ? ' mobile-row--three-line' : ''
+  const className = `mobile-row${lines}${row.current ? ' mobile-row--current' : ''}`
   const body = (
     <>
       <span className="mobile-row__body">
@@ -151,6 +159,9 @@ const RowItem: React.FC<{ row: MobileRow; chipPlacement: ChipPlacement }> = ({
             )}
           </span>
         )}
+        {row.detail != null && (
+          <span className="mobile-row__line3">{row.detail}</span>
+        )}
       </span>
       {row.trailing != null && (
         <span className="mobile-row__trailing">{row.trailing}</span>
@@ -162,7 +173,7 @@ const RowItem: React.FC<{ row: MobileRow; chipPlacement: ChipPlacement }> = ({
     <li>
       {row.to === undefined ? (
         <div
-          className="mobile-row mobile-row--static"
+          className={`mobile-row mobile-row--static${lines}`}
           data-testid="mobile-row"
           id={row.domId}
         >

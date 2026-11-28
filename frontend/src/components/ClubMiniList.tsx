@@ -1,27 +1,17 @@
-/* ClubMiniList (#871, epic #873 Sprint 1 — CC-4).
+/* ClubMiniList: the phone (<768px) club list on the Division and Area pages.
  *
- * Mobile (<768px) replacement for the Division / Area club mini-tables. The
- * 4-column table (Club | Status | Members | Distinguished) is wider than a
- * 375px phone, so the Status column scrolls off the right edge and the chip
- * clips to "✗ Intervention R…". Per the audit ("let it be a chip, don't try to
- * table it") and Lesson 105 (browse-one-row lists card-collapse on mobile),
- * each club becomes a stacked card: name + a fully-visible StatusChip, with
- * Members / Distinguished as a muted meta line so no column data is lost.
- *
- * Reuses the themed `.clubs-card` chrome (--surface / --line / --ink) so dark
- * mode just works (R10). CC-7 (#872, epic #873 Sprint 2): each card is now a
- * real `<Link>` (was a JS-navigating `<button>` via onSelect), so long-press /
- * open-in-new-tab work on mobile — the surface this list serves — and the
- * destination is announced to assistive tech. The caller supplies `clubTo` to
- * build the href (the pages own the districtId). */
+ * The 4-column table (Club | Health | Members | Distinguished) is wider than a
+ * 375px phone, so phones get MobileRowList rows instead: the name on line 1,
+ * then health and members on line 2 and any tier on line 3, so no column is
+ * lost. Each row is a real `<Link>` (long-press and open-in-new-tab work; the
+ * destination is announced). The caller supplies `clubTo`, since the pages own
+ * districtId. */
 
 import React from 'react'
 import type { ClubTrend } from '../hooks/useDistrictAnalytics'
-import {
-  getClubHealthStatusLabel,
-  getClubHealthStatusShortLabel,
-} from '../utils/clubHealthStatus'
-import { StatusChip } from './StatusChip'
+import { getClubHealthStatusLabel } from '../utils/clubHealthStatus'
+import { isProvisionallyDistinguished } from '../utils/provisionalDistinguished'
+import { HealthStatusCell } from './dataTable/cells/HealthStatusCell'
 import { MobileRowList } from './MobileRowList'
 
 interface ClubMiniListProps {
@@ -32,9 +22,12 @@ interface ClubMiniListProps {
   clubState?: unknown
 }
 
-/* #1833: the stacked cards (~125 px each) became MobileRowList compact rows —
-   name on line 1; glyph + one-word status chip, members and tier on line 2;
-   the whole row links to the club page. */
+/* #1833: compact rows, the name on line 1, then health and members on line
+   2; the whole row links to the club page. The pages put HealthLegend above
+   this list, so health uses the table's own cell (the same SVG shapes) and a
+   provisional tier says so. The tier gets its own third line: beside the
+   count it cut either the count or "provisional" at 375 px (#3309,
+   e2e/division-phone-rows.smoke.ts). */
 export const ClubMiniList: React.FC<ClubMiniListProps> = ({
   clubs,
   clubTo,
@@ -50,21 +43,17 @@ export const ClubMiniList: React.FC<ClubMiniListProps> = ({
       const distinguished =
         c.distinguishedLevel === 'NotDistinguished'
           ? null
-          : c.distinguishedLevel
+          : `${c.distinguishedLevel}${
+              isProvisionallyDistinguished(c) ? ', provisional' : ''
+            }`
       return {
         id: c.clubId,
         to: clubTo(c),
         ...(clubState !== undefined ? { state: clubState } : {}),
         title: c.clubName,
-        chip: (
-          <StatusChip
-            status={c.currentStatus}
-            label={getClubHealthStatusShortLabel(c.currentStatus)}
-          />
-        ),
-        meta: distinguished
-          ? `${memberText} \u00b7 ${distinguished}`
-          : memberText,
+        chip: <HealthStatusCell status={c.currentStatus} />,
+        meta: memberText,
+        ...(distinguished ? { detail: distinguished } : {}),
         ariaLabel: `${c.clubName} \u2014 ${getClubHealthStatusLabel(
           c.currentStatus
         )}, ${members ?? 0} members${distinguished ? `, ${distinguished}` : ''}`,

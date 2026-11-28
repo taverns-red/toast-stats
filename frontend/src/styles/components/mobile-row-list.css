@@ -131,6 +131,34 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Line 3, opt-in per row (`detail`, #3309): set like line 2. A row that has
+   it may grow to 22 title + 2 + 20 + 2 + 20 + 2 × 8 padding = 82 px; other
+   rows keep the 56–64 px contract (e2e/division-phone-rows.smoke.ts). */
+.mobile-row__line3 {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-3);
+}
+
+.mobile-row--three-line {
+  max-height: 82px;
+}
+
+/* The budget counts line 2 as 20 px. An inline chip on a text baseline made
+   it 24.5, so lay the chip out as a box, as #2335 does for wrapped rows; the
+   global span line-height still makes a chip label 21, so pin the line. */
+.mobile-row--three-line .mobile-row__line2 {
+  height: 20px;
+}
+
+.mobile-row--three-line .mobile-row__line2 .mobile-row__chip {
+  display: flex;
+}
+
 .mobile-row__trailing {
   flex-shrink: 0;
   display: flex;
