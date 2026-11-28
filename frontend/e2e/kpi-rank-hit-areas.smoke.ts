@@ -1,21 +1,11 @@
 import { test, expect } from './fixtures/test'
 import { fixtureFetch } from './helpers/cdnFixtures'
 
-/* The KPI cards' rank and percentile triggers keep a clear 44px hit area
- * (#3281).
- *
- * The world rank and percentile open their tooltips by tap, so each is a
- * Tooltip-owned trigger with a 44px ::after hit area (tooltip.css,
- * .info-tooltip__trigger--fit) around 16px text. On a narrow card the rank
- * line wraps and the area reached over the next line; with no region chip it
- * reached down under the bar's current-value marker; two "—" values shared
- * the dot between them. The KPI strip only renders from 768px up (below that
- * the phone hub replaces it), so touch-targets.smoke.ts at 375 never sees it.
- *
- * For every such trigger, this checks the area is at least 44px and that a
- * tap at each corner and the centre lands on that trigger, not on a
- * neighbour or the marker.
- */
+/* KPI rank and percentile triggers keep a clear 44px hit area (#3281): a tap
+ * at each corner and the centre must land on the trigger, not on a wrapped
+ * neighbour, the region link or the bar's marker. The KPI strip renders only
+ * from 768px up, so touch-targets.smoke.ts (375, landscape phone) never sees
+ * it. */
 
 const WIDTHS = [768, 1024, 1280] as const
 
@@ -59,13 +49,19 @@ for (const { width, edge } of CASES) {
     test.setTimeout(90_000)
     if (edge) {
       await page.route('**/*performance-targets*', async route => {
-        const res = await fixtureFetch(route)
-        const json = edgeCaseRankings((await res.json()) as Json)
-        await route.fulfill({
-          status: res.status(),
-          json,
-          headers: { 'access-control-allow-origin': '*' },
-        })
+        try {
+          const res = await fixtureFetch(route)
+          const json = edgeCaseRankings((await res.json()) as Json)
+          await route.fulfill({
+            status: res.status(),
+            json,
+            headers: { 'access-control-allow-origin': '*' },
+          })
+        } catch (err) {
+          // Fail now, not after the 60s networkidle wait.
+          await route.abort()
+          throw err
+        }
       })
     }
     await page.setViewportSize({ width, height: 900 })
@@ -124,6 +120,11 @@ for (const { width, edge } of CASES) {
       await expect(
         page.getByRole('button', { name: 'World rank not available' })
       ).toBeVisible()
+      await expect(
+        page.locator(
+          '[data-testid="kpi-bullet-card"] [data-testid="region-rank"]'
+        )
+      ).toHaveCount(0)
     }
     expect(problems).toEqual([])
   })

@@ -79,12 +79,10 @@
   }
 
   /* #3281 — a Tooltip whose child can't take focus makes its wrapper the
-     trigger. That wrapper holds text of any size ("#30 of 128"), so it fits
-     its content and centres a hit area of at least 44px on it. Checked by
-     infoTooltipLayout.test.ts; the touch-target smoke credits it because it
-     keeps the .info-tooltip__trigger class. */
-  /* min-width: 44px gives a narrow value ("—", "Tied") a box as wide as its
-     hit area, so the area never reaches sideways over a neighbour. */
+     trigger. It fits its text, is at least 44px wide so a "—" has no
+     sideways overhang, and centres a 44px hit area on itself. Checked by
+     infoTooltipLayout.test.ts and e2e/kpi-rank-hit-areas.smoke.ts; the
+     touch-target smoke credits it through the .info-tooltip__trigger class. */
   .info-tooltip__trigger.info-tooltip__trigger--fit {
     width: auto;
     height: auto;
