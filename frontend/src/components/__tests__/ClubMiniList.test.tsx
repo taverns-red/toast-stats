@@ -44,15 +44,19 @@ const CLUBS: ClubTrend[] = [
 describe('ClubMiniList (#871 CC-4)', () => {
   // #1833: the 125 px cards became MobileRowList compact rows — name on line
   // 1, then the glyph + one-word status chip and the members / tier meta.
-  it('renders one compact row per club with a StatusChip (not raw enum)', () => {
+  // #3309: health is the table's marker + label, matching HealthLegend.
+  it('renders one compact row per club with a health label (not raw enum)', () => {
     const { container } = render(<ClubMiniList clubs={CLUBS} clubTo={clubTo} />)
     const row = container.querySelector('.mobile-row')
     expect(row).not.toBeNull()
     expect(container.querySelector('.clubs-card')).toBeNull()
     expect(screen.getByText('Limestone City Club')).toBeInTheDocument()
-    const pill = container.querySelector('.clubs-status-pill')
-    expect(pill).toHaveClass('clubs-status-pill--intervention')
-    expect(pill).toHaveTextContent('✗ Intervention')
+    const health = container.querySelector('.dt-health')
+    expect(health?.querySelector('svg[data-marker]')).toHaveAttribute(
+      'data-marker',
+      'intervention-required'
+    )
+    expect(health).toHaveTextContent('Intervention')
     // no raw enum leaks
     expect(container.textContent).not.toContain('intervention-required')
     // members + distinguished meta preserved from the table columns

@@ -128,16 +128,20 @@ afterEach(() => {
 })
 
 describe('Division/Area status chip at <768px (#871 CC-4)', () => {
-  it('DivisionPage de-tables to compact rows (#1833) with a status chip on mobile', () => {
+  it('DivisionPage de-tables to compact rows (#1833) with a health label on mobile', () => {
     mockUseIsMobile.mockReturnValue(true)
     const { container } = renderDivision()
     // de-tabled: no wide table that would clip the chip at 375px
     expect(container.querySelector('table')).toBeNull()
     expect(container.querySelector('.mobile-row')).not.toBeNull()
-    const pill = container.querySelector('.clubs-status-pill')
-    expect(pill).not.toBeNull()
-    expect(pill).toHaveClass('clubs-status-pill--vulnerable')
-    expect(pill).toHaveTextContent('Vulnerable')
+    // #3309: the phone row uses the table's health cell, as the legend shows.
+    const health = container.querySelector('.mobile-row .dt-health')
+    expect(health).not.toBeNull()
+    expect(health?.querySelector('svg[data-marker]')).toHaveAttribute(
+      'data-marker',
+      'vulnerable'
+    )
+    expect(health).toHaveTextContent('Vulnerable')
     // raw enum must not leak
     expect(container.textContent).not.toContain('vulnerable')
   })
@@ -167,15 +171,18 @@ describe('Division/Area status chip at <768px (#871 CC-4)', () => {
     expect(container.querySelector('table')).toHaveAccessibleName()
   })
 
-  it('AreaPage de-tables to compact rows (#1833) with a status chip on mobile', () => {
+  it('AreaPage de-tables to compact rows (#1833) with a health label on mobile', () => {
     mockUseIsMobile.mockReturnValue(true)
     const { container } = renderArea()
     expect(container.querySelector('table')).toBeNull()
-    const pill = container.querySelector('.clubs-status-pill')
-    expect(pill).not.toBeNull()
-    expect(pill).toHaveClass('clubs-status-pill--vulnerable')
+    const health = container.querySelector('.mobile-row .dt-health')
+    expect(health).not.toBeNull()
+    expect(health?.querySelector('svg[data-marker]')).toHaveAttribute(
+      'data-marker',
+      'vulnerable'
+    )
     expect(
-      within(pill as HTMLElement).getByText('Vulnerable')
+      within(health as HTMLElement).getByText('Vulnerable')
     ).toBeInTheDocument()
   })
 
