@@ -122,6 +122,7 @@ const CriteriaExplanationView: React.FC<{
           isExpanded ? 'max-h-[2000px] opacity-100 mt-4' : 'max-h-0 opacity-0'
         }`}
         aria-hidden={!isExpanded}
+        inert={!isExpanded}
       >
         {/* Eligibility Gate Section - Requirement 2 */}
         <section className="mb-6" aria-labelledby="eligibility-heading">
