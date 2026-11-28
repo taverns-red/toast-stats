@@ -523,6 +523,7 @@ export function planTimelineUpdates(
   const written: TimelineUpdatePlan['written'] = []
   const skipped: TimelineUpdatePlan['skipped'] = []
   const needsPrior: string[] = []
+  const removed: TimelineUpdatePlan['removed'] = []
 
   const rollup = rollups.find(
     r =>
@@ -569,6 +570,11 @@ export function planTimelineUpdates(
         bundles.set(current, joinTimeline(finalFiles) ?? next)
         if (changed.size > 0)
           written.push({ programYear: current, files: changed })
+        const emptied = [...stored.keys()]
+          .filter(name => !finalFiles.has(name))
+          .sort(byString)
+        if (emptied.length > 0)
+          removed.push({ programYear: current, files: emptied })
       } catch (err) {
         skipped.push({ programYear: current, reason: (err as Error).message })
       }
@@ -587,7 +593,7 @@ export function planTimelineUpdates(
     ),
     skipped,
     needsPrior: needsPrior.sort(byString),
-    removed: [],
+    removed,
   }
 }
 

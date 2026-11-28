@@ -45,6 +45,8 @@
 #   gs://<bucket>/derived/education-timeline/<PY>/<entity>.json  the entity
 #                                      files that changed (#2591), before the
 #                                      index, which names every timeline PY
+# Removed (#3320), after the index: the current PY's region and district
+# files the fold left with no point, by exact name, through gcs-remove.sh.
 # derived/ is NOT a promoted prefix: this script only ever writes to
 # <bucket> (the #1755 prod-write guard checks it). Prod gets the result from
 # the promote-reports job, through the report-sidecar manifest and the
@@ -55,7 +57,10 @@
 #                   default a fresh temp directory (a full download)
 #        RUN_MANIFEST_FILE  required: every upload is recorded in it
 #                   (scripts/pipeline/gcs-upload.sh, #1762)
-#        TSX        tsx binary (default: the repo's node_modules/.bin/tsx)
+#        GCS_BUCKET, RUN_REMOVALS_FILE  required only when a file is removed
+#                   (scripts/pipeline/gcs-remove.sh, #2232): GCS_BUCKET must
+#                   be <bucket>, and every removal is logged in the file
+#        TSX       tsx binary (default: the repo's node_modules/.bin/tsx)
 #        GITHUB_STEP_SUMMARY  counts and sizes are appended here
 #
 # Output: stdout is ONE JSON line, the builder's summary (R4).
@@ -302,6 +307,26 @@ if [ -n "${CURRENT}" ] && [ -s "${WORK}/out/needs-prior.txt" ]; then
   fi
 fi
 
+# 5c. The current PY's entity files the fold left with no point (#3320): left
+#     in place, the next run would read the stale point back. Checked here,
+#     before any upload: each must be one region or district file of the
+#     current PY that the listing holds, named exactly (no glob, no prefix).
+#     world.json never empties (the fold refuses a date with no district).
+#     Enforced by the "#3320" tests in educationRollupPipeline.test.ts.
+REMOVE=()
+if [ -n "${CURRENT}" ] && [ -s "${WORK}/out/timeline-removed.txt" ]; then
+  REMOVABLE="^${CURRENT}/(region|district)-[A-Za-z0-9]+\\.json\$"
+  while IFS= read -r rel; do
+    if ! [[ "${rel}" =~ ${REMOVABLE} ]]; then
+      echo "::error::build-education-rollup: '${rel}' is not a ${CURRENT} region or district timeline file; refusing to remove it, nothing uploaded" >&2
+      exit 1
+    fi
+    url="gs://${BUCKET}/${TIMELINE_ROOT}/${rel}"
+    grep -qxF "${url}" "${WORK}/timeline.ls" || continue
+    REMOVE+=("${url}")
+  done <"${WORK}/out/timeline-removed.txt"
+fi
+
 # 6. Upload through the wrapper, so every object lands in the run manifest
 #    (#1762, ADR-015 P5). Program years first, the index (which names them)
 #    last. derived/ is outside PROMOTED_PREFIXES: recorded, never promoted.
@@ -327,9 +352,23 @@ if [ -d "${WORK}/out/timeline" ]; then
 fi
 "${UPLOAD[@]}" "${WORK}/out/index.json" "${DEST}"
 
+# 7. Remove the emptied files (5c), last: a failure leaves the uploads in
+#    place and the next run, folding the same files, removes them again.
+#    Through gcs-remove.sh: staging only, exact objects, each one logged in
+#    RUN_REMOVALS_FILE before it goes (#2232).
+if [ "${#REMOVE[@]}" -gt 0 ]; then
+  for url in "${REMOVE[@]}"; do
+    echo "build-education-rollup: removing ${url}: the fold left it no point (#3320)" >&2
+  done
+  if ! bash "${REPO}/scripts/pipeline/gcs-remove.sh" education-rollup "${REMOVE[@]}"; then
+    echo "::error::build-education-rollup: could not remove ${#REMOVE[@]} emptied timeline file(s); the next run removes them" >&2
+    exit 1
+  fi
+fi
+
 jq -r '
   "- **Education rollup** (staging derived/, #1801): \(.programYears) program years (\(.first) → \(.last)), " +
-  "\(.omitted) omitted, reports as of \(.asOf // "none"); \(.timelinesWritten // 0) timeline file(s) written (#2591); \(.rawBytes) B raw, \(.gzipBytes) B gzip " +
+  "\(.omitted) omitted, reports as of \(.asOf // "none"); \(.timelinesWritten // 0) timeline file(s) written (#2591), \(.timelinesRemoved // 0) removed (#3320);\(.rawBytes) B raw, \(.gzipBytes) B gzip " +
   "(largest object \(.maxGzipBytes) B gzip)"' \
   "${WORK}/summary.json" >>"${SUMMARY}"
 cat "${WORK}/summary.json"

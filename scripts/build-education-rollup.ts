@@ -344,7 +344,7 @@ function build(): void {
 
   if (rollups.length === 0) fail('no program year could be rolled up')
 
-  const { written, rows, needsPrior } = foldTimelines(rollups)
+  const { written, rows, needsPrior, removed } = foldTimelines(rollups)
   const index = buildEducationRollupIndex(rollups, omitted, rows)
   const checkedIndex = EducationRollupIndexSchema.safeParse(index)
   if (!checkedIndex.success) {
@@ -381,6 +381,12 @@ function build(): void {
     path.join(outDir, 'needs-prior.txt'),
     needsPrior.map(n => `${n}\n`).join('')
   )
+  // Not an upload: `<PY>/<file>` per stored entity file the fold left with no
+  // point (#3320), for the caller to remove from staging.
+  fs.writeFileSync(
+    path.join(outDir, 'timeline-removed.txt'),
+    removed.flatMap(r => r.files.map(n => `${r.programYear}/${n}\n`)).join('')
+  )
 
   for (const r of rollups) {
     log(
@@ -395,6 +401,7 @@ function build(): void {
       programYears: rollups.length,
       omitted: omitted.length,
       timelinesWritten: written.reduce((n, w) => n + w.files.size, 0),
+      timelinesRemoved: removed.reduce((n, r) => n + r.files.length, 0),
       first: rollups[0]?.programYear,
       last: rollups.at(-1)?.programYear,
       asOf: index.asOf,
