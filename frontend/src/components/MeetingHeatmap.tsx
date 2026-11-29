@@ -12,6 +12,7 @@ import {
   type MeetingMode,
   type MeetingSelection,
 } from '../utils/meetingHeatmap'
+import { monthName } from '../utils/meetingSeason'
 import {
   EveningGapsNote,
   MeetingGrid,
@@ -48,6 +49,9 @@ export interface MeetingHeatmapProps {
   districtId: string
   mode: MeetingMode
   selection: MeetingSelection | null
+  /** The viewed date's month, 1-12 (R3): seasonal clubs count only when
+   *  they meet. Absent counts every club. */
+  month?: number | null
   /** The page's PY / date params, carried onto the map link (R3). */
   mapContext: { py?: string; date?: string }
 }
@@ -57,10 +61,15 @@ export const MeetingHeatmap: React.FC<MeetingHeatmapProps> = ({
   districtId,
   mode,
   selection,
+  month,
   mapContext,
 }) => {
   const href = useParamHref()
-  const map = useMemo(() => buildMeetingHeatmap(clubs, mode), [clubs, mode])
+  const map = useMemo(
+    () => buildMeetingHeatmap(clubs, mode, month),
+    [clubs, mode, month]
+  )
+  const offSeason = map.outOfSeason.length
 
   return (
     <section className="meetings-page" aria-labelledby="meetings-title">
@@ -114,6 +123,22 @@ export const MeetingHeatmap: React.FC<MeetingHeatmapProps> = ({
         )}
       </EveningGapsNote>
 
+      {offSeason > 0 && month && (
+        <p className="meetings-note" data-testid="meeting-off-season">
+          <Link
+            to={href('slot', 'offseason')}
+            replace
+            preventScrollReset
+            className="meetings-note__link"
+          >
+            {clubsText(offSeason)}
+          </Link>{' '}
+          {offSeason === 1
+            ? `doesn’t meet in ${monthName(month)}, so it is left out of the grid.`
+            : `don’t meet in ${monthName(month)}, so they are left out of the grid.`}
+        </p>
+      )}
+
       <MeetingGrid
         counts={map.counts}
         noTime={map.noTime}
@@ -129,6 +154,7 @@ export const MeetingHeatmap: React.FC<MeetingHeatmapProps> = ({
           districtId={districtId}
           mode={mode}
           selection={selection}
+          month={month}
           mapContext={mapContext}
           clearHref={href('slot', null)}
         />
@@ -144,16 +170,21 @@ const SelectionPanel: React.FC<{
   districtId: string
   mode: MeetingMode
   selection: MeetingSelection
+  month: number | null | undefined
   mapContext: { py?: string; date?: string }
   clearHref: string
-}> = ({ clubs, districtId, mode, selection, mapContext, clearHref }) => {
-  const listed = clubsForSelection(clubs, selection, mode)
+}> = ({ clubs, districtId, mode, selection, month, mapContext, clearHref }) => {
+  const listed = clubsForSelection(clubs, selection, mode, month)
   const title =
     selection === 'unknown'
       ? 'Schedule not stated'
       : selection === 'nomode'
         ? 'How they meet not stated'
-        : `${slotTitle(selection)}${mode === 'all' ? '' : ` · ${MEETING_MODE_LABELS[mode]}`}`
+        : selection === 'offseason'
+          ? month
+            ? `Not meeting in ${monthName(month)}`
+            : 'Not meeting this month'
+          : `${slotTitle(selection)}${mode === 'all' ? '' : ` · ${MEETING_MODE_LABELS[mode]}`}`
   const mapHref = (() => {
     if (!isSlot(selection)) return null
     const p = new URLSearchParams()
@@ -195,6 +226,11 @@ const SelectionPanel: React.FC<{
           here rather than in the grid.
         </p>
       )}
+      {selection === 'offseason' && (
+        <p className="meetings-note">
+          Their Find-a-Club listing says they meet only in some months.
+        </p>
+      )}
       {listed.length === 0 ? (
         <p className="meetings-note">No clubs.</p>
       ) : (
@@ -209,7 +245,7 @@ const SelectionPanel: React.FC<{
               </Link>
               <span className="meetings-selection__meta">
                 {(isSlot(selection)
-                  ? entriesInSlot(c, selection, mode)
+                  ? entriesInSlot(c, selection, mode, month)
                   : (c.meetingSchedule ?? [])
                 )
                   .map(describeMeetingEntry)

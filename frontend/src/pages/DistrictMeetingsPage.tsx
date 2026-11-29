@@ -14,6 +14,7 @@ import {
   isDateInProgramYear,
 } from '../utils/programYear'
 import { parseMeetingMode, parseMeetingSlot } from '../utils/meetingHeatmap'
+import { monthOfDate } from '../utils/meetingSeason'
 import { DistrictDetailHeader } from '../components/DistrictDetailHeader'
 import { DistrictSubnav } from '../components/DistrictSubnav'
 import { MeetingHeatmap } from '../components/MeetingHeatmap'
@@ -166,6 +167,7 @@ const DistrictMeetingsPage: React.FC = () => {
               districtId={districtId}
               mode={mode}
               selection={selection}
+              month={monthOfDate(effectiveEndDate)}
               mapContext={mapContext}
             />
           )}

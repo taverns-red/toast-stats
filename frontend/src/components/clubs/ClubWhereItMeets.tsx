@@ -14,7 +14,9 @@ export function ClubWhereItMeets({ info }: { info: ClubMeetingInfo | null }) {
 
   const external = { target: '_blank', rel: 'noopener noreferrer' } as const
 
-  const hasFacts = !!(info.schedule || info.mode || info.place)
+  const season =
+    [info.season, info.holidayNote].filter(Boolean).join(' · ') || null
+  const hasFacts = !!(info.schedule || season || info.mode || info.place)
   const hasLinks = !!(
     info.websiteUrl ||
     info.contactUrl ||
@@ -45,6 +47,11 @@ export function ClubWhereItMeets({ info }: { info: ClubMeetingInfo | null }) {
                 <path d="M8 4.5V8l2.5 1.5" />
               </svg>
               <span>{info.schedule}</span>
+            </li>
+          )}
+          {season && (
+            <li className="club-meets__item">
+              <span>{season}</span>
             </li>
           )}
           {info.mode && (

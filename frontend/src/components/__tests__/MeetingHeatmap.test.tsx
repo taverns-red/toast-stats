@@ -178,7 +178,7 @@ describe('MeetingHeatmap', () => {
       ).toBeInTheDocument()
       const note = screen.getByTestId('meeting-off-season')
       expect(note).toHaveTextContent(
-        "1 club doesn't meet in July, so it is left out of the grid."
+        '1 club doesn’t meet in July, so it is left out of the grid.'
       )
       expect(
         within(note).getByRole('link', { name: '1 club' })
