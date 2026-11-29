@@ -202,11 +202,12 @@ function programYearStart(date: string): number {
  * canonical id → the July 1 it retired them, ISO. A district is retired
  * when the date's district set lacks it. It was retired at the start of
  * the first program year after the newest one with a sign of it: a closure
- * in the closed index, or a row in an earlier suspended list. A June 30
- * list carries a district through its program year even when none of its
- * clubs closed then. The date's own program year lacks it, so that year is
- * the latest it can be. Known limit: a district with no sign in its last
- * year is dated from an earlier one.
+ * in the closed index, a row in an earlier suspended list, or a place in
+ * an earlier June 30 rankings list (#3134). A June 30 list carries a
+ * district through its program year even when none of its clubs closed
+ * then. The date's own program year lacks it, so that year is the latest
+ * it can be. Without the June 30 rankings, a district with no other sign
+ * in its last year is dated from an earlier one.
  *
  * An empty set, or one missing a district of the suspended list, is
  * unusable, and no district is taken as retired.
@@ -216,6 +217,7 @@ function findRetiredDistricts(
   suspended: SuspendedClubs,
   closed: ClosedClubNameIndex,
   earlierLists: readonly SuspendedClubs[],
+  juneRankings: readonly JuneDistrictSet[],
   snapshotDate: string
 ): Map<string, string> {
   const retired = new Map<string, string>()
@@ -246,6 +248,11 @@ function findRetiredDistricts(
   for (const list of earlierLists) {
     for (const districtId of Object.keys(list.districts)) {
       seen(districtId, programYearStart(list.snapshotDate), false)
+    }
+  }
+  for (const june of juneRankings) {
+    for (const districtId of june.districtIds) {
+      seen(districtId, programYearStart(june.snapshotDate), false)
     }
   }
   const currentStart = programYearStart(snapshotDate)
@@ -311,6 +318,7 @@ export function buildReinstatableClubs(
     suspended,
     closed,
     earlierLists,
+    input.juneRankings ?? [],
     snapshotDate
   )
   const retiredOn = (districtId: string): string | undefined =>
