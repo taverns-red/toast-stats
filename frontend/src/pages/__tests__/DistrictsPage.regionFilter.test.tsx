@@ -375,7 +375,11 @@ describe('Region filter — counts regions, not chips (#3306, D11)', () => {
     await awaitLoaded()
 
     await waitFor(() => expect(visibleIds()).toEqual(['102', '76']))
-    expect(screen.getByText('Showing 2 of 3 regions')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Showing 2 of 3 regions. Districts not assigned a region are hidden.'
+      )
+    ).toBeInTheDocument()
   })
 
   it('names the unassigned districts instead of counting DNAR as a region', async () => {
@@ -406,7 +410,11 @@ describe('Region filter — counts regions, not chips (#3306, D11)', () => {
     await awaitLoaded()
 
     await waitFor(() => expect(visibleIds()).toEqual(['102', '76']))
-    expect(screen.getByText('Showing 2 of 3 regions')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Showing 2 of 3 regions. Districts not assigned a region are hidden.'
+      )
+    ).toBeInTheDocument()
   })
 
   it('does not say "all" when a junk id stands in for the hidden unassigned districts (#3333)', async () => {
@@ -416,8 +424,48 @@ describe('Region filter — counts regions, not chips (#3306, D11)', () => {
 
     await waitFor(() => expect(visibleIds()).toEqual(['102', '76', '59', '99']))
     expect(screen.queryByText(/showing all regions/i)).toBeNull()
-    expect(screen.getByText('Showing 3 of 3 regions')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Showing 3 of 3 regions. Districts not assigned a region are hidden.'
+      )
+    ).toBeInTheDocument()
     expect(allChip()).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('says the unassigned districts are hidden when every numbered region is picked (#3365)', async () => {
+    setupWithUnassigned()
+    renderPage('/?regions=01,02,03')
+    await awaitLoaded()
+
+    await waitFor(() => expect(visibleIds()).toEqual(['102', '76', '59', '99']))
+    expect(
+      screen.getByText(
+        'Showing 3 of 3 regions. Districts not assigned a region are hidden.'
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('counts a region linked twice once (#3365)', async () => {
+    setupWithUnassigned()
+    renderPage('/?regions=01,01,02,03')
+    await awaitLoaded()
+
+    await waitFor(() => expect(visibleIds()).toEqual(['102', '76', '59', '99']))
+    expect(
+      screen.getByText(
+        'Showing 3 of 3 regions. Districts not assigned a region are hidden.'
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('adds nothing when no district is unassigned (#3365)', async () => {
+    setup()
+    renderPage('/?regions=01,02')
+    await awaitLoaded()
+
+    await waitFor(() =>
+      expect(screen.getByText('Showing 2 of 3 regions')).toBeInTheDocument()
+    )
   })
 
   it('reads "0 of 3" over the empty table when the link holds only a junk id (#3333)', async () => {
@@ -425,7 +473,11 @@ describe('Region filter — counts regions, not chips (#3306, D11)', () => {
     renderPage('/?regions=zz')
 
     await waitFor(() =>
-      expect(screen.getByText('Showing 0 of 3 regions')).toBeInTheDocument()
+      expect(
+        screen.getByText(
+          'Showing 0 of 3 regions. Districts not assigned a region are hidden.'
+        )
+      ).toBeInTheDocument()
     )
     expect(visibleIds()).toEqual([])
   })
