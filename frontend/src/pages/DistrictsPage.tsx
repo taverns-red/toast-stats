@@ -48,7 +48,10 @@ import {
 } from '../utils/rankingsFormat'
 import { arrayToCSV, downloadCSV } from '../utils/csvExport'
 import { signedDelta } from '../utils/displayFormat'
-import { countUnassignedDistricts } from '../utils/regionCount'
+import {
+  countUnassignedDistricts,
+  formatRegionCount,
+} from '../utils/regionCount'
 import {
   PriorityColumnsTable,
   type PriorityMetric,
@@ -1536,17 +1539,13 @@ const DistrictsPage: React.FC = () => {
               )
               const pickedUnassigned =
                 countUnassignedDistricts(filteredRankings)
-              const unassignedNote =
-                pickedUnassigned > 0
-                  ? ` + ${pickedUnassigned} ${pickedUnassigned === 1 ? 'district' : 'districts'} not assigned`
-                  : ''
               const stateLabel = isAllActive
                 ? 'Showing all regions'
                 : pickedNumbered.length === 0 && pickedUnassigned > 0
                   ? 'Showing only districts not assigned a region'
                   : pickedNumbered.length === 1 && pickedUnassigned === 0
                     ? `Showing region ${pickedNumbered[0]} only`
-                    : `Showing ${pickedNumbered.length} of ${numbered.length} regions${unassignedNote}`
+                    : `Showing ${pickedNumbered.length} of ${formatRegionCount(numbered.length, pickedUnassigned)}`
               return (
                 <div className="districts-toolbar__row">
                   <span className="districts-toolbar__label">Regions:</span>
