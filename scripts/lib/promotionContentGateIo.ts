@@ -124,15 +124,10 @@ function httpStatus(code: unknown): number | undefined {
 }
 
 /**
- * A storage error worth another try: a timeout, a dropped connection, 408,
- * 429 or a 5xx, whether the client gives the status as a number or a string.
- * Anything else (403, 404, a malformed request) fails on the first read.
- * Decode, parse and shape failures never reach here: they are results of
- * reading successfully, not read errors. Covered in
- * promotionContentGateIo.test.ts by "retries a 503 but not a 403", "reads
- * string status codes and 408 (#3270)", "does not retry an object that reads
- * fine but fails the contract" and "does not retry an object that fails to
- * decode".
+ * Retry a timeout, a dropped connection, or status 408, 429 or 5xx (number or
+ * string); fail anything else, and decode or shape failures, on the first try.
+ * Tests in promotionContentGateIo.test.ts: "retries a 503 but not a 403",
+ * "reads string status codes and 408 (#3270)" and the two "does not retry"s.
  */
 export function isTransientReadError(err: unknown): boolean {
   const e = (err ?? {}) as { code?: unknown; message?: unknown }
