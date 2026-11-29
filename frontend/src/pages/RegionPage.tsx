@@ -253,9 +253,10 @@ const RegionPage: React.FC = () => {
       return fetchCdnRankings()
     },
     staleTime: 15 * 60 * 1000,
-    // Keep the last rows only while "latest" is asked for. Rows from another
-    // date would be drawn next to this date's awards, which decide the
-    // recognition cards and tier columns (RegionPage.awardsDateGate.test.tsx).
+    // Keep the previous rows only while the dates index loads (no date yet).
+    // On a real date change drop them: old rows would be drawn next to the
+    // new date's awards, which decide the recognition cards and tier columns
+    // (RegionPage.awardsDateGate.test.tsx).
     placeholderData: prev => (effectiveDate === undefined ? prev : undefined),
   })
 
