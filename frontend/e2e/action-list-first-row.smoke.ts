@@ -1,4 +1,6 @@
 import { test, expect, type Page } from './fixtures/test'
+import { ACTION_LIST_COLLAPSE_STORAGE_NAME } from '../src/utils/actionListData'
+import { storageKey } from '../src/utils/localStorageStore'
 
 /* The first action on the phone Action List sits above the fold (#3290).
  *
@@ -14,7 +16,7 @@ import { test, expect, type Page } from './fixtures/test'
 
 const PAGE = '/district/61/action-list?date=2026-08-15'
 const ROW = '[data-testid="mobile-row"]'
-const COLLAPSE_KEY = 'toast-stats:v1:action-list-sections'
+const COLLAPSE_KEY = storageKey(ACTION_LIST_COLLAPSE_STORAGE_NAME)
 const ALL_CLOSED = {
   'action-csp': false,
   'action-training': false,
