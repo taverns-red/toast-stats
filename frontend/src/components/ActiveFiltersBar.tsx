@@ -64,8 +64,12 @@ export const ActiveFiltersBar: React.FC<ActiveFiltersBarProps> = ({
       <ul className="clubs-active-filters__list">
         {hiddenSort && (
           <li className="clubs-active-filters__chip">
-            <span className="clubs-active-filters__chip-label">Sorted by</span>{' '}
+            {/* One text run, so on a phone it wraps like a sentence rather
+                than as two columns. */}
             <span className="clubs-active-filters__chip-value">
+              <span className="clubs-active-filters__chip-label">
+                Sorted by
+              </span>{' '}
               {hiddenSort.label} (hidden)
             </span>
             <button
