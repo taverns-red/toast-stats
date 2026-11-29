@@ -21,6 +21,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import {
   LIST_FIELDS,
+  isTransientReadError,
   listPromoted,
   runContentGate,
   selfCheckListing,
@@ -887,6 +888,32 @@ describe('runContentGate retries transient read errors (#3188)', () => {
     })
     expect(held.promote).toBe(false)
     expect(denied.reads()).toBe(1)
+  })
+
+  describe('isTransientReadError reads string status codes and 408 (#3270)', () => {
+    // A message the TRANSIENT_MESSAGE regex ignores, so only the code decides.
+    const withCode = (code: unknown) =>
+      Object.assign(new Error('storage error'), { code })
+
+    it.each(['429', '503', '504', '408', 408, 500, 429])(
+      'treats code %j as transient',
+      code => {
+        expect(isTransientReadError(withCode(code))).toBe(true)
+      }
+    )
+
+    it.each(['403', '404', 403, 404, 400, 'ENOENT', undefined])(
+      'treats code %j as permanent',
+      code => {
+        expect(isTransientReadError(withCode(code))).toBe(false)
+      }
+    )
+
+    it('does not treat a parse failure as transient', () => {
+      expect(
+        isTransientReadError(new SyntaxError('Unexpected token < in JSON'))
+      ).toBe(false)
+    })
   })
 
   it('does not retry an object that reads fine but fails the contract', async () => {
