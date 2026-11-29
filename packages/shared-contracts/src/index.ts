@@ -622,6 +622,9 @@ export {
   type VisitRound,
 } from './reports/clubVisitAward.js'
 
+// What Changed area name, shared by area-status and club-visit lines (#3391).
+export { areaEntityName } from './naming/areaName.js'
+
 // Reader-facing district names (#3136): "District 9", never "District 09".
 export { districtDisplayName } from './naming/districtName.js'
 

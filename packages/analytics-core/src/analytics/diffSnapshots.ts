@@ -35,6 +35,7 @@ import {
   programYearForDate,
 } from './AnalyticsUtils.js'
 import {
+  areaEntityName,
   normalizeClubId,
   readClubVisitAward,
   spansDistrictReformation,
@@ -292,7 +293,7 @@ function visitLabel(
   round: VisitRound,
   reported: boolean
 ): string {
-  const where = `${club.clubName} (Area ${club.divisionId}${club.areaId})`
+  const where = `${club.clubName} (${areaEntityName(club.areaId)})`
   return reported
     ? `${where}: round ${round} visit reported`
     : `${where}: round ${round} visit no longer shows as reported`
