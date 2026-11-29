@@ -70,9 +70,11 @@ const RegionsPage: React.FC = () => {
       return fetchCdnRankings()
     },
     staleTime: 15 * 60 * 1000,
-    // Keep the prior snapshot visible while a PY switch re-queries, so the
-    // leaderboard doesn't flash back to the full-page skeleton.
-    placeholderData: prev => prev,
+    // Keep the last rows only while "latest" is asked for. Rows from another
+    // date would be drawn next to this date's rollups, which give the
+    // "+N qualifying today" counts and the training figures
+    // (RegionsPage.dateGate.test.tsx).
+    placeholderData: prev => (effectiveDate === undefined ? prev : undefined),
   })
 
   const [selectedRegion, setSelectedRegion] = useUrlState<string | null>(
