@@ -1,5 +1,13 @@
 import React from 'react'
-import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest'
+import {
+  describe,
+  it,
+  expect,
+  afterEach,
+  vi,
+  beforeEach,
+  onTestFinished,
+} from 'vitest'
 import { screen, fireEvent } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import GlobalRankingsTab, { GlobalRankingsTabProps } from '../GlobalRankingsTab'
@@ -679,6 +687,21 @@ describe('GlobalRankingsTab', () => {
     })
 
     it('the chart headline shows the rank for the date, like the cards', () => {
+      // The headline only renders on the collapsed phone view (#875).
+      const realMatchMedia = window.matchMedia
+      onTestFinished(() => {
+        window.matchMedia = realMatchMedia
+      })
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: /max-width/.test(query),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }))
       const history = {
         ...mockRankHistory,
         history: mockRankHistory.history.map((p, i) => ({

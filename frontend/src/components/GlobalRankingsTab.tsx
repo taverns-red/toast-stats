@@ -42,6 +42,8 @@ export interface GlobalRankingsTabProps {
   /** The date the page header names; the cards show the ranks at or before
    * it (#3288). Omitted, the newest ranks. */
   asOfDate?: string | undefined
+  /** The district's snapshot dates, to place each rank point (#3288). */
+  snapshotDates?: readonly string[] | undefined
 }
 
 /**
@@ -154,6 +156,7 @@ const GlobalRankingsTab: React.FC<GlobalRankingsTabProps> = ({
   districtName,
   selectedProgramYear,
   asOfDate,
+  snapshotDates,
 }) => {
   // Local state for selected metric (chart toggle) synced to URL.
   // #571 renamed the key from `rank_metric` to `metric` and mapped the
@@ -174,6 +177,7 @@ const GlobalRankingsTab: React.FC<GlobalRankingsTabProps> = ({
       districtId: string
       selectedProgramYear?: ProgramYear
       asOfDate?: string
+      snapshotDates?: readonly string[]
     } = {
       districtId,
     }
@@ -183,8 +187,11 @@ const GlobalRankingsTab: React.FC<GlobalRankingsTabProps> = ({
     if (asOfDate) {
       params.asOfDate = asOfDate
     }
+    if (snapshotDates) {
+      params.snapshotDates = snapshotDates
+    }
     return params
-  }, [districtId, selectedProgramYear, asOfDate])
+  }, [districtId, selectedProgramYear, asOfDate, snapshotDates])
 
   // Fetch global rankings data
   const {
@@ -213,9 +220,15 @@ const GlobalRankingsTab: React.FC<GlobalRankingsTabProps> = ({
       ? ranks
       : pts.map(p => p.aggregateScore)
   }, [currentYearHistory])
-  const latestRank =
-    currentYearHistory?.history?.[currentYearHistory.history.length - 1]
-      ?.overallRank ?? null
+  // The headline names the same rank as the Overall card: the one for the
+  // date on screen, not the newest point (#3288).
+  const headlineRank = endOfYearRankings?.overall.rank ?? null
+  // No ranked point at or before the date on screen, while the year has
+  // points: an empty state, not a failure (#3288).
+  const noRankingsForDate =
+    !!asOfDate &&
+    endOfYearRankings === null &&
+    (currentYearHistory?.history.length ?? 0) > 0
 
   // Determine the effective selected program year (default to most recent)
   const effectiveSelectedYear = useMemo(() => {
@@ -307,13 +320,16 @@ const GlobalRankingsTab: React.FC<GlobalRankingsTabProps> = ({
         programYear={effectiveSelectedYear}
         previousYearRankings={previousYearRankings}
         comparisonUnavailableNote={rankComparisonUnavailableNote}
+        noRankingsForDate={noRankingsForDate}
       />
 
       {/* Full Year Ranking Chart — loads progressively */}
       <ChartSparklineExpand
         title="Ranking Progression"
         sparklineData={rankSparkline}
-        headline={latestRank !== null ? `Rank #${latestRank}` : 'Rank trend'}
+        headline={
+          headlineRank !== null ? `Rank #${headlineRank}` : 'Rank trend'
+        }
       >
         <FullYearRankingChart
           data={currentYearHistory}

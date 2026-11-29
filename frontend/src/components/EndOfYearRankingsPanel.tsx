@@ -24,6 +24,9 @@ export interface EndOfYearRankingsPanelProps {
    * comparison is either shown or simply has no prior year to draw on.
    */
   comparisonUnavailableNote?: string | null
+  /** True when the year has rankings but none at or before the date on
+   * screen (#3288): an empty state, not a load failure. */
+  noRankingsForDate?: boolean
 }
 
 /** A tied previous year has no rank to compare against, so no change. */
@@ -126,6 +129,7 @@ const EndOfYearRankingsPanel: React.FC<EndOfYearRankingsPanelProps> = ({
   programYear,
   previousYearRankings,
   comparisonUnavailableNote = null,
+  noRankingsForDate = false,
 }) => {
   const hasRankedDistricts = (rankings?.overall.totalDistricts ?? 0) > 0
 
@@ -187,7 +191,9 @@ const EndOfYearRankingsPanel: React.FC<EndOfYearRankingsPanelProps> = ({
         <p className="text-sm text-gray-600 font-tm-body" role="note">
           {rankings
             ? 'No districts are ranked for this program year yet.'
-            : "Couldn't load rankings."}
+            : noRankingsForDate
+              ? 'No rankings yet for this date.'
+              : "Couldn't load rankings."}
         </p>
       )}
 

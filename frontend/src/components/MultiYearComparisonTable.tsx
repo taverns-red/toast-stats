@@ -11,6 +11,17 @@ export interface MultiYearComparisonTableProps {
   isLoading: boolean
 }
 
+/** The year in progress is ranked at its newest point, which can differ
+ * from the cards above when a reader picks an earlier date (#3288). */
+const LatestNote: React.FC<{ ranking: YearlyRankingSummary }> = ({
+  ranking,
+}) =>
+  ranking.isPartialYear ? (
+    <span className="text-sm font-normal text-gray-600 font-tm-body">
+      latest
+    </span>
+  ) : null
+
 /**
  * Year-over-year change indicator component
  * Shows improvement (positive change = moved up in rank) or decline
@@ -188,8 +199,11 @@ const MobileYearCard: React.FC<MobileYearCardProps> = ({ ranking }) => (
   >
     {/* Year header */}
     <div className="flex items-center justify-between mb-3 pb-2 border-b border-gray-200">
-      <span className="text-base font-semibold text-gray-900 font-tm-headline">
-        {ranking.programYear}
+      <span className="flex items-baseline gap-2">
+        <span className="text-base font-semibold text-gray-900 font-tm-headline">
+          {ranking.programYear}
+        </span>
+        <LatestNote ranking={ranking} />
       </span>
       {ranking.isPartialYear && <PartialYearBadge />}
     </div>
@@ -382,6 +396,7 @@ const MultiYearComparisonTable: React.FC<MultiYearComparisonTableProps> = ({
                     <span className="text-base font-medium text-gray-900">
                       {ranking.programYear}
                     </span>
+                    <LatestNote ranking={ranking} />
                     {ranking.isPartialYear && <PartialYearBadge />}
                   </div>
                 </th>

@@ -134,6 +134,7 @@ const DistrictRankingsPage: React.FC = () => {
               districtName={districtName}
               selectedProgramYear={selectedProgramYear}
               asOfDate={effectiveEndDate ?? undefined}
+              snapshotDates={pickerDatesFrom(cachedDatesData)}
             />
           </div>
         </div>
