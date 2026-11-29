@@ -61,6 +61,30 @@ describe('ClubWhereItMeets', () => {
     expect(screen.getByText('Kingston, ON')).toBeInTheDocument()
   })
 
+  it('shows a seasonal club’s months and holiday note with the facts (#3377)', () => {
+    render(
+      <ClubWhereItMeets
+        info={{
+          ...INFO,
+          season: 'September to June',
+          holidayNote: 'Not on holidays',
+        }}
+      />
+    )
+    expect(
+      screen.getByRole('list', { name: 'Where the club meets' })
+    ).toHaveTextContent('September to June · Not on holidays')
+  })
+
+  it('shows the holiday note alone for an all-year club', () => {
+    render(
+      <ClubWhereItMeets info={{ ...INFO, holidayNote: 'Not on holidays' }} />
+    )
+    expect(
+      screen.getByRole('list', { name: 'Where the club meets' })
+    ).toHaveTextContent('Not on holidays')
+  })
+
   it('renders nothing when there is no info', () => {
     const { container } = render(<ClubWhereItMeets info={null} />)
     expect(container).toBeEmptyDOMElement()

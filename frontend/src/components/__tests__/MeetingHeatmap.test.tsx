@@ -132,6 +132,74 @@ describe('MeetingHeatmap', () => {
     else for (const d of gaps) expect(note).toHaveTextContent(d)
   })
 
+  describe('seasonal clubs (#3377)', () => {
+    const seasonal: MeetingClub[] = [
+      {
+        clubId: '9001',
+        clubName: 'Summer Off Club',
+        meetingSchedule: [
+          {
+            day: 'Tuesday',
+            startTime: '19:00',
+            months: [1, 2, 3, 4, 5, 9, 10, 11, 12],
+            exceptHolidays: true,
+          },
+        ],
+      },
+      {
+        clubId: '9002',
+        clubName: 'All Year Club',
+        meetingSchedule: [{ day: 'Tuesday', startTime: '19:30' }],
+      },
+    ]
+    const renderSeasonal = (selection: MeetingSelection | null = null) =>
+      render(
+        <MemoryRouter initialEntries={['/district/61/meetings']}>
+          <MeetingHeatmap
+            clubs={seasonal}
+            districtId="61"
+            mode="all"
+            selection={selection}
+            month={7}
+            mapContext={{ py: '2025', date: '2026-07-15' }}
+          />
+        </MemoryRouter>
+      )
+
+    it('leaves a club out of the grid in its months off, and says so', () => {
+      renderSeasonal()
+      const grid = screen.getByRole('group', {
+        name: /clubs by weekday and start hour/i,
+      })
+      expect(
+        within(grid).getByRole('link', {
+          name: 'Tuesday 19:00–19:59: 1 club',
+        })
+      ).toBeInTheDocument()
+      const note = screen.getByTestId('meeting-off-season')
+      expect(note).toHaveTextContent(
+        "1 club doesn't meet in July, so it is left out of the grid."
+      )
+      expect(
+        within(note).getByRole('link', { name: '1 club' })
+      ).toHaveAttribute('href', expect.stringContaining('slot=offseason'))
+    })
+
+    it('the off-season selection lists those clubs with their season', () => {
+      renderSeasonal('offseason')
+      const panel = screen.getByRole('region', { name: /not meeting in july/i })
+      expect(within(panel).getAllByRole('listitem')).toHaveLength(1)
+      expect(panel).toHaveTextContent(
+        'Tuesday 19:00 · September to May · Not on holidays'
+      )
+    })
+
+    it('says nothing about seasons when every club meets that month', () => {
+      renderHeatmap()
+      expect(screen.queryByTestId('meeting-off-season')).not.toBeInTheDocument()
+    })
+  })
+
   it('uses no raw colour: intensity is a class, never an inline colour', () => {
     const { container } = renderHeatmap()
     for (const el of container.querySelectorAll('[style]'))

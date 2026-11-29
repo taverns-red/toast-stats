@@ -192,6 +192,28 @@ describe('applyMapFilters', () => {
     expect(ids(applyMapFilters(meeting, p('meets=bogus'), null))).toEqual([])
   })
 
+  it('?meets= leaves out a seasonal club in its months off (#3377)', () => {
+    const meeting = [
+      club({
+        clubId: '1',
+        meetingSchedule: [
+          { day: 'Wednesday', startTime: '19:30', months: [1, 2, 9, 10, 11] },
+        ],
+      }),
+      club({
+        clubId: '2',
+        meetingSchedule: [{ day: 'Wednesday', startTime: '19:00' }],
+      }),
+    ]
+    expect(ids(applyMapFilters(meeting, p('meets=wed-19'), null, 7))).toEqual([
+      '2',
+    ])
+    expect(ids(applyMapFilters(meeting, p('meets=wed-19'), null, 10))).toEqual([
+      '1',
+      '2',
+    ])
+  })
+
   it('composes visit and online with AND', () => {
     expect(
       ids(applyMapFilters(CLUBS, p('visit=r2&online=yes'), visits))

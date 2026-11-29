@@ -814,6 +814,34 @@ describe('DistrictMapPage — filters (#1788)', () => {
     )
   })
 
+  it('?meets= leaves out a seasonal club in the viewed month off (#3377)', async () => {
+    mockClubs = CLUBS.map(c =>
+      c.clubId === '101'
+        ? { ...c, meetingSchedule: [{ day: 'Wednesday', startTime: '19:00' }] }
+        : c.clubId === '102'
+          ? {
+              ...c,
+              meetingSchedule: [
+                {
+                  day: 'Wednesday',
+                  startTime: '19:30',
+                  months: [1, 2, 3, 4, 5],
+                },
+              ],
+            }
+          : c
+    )
+    renderAt('/district/61/map?view=list&meets=wed-19&date=2026-10-11')
+    const list = await screen.findByRole('list', { name: /Clubs/ })
+    await vi.waitFor(() =>
+      expect(
+        within(list)
+          .getAllByRole('link')
+          .map(a => a.textContent)
+      ).toEqual([expect.stringContaining('Alpha Speakers')])
+    )
+  })
+
   it('?visit=r1 reads the snapshot visit awards for the viewed date', async () => {
     renderAt('/district/61/map?visit=r1&date=2026-10-11')
     await vi.waitFor(() =>
