@@ -104,6 +104,7 @@
     -webkit-appearance: auto;
     appearance: auto;
     background-image: none;
+    padding-right: var(--rt-space-3);
   }
 }
 
