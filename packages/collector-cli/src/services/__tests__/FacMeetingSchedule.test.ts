@@ -371,7 +371,14 @@ describe('parseMeetingSchedule (#1789) — recorded D61 vocabulary', () => {
     [
       'Jeudi soir (de septembre à mai)',
       '19 h 00',
-      [{ day: 'Thursday', cadence: 'weekly', startTime: '19:00' }],
+      [
+        {
+          day: 'Thursday',
+          cadence: 'weekly',
+          months: [1, 2, 3, 4, 5, 9, 10, 11, 12],
+          startTime: '19:00',
+        },
+      ],
     ],
     [
       'Mardi',
@@ -1666,6 +1673,7 @@ describe('parseMeetingSchedule (#2617) — noon start, smaller hour end', () => 
         cadence: 'weekly',
         startTime: '12:00',
         endTime: '13:00',
+        exceptHolidays: true,
       },
     ])
   })
@@ -1941,6 +1949,98 @@ describe('parseMeetingSchedule (#2627) — gap 9: a second time on the day', () 
  * placeholder). Labels are RT District's hand reading
  * (taverns-red/red-district PR #2458).
  */
+describe('parseMeetingSchedule (#2627) — gap 10: seasons and exceptions', () => {
+  const SEPT_TO_MAY = [1, 2, 3, 4, 5, 9, 10, 11, 12]
+  const SEPT_TO_JUNE = [1, 2, 3, 4, 5, 6, 9, 10, 11, 12]
+
+  it.each([
+    ['Jeudi soir (de septembre à mai)', '19 h 00', undefined, SEPT_TO_MAY],
+    ['Mercredi soir (de septembre à mai)', '19h', undefined, SEPT_TO_MAY],
+    ['Tuesday, September to June', '7 pm', undefined, SEPT_TO_JUNE],
+    ['Tuesday (Sept. - June)', '7 pm', undefined, SEPT_TO_JUNE],
+    [
+      'Monday',
+      '7 pm, from October through April',
+      undefined,
+      [1, 2, 3, 4, 10, 11, 12],
+    ],
+    ['Thursday, except July and August', '7 pm', undefined, SEPT_TO_JUNE],
+    ['Jeudi, sauf juillet et août', '19h', undefined, SEPT_TO_JUNE],
+    ['Tuesday', '7pm (no meetings in July & August)', undefined, SEPT_TO_JUNE],
+    [
+      'Wednesday, except December',
+      '7 pm',
+      undefined,
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+    ],
+    ['Wednesday', '7 pm', 'Library, Room 2 (September to June)', SEPT_TO_JUNE],
+    [
+      'Thursday, September to June, except December',
+      '7 pm',
+      undefined,
+      [1, 2, 3, 4, 5, 6, 9, 10, 11],
+    ],
+  ])(
+    '%j / %j / %j meets only in the months it names',
+    (meetingDay, meetingTime, location, months) => {
+      const entries = parseMeetingSchedule({
+        meetingDay,
+        meetingTime,
+        location,
+      })
+      expect(entries?.length).toBeGreaterThan(0)
+      for (const entry of entries ?? []) {
+        expect(entry.months).toEqual(months)
+        expect(MeetingScheduleEntrySchema.safeParse(entry).success).toBe(true)
+      }
+    }
+  )
+
+  it.each([
+    ['Tuesday', '7 pm, times may vary'],
+    ['Thursday', '7pm, except December 25'],
+    ['Thursday, May 5 to June 9', '7 pm'],
+    ['Tuesday, January to December', '7 pm'],
+    ['Mardi', '19 h'],
+  ])('%j / %j names no season', (meetingDay, meetingTime) => {
+    const entries = parseMeetingSchedule({ meetingDay, meetingTime })
+    expect(entries?.length).toBeGreaterThan(0)
+    for (const entry of entries ?? []) {
+      expect(entry).not.toHaveProperty('months')
+    }
+  })
+
+  it.each([
+    ['Monday (except holidays)', '7 pm'],
+    ['1st & 3rd Saturdays, skip holidays', '9 am'],
+    ['Every Thursday except holidays', '12:00 - 1:00'],
+    ['Tuesday', '7 pm, no meetings on statutory holidays'],
+    ['Thursday', '7 pm, except stat holidays'],
+    ['Jeudi (sauf jours fériés)', '19h'],
+    ['Mardi, sauf les fériés', '19h'],
+  ])('%j / %j skips holidays', (meetingDay, meetingTime) => {
+    const entries = parseMeetingSchedule({ meetingDay, meetingTime })
+    expect(entries?.length).toBeGreaterThan(0)
+    for (const entry of entries ?? []) {
+      expect(entry.exceptHolidays).toBe(true)
+      expect(MeetingScheduleEntrySchema.safeParse(entry).success).toBe(true)
+    }
+  })
+
+  it.each([
+    ['Wednesday', 'Tue 7pm (Thu if holiday)'],
+    ['Wednesday', '7 pm, except Mon/Fri holidays'],
+    ['Tuesday', '7 pm, including holidays'],
+    ['Tuesday', '7 pm, holiday party in December'],
+  ])('%j / %j does not say it skips holidays', (meetingDay, meetingTime) => {
+    const entries = parseMeetingSchedule({ meetingDay, meetingTime })
+    expect(entries?.length).toBeGreaterThan(0)
+    for (const entry of entries ?? []) {
+      expect(entry).not.toHaveProperty('exceptHolidays')
+    }
+  })
+})
+
 describe('parseMeetingSchedule (#3086) — a venue named beside an online option', () => {
   const modeOf = (location: string, street: string | null = null) =>
     parseMeetingSchedule({ meetingDay: 'Tuesday', location, street })?.[0]?.mode
