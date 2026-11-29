@@ -34,8 +34,11 @@
  *     warned about, left as it is and not named: it never stops the rollup.
  *     Optional --timeline-full <PY,...> (#3321): earlier PYs whose whole
  *     prefix the caller read. An earlier PY whose rollup date is newer than
- *     its stored asOf is folded only if listed here; otherwise it is named in
- *     <out>/needs-full.txt for the caller to read and build again.
+ *     its stored asOf, or at that asOf with other world totals (#3367), is
+ *     folded only if listed here. So is the refresh of the current PY's
+ *     ghosts when they no longer end at the previous PY's last point
+ *     (#3367). Otherwise that PY is named in <out>/needs-full.txt for the
+ *     caller to read and build again.
  *
  * Logs go to stderr; stdout is ONE JSON line (R4).
  * Exit codes: 0 written · 1 a missing or invalid input, or a fold error

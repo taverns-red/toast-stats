@@ -513,8 +513,9 @@ function ghostOfEntityFile(
  *   `world.json`, only to be named in the index.
  * - Only the current PY is written, and an earlier PY whose close was
  *   collected again (#3321, #3367); older ones come from the backfill.
- * - When that earlier PY is the previous one, the current PY's ghosts are
- *   copied from it again in the same run (#3367).
+ * - When the current PY's ghost no longer ends at the previous PY's last
+ *   world point, its ghosts are copied again from the previous PY, read in
+ *   full (#3367).
  * - Only files whose content changed are returned (the reporting districts,
  *   their regions, the world), so an unchanged entity is not rewritten.
  * - A new timeline takes its ghost from the previous year's files, if read.
@@ -606,17 +607,37 @@ export function planTimelineUpdates(
           rollup
         )
         const priorYear = previousProgramYear(current)
-        const refreshed = refolded.get(priorYear)
+        // State, not this run's events: a run that refolded the prior year
+        // but skipped this fold, or stopped between the two uploads, leaves
+        // a ghost that no later refold would fix (#3367). The ghost must end
+        // where the prior year's world.json ends; if not, copy it again over
+        // a full read. Enforced by the "#3367" tests in both test files.
+        const ghostLast =
+          next.prior?.source === 'timeline' &&
+          next.prior.programYear === priorYear
+            ? next.prior.world.at(-1)
+            : undefined
+        const priorLast = bundles.get(priorYear)?.world.at(-1)
+        const stale =
+          ghostLast !== undefined &&
+          priorLast !== undefined &&
+          (ghostLast.at !== priorLast.date ||
+            ghostLast.total !== awardsOf(priorLast))
+        const refreshed = !stale
+          ? undefined
+          : (refolded.get(priorYear) ??
+            (full.has(priorYear) ? existing.get(priorYear) : undefined))
+        if (stale && !refreshed && !needsFull.includes(priorYear))
+          needsFull.push(priorYear)
         const priorFiles =
           refreshed ??
+          refolded.get(priorYear) ??
           (blocked.has(priorYear) ? undefined : existing.get(priorYear))
         const changed = new Map<string, EducationTimelineEntity>()
         const finalFiles = new Map<string, EducationTimelineEntity>()
         for (const [name, file] of splitTimeline(next)) {
           let out = file
-          // A ghost copied from a prior year refolded this run would keep
-          // the old close for good (#3367): copy it again. A ledger ghost
-          // stays. Enforced by the "#3367" tests in educationTimeline.test.ts.
+          // A ledger ghost stays as it is.
           if (
             refreshed &&
             out.prior?.source === 'timeline' &&
