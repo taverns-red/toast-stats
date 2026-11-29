@@ -1218,6 +1218,38 @@ describe('diffSnapshots — area club visit events (#3391)', () => {
     expect(visitEvents(from, to)).toEqual([])
   })
 
+  it('emits nothing across a program-year boundary, where TI resets the flags', () => {
+    const mk = (date: string, award: string) =>
+      snapshot({
+        date,
+        clubs: [elgin()],
+        divisionPerf: [
+          visitRow('00001234', {
+            'Nov Visit award': award,
+            'May Visit award': award,
+          }),
+        ],
+      })
+    expect(visitEvents(mk('2026-06-30', '1'), mk('2026-07-31', '0'))).toEqual(
+      []
+    )
+  })
+
+  it('reads the first row when a club has two divisionPerformance rows', () => {
+    const mk = (date: string, award: string) =>
+      snapshot({
+        date,
+        clubs: [elgin()],
+        divisionPerf: [
+          visitRow('00001234', { 'Nov Visit award': award }),
+          visitRow('1234', { 'Nov Visit award': '0' }),
+        ],
+      })
+    expect(
+      visitEvents(mk('2026-10-31', '0'), mk('2026-11-15', '1'))
+    ).toHaveLength(1)
+  })
+
   it('joins a padded Club column to a bare club id (#1440)', () => {
     const mk = (date: string, award: string) =>
       snapshot({
