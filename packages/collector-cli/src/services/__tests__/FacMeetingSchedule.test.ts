@@ -1960,6 +1960,13 @@ describe('parseMeetingSchedule (#2627) — gap 10: seasons and exceptions', () =
     ['Tuesday (season: Sept. - June)', '7 pm', undefined, SEPT_TO_JUNE],
     ['Mardi (de septembre - juin)', '19h', undefined, SEPT_TO_JUNE],
     ['Jeudi (d’octobre - avril)', '19h', undefined, [1, 2, 3, 4, 10, 11, 12]],
+    ['Thursday (September to June)', '7 pm weekly', undefined, SEPT_TO_JUNE],
+    [
+      'Weekly on Thursdays',
+      '7 pm',
+      'Library (September to June)',
+      SEPT_TO_JUNE,
+    ],
     [
       'Wednesday',
       '7 pm',
@@ -2028,6 +2035,7 @@ describe('parseMeetingSchedule (#2627) — gap 10: seasons and exceptions', () =
     ['Thursday', '7 pm, Dec.-Feb. off season'],
     ['Thursday', '7 pm, Dec.-Feb. off-season'],
     ['Jeudi', '19h, déc.-fév. hors saison'],
+    ['Jeudi (de septembre à mai)', '19h', 'Salle 2<br>toute l’année en ligne'],
     // Recorded D61 club 07749943: online every week, the venue only from
     // September to June, so the club meets all year.
     [
