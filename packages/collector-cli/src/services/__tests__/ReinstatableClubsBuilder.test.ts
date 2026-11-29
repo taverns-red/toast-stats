@@ -919,10 +919,10 @@ describe('buildReinstatableClubs (#3007 phase 2)', () => {
       ).toBe(false)
     })
 
-    it('known limit: a retired district with no closure or list row in its last year is dated a year early', () => {
+    it('without the June 30 rankings, a retired district with no closure or list row in its last year is dated a year early', () => {
       // District 07 existed in 2025-26 (retired 2026-07-01), but the only
       // sign of it is a 2024-25 closure. The evidence rule dates it from
-      // that year. Exact dates need each year's June 30 district set.
+      // that year. The June 30 rankings below give the exact date (#3134).
       const out = build({
         closed: {
           ...closedIndex({
@@ -936,6 +936,93 @@ describe('buildReinstatableClubs (#3007 phase 2)', () => {
       expect(out.districts['07']!.map(c => c.districtRetiredOn)).toEqual([
         '2025-07-01',
       ])
+    })
+
+    describe('the June 30 rankings of earlier program years (#3134)', () => {
+      const SEVEN_CLOSED = {
+        ...closedIndex({
+          '2024-2025': {
+            '07': [['8000007', 'Old Seven Club', '2025-03-31']],
+          },
+        }),
+        asOf: NOW,
+      }
+
+      it('a retired district with no evidence in its final year is dated from the June 30 rankings that still list it', () => {
+        // District 07's last closure is in 2024-25, but the 2026-06-30
+        // rankings still list it: it existed in 2025-26.
+        const out = build({
+          closed: SEVEN_CLOSED,
+          juneRankings: [
+            { snapshotDate: '2026-06-30', districtIds: ['07', '61', '225'] },
+            { snapshotDate: '2025-06-30', districtIds: ['07', '61', '225'] },
+          ],
+        })
+        expect(out.districts['07']!.map(c => c.districtRetiredOn)).toEqual([
+          '2026-07-01',
+        ])
+      })
+
+      it('the first June 30 rankings that lack the district date it', () => {
+        // 09 is on the 2025-06-30 rankings but not the 2026-06-30 ones:
+        // retired 2025-07-01. 124 is on both: retired 2026-07-01.
+        const out = build({
+          juneRankings: [
+            { snapshotDate: '2026-06-30', districtIds: ['124', '61', '225'] },
+            {
+              snapshotDate: '2025-06-30',
+              districtIds: ['09', '124', '61', '225'],
+            },
+          ],
+        })
+        expect(out.districts['09']!.map(c => c.districtRetiredOn)).toEqual([
+          '2025-07-01',
+        ])
+        expect(out.districts['124']!.map(c => c.districtRetiredOn)).toEqual([
+          '2026-07-01',
+        ])
+      })
+
+      it('matches June 30 district ids whatever their zero-padding', () => {
+        const out = build({
+          closed: SEVEN_CLOSED,
+          juneRankings: [
+            { snapshotDate: '2026-06-30', districtIds: ['7', '61', '225'] },
+          ],
+        })
+        expect(out.districts['07']!.map(c => c.districtRetiredOn)).toEqual([
+          '2026-07-01',
+        ])
+      })
+
+      it('never reads June 30 rankings from the date’s own program year or later', () => {
+        // A rebuild of 2024-11-19 that is handed the 2025-06-30 rankings
+        // must not read the future. Capping alone would give 2024-07-01;
+        // the 2022-23 closure gives 2023-07-01.
+        const date = '2024-11-19'
+        const out = known({
+          snapshotDate: date,
+          suspended: {
+            ...nowSuspended({ '61': [], '225': [] }),
+            snapshotDate: date,
+          },
+          closed: {
+            ...closedIndex({
+              '2022-2023': {
+                '07': [['8000007', 'Old Seven Club', '2023-03-31']],
+              },
+            }),
+            asOf: date,
+          },
+          districtIds: TODAY_DISTRICTS,
+          juneRankings: [
+            { snapshotDate: '2025-06-30', districtIds: ['07', '61', '225'] },
+          ],
+        })
+        expect(out.districts['07']!.map(c => c.districtRetiredOn)).toEqual([
+          '2023-07-01',
+        ])
+      })
     })
 
     it('without the date’s district set, no district is taken as retired', () => {

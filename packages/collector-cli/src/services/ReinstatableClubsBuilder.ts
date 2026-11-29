@@ -56,7 +56,9 @@
  *   at a rollover (64 on 2026-07-01, four on 2025-07-01). A closed or
  *   carried club whose district is in neither that set nor the suspended
  *   list is listed under its old number with `districtRetiredOn`, the
- *   July 1 the district was retired. A district in the set but not in the
+ *   July 1 the district was retired, dated from the newest sign of it
+ *   (optional `juneRankings`, the earlier June 30 district sets, count;
+ *   #3134). A district in the set but not in the
  *   suspended list stays unknown: its list was not read. Without the set,
  *   or with one that is empty or lacks a suspended-list district, no
  *   district is taken as retired and those clubs are left out.
@@ -107,6 +109,18 @@ export interface BuildReinstatableClubsInput {
    * it, no district is taken as retired.
    */
   districtIds?: readonly string[] | null
+  /**
+   * The district sets of earlier June 30 `all-districts-rankings.json`
+   * files, when they are known (#3134). A district on one existed through
+   * that program year.
+   */
+  juneRankings?: readonly JuneDistrictSet[]
+}
+
+/** One June 30 `all-districts-rankings.json`: its date and district ids. */
+export interface JuneDistrictSet {
+  snapshotDate: string
+  districtIds: readonly string[]
 }
 
 /** One club on the date's roster (`district_{id}.json` `clubs[]`). */
@@ -190,11 +204,12 @@ function programYearStart(date: string): number {
  * canonical id → the July 1 it retired them, ISO. A district is retired
  * when the date's district set lacks it. It was retired at the start of
  * the first program year after the newest one with a sign of it: a closure
- * in the closed index, or a row in an earlier suspended list. A June 30
- * list carries a district through its program year even when none of its
- * clubs closed then. The date's own program year lacks it, so that year is
- * the latest it can be. Known limit: a district with no sign in its last
- * year is dated from an earlier one.
+ * in the closed index, a row in an earlier suspended list, or a place in
+ * an earlier June 30 rankings list (#3134). A June 30 list carries a
+ * district through its program year even when none of its clubs closed
+ * then. The date's own program year lacks it, so that year is the latest
+ * it can be. Without the June 30 rankings, a district with no other sign
+ * in its last year is dated from an earlier one.
  *
  * An empty set, or one missing a district of the suspended list, is
  * unusable, and no district is taken as retired.
@@ -204,6 +219,7 @@ function findRetiredDistricts(
   suspended: SuspendedClubs,
   closed: ClosedClubNameIndex,
   earlierLists: readonly SuspendedClubs[],
+  juneRankings: readonly JuneDistrictSet[],
   snapshotDate: string
 ): Map<string, string> {
   const retired = new Map<string, string>()
@@ -237,6 +253,15 @@ function findRetiredDistricts(
     }
   }
   const currentStart = programYearStart(snapshotDate)
+  // A rebuild must not see the future, as for earlierLists. Tested in
+  // ReinstatableClubsBuilder.test.ts, "never reads June 30 rankings from
+  // the date’s own program year or later".
+  for (const june of juneRankings) {
+    if (programYearStart(june.snapshotDate) >= currentStart) continue
+    for (const districtId of june.districtIds) {
+      seen(districtId, programYearStart(june.snapshotDate), false)
+    }
+  }
   for (const [id, start] of newest) {
     retired.set(id, `${Math.min(start + 1, currentStart)}-07-01`)
   }
@@ -299,6 +324,7 @@ export function buildReinstatableClubs(
     suspended,
     closed,
     earlierLists,
+    input.juneRankings ?? [],
     snapshotDate
   )
   const retiredOn = (districtId: string): string | undefined =>

@@ -96,7 +96,8 @@
 #                the year minus one), so it is keyed on the date the
 #                transform WROTE. None: YoY is omitted (dataAvailable:
 #                false) and the date is counted. Also best effort, the
-#                snapshots/<Y>-06-30/suspended-clubs.json of the three
+#                snapshots/<Y>-06-30/suspended-clubs.json and
+#                all-districts-rankings.json (#3134) of the three
 #                program years before the date's, and the <Y>-03-31 lists
 #                of the date's program year and the one before (and of the
 #                next once it is past, #3103), for
@@ -503,7 +504,32 @@ pull_previous_suspended() {
       SUSPENDED_PULL_ERRORS=$((SUSPENDED_PULL_ERRORS + 1))
     fi
     rm -f "${err}"
+    if [[ "${end}" == *-06-30 ]]; then pull_june_rankings "$1" "${end}"; fi
   done
+  return 0
+}
+
+# Pull snapshots/$2/all-districts-rankings.json (a June 30) for compute's
+# reinstatable-clubs.json (#3134): a district on it existed through that
+# program year, which dates a retired district that left no closure or
+# suspended-list row in its final year. Best effort: without it the date
+# comes from that other evidence and can be a year early. A download error
+# (not a missing file) is counted in SUSPENDED_PULL_ERRORS.
+pull_june_rankings() {
+  local err
+  err="$(mktemp)"
+  if "${GCLOUD}" storage cp \
+    "gs://${BUCKET}/snapshots/$2/all-districts-rankings.json" \
+    "${SNAPSHOTS}/$2/" 2>"${err}"; then
+    :
+  elif grep -q 'matched no objects' "${err}"; then
+    echo "No snapshots/$2/all-districts-rankings.json; a retired district in reinstatable-clubs.json for $1 may be dated a year early (#3134)"
+  else
+    cat "${err}" >&2
+    echo "::warning::Could not download snapshots/$2/all-districts-rankings.json (an error, not a missing file); a retired district in reinstatable-clubs.json for $1 may be dated a year early (#3134)"
+    SUSPENDED_PULL_ERRORS=$((SUSPENDED_PULL_ERRORS + 1))
+  fi
+  rm -f "${err}"
   return 0
 }
 
@@ -1415,7 +1441,7 @@ fi
   echo "- **Dates unenriched (no raw-fac)**: ${UNENRICHED}"
   echo "- **Dates with a prior-year snapshot (YoY)**: ${YOY_PRESENT}"
   echo "- **Dates without one (no YoY)**: ${YOY_ABSENT}"
-  echo "- **Earlier suspended lists that failed to download (#3007)**: ${SUSPENDED_PULL_ERRORS}"
+  echo "- **Earlier suspended lists and June 30 rankings that failed to download (#3007, #3134)**: ${SUSPENDED_PULL_ERRORS}"
   march_close_summary
   echo "- **Identity histories**: ${IDENTITY_STATUS}"
   echo "- **Education rollup**: ${EDUCATION_STATUS}"

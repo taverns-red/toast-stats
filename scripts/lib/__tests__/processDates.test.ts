@@ -778,7 +778,7 @@ describe('process-dates.sh: the previous program year’s June 30 suspended list
       /No snapshots\/2026-06-30\/suspended-clubs\.json/
     )
     expect(summaryText()).toContain(
-      '- **Earlier suspended lists that failed to download (#3007)**: 0'
+      '- **Earlier suspended lists and June 30 rankings that failed to download (#3007, #3134)**: 0'
     )
     expect(localDateDirs('snapshots')).toEqual([])
   })
@@ -803,6 +803,44 @@ describe('process-dates.sh: the previous program year’s June 30 suspended list
         'snapshots/2024-06-30/suspended-clubs.json',
       ])
     )
+    expect(localDateDirs('snapshots')).toEqual([])
+  })
+
+  it('also pulls the June 30 rankings of those three program years, and removes them afterwards (#3134)', () => {
+    // Their district sets date a retired district that left no closure or
+    // suspended-list row in its final program year.
+    putObject('snapshots/2026-06-30/all-districts-rankings.json', '{}', true)
+    putObject('snapshots/2025-06-30/all-districts-rankings.json', '{}', true)
+    putObject('snapshots/2024-06-30/all-districts-rankings.json', '{}', true)
+    const r = run('rescrape', ['2026-08-31'], {
+      DISTRICTS: '61',
+      STUB_DISK_LOG: diskLog,
+    })
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.counts).toEqual({ succeeded: 1, refused: 0, failed: 0 })
+    expect(seenByCompute()).toEqual(
+      expect.arrayContaining([
+        'snapshots/2026-06-30/all-districts-rankings.json',
+        'snapshots/2025-06-30/all-districts-rankings.json',
+        'snapshots/2024-06-30/all-districts-rankings.json',
+      ])
+    )
+    expect(localDateDirs('snapshots')).toEqual([])
+  })
+
+  it('a June 30 rankings download error is a warning, counted in the summary (#3134)', () => {
+    putObject('snapshots/2026-06-30/all-districts-rankings.json', '{}', true)
+    const r = run('rescrape', ['2026-08-31'], {
+      DISTRICTS: '61',
+      SHIM_FAIL_MATCH:
+        '^cp gs://test-bucket/snapshots/2026-06-30/all-districts-rankings',
+    })
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.counts).toEqual({ succeeded: 1, refused: 0, failed: 0 })
+    expect(r.stdout + r.stderr).toMatch(
+      /::warning::Could not download snapshots\/2026-06-30\/all-districts-rankings\.json/
+    )
+    expect(summaryText()).toMatch(/failed to download \(#3007[^)]*\)\*\*: 1$/m)
     expect(localDateDirs('snapshots')).toEqual([])
   })
 
@@ -855,7 +893,7 @@ describe('process-dates.sh: the previous program year’s June 30 suspended list
       /::warning::Could not download snapshots\/2026-06-30\/suspended-clubs\.json/
     )
     expect(summaryText()).toContain(
-      '- **Earlier suspended lists that failed to download (#3007)**: 1'
+      '- **Earlier suspended lists and June 30 rankings that failed to download (#3007, #3134)**: 1'
     )
     expect(localDateDirs('snapshots')).toEqual([])
   })
