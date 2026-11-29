@@ -65,7 +65,7 @@ describe('sorted by something the phone rows do not show (#3272)', () => {
       initialSortField: 'newMembers',
       initialSortDirection: 'desc',
     })
-    const bar = screen.getByRole('region', { name: 'Active filters' })
+    const bar = screen.getByRole('region', { name: 'Active filters and sort' })
     expect(bar).toHaveTextContent('Sorted by New members (hidden)')
   })
 
@@ -257,8 +257,39 @@ describe('short landscape uses the phone rows (#3272 review)', () => {
       initialSortDirection: 'desc',
       compactToolbarTarget: target,
     })
-    const bar = screen.getByRole('region', { name: 'Active filters' })
+    const bar = screen.getByRole('region', { name: 'Active filters and sort' })
     expect(bar).toHaveTextContent('Sorted by New members (hidden)')
     target.remove()
+  })
+})
+
+describe('coach filters the rows can only partly show (#3272 re-review)', () => {
+  it('marks a "Completed" coach filter "(hidden)": rows mark active coaches only', () => {
+    stubViewportWidth(375)
+    renderTable({
+      initialFilterState: {
+        coach: {
+          field: 'coach',
+          type: 'categorical',
+          value: ['Completed'],
+          operator: 'in',
+        },
+      },
+    })
+    const bar = screen.getByRole('region', { name: 'Active filters' })
+    expect(bar).toHaveTextContent('Coach (hidden):')
+  })
+})
+
+describe('the bar names the sort when it holds one (#3272 re-review)', () => {
+  it('is called "Active filters and sort" with a sort chip', () => {
+    stubViewportWidth(375)
+    renderTable({
+      initialSortField: 'newMembers',
+      initialSortDirection: 'desc',
+    })
+    expect(
+      screen.getByRole('region', { name: 'Active filters and sort' })
+    ).toBeInTheDocument()
   })
 })
