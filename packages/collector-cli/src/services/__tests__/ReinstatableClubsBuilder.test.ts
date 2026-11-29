@@ -995,24 +995,32 @@ describe('buildReinstatableClubs (#3007 phase 2)', () => {
         ])
       })
 
-      it('never dates a district after the date’s own program year', () => {
-        // A rebuild of 2025-11-19 that is handed the 2026-06-30 rankings
-        // must not read the future.
-        const date = '2025-11-19'
+      it('never reads June 30 rankings from the date’s own program year or later', () => {
+        // A rebuild of 2024-11-19 that is handed the 2025-06-30 rankings
+        // must not read the future. Capping alone would give 2024-07-01;
+        // the 2022-23 closure gives 2023-07-01.
+        const date = '2024-11-19'
         const out = known({
           snapshotDate: date,
           suspended: {
             ...nowSuspended({ '61': [], '225': [] }),
             snapshotDate: date,
           },
-          closed: { ...SEVEN_CLOSED, asOf: date },
+          closed: {
+            ...closedIndex({
+              '2022-2023': {
+                '07': [['8000007', 'Old Seven Club', '2023-03-31']],
+              },
+            }),
+            asOf: date,
+          },
           districtIds: TODAY_DISTRICTS,
           juneRankings: [
-            { snapshotDate: '2026-06-30', districtIds: ['07', '61', '225'] },
+            { snapshotDate: '2025-06-30', districtIds: ['07', '61', '225'] },
           ],
         })
         expect(out.districts['07']!.map(c => c.districtRetiredOn)).toEqual([
-          '2025-07-01',
+          '2023-07-01',
         ])
       })
     })
