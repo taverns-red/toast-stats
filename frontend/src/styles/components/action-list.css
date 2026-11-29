@@ -78,6 +78,18 @@
   border-radius: var(--radius-md, 8px);
 }
 
+/* A high-contrast theme cannot recolour the #888 SVG caret, so the select
+   gets its native chrome back, which draws the caret in system colours.
+   The WebKit min-height quirk doesn't apply: Safari has no forced colours.
+   selectCaretForcedColors.test.ts checks this. */
+@media (forced-colors: active) {
+  .action-list-scope__select {
+    appearance: auto;
+    -webkit-appearance: auto;
+    background-image: none;
+  }
+}
+
 .action-list-page__exports {
   display: flex;
   flex-wrap: wrap;
