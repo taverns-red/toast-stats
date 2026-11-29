@@ -82,7 +82,16 @@ describe('MeetingScheduleEntrySchema (#2627) — additive fields', () => {
     ).toBe(true)
   })
 
-  it.each([[[0]], [[13]], [[1.5]], [['September']]])(
+  it('never says exceptHolidays: false', () => {
+    expect(
+      MeetingScheduleEntrySchema.safeParse({
+        day: 'Thursday',
+        exceptHolidays: false,
+      }).success
+    ).toBe(false)
+  })
+
+  it.each([[[0]], [[13]], [[1.5]], [['September']], [[9, 1]], [[3, 3]]])(
     'rejects %j as months',
     months => {
       expect(
