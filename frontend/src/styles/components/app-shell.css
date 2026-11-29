@@ -582,25 +582,23 @@
     }
   }
 
-  /* #2653 (CHR-28) — one unbreakable box per item. Each "·" is drawn in the
-     gutter before its item, and the group clips that gutter (the list is
-     shifted left by it), so the item that starts a wrapped line shows no
-     leading "·" and no line ends with one. The 5px padding holds the widest
-     link focus ring (3px + 2px offset, .consent-reopen) inside the clip, and
-     the negative margin keeps the box where it was. focus-visible.smoke.ts
-     checks every footer ring is whole (#3304). */
+  /* #2653 — each "·" sits in a 17px gutter before its item; the group clips
+     the gutter, so no line starts or ends with one. The 6px padding holds a
+     5px focus ring (.consent-reopen) with 1px spare; the negative margin
+     keeps the box in place. The gutter is 3px wider after the "·" so it stays
+     2px outside the clip. focus-visible.smoke.ts checks both (#3304). */
   .app-shell-footer__group {
     min-width: 0;
     overflow: hidden;
-    padding: 5px;
-    margin: -3px -5px;
+    padding: 6px;
+    margin: -4px -6px;
   }
 
   .app-shell-footer__list {
     display: flex;
     flex-wrap: wrap;
     row-gap: 4px;
-    margin-left: -14px;
+    margin-left: -17px;
     /* #2758 — slack. The group is shrink-to-fit, so without this the list is
        exactly as wide as its items and any sub-pixel layout difference wraps
        the last item onto a second line. */
@@ -623,7 +621,7 @@
 
   .app-shell-footer__item {
     position: relative;
-    padding-left: 14px;
+    padding-left: 17px;
     white-space: nowrap;
   }
 
