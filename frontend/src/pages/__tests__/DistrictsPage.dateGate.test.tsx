@@ -2,7 +2,8 @@
  * #3370: when the reader moves to another date, the landing must not draw the
  * old date's district rows next to the new date's rollups (the Distinguished
  * headline and each row's "+N qualifying today"). Rows and rollups must come
- * from the same snapshot.
+ * from the same snapshot. On first load, the rows must not be drawn and then
+ * swapped for the loading shell when the dates index answers (layout shift).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, act } from '@testing-library/react'
@@ -14,6 +15,8 @@ import { ProgramYearProvider } from '../../contexts/ProgramYearContext'
 import DistrictsPage from '../DistrictsPage'
 import '../../__tests__/preloadRankingsTable'
 import {
+  fetchCdnDates,
+  fetchCdnRankings,
   fetchCdnRankingsForDate,
   fetchCdnRegionRollups,
   type CdnRankingsData,
@@ -51,6 +54,8 @@ vi.mock('../../hooks/useDistricts', () => ({
   }),
 }))
 
+const mockedDates = vi.mocked(fetchCdnDates)
+const mockedLatest = vi.mocked(fetchCdnRankings)
 const mockedForDate = vi.mocked(fetchCdnRankingsForDate)
 const mockedRollups = vi.mocked(fetchCdnRegionRollups)
 
@@ -144,5 +149,46 @@ describe('DistrictsPage keeps rows and rollups on one date (#3370)', () => {
     newRankings.resolve(rankingsWith('2026-05-01', '61'))
     expect(await screen.findByTestId('district-row-61')).toBeInTheDocument()
     expect(screen.queryByTestId('district-row-57')).toBeNull()
+  })
+
+  it('never swaps drawn rows for the shell when the dates index answers last', async () => {
+    type Dates = Awaited<ReturnType<typeof fetchCdnDates>>
+    const dates = deferred<Dates>()
+    const datedRankings = deferred<CdnRankingsData>()
+    mockedDates.mockImplementation(() => dates.promise)
+    mockedLatest.mockResolvedValue(rankingsWith('2026-08-01', '57'))
+    mockedForDate.mockImplementation(() => datedRankings.promise)
+    mockedRollups.mockResolvedValue(null)
+    const queryClient = client()
+    renderPage(queryClient)
+
+    // Everything but the dates index has answered.
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryState(['region-rollups', 'latest'])?.status
+      ).toBe('success')
+    )
+    // React Query tells the page on a zero-delay timer; let it render.
+    await act(() => new Promise(r => setTimeout(r, 0)))
+    const drawnBeforeDates = screen.queryByTestId('district-row-57') !== null
+
+    dates.resolve({
+      dates: ['2025-08-01', '2026-05-01', '2026-08-01'],
+      count: 3,
+      generatedAt: '2026-08-02T00:00:00Z',
+    } as Dates)
+    await waitFor(() =>
+      expect(mockedForDate).toHaveBeenCalledWith('2026-08-01')
+    )
+    await act(() => new Promise(r => setTimeout(r, 0)))
+    const drawnAfterDates = screen.queryByTestId('district-row-57') !== null
+
+    expect({ drawnBeforeDates, drawnAfterDates }).not.toEqual({
+      drawnBeforeDates: true,
+      drawnAfterDates: false,
+    })
+
+    datedRankings.resolve(rankingsWith('2026-08-01', '57'))
+    expect(await screen.findByTestId('district-row-57')).toBeInTheDocument()
   })
 })
