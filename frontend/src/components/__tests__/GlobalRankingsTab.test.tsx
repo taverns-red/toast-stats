@@ -648,6 +648,20 @@ describe('GlobalRankingsTab', () => {
 
   // #3288: the page header's freshness pill states the date once, so the tab
   // adds no "Last updated" line of its own.
+  describe('Date on screen (#3288)', () => {
+    it('asks for the ranks at the date the page shows', () => {
+      mockUseGlobalRankings.mockReturnValue(createMockHookResult())
+
+      renderWithProviders(
+        <GlobalRankingsTab {...baseProps} asOfDate="2024-09-15" />
+      )
+
+      expect(mockUseGlobalRankings).toHaveBeenCalledWith(
+        expect.objectContaining({ districtId: '57', asOfDate: '2024-09-15' })
+      )
+    })
+  })
+
   describe('Data freshness', () => {
     it('shows no "Last updated" line', () => {
       mockUseGlobalRankings.mockReturnValue(createMockHookResult())

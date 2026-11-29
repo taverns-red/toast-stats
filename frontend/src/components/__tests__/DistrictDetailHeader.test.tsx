@@ -248,22 +248,51 @@ describe('DistrictDetailHeader freshness parity (#1310)', () => {
     expect(screen.queryByText('Latest in PY')).not.toBeInTheDocument()
   })
 
-  // #3288 — a past year's latest names that year's last date, not the
-  // district's newest snapshot.
-  it('a prior PY latest names the date on screen in the chip and the phone sheet', async () => {
+  // #3288 — an ended year's last date is its year end, not "latest", which
+  // would read as current data. The year has ended when its last date is not
+  // the district's newest snapshot.
+  it('an ended PY names its year end in the chip and the phone sheet', async () => {
+    const py2425 = getProgramYear(2024)
     renderHeader({
+      selectedProgramYear: py2425,
+      availableProgramYears: [py2526, py2425],
       selectedDate: undefined,
-      effectiveDate: snap('2026-03-15'),
+      effectiveDate: snap('2025-06-30'),
+      availableDates: [snap('2025-06-30')],
       latestSnapshotDate: snap('2026-04-26'),
     })
     expect(screen.getByTestId('date-chip')).toHaveTextContent(
-      'Mar 15, 2026 · latest'
+      'Jun 30, 2025 · year end'
     )
+    expect(screen.queryByText(/Jun 30, 2025 · latest/)).not.toBeInTheDocument()
     await userEvent.click(screen.getByTestId('context-bar-chip'))
     const sheetDate = screen.getByTestId('context-sheet-date')
     expect(
-      within(sheetDate).getByRole('option', { name: 'Mar 15, 2026 · latest' })
+      within(sheetDate).getByRole('option', {
+        name: 'Jun 30, 2025 · year end',
+      })
     ).toHaveValue('')
+  })
+
+  // #3288 — with a date picked, the "latest" choice must not name the picked
+  // date: the header only knows the date on screen, not the year's newest.
+  it('a picked date does not relabel the "latest" choice with itself', async () => {
+    renderHeader({
+      selectedDate: snap('2026-03-15'),
+      effectiveDate: snap('2026-03-15'),
+      availableDates: [snap('2026-04-26'), snap('2026-03-15')],
+      latestSnapshotDate: snap('2026-04-26'),
+    })
+    const select = screen.getByTestId('date-chip-select')
+    const latestChoice = within(select)
+      .getAllByRole('option')
+      .find(o => o.getAttribute('value') === '')
+    expect(latestChoice).toHaveTextContent('Latest in PY')
+    await userEvent.click(screen.getByTestId('context-bar-chip'))
+    const sheetChoice = within(screen.getByTestId('context-sheet-date'))
+      .getAllByRole('option')
+      .find(o => o.getAttribute('value') === '')
+    expect(sheetChoice).toHaveTextContent('Latest in PY')
   })
 
   // #3288 — before the date resolves the chip holds the dated face's width,

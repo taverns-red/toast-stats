@@ -272,6 +272,41 @@ describe('useGlobalRankings', () => {
       expect(rankings?.asOfDate).toBe('2025-09-15')
       expect(rankings?.isPartialYear).toBe(true) // 2025-2026 is not complete
     })
+
+    // #3288: the cards show the ranks for the date on screen, not the newest.
+    it.each([
+      ['2025-08-15', '2025-08-15', 12, 18, 8],
+      ['2025-08-20', '2025-08-15', 12, 18, 8],
+      ['2025-07-15', '2025-07-15', 15, 20, 10],
+    ])(
+      'reads the rank-history point at or before %s',
+      async (asOfDate, pointDate, clubs, payments, distinguished) => {
+        const districtId = '57'
+        const mockRankHistory = createMockRankHistoryResponse(districtId)
+
+        mockedFetchCdnDates.mockResolvedValue(createSimpleDatesForRankings())
+        mockedFetchCdnRankHistory.mockResolvedValue({
+          districtId: mockRankHistory.districtId,
+          districtName: mockRankHistory.districtName,
+          history: mockRankHistory.history,
+        })
+
+        const { result } = renderHook(
+          () => useGlobalRankings({ districtId, asOfDate }),
+          { wrapper: createWrapper() }
+        )
+
+        await waitFor(() => {
+          expect(result.current.endOfYearRankings).not.toBeNull()
+        })
+
+        const rankings = result.current.endOfYearRankings
+        expect(rankings?.paidClubs.rank).toBe(clubs)
+        expect(rankings?.membershipPayments.rank).toBe(payments)
+        expect(rankings?.distinguishedClubs.rank).toBe(distinguished)
+        expect(rankings?.asOfDate).toBe(pointDate)
+      }
+    )
   })
 
   describe('Loading State', () => {

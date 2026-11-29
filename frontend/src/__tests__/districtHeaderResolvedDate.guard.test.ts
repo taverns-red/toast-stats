@@ -1,10 +1,14 @@
 /**
- * Every district page hands its header the date on screen (#3288).
+ * Every district page hands its header a date prop (#3288).
  *
- * The header's date chip names that date ("Nov 11, 2026 · latest") only when
- * the page passes `effectiveDate`; a page that leaves it out falls back to
- * "Latest in PY", which tells the reader nothing. The page knows the date it
- * fetches, so it passes it down (R3) and the header never works it out.
+ * The header's date chip names the date on screen ("Nov 11, 2026 · latest")
+ * only when the page passes `effectiveDate`; a page that leaves it out falls
+ * back to "Latest in PY", which tells the reader nothing.
+ *
+ * Presence check only: this source scan sees that the prop is passed and is
+ * not a literal `undefined`. It cannot tell whether the value is the date the
+ * page fetched; that stays with each page's own tests. Rankings also hands
+ * the same date to its tab, so the cards and the chip agree.
  *
  * Source guard, not a page mount (R22).
  */
@@ -24,13 +28,13 @@ const headerPages = readdirSync(pagesDir)
   }))
   .filter(p => p.src.includes('<DistrictDetailHeader'))
 
-describe('district header resolved date wiring (#3288)', () => {
+describe('district header date prop presence (#3288)', () => {
   it('finds the district pages that render the header', () => {
     expect(headerPages.length).toBeGreaterThanOrEqual(10)
   })
 
   it.each(headerPages.map(p => [p.file, p.src] as const))(
-    '%s passes the date on screen as effectiveDate',
+    '%s passes an effectiveDate prop (presence only)',
     (_file, src) => {
       const headers = src.match(/<DistrictDetailHeader[\s\S]*?\/>/g) ?? []
       expect(headers.length).toBeGreaterThan(0)
@@ -40,4 +44,16 @@ describe('district header resolved date wiring (#3288)', () => {
       }
     }
   )
+
+  it('Rankings passes the header date to its tab (presence only)', () => {
+    const rankings = headerPages.find(
+      p => p.file === 'DistrictRankingsPage.tsx'
+    )
+    const header =
+      rankings?.src.match(/<DistrictDetailHeader[\s\S]*?\/>/)?.[0] ?? ''
+    const tab = rankings?.src.match(/<GlobalRankingsTab[\s\S]*?\/>/)?.[0] ?? ''
+    const headerDate = header.match(/effectiveDate=\{([^}]*)\}/)?.[1]?.trim()
+    expect(headerDate).toBeTruthy()
+    expect(tab).toContain(`asOfDate={${headerDate}}`)
+  })
 })
