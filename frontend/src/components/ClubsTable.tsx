@@ -60,7 +60,7 @@ import {
   type ClubsTableFeatures,
 } from './clubsTableFeatures'
 import { buildClubsDeltaColumns } from './clubsDeltaColumns'
-import { PHONE_ROW_FIELDS, toClubMobileRow } from './clubsMobileRow'
+import { isShownOnPhoneRow, toClubMobileRow } from './clubsMobileRow'
 import {
   MobileRowList,
   type MobileRow,
@@ -113,6 +113,10 @@ interface ClubsTableProps {
   /** Callback when filters change — for URL param sync (#272) */
   onFilterChange?:
     ((state: import('./filters/types').FilterState) => void) | undefined
+  /** Clear all filters and, when `resetSort`, the sort too, in ONE URL write.
+   *  Two writes in one click race (lesson 070) and bring the filters back
+   *  (DistrictClubsPage.test.tsx, #3272). */
+  onClearFiltersAndSort?: ((resetSort: boolean) => void) | undefined
   /** Initial "Close to Distinguished" preset state from URL params (#979) */
   initialPresetActive?: boolean | undefined
   /** Callback when the preset toggles — for URL param sync (#979). */
@@ -230,6 +234,7 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
   onSortChange,
   initialFilterState,
   onFilterChange,
+  onClearFiltersAndSort,
   initialPresetActive,
   onPresetChange,
   referenceDate,
@@ -1029,14 +1034,28 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
   // The table reveals a sorted or filtered column (ClubsTable.layout.test.tsx),
   // so only the phone rows can hide one: below 768, and in short landscape,
   // which uses the phone rows at any width (ClubsTable.hiddenSortChip.test.tsx).
-  const phoneHiddenFields: ReadonlySet<string> = isMobile
+  const sortHidden = isMobile && !isShownOnPhoneRow(sortField)
+  const hiddenFilterFields: ReadonlySet<string> = isMobile
     ? new Set(
-        [
-          sortField,
-          ...Object.keys(filterState).filter(f => filterState[f]),
-        ].filter(f => !PHONE_ROW_FIELDS.has(f))
+        Object.keys(filterState).filter(
+          f => filterState[f] && !isShownOnPhoneRow(f, filterState[f])
+        )
       )
     : new Set()
+
+  // Clear all in the bar also clears a hidden sort, as one URL write.
+  const clearFiltersAndHiddenSort = () => {
+    clearAllFiltersInternal()
+    if (sortHidden) {
+      setSortField('name')
+      setSortDirection('asc')
+    }
+    if (onClearFiltersAndSort) onClearFiltersAndSort(sortHidden)
+    else {
+      onFilterChange?.({})
+      if (sortHidden) onSortChange?.('name', 'asc')
+    }
+  }
 
   return (
     <div className="redesign-panel">
@@ -1135,11 +1154,11 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
         <ActiveFiltersBar
           filterState={filterState}
           setFilter={setFilter}
-          clearAllFilters={clearAllFilters}
-          hiddenFields={phoneHiddenFields}
+          clearAllFilters={clearFiltersAndHiddenSort}
+          hiddenFields={hiddenFilterFields}
           focusWhenEmptyRef={filtersTriggerRef}
           hiddenSort={
-            phoneHiddenFields.has(sortField)
+            sortHidden
               ? {
                   label: columnMeta[sortField]?.label ?? sortField,
                   onClear: () => setSort('name', 'asc'),

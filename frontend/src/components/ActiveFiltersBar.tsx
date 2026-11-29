@@ -77,7 +77,6 @@ export const ActiveFiltersBar: React.FC<ActiveFiltersBarProps> = ({
 
   const clearAll = () => {
     clearAllFilters()
-    hiddenSort?.onClear()
     focusWhenEmptyRef?.current?.focus()
   }
 
@@ -85,7 +84,7 @@ export const ActiveFiltersBar: React.FC<ActiveFiltersBarProps> = ({
     <div
       className="clubs-active-filters"
       role="region"
-      aria-label="Active filters"
+      aria-label={hiddenSort ? 'Active filters and sort' : 'Active filters'}
     >
       <span className="clubs-active-filters__label">Active:</span>
       <ul ref={listRef} className="clubs-active-filters__list">

@@ -1,5 +1,5 @@
 import type { MobileRow } from './MobileRowList'
-import type { ProcessedClubTrend } from './filters/types'
+import type { ColumnFilter, ProcessedClubTrend } from './filters/types'
 import { HealthStatusCell } from './dataTable/cells/HealthStatusCell'
 import { ClubTrendSparkline, formatSignedNet } from './ClubTrendSparkline'
 import { getClubHealthStatusLabel } from '../utils/clubHealthStatus'
@@ -26,6 +26,19 @@ export const PHONE_ROW_FIELDS: ReadonlySet<string> = new Set([
   // An active coach shows as the "Coach" badge.
   'coach',
 ])
+
+/**
+ * Does a phone row show this field? Rows mark active coaches only, so a coach
+ * filter on anything but "Active" is hidden (ClubsTable.hiddenSortChip.test.tsx).
+ */
+export function isShownOnPhoneRow(
+  field: string,
+  filter?: ColumnFilter | null
+): boolean {
+  if (!PHONE_ROW_FIELDS.has(field)) return false
+  if (field !== 'coach' || !filter || !Array.isArray(filter.value)) return true
+  return filter.value.every(v => v === 'Active')
+}
 
 /** Signed net change with a true minus sign; `null` when the base is unknown. */
 export function formatNet(club: ProcessedClubTrend): string | null {
