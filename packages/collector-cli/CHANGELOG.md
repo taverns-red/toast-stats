@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.32.0](https://github.com/taverns-red/toast-stats/compare/collector-cli-v1.31.2...collector-cli-v1.32.0) (2026-11-29)
+
+
+### Features
+
+* **collector:** FAC parser reads seasons and holiday breaks ([#2627](https://github.com/taverns-red/toast-stats/issues/2627)) ([#3376](https://github.com/taverns-red/toast-stats/issues/3376)) ([f56c781](https://github.com/taverns-red/toast-stats/commit/f56c781d87e5dce22e4c64c677b8ce11c8cd0e09))
+
+
+### Bug Fixes
+
+* **collector:** log districts the March-close join skips ([#3066](https://github.com/taverns-red/toast-stats/issues/3066)) ([#3338](https://github.com/taverns-red/toast-stats/issues/3338)) ([3177a9c](https://github.com/taverns-red/toast-stats/commit/3177a9c44a14a7792935bf92b3f57e383505c5cc))
+* **fac:** keep the arrival time when the next time is an end time ([#3226](https://github.com/taverns-red/toast-stats/issues/3226)) ([#3233](https://github.com/taverns-red/toast-stats/issues/3233)) ([df4d9cc](https://github.com/taverns-red/toast-stats/commit/df4d9cc7fb9cf20e4ea1821d56ccb91bfd611521))
+* **fac:** read networking and accueil as arrival times ([#2627](https://github.com/taverns-red/toast-stats/issues/2627)) ([#3228](https://github.com/taverns-red/toast-stats/issues/3228)) ([6a7d035](https://github.com/taverns-red/toast-stats/commit/6a7d03539073203483fca9f555deef233c480ef2))
+* **pipeline:** date retired districts from earlier June 30 rankings ([#3134](https://github.com/taverns-red/toast-stats/issues/3134)) ([#3368](https://github.com/taverns-red/toast-stats/issues/3368)) ([e9bb298](https://github.com/taverns-red/toast-stats/commit/e9bb298a960b8aefab8776da627d5e459178177e))
+* **pipeline:** rebuilds compute and index only a date's ranked districts ([#3322](https://github.com/taverns-red/toast-stats/issues/3322)) ([#3330](https://github.com/taverns-red/toast-stats/issues/3330)) ([10ebce4](https://github.com/taverns-red/toast-stats/commit/10ebce4a496c5fcedfbe4fea9d168c0a0551b220))
+* **pipeline:** scope the snapshot index and FAC rewrites to each date's rankings ([#3331](https://github.com/taverns-red/toast-stats/issues/3331)) ([#3344](https://github.com/taverns-red/toast-stats/issues/3344)) ([c8b2687](https://github.com/taverns-red/toast-stats/commit/c8b2687afe89b8ed9dd01a53a579a935630d437a))
+* **reinstate:** keep a club when its newest suspended list is missing ([#3069](https://github.com/taverns-red/toast-stats/issues/3069)) ([#3327](https://github.com/taverns-red/toast-stats/issues/3327)) ([5e43c26](https://github.com/taverns-red/toast-stats/commit/5e43c2603ecf24aaf03b25961e5bfdb9498f15b5))
+
 ## [1.31.2](https://github.com/taverns-red/toast-stats/compare/collector-cli-v1.31.1...collector-cli-v1.31.2) (2026-11-25)
 
 

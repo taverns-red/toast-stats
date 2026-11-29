@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.29.0](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.28.1...analytics-core-v1.29.0) (2026-11-29)
+
+
+### Features
+
+* **changes:** show area club visits in What Changed ([#3391](https://github.com/taverns-red/toast-stats/issues/3391)) ([#3392](https://github.com/taverns-red/toast-stats/issues/3392)) ([caa8dc2](https://github.com/taverns-red/toast-stats/commit/caa8dc2c117afbc7c76b8156f6dd02bc4d061296))
+
+
+### Bug Fixes
+
+* **reinstate:** keep a club when its newest suspended list is missing ([#3069](https://github.com/taverns-red/toast-stats/issues/3069)) ([#3327](https://github.com/taverns-red/toast-stats/issues/3327)) ([5e43c26](https://github.com/taverns-red/toast-stats/commit/5e43c2603ecf24aaf03b25961e5bfdb9498f15b5))
+
 ## [1.28.1](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.28.0...analytics-core-v1.28.1) (2026-11-21)
 
 

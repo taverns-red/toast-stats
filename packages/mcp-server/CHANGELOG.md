@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.14](https://github.com/taverns-red/toast-stats/compare/toast-stats-mcp-v0.1.13...toast-stats-mcp-v0.1.14) (2026-11-29)
+
+
+### Bug Fixes
+
+* **format:** write district numbers as "District 9", not "District 09" ([#3136](https://github.com/taverns-red/toast-stats/issues/3136)) ([#3334](https://github.com/taverns-red/toast-stats/issues/3334)) ([7a3c648](https://github.com/taverns-red/toast-stats/commit/7a3c6480b754be601759122cb2857d5040afa95c))
+
 ## [0.1.13](https://github.com/taverns-red/toast-stats/compare/toast-stats-mcp-v0.1.12...toast-stats-mcp-v0.1.13) (2026-11-17)
 
 

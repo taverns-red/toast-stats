@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.33.0](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.32.0...shared-contracts-v1.33.0) (2026-11-29)
+
+
+### Features
+
+* **changes:** show area club visits in What Changed ([#3391](https://github.com/taverns-red/toast-stats/issues/3391)) ([#3392](https://github.com/taverns-red/toast-stats/issues/3392)) ([caa8dc2](https://github.com/taverns-red/toast-stats/commit/caa8dc2c117afbc7c76b8156f6dd02bc4d061296))
+* **collector:** FAC parser reads seasons and holiday breaks ([#2627](https://github.com/taverns-red/toast-stats/issues/2627)) ([#3376](https://github.com/taverns-red/toast-stats/issues/3376)) ([f56c781](https://github.com/taverns-red/toast-stats/commit/f56c781d87e5dce22e4c64c677b8ce11c8cd0e09))
+
+
+### Bug Fixes
+
+* **format:** write district numbers as "District 9", not "District 09" ([#3136](https://github.com/taverns-red/toast-stats/issues/3136)) ([#3334](https://github.com/taverns-red/toast-stats/issues/3334)) ([7a3c648](https://github.com/taverns-red/toast-stats/commit/7a3c6480b754be601759122cb2857d5040afa95c))
+
 ## [1.32.0](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.31.0...shared-contracts-v1.32.0) (2026-11-21)
 
 
