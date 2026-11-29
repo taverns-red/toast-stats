@@ -3,9 +3,9 @@ import { test, expect, type Page } from './fixtures/test'
 /* The DCP figure on phone Clubs rows is whole at 320 px (#2340).
  *
  * Line 2 of a Clubs row (`ClubsTable` → MobileRowList, `chipPlacement="meta"`)
- * is the status pill and then "N/10 DCP". The "✕ Intervention" pill is wider
- * than "✓ Thriving" or "⚠ Vulnerable", and at 320 px it left the meta too
- * little room: "2/10 DCP" ellipsized to "2/10 …". 375 px and up fit.
+ * is the health status and then "N/10 DCP". "Intervention" is the widest
+ * status, and at 320 px it left the meta too little room: "2/10 DCP"
+ * ellipsized to "2/10 …". 375 px and up fit.
  *
  * Measured on the deployed build (BASE_URL) by bounding box (Lesson 134), in
  * whatever font the runner has (CI's Linux fallback is wider than system-ui

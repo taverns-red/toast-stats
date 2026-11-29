@@ -66,10 +66,11 @@ export interface MobileRowGroup {
   id: string
   label: string
   rows: MobileRow[]
-  /** Short status summary shown beside the count (e.g. "✗ 2 · ⚠ 3"). */
-  summary?: string
+  /** Short status summary shown beside the count, e.g. health markers with
+   *  counts. */
+  summary?: React.ReactNode
   /** Accessible name for the group's toggle, e.g. "Division A, 18 clubs, 10
-   *  need intervention, 5 vulnerable". The glyph summary reads as symbols to a
+   *  need intervention, 5 vulnerable". A marker summary says nothing to a
    *  screen reader, so a group that has one should also give this (#2676). */
   accessibleName?: string
 }

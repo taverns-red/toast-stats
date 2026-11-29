@@ -90,9 +90,17 @@ describe('ClubsTable < 768 px — compact rows (#1833)', () => {
     const b = screen.getByRole('button', { name: /Division B/ })
     expect(a).toHaveAttribute('aria-expanded', 'false')
     expect(a).toHaveTextContent('2')
-    // Status summary by glyph + count, not colour.
-    expect(a).toHaveTextContent('✗ 1')
-    expect(a).toHaveTextContent('⚠ 1')
+    // Status summary by legend shape + count, not colour (#3343).
+    const tallies = [...a.querySelectorAll('.mobile-row-group__tally')]
+    expect(
+      tallies.map(t => [
+        t.querySelector('svg')?.getAttribute('data-marker'),
+        t.textContent,
+      ])
+    ).toEqual([
+      ['intervention-required', '1'],
+      ['vulnerable', '1'],
+    ])
     expect(b).toHaveTextContent('1')
     expect(screen.queryByTestId('club-card')).toBeNull()
     expect(screen.queryAllByTestId('mobile-row')).toHaveLength(0)
@@ -116,10 +124,13 @@ describe('ClubsTable < 768 px — compact rows (#1833)', () => {
     expect(alpha.querySelector('.mobile-row__line1')).toHaveTextContent(
       /^Alpha Speakers$/
     )
-    // Line 2: glyph + one-word status, then DCP.
+    // Line 2: the legend's marker + one-word status, then DCP (#3343).
     const line2 = alpha.querySelector('.mobile-row__line2')!
-    expect(line2).toHaveTextContent('✗ Intervention')
-    expect(line2).toHaveTextContent(/^✗ Intervention\s*5\/10 DCP$/)
+    expect(line2.querySelector('svg[data-marker]')).toHaveAttribute(
+      'data-marker',
+      'intervention-required'
+    )
+    expect(line2).toHaveTextContent(/^Intervention\s*required\s*5\/10 DCP$/)
     // Members ride under the trend sparkline (#1792); the name keeps them.
     expect(alpha.querySelector('.clubs-row-trend__net')).toHaveTextContent(
       '8 (−10)'
@@ -153,7 +164,7 @@ describe('ClubsTable < 768 px — compact rows (#1833)', () => {
     const flag = alpha!.querySelector('.mobile-row__line1 .mobile-row__badge')
     expect(flag).toHaveTextContent(/^Coach$/)
     expect(alpha!.querySelector('.mobile-row__line2')).toHaveTextContent(
-      /^✓ Thriving\s*5\/10 DCP$/
+      /^Thriving\s*5\/10 DCP$/
     )
     expect(alpha).toHaveAccessibleName(/, active coach,/)
     // Completed or no coach: no flag, nothing in the name.
