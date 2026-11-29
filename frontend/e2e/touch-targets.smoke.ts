@@ -1,4 +1,5 @@
-import { test, expect } from './fixtures/test'
+import { test, expect, type Page } from './fixtures/test'
+import { fixtureFetch } from './helpers/cdnFixtures'
 import {
   NOT_PROSE_LINKS,
   describeTarget,
@@ -235,6 +236,290 @@ test.describe('768×1024 touch tablet (#2645)', () => {
     expect(found.length).toBeGreaterThan(0)
     expect(found.filter(f => f.h < FLOOR).map(describeTarget)).toEqual([])
   })
+})
+
+/* #3317: two citation links that close a sentence. "Item 1490" in the trophy
+ * case measured 57×15 at 768 touch, "How this is counted" 135×18. They are
+ * inline, so the hit area has to grow without the line growing, and it must
+ * not land on a neighbouring control. */
+const CITE_ITEM_1490 =
+  '[data-testid="distinguished-tier-gaps"] a[href$="1490-district-recognition-program.pdf"]'
+const CITE_TRAINING_REGIONS =
+  '.regions-training-world a[href="/methodology#officer-training"]'
+const CITE_TRAINING_REGION =
+  '.training-note a[href="/methodology#officer-training"]'
+/* Every route loads at a pinned date, so the shards read fixed fixtures
+ * (literal 2026-08-15 entries in scripts/smoke-fixtures.manifest.json), not
+ * the latest snapshot, whose data moves. On that date D61 has a next tier and
+ * every Region 1 district has round 1 training figures. */
+const CITE_DATE = '2026-08-15'
+
+/** A CDN file the link needs, at the pinned date, and what it must hold.
+ *  `check` returns why the file cannot render the link, or null when it can. */
+interface CiteData {
+  file: string
+  check: (body: unknown) => string | null
+}
+interface CiteRoute {
+  path: string
+  sel: string
+  /** Scrolled to first: the trophy case reads its data only near the viewport. */
+  reveal?: string
+  /** Clicked when visible: below 768 the tier table folds behind "Every tier". */
+  open?: string
+  needs: CiteData[]
+}
+type Json = Record<string, unknown> | undefined
+const obj = (v: unknown): Json =>
+  v && typeof v === 'object' ? (v as Record<string, unknown>) : undefined
+const ROLLUPS = `snapshots/${CITE_DATE}/region-rollups.json`
+const CITE_ROUTES: CiteRoute[] = [
+  {
+    path: '/district/61',
+    sel: CITE_ITEM_1490,
+    reveal: '[data-testid="trophy-case-slot"]',
+    open: 'button[aria-controls="distinguished-tier-gaps"]',
+    needs: [
+      {
+        // DistinguishedDistrictTrophyCase renders the tier table only when
+        // the district has a next tier.
+        file: `snapshots/${CITE_DATE}/competitive-awards.json`,
+        check: b =>
+          obj(obj(obj(b)?.['distinguishedDistrict'])?.['61'])?.['nextTierGap']
+            ? null
+            : "no distinguishedDistrict['61'].nextTierGap",
+      },
+      {
+        // ...and a rankings row to fill it.
+        file: `snapshots/${CITE_DATE}/all-districts-rankings.json`,
+        check: b => {
+          const rows = obj(b)?.['rankings']
+          return Array.isArray(rows) &&
+            rows.some(r => String(obj(r)?.['districtId']) === '61')
+            ? null
+            : 'no rankings row for district 61'
+        },
+      },
+    ],
+  },
+  {
+    path: '/regions',
+    sel: CITE_TRAINING_REGIONS,
+    needs: [
+      {
+        file: ROLLUPS,
+        check: b => (obj(obj(b)?.['world']) ? null : 'no world rollup'),
+      },
+    ],
+  },
+  {
+    path: '/region/1/training',
+    sel: CITE_TRAINING_REGION,
+    needs: [
+      {
+        // RegionTrainingPage renders the note only when a district in the
+        // region has training figures.
+        file: ROLLUPS,
+        check: b => {
+          const ids = obj(obj(obj(b)?.['regions'])?.['01'])?.['districtIds']
+          const districts = obj(obj(b)?.['districts'])
+          if (!Array.isArray(ids)) return "no regions['01']"
+          return ids.some(
+            id => obj(districts?.[String(id)])?.['officerTraining']
+          )
+            ? null
+            : "no officerTraining for any district in regions['01']"
+        },
+      },
+    ],
+  },
+]
+
+/** Reads each needed file through the CDN fixture (#2545) and records, per
+ *  file, whether it was requested and why it cannot render the link. */
+async function watchCiteData(
+  page: Page,
+  needs: CiteData[]
+): Promise<Map<string, string[]>> {
+  const seen = new Map<string, string[]>()
+  for (const need of needs) {
+    // Only the page's own date: copies at other dates (year end, month end)
+    // feed other cards and do not decide whether this link renders.
+    await page.route(`**/${need.file}`, async route => {
+      const res = await fixtureFetch(route)
+      let body: unknown
+      let reason: string | null
+      try {
+        body = await res.json()
+        reason = need.check(body)
+      } catch (e) {
+        reason = `unreadable (${res.status()}): ${String(e)}`
+      }
+      const list = seen.get(need.file) ?? []
+      list.push(reason ?? '')
+      seen.set(need.file, list)
+      await route.fulfill({
+        status: res.status(),
+        ...(body === undefined ? { body: '' } : { json: body }),
+        headers: { 'access-control-allow-origin': '*' },
+      })
+    })
+  }
+  return seen
+}
+
+/** Fails, naming the file and the gap, when the data cannot render the link. */
+async function expectCiteData(
+  seen: Map<string, string[]>,
+  needs: CiteData[]
+): Promise<void> {
+  for (const { file } of needs) {
+    await expect
+      .poll(() => seen.get(file)?.length ?? 0, {
+        message: `${file} was never requested`,
+        timeout: 30_000,
+      })
+      .toBeGreaterThan(0)
+    expect(
+      seen.get(file)!.filter(Boolean),
+      `${file} cannot render the link`
+    ).toEqual([])
+  }
+}
+
+interface CiteBox {
+  h: number
+  w: number
+  offCentre: number
+  misses: string[]
+  overlaps: string[]
+}
+
+async function measureCite(
+  page: Page,
+  { path, sel, reveal, open, needs }: CiteRoute
+): Promise<CiteBox[]> {
+  const seen = await watchCiteData(page, needs)
+  await page.goto(`${path}?date=${CITE_DATE}`, {
+    waitUntil: 'networkidle',
+    timeout: 60_000,
+  })
+  if (reveal) {
+    const slot = page.locator(reveal).first()
+    await slot.waitFor({ state: 'attached', timeout: 30_000 })
+    await slot.scrollIntoViewIfNeeded()
+  }
+  await expectCiteData(seen, needs)
+  if (open) {
+    const toggle = page.locator(open)
+    await toggle.first().waitFor({ state: 'attached', timeout: 30_000 })
+    if (await toggle.first().isVisible()) await toggle.first().click()
+  }
+  await page.locator(sel).first().waitFor({ state: 'visible', timeout: 30_000 })
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(300)
+  return page.locator(sel).evaluateAll(
+    (els, interactive) => {
+      const out: CiteBox[] = []
+      for (const el of els as HTMLElement[]) {
+        el.scrollIntoView({ block: 'center', behavior: 'instant' })
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const textRects = Array.from(range.getClientRects())
+        const others = Array.from(
+          document.querySelectorAll(interactive.join(', '))
+        ).filter(o => o !== el && !el.contains(o) && !o.contains(el))
+        for (const [i, r] of Array.from(el.getClientRects()).entries()) {
+          const t = textRects[i] ?? r
+          const misses: string[] = []
+          const points: [string, number, number][] = [
+            ['centre', r.left + r.width / 2, r.top + r.height / 2],
+            ['top-left', r.left + 1, r.top + 1],
+            ['top-right', r.right - 1, r.top + 1],
+            ['bottom-left', r.left + 1, r.bottom - 1],
+            ['bottom-right', r.right - 1, r.bottom - 1],
+          ]
+          for (const [name, x, y] of points) {
+            const hit = document.elementFromPoint(x, y)
+            if (!(hit === el || (hit && el.contains(hit)))) {
+              const c = (hit?.getAttribute('class') || '').split(/\s+/)[0]
+              misses.push(`${name}→${hit?.tagName.toLowerCase()}.${c}`)
+            }
+          }
+          const overlaps: string[] = []
+          for (const o of others) {
+            const cs = getComputedStyle(o)
+            if (cs.display === 'none' || cs.visibility === 'hidden') continue
+            for (const q of Array.from(o.getClientRects())) {
+              if (q.width <= 1 || q.height <= 1) continue
+              const ix = Math.min(r.right, q.right) - Math.max(r.left, q.left)
+              const iy = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top)
+              if (ix > 0.5 && iy > 0.5) {
+                overlaps.push(
+                  `${o.tagName.toLowerCase()} "${(o.textContent || '').trim().slice(0, 24)}"`
+                )
+              }
+            }
+          }
+          out.push({
+            h: Math.round(r.height),
+            w: Math.round(r.width),
+            offCentre:
+              Math.round(
+                Math.abs(r.top + r.height / 2 - (t.top + t.height / 2)) * 10
+              ) / 10,
+            misses,
+            overlaps,
+          })
+        }
+      }
+      return out
+    },
+    [...INTERACTIVE_SELECTORS]
+  )
+}
+
+for (const { label, viewport, hasTouch } of [
+  { label: '375px', viewport: VIEWPORT, hasTouch: false },
+  { label: '768×1024 touch', viewport: TABLET, hasTouch: true },
+] as const) {
+  test.describe(`citation links at ${label} (#3317)`, () => {
+    test.use({ viewport, hasTouch })
+    // The data watch may still be serving a read when a test fails early.
+    test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
+    for (const route of CITE_ROUTES) {
+      const { path, sel } = route
+      test(`${path} citation link clears ${FLOOR}px, centred, no overlap`, async ({
+        page,
+      }) => {
+        test.setTimeout(90_000)
+        const boxes = await measureCite(page, route)
+        expect(boxes.length, `${sel} did not render`).toBeGreaterThan(0)
+        for (const b of boxes) {
+          expect(b.h, `${sel} box ${b.w}×${b.h}`).toBeGreaterThanOrEqual(FLOOR)
+          expect(b.offCentre, `${sel} text off centre`).toBeLessThanOrEqual(2)
+          expect(b.misses, `${sel} hit area not tappable`).toEqual([])
+          expect(b.overlaps, `${sel} hit area overlaps`).toEqual([])
+        }
+      })
+    }
+  })
+}
+
+test.describe('citation links at 1280 mouse (#3317)', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false })
+  test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
+  for (const route of CITE_ROUTES) {
+    const { path, sel } = route
+    test(`${path} citation link keeps its compact mouse size`, async ({
+      page,
+    }) => {
+      test.setTimeout(90_000)
+      const boxes = await measureCite(page, route)
+      expect(boxes.length, `${sel} did not render`).toBeGreaterThan(0)
+      expect(boxes.filter(b => b.h > 24)).toEqual([])
+    })
+  }
 })
 
 test.describe('1280 mouse World pulse (#2645)', () => {

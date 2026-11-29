@@ -90,4 +90,20 @@
       min-height: 44px;
     }
   }
+
+  /* Citation links that close a sentence (#3317): the trophy case's
+     "Item 1490" (12px type, 16px a side to clear 44) and the training
+     pages' "How this is counted". Touch and phone widths only, so a mouse
+     keeps the compact box. Guarded by e2e/touch-targets.smoke.ts, which
+     also checks the box covers no other control. */
+  @media (pointer: coarse), (max-width: 767.98px) {
+    #distinguished-tier-gaps a[href$='1490-district-recognition-program.pdf'] {
+      padding-block: 16px;
+    }
+
+    :is(.regions-training-world, .training-note)
+      a[href='/methodology#officer-training'] {
+      padding-block: 14px;
+    }
+  }
 }

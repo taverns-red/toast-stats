@@ -101,6 +101,9 @@
       "path": "snapshots/2026-08-15/competitive-awards.json"
     },
     {
+      "path": "snapshots/2026-08-15/region-rollups.json"
+    },
+    {
       "path": "snapshots/2026-08-15/district_{district}.json",
       "districts": ["61"]
     },
