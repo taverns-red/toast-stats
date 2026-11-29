@@ -910,11 +910,11 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
       )
     }
     // #3367: the new year's ghosts follow a refolded prior year, so a run
-    // with the close keeps only the new year's points as they were.
-    const currentPoints = () =>
+    // with the close keeps the rest of each new-year file as it was.
+    const currentMinusGhost = () =>
       timelineObjects()
         .filter(o => o.startsWith(`${TLP}/2026-2027/`))
-        .map(o => [o, readEntity(o).points])
+        .map(o => [o, { ...readEntity(o), prior: undefined }])
 
     it('folds the close into the prior year and names its new asOf in the index', () => {
       seedAll()
@@ -943,7 +943,7 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
       putFiles('2026-2027', filesAt('2026-2027', '2026-10-11'))
       putFiles(PRIOR_PY, filesAt(PRIOR_PY, '2026-06-29'))
       expect(runScript().status).toBe(0)
-      const without = currentPoints()
+      const without = currentMinusGhost()
       fs.rmSync(root, { recursive: true, force: true })
       fs.mkdirSync(path.join(root, BUCKET), { recursive: true })
       seedAll()
@@ -951,7 +951,7 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
       putFiles(PRIOR_PY, filesAt(PRIOR_PY, '2026-06-29'))
       stageClose()
       expect(runScript().status).toBe(0)
-      expect(currentPoints()).toEqual(without)
+      expect(currentMinusGhost()).toEqual(without)
     })
 
     // #3367 changed this: a same-date close with new totals is read in full,
@@ -999,6 +999,28 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
             at: '2026-06-30',
           })
           expect(priorLast?.date, o).toBe('2026-06-30')
+        }
+      })
+
+      it('an upload that stops after the prior year leaves a ghost the next run refreshes', () => {
+        seedAll()
+        putGhosted()
+        putFiles(PRIOR_PY, filesAt(PRIOR_PY, '2026-06-29'))
+        stageClose()
+        // Run 1: 2025-2026/ goes up, then the 2026-2027/ upload fails.
+        const first = runScript({
+          SHIM_FAIL_MATCH: `^cp .*${TLP}/2026-2027/$`,
+        })
+        expect(first.status).not.toBe(0)
+        expect(readEntity(PRIOR_WORLD).points.at(-1)?.date).toBe('2026-06-30')
+        expect(readEntity(WORLD).prior?.points.at(-1)?.at).toBe('2026-06-29')
+        // Run 2: the prior year already matches its rollup.
+        const r = runScript()
+        expect(r.status, r.stderr).toBe(0)
+        for (const o of [WORLD, DISTRICT]) {
+          expect(readEntity(o).prior?.points.at(-1), o).toMatchObject({
+            at: '2026-06-30',
+          })
         }
       })
 
