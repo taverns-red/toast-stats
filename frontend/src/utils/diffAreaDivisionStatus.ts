@@ -28,7 +28,6 @@ import type {
   DistrictStatisticsFile,
   DiffEvent,
 } from '@taverns-red/shared-contracts'
-import { areaEntityName } from '@taverns-red/shared-contracts'
 import { extractDivisionPerformance } from './extractDivisionPerformance'
 import type {
   DivisionPerformance,
@@ -166,7 +165,8 @@ export function diffAreaDivisionStatus(
       const toDesc = areaDescriptor(toArea)
       if (fromDesc === toDesc) continue
 
-      const name = areaEntityName(toArea.areaId)
+      // Must match the club-visit lines' area name; areaNameAgreement.test.ts.
+      const name = `Area ${toArea.areaId}`
       const label = transitionLabel(
         name,
         areaIsDistinguished(fromArea),
