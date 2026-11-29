@@ -16,6 +16,7 @@ import {
 } from '../utils/programYear'
 import { extractDivisionPerformance } from '../utils/extractDivisionPerformance'
 import {
+  ACTION_LIST_COLLAPSE_STORAGE_NAME,
   buildActionList,
   compareId,
   describeActionSections,
@@ -115,12 +116,6 @@ interface ActionSectionView {
   /** The section's table cut to its first `PEEK_ROWS` rows. */
   peek: React.ReactNode
 }
-
-/** localStorage name (via the versioned primitive) for the collapse
- *  preference. ONE key for the page, not per district: which sections a
- *  director likes open is a working preference, not data about a district —
- *  and it is never put in the URL, so a shared link never carries it (#1569). */
-const COLLAPSE_STORAGE_NAME = 'action-list-sections'
 
 /** Rows a collapsed first section still shows, so the first action sits
  *  above the fold on a phone (#3290, action-list-first-row.smoke.ts). */
@@ -729,7 +724,7 @@ const DistrictActionListPage: React.FC = () => {
      store, so a private window silently gets the default. */
   const [openSections, setOpenSections] = usePersistedState<
     Partial<Record<ActionSectionId, boolean>>
-  >(COLLAPSE_STORAGE_NAME, {})
+  >(ACTION_LIST_COLLAPSE_STORAGE_NAME, {})
 
   /* The default is "the FIRST section is expanded, the rest collapsed" —
      expressed against the rendered order rather than naming a section, so it
