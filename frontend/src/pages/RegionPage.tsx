@@ -253,7 +253,10 @@ const RegionPage: React.FC = () => {
       return fetchCdnRankings()
     },
     staleTime: 15 * 60 * 1000,
-    placeholderData: prev => prev,
+    // Keep the last rows only while "latest" is asked for. Rows from another
+    // date would be drawn next to this date's awards, which decide the
+    // recognition cards and tier columns (RegionPage.awardsDateGate.test.tsx).
+    placeholderData: prev => (effectiveDate === undefined ? prev : undefined),
   })
 
   // Distinguished District prerequisite gaps. Pin to the rankings SNAPSHOT
