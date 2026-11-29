@@ -1,8 +1,9 @@
 /**
  * #3308: a page that holds its rows until the rollups answer must not drop
  * back to its loading shell when its date resolves from "latest" to a real
- * snapshot date. With `keepPrevious`, the last answer stays while the next
- * date loads, as the rankings query already does.
+ * snapshot date. With `keepPrevious`, the last answer stays only while the
+ * same date loads, or while "latest" is asked for. A different date starts
+ * from empty, so the page never shows another date's counts (R3).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
