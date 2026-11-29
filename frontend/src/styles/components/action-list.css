@@ -87,6 +87,7 @@
     appearance: auto;
     -webkit-appearance: auto;
     background-image: none;
+    padding-right: 0.65rem;
   }
 }
 
