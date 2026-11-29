@@ -282,7 +282,7 @@ export interface MeetingScheduleEntry {
   /** Months the club meets in, 1-12 ascending. Absent means all year. */
   months?: number[]
   /** True when the club's text says it skips holidays. */
-  exceptHolidays?: boolean
+  exceptHolidays?: true
 }
 
 /**
