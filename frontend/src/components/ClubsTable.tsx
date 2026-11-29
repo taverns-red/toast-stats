@@ -51,7 +51,11 @@ import {
   clubColumnStickyClass,
   clubColumnTdClass,
 } from './clubsColumns'
-import { CHANGES_COLUMN_IDS, COLUMN_SIZING } from './clubsColumnMeta'
+import {
+  CHANGES_COLUMN_IDS,
+  COLUMN_SIZING,
+  columnMeta,
+} from './clubsColumnMeta'
 import { DataTable } from './dataTable/DataTable'
 import { DataTableSkeleton } from './dataTable/DataTableSkeleton'
 import { RowListSkeleton } from './dataTable/RowListSkeleton'
@@ -80,6 +84,16 @@ import { couldntLoad } from '../utils/loadFailureText'
 // `clubsColumns.tsx` (the TanStack migration, #835); which columns show at which
 // width lives in `clubsColumnMeta.ts` and `useColumnVisibility` (#2676).
 // ClubsTable keeps only the row-level concerns below.
+
+// What a phone row shows (toMobileRow). A sort or filter on anything else gets
+// a "(hidden)" chip (ClubsTable.hiddenSortChip.test.tsx).
+const PHONE_ROW_FIELDS: ReadonlySet<string> = new Set([
+  'name',
+  'status',
+  'membership',
+  'netChange',
+  'dcpGoals',
+])
 
 /**
  * Props for the ClubsTable component
@@ -1072,6 +1086,16 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
     sinceOnModeChange,
   ])
   const isNarrowed = hasActiveFilters || presetActive || sinceMode !== null
+  // From 768 up the sorted or filtered column is revealed instead, so only the
+  // phone rows can hide one (ClubsTable.layout.test.tsx).
+  const phoneHiddenFields: ReadonlySet<string> = isMobile
+    ? new Set(
+        [
+          sortField,
+          ...Object.keys(filterState).filter(f => filterState[f]),
+        ].filter(f => !PHONE_ROW_FIELDS.has(f))
+      )
+    : new Set()
 
   return (
     <div className="redesign-panel">
@@ -1171,6 +1195,15 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
           filterState={filterState}
           setFilter={setFilter}
           clearAllFilters={clearAllFilters}
+          hiddenFields={phoneHiddenFields}
+          hiddenSort={
+            phoneHiddenFields.has(sortField)
+              ? {
+                  label: columnMeta[sortField]?.label ?? sortField,
+                  onClear: () => setSort('name', 'asc'),
+                }
+              : undefined
+          }
         />
       </div>
 

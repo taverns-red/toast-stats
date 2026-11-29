@@ -6,7 +6,28 @@ export interface ActiveFiltersBarProps {
   filterState: FilterState
   setFilter: (field: SortField, filter: ColumnFilter | null) => void
   clearAllFilters: () => void
+  /** Fields the reader can't see right now; their chips say "(hidden)". */
+  hiddenFields?: ReadonlySet<string>
+  /** The sort, when it is by a field the reader can't see. */
+  hiddenSort?: { label: string; onClear: () => void } | undefined
 }
+
+const RemoveIcon: React.FC = () => (
+  <svg
+    className="w-3 h-3"
+    fill="none"
+    stroke="currentColor"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2.5}
+      d="M6 18L18 6M6 6l12 12"
+    />
+  </svg>
+)
 
 /**
  * ActiveFiltersBar — the visible, removable summary of every active club filter
@@ -27,9 +48,11 @@ export const ActiveFiltersBar: React.FC<ActiveFiltersBarProps> = ({
   filterState,
   setFilter,
   clearAllFilters,
+  hiddenFields,
+  hiddenSort,
 }) => {
   const descriptors = describeActiveFilters(filterState)
-  if (descriptors.length === 0) return null
+  if (descriptors.length === 0 && !hiddenSort) return null
 
   return (
     <div
@@ -39,9 +62,27 @@ export const ActiveFiltersBar: React.FC<ActiveFiltersBarProps> = ({
     >
       <span className="clubs-active-filters__label">Active:</span>
       <ul className="clubs-active-filters__list">
+        {hiddenSort && (
+          <li className="clubs-active-filters__chip">
+            <span className="clubs-active-filters__chip-label">Sorted by</span>{' '}
+            <span className="clubs-active-filters__chip-value">
+              {hiddenSort.label} (hidden)
+            </span>
+            <button
+              type="button"
+              className="clubs-active-filters__remove"
+              aria-label={`Clear sort by ${hiddenSort.label}`}
+              onClick={hiddenSort.onClear}
+            >
+              <RemoveIcon />
+            </button>
+          </li>
+        )}
         {descriptors.map(({ field, label, value }) => (
           <li key={field} className="clubs-active-filters__chip">
-            <span className="clubs-active-filters__chip-label">{label}:</span>
+            <span className="clubs-active-filters__chip-label">
+              {hiddenFields?.has(field) ? `${label} (hidden):` : `${label}:`}
+            </span>
             <span className="clubs-active-filters__chip-value">{value}</span>
             <button
               type="button"
@@ -49,31 +90,20 @@ export const ActiveFiltersBar: React.FC<ActiveFiltersBarProps> = ({
               aria-label={`Remove ${label} filter`}
               onClick={() => setFilter(field as SortField, null)}
             >
-              <svg
-                className="w-3 h-3"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2.5}
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
+              <RemoveIcon />
             </button>
           </li>
         ))}
       </ul>
-      <button
-        type="button"
-        className="clubs-active-filters__clear-all"
-        onClick={clearAllFilters}
-      >
-        Clear all
-      </button>
+      {descriptors.length > 0 && (
+        <button
+          type="button"
+          className="clubs-active-filters__clear-all"
+          onClick={clearAllFilters}
+        >
+          Clear all
+        </button>
+      )}
     </div>
   )
 }
