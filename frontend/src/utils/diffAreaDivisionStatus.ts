@@ -165,6 +165,7 @@ export function diffAreaDivisionStatus(
       const toDesc = areaDescriptor(toArea)
       if (fromDesc === toDesc) continue
 
+      // Must match the club-visit lines' area name; areaNameAgreement.test.ts.
       const name = `Area ${toArea.areaId}`
       const label = transitionLabel(
         name,

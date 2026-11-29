@@ -236,7 +236,9 @@ export const ChangeGroup: React.FC<{
       <ul className="changes-group__list">
         {events.map(e => (
           <li
-            key={`${e.category}-${e.clubId || e.divisionId || ''}-${e.areaId ?? ''}`}
+            // A club can carry two club-visit events (one per round), so the
+            // label is part of the key.
+            key={`${e.category}-${e.clubId || e.divisionId || ''}-${e.areaId ?? ''}-${e.label}`}
             className="changes-group__item"
           >
             <ChangeLabel

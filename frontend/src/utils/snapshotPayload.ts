@@ -5,6 +5,8 @@
  * which raw field means "visited" without the map loading the extractor.
  */
 
+import { clubVisitAwardFields } from '@taverns-red/shared-contracts'
+
 /**
  * Unwrap a district snapshot to its payload — the single place that knows a
  * dated CDN snapshot is a `PerDistrictData` envelope.
@@ -29,13 +31,11 @@ export function unwrapSnapshotPayload(
 
 /**
  * Raw snapshot field(s) holding the qualifying club-visit award for a round.
- * R1 → `Nov Visit award`. R2 → `May Visit award`, with the lowercase
- * `May visit award` fallback the CDN sometimes emits (bug #268).
+ * The list lives in shared-contracts so the What Changed diff reads the same
+ * fields.
  */
 export function currentRoundVisitFields(round: 1 | 2): string[] {
-  return round === 1
-    ? ['Nov Visit award']
-    : ['May Visit award', 'May visit award']
+  return clubVisitAwardFields(round)
 }
 
 /**

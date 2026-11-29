@@ -21,6 +21,7 @@ describe('DiffEventCategorySchema (#1014)', () => {
     'club-removed',
     'area-status',
     'division-status',
+    'club-visit',
   ])('accepts the %s category', category => {
     expect(DiffEventCategorySchema.parse(category)).toBe(category)
   })

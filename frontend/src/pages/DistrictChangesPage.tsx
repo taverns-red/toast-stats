@@ -256,6 +256,9 @@ const CATEGORY_GROUPS: { category: DiffEventCategory; heading: string }[] = [
   { category: 'csp', heading: 'Club Success Plan submissions' },
   { category: 'division-status', heading: 'Division status changes' },
   { category: 'area-status', heading: 'Area status changes' },
+  // Area director club visits (#3391) read next to the area recognition they
+  // count towards.
+  { category: 'club-visit', heading: 'Area club visits' },
   { category: 'membership', heading: 'Membership changes' },
   // Payments (#1459) sits with membership as the other per-club money/people
   // metric — renewal season is read alongside net growth, not after DCP. A
