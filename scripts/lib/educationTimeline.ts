@@ -588,6 +588,39 @@ export function planTimelineUpdates(
     }
   }
 
+  // #3321: an earlier year's close collected after the new year began (a
+  // June 30 close is collected in July) is folded into that year. Only a date
+  // newer than its stored asOf, and only over files read in full, since a
+  // partial read would overwrite the unread entities' history. It runs after
+  // the current PY, whose ghosts come from the stored files, so the new year
+  // is unchanged. Enforced by the "#3321" tests in educationTimeline.test.ts.
+  const needsFull: string[] = []
+  for (const r of rollups) {
+    const py = r.programYear
+    if (!(py < current) || r.source !== 'reports' || r.sourceDate === null) {
+      continue
+    }
+    const stored = existing.get(py)
+    const bundle = bundles.get(py)
+    if (blocked.has(py) || !stored || !bundle || !(r.sourceDate > bundle.asOf))
+      continue
+    if (!full.has(py)) {
+      needsFull.push(py)
+      continue
+    }
+    try {
+      const next = upsertTimelineDate(bundle, py, r.sourceDate, r)
+      const changed = new Map<string, EducationTimelineEntity>()
+      for (const [name, file] of splitTimeline(next)) {
+        if (!isDeepStrictEqual(stored.get(name), file)) changed.set(name, file)
+      }
+      bundles.set(py, next)
+      if (changed.size > 0) written.push({ programYear: py, files: changed })
+    } catch (err) {
+      skipped.push({ programYear: py, reason: (err as Error).message })
+    }
+  }
+
   // A PY whose files could not be read keeps the row the last index gave it,
   // so one bad file does not drop its timeline from the index.
   const carried = previousRows.filter(
@@ -601,7 +634,7 @@ export function planTimelineUpdates(
     skipped,
     needsPrior: needsPrior.sort(byString),
     removed,
-    needsFull: [],
+    needsFull: needsFull.sort(byString),
   }
 }
 
