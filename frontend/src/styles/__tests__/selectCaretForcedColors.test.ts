@@ -28,11 +28,28 @@ const forcedColorsCss = (src: string): string => {
   return blocks.join('\n')
 }
 
+// [class, stylesheet, the select's left padding, has a dark caret rule]
 const cases = [
-  ['context-sheet__select', '../components/context-bar.css'],
-  ['action-list-scope__select', '../components/action-list.css'],
-  ['realign__select', '../../components/map/realign/realign.css'],
+  ['context-sheet__select', '../components/context-bar.css', '12px', false],
+  [
+    'action-list-scope__select',
+    '../components/action-list.css',
+    '0.65rem',
+    false,
+  ],
+  [
+    'realign__select',
+    '../../components/map/realign/realign.css',
+    'var(--rt-space-3)',
+    true,
+  ],
 ] as const
+
+const rules = (css: string): { selector: string; body: string }[] =>
+  [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)].map(m => ({
+    selector: m[1]!.trim(),
+    body: m[2]!,
+  }))
 
 describe('select carets under forced-colors (#3305)', () => {
   it('reads a forced-colors block past its first rule', () => {
@@ -43,7 +60,7 @@ describe('select carets under forced-colors (#3305)', () => {
     expect(block).not.toContain('.c')
   })
 
-  for (const [cls, file] of cases) {
+  for (const [cls, file, leftPadding, hasDark] of cases) {
     it(`${cls} gets its native caret back`, () => {
       const block = forcedColorsCss(read(file))
       const rule =
@@ -54,16 +71,26 @@ describe('select carets under forced-colors (#3305)', () => {
       expect(rule).toMatch(/background-image:\s*none/)
       // The native arrow brings its own space, so the room kept for the
       // drawn caret would leave a blank gap on the right.
-      expect(rule).toMatch(/padding-right:/)
+      const pr = rule.match(/padding-right:\s*([^;]+);/)?.[1]?.trim()
+      expect(pr, 'right padding matches the left padding').toBe(leftPadding)
     })
 
     it(`${cls} beats its dark-mode caret under forced-colors`, () => {
       const src = read(file)
       const dark = `[data-theme='dark'] .${cls}`
-      if (!src.includes(`${dark} {`)) return
+      if (!hasDark) {
+        // A dark caret rule added later must flip hasDark and get an override.
+        expect(src).not.toContain(dark)
+        return
+      }
       // The dark caret rule is more specific than a bare class, so the
       // forced-colors override has to name the dark selector too.
-      expect(forcedColorsCss(src)).toContain(dark)
+      const override = rules(forcedColorsCss(src)).find(r =>
+        r.selector.split(',').some(s => s.trim() === dark)
+      )
+      expect(override, `${dark} in a forced-colors rule`).toBeDefined()
+      expect(override!.body).toMatch(/(?<!-webkit-)appearance:\s*auto/)
+      expect(override!.body).toMatch(/background-image:\s*none/)
     })
 
     it(`${cls} keeps the drawn caret outside forced-colors`, () => {
