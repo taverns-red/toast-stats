@@ -1105,15 +1105,17 @@ function isRestricted(...texts: (string | null | undefined)[]): boolean {
 }
 
 /** Month names in English and French, diacritics folded, January first.
- *  A bare "mar" is left out: it is also short for mardi and martes. */
+ *  A bare "mar" is left out: it is also short for mardi and martes. "May"
+ *  counts only before a clause end, a separator or another month word, so
+ *  the verb ("may change", "May be online") does not. */
 const MONTH_WORDS = [
   'january|jan|janvier|janv',
   'february|feb|fevrier|fevr?',
   'march|mars',
   'april|apr|avril|avr',
-  'may|mai',
+  'mai|may(?=\\s*(?:$|[),;:/&.\\]–—-]|(?:and|or|to|through|thru|until|till)\\b))',
   'june|jun|juin',
-  'july|jul|juillet|juil',
+  'july|jul|juillet|juill?',
   'august|aug|aout',
   'september|sept?|septembre',
   'october|oct|octobre',
@@ -1121,13 +1123,21 @@ const MONTH_WORDS = [
   'december|dec|decembre',
 ]
 const MONTH_EXACT = MONTH_WORDS.map(w => new RegExp(`^(?:${w})$`))
-/** A month name not followed by a day number: "December 25" is a date. */
-const MONTH = `(?<![a-z])(?:${MONTH_WORDS.join('|')})(?![a-z])\\.?(?!\\s*\\d)`
+/** A month name not followed by a day number, with or without a dot:
+ *  "December 25" and "Dec. 25" are dates. The guard runs before the dot is
+ *  taken, so backtracking over the dot cannot skip it. */
+const MONTH = `(?<![a-z])(?:${MONTH_WORDS.join('|')})(?![a-z])(?!\\.?\\s*\\d)\\.?`
 const MONTH_G = new RegExp(MONTH, 'g')
 const MONTH_RANGE_SEP =
   "\\s*(?:-+|–|—|to|through|thru|until|till|a|au|jusqu'?(?:en|a|au)?)\\s*"
-const MONTH_RANGE = new RegExp(`(${MONTH})${MONTH_RANGE_SEP}(${MONTH})`, 'g')
+/** Groups: 1 "from"/"de"/"du"/"d'" before it, 2 first month, 3 separator,
+ *  4 last month. */
+const MONTH_RANGE = new RegExp(
+  `(\\b(?:from|de|du)\\s+|\\bd')?(${MONTH})(${MONTH_RANGE_SEP})(${MONTH})`,
+  'g'
+)
 const RANGE_BETWEEN = new RegExp(`^${MONTH_RANGE_SEP}$`)
+const SEASON_WORD = /\b(?:season|saison)\b/
 const MONTHS_OFF = new RegExp(
   `\\b(?:except(?:\\s+(?:in|during))?|excluding|no\\s+meetings?\\s+(?:in|during)|closed\\s+(?:in|during)|off\\s+(?:in|during)|sauf(?:\\s+en)?|relache\\s+en|pas\\s+de\\s+reunions?\\s+en)\\s+((?:${MONTH})(?:\\s*(?:,|and|&|/|et|or|ou|-+|–|to|a)\\s*(?:${MONTH}))*)`,
   'g'
@@ -1166,8 +1176,10 @@ function monthList(list: string): number[] {
  * The months a club meets in, when its text names a season ("de septembre
  * à mai") or months off ("except July and August"). Undefined when it
  * names neither, or when the months come to the whole year or to none.
- * Tested in FacMeetingSchedule.test.ts under "parseMeetingSchedule
- * (#2627) — gap 10: seasons and exceptions".
+ * A range joined only by a dash ("Summer: online (June-August)", "Jan -
+ * Oct board") is a season only after "from"/"de" or beside "season": a
+ * missed season is safer than a wrong one. Tested in
+ * FacMeetingSchedule.test.ts under "gap 10: seasons and exceptions".
  */
 function seasonMonthsIn(
   ...texts: (string | null | undefined)[]
@@ -1180,7 +1192,11 @@ function seasonMonthsIn(
       monthList(list).forEach(m => off.add(m))
       return ' '
     })
-    for (const [, from = '', to = ''] of rest.matchAll(MONTH_RANGE)) {
+    const namesSeason = SEASON_WORD.test(rest)
+    for (const [, lead, from = '', sep = '', to = ''] of rest.matchAll(
+      MONTH_RANGE
+    )) {
+      if (!lead && !namesSeason && !/[a-z]/.test(sep)) continue
       for (const m of monthsBetween(monthNumber(from), monthNumber(to))) {
         on.add(m)
       }
