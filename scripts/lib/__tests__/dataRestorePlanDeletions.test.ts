@@ -290,6 +290,33 @@ describe('planRestore: prod deletions and the removal record (#2856)', () => {
     expect(ran).toEqual([])
   })
 
+  // #3350, COO condition 4: promotion removes an education timeline file
+  // staging emptied, backed up first. Never restored automatically, even
+  // when the run wrote it and its copy was soft-deleted in the window.
+  it('never restores a recorded education timeline removal (#3350)', () => {
+    const TIMELINE = 'derived/education-timeline/2026-2027/district-99.json'
+    const copy = obj(
+      TIMELINE,
+      '9',
+      '2026-11-07T08:00:00Z',
+      DELETED_AT,
+      '2026-11-22T10:30:00Z'
+    )
+    const p = planWith(
+      [{ path: TIMELINE, kind: 'timeline' }],
+      [],
+      [copy, OTHER],
+      [TIMELINE]
+    )
+    expect(p.entries.filter(e => e.name === TIMELINE)).toHaveLength(1)
+    expect(find(p, TIMELINE)).toMatchObject({ action: 'excluded' })
+    expect(find(p, TIMELINE)?.reason).toMatch(/backup/)
+    expect(p.refused).toBe(0)
+    const ran: string[][] = []
+    executePlan(p, argv => ran.push(argv))
+    expect(ran).toEqual([])
+  })
+
   it('a saved plan with excluded and manual entries is accepted', () => {
     const p = planWith([{ path: GAP, kind: 'gap' }], [], [OTHER], [])
     expect(parseSavedPlan(JSON.parse(JSON.stringify(p)))).toEqual(p)
@@ -306,6 +333,19 @@ describe('parseRemovalRecord (#2856)', () => {
     ).toEqual([
       { path: 'snapshots/2026-10-10/district_U.json', kind: 'gap' },
       { path: 'snapshots/2026-09-15/', kind: 'prune' },
+    ])
+  })
+
+  it('reads an education timeline removal (#3350)', () => {
+    expect(
+      parseRemovalRecord(
+        '{"path":"derived/education-timeline/2026-2027/district-99.json","kind":"timeline","date":null,"backup":"gs://s/runs/1/prod-backup-a1/derived/education-timeline/2026-2027/district-99.json"}\n'
+      )
+    ).toEqual([
+      {
+        path: 'derived/education-timeline/2026-2027/district-99.json',
+        kind: 'timeline',
+      },
     ])
   })
 

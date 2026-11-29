@@ -73,11 +73,12 @@ export interface PlanEntry {
 /**
  * One prod removal the run made on purpose (#2856), recorded when it happens:
  * `gap` is a #2232 gap-district object (an exact name), `prune` is a prune
- * reconcile's date prefix (a name ending in `/`).
+ * reconcile's date prefix (a name ending in `/`), `timeline` an education
+ * timeline file staging's re-fold emptied (#3350), backed up before removal.
  */
 export interface RemovalRecord {
   path: string
-  kind: 'gap' | 'prune'
+  kind: 'gap' | 'prune' | 'timeline'
 }
 
 /**
@@ -101,7 +102,7 @@ export function parseRemovalRecord(jsonl: string): RemovalRecord[] {
     if (typeof path !== 'string' || path === '') {
       throw new RestorePlanError(`removal record line ${i + 1} has no path`)
     }
-    if (kind !== 'gap' && kind !== 'prune') {
+    if (kind !== 'gap' && kind !== 'prune' && kind !== 'timeline') {
       throw new RestorePlanError(
         `removal record line ${i + 1} has an unknown kind`
       )
@@ -417,6 +418,17 @@ function recordedEntry(r: RemovalRecord, liveGeneration?: string): PlanEntry {
       liveGeneration,
       reason:
         'recorded removal did not complete: the object is still live in prod, so a person decides',
+    }
+  }
+  // Never restored automatically (#3350, dataRestorePlanDeletions.test.ts):
+  // a person puts one back from its backup (docs/runbooks/data-restore.md).
+  if (r.kind === 'timeline') {
+    return {
+      name: r.path,
+      action: 'excluded',
+      liveGeneration: '0',
+      reason:
+        'removed on purpose (#3350 education timeline file the re-fold emptied), backed up and recorded when the run removed it: not restored; to put it back, copy its backup (runbooks/data-restore.md)',
     }
   }
   return r.kind === 'gap'

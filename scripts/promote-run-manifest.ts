@@ -40,6 +40,16 @@
  * after the entry points; the dry run lists `remove\t<gs://prod/object>`.
  * A failed read or removal exits 1.
  *
+ * Education timeline removals (#3350, --education-rollup only): the
+ * region and district files staging's rollup build removed in this run
+ * (runs/$GITHUB_RUN_ID/removed*.jsonl, stage education-rollup) that prod
+ * still holds and staging does not, in a year whose world.json this
+ * promote copies (scripts/lib/educationTimelineProdRemovals.ts). After every
+ * copy, each is backed up to staging's
+ * runs/<id>/prod-backup-a$GITHUB_RUN_ATTEMPT/<path>, recorded (kind
+ * timeline), then removed. Over 20 files, or over 5% of a year's prod
+ * files, removes none. A refusal, a failed read, backup or removal exits 1.
+ *
  * Env: GCS_BUCKET, GCS_BUCKET_PRODUCTION, RUN_MANIFEST_FILE,
  *      COMPLETENESS_GATE_FILE (default /tmp/completeness-gate.json),
  *      PROD_DELETES_FILE (optional, prune reconcile only),
@@ -48,6 +58,9 @@
  *      appended as {"path","kind":"prune"|"gap","date"} BEFORE its removal;
  *      the workflow publishes it to runs/<id>/prod-removed-a<attempt>.jsonl and the
  *      restore plan reads it, #2856),
+ *      GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT (--education-rollup: the staging
+ *      record to read and the backup folder; without the run id no
+ *      timeline file is removed),
  *      GCLOUD (default gcloud), PROMOTE_CONCURRENCY (default 4).
  * Outputs (GITHUB_OUTPUT): objects_planned, promoted_dates, held_dates,
  *      globals_promoted, globals_reason (why they held; empty when they
@@ -55,7 +68,10 @@
  *      objects_removed and complete
  *      ('true' only when every promotable object of the run was copied,
  *      and every planned delete ran); with PROD_DELETES_FILE also
- *      prefixes_planned and, on --execute, prefixes_deleted.
+ *      prefixes_planned and, on --execute, prefixes_deleted; with
+ *      --education-rollup also timeline_removals_planned,
+ *      timeline_removals_refused ('true' when the ceiling refused) and,
+ *      on --execute, timeline_removed.
  * Exit: 0 — plan printed / copies done (holds are not errors: the
  *      promotion-held flow reports them); 1 — a copy failed, or a prune
  *      reconcile's deletes were held; 2 — bad input (no manifest, malformed

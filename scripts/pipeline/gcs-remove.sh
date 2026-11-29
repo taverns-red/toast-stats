@@ -9,8 +9,10 @@
 #   {"path":"snapshots/2018-06-30/district_U.json","date":"2018-06-30",
 #    "stage":"<stage>"}
 # then runs `gcloud storage rm <url>...`. The workflow publishes the file to
-# runs/<github_run_id>/removed.jsonl as an audit log. Nothing reads it back:
-# scoped promotion converges prod from bucket state (scripts/lib/gapRemoval.ts).
+# runs/<github_run_id>/removed-a<attempt>.jsonl. Gap removals never read it
+# back: scoped promotion converges prod from bucket state
+# (scripts/lib/gapRemoval.ts). The rollup promote reads its education-rollup
+# lines, to remove the same timeline files from prod (#3350).
 #
 # Refuses (exit 2, nothing removed or logged): RUN_REMOVALS_FILE or
 # GCS_BUCKET unset; a URL outside gs://$GCS_BUCKET (an allowlist: prod is

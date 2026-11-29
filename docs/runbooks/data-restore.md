@@ -684,6 +684,9 @@ the reader matches `prod-removed*.jsonl`, so they still work:
   restored (0-club junk);
 - a prune reconcile's date prefix is listed as not restorable automatically,
   so a person decides;
+- an education timeline file (`kind: timeline`, #3350) is listed as removed
+  on purpose and is never restored automatically. See "Education timeline
+  removals" below to put one back;
 - a name the run wrote that has no live object in prod, with a copy
   soft-deleted inside the run window, and that is not in the record, is an
   unexplained deletion and is planned as a restore (precondition
@@ -745,6 +748,59 @@ not run against real objects.
    environment's branch policy is the one lock a branch cannot edit (a branch
    can change the workflow's `if`). Then set the repository variable `DATA_AUTO_RESTORE` to `execute` (and
    check for an organization-level variable of the same name).
+
+## Education timeline removals (#3350)
+
+When a re-fold leaves a region or district timeline file with no point,
+`build-education-rollup.sh` removes it from staging and logs it in
+`runs/<id>/removed-a<attempt>.jsonl` (#3320). The rollup promote
+(`promote-run-manifest.ts --execute --education-rollup`, in promote-reports)
+then removes the same file from prod. It only removes:
+
+- names a staging record of this run lists with stage `education-rollup`,
+  that are a region or district file;
+- that prod's listing holds and staging's no longer does;
+- in a year whose `world.json` this promote copied.
+
+Before each removal it copies the prod object to its backup, then writes
+a `kind: timeline` line with that `backup` URL to the prod removal
+record. The restore plan lists these as removed on purpose and never
+restores them.
+
+Retention: backups kept 90 days in the staging bucket at runs/<id>/prod-backup-a<attempt>/ (deleted with the run folder by the run-manifest prune).
+The staging bucket's `runs/` lifecycle rule is longer (180 days), so the
+prune decides. `timelineBackupRetention.test.ts` fails if either number
+drops below what this line states.
+
+More than 20 files in one run, or more than 5% of any one program year's
+prod timeline files, is refused (each year is checked against its own
+file count, so a small year cannot hide behind a big one): nothing is removed, the step fails, and the run files
+or refreshes the issue "Education timeline removals refused by the ceiling
+(#3350)". Ron decides. The names are in the promote step's log.
+
+A build without `config/district-region-history.json` that would remove a
+file fails before uploading anything, since every region file would look
+emptied.
+
+**Put one back** (WRITE, production; read the record first):
+
+```bash
+RUN=<run id>
+STAGING=gs://toast-stats-data-staging
+PROD=gs://toast-stats-data-ca
+bash scripts/pipeline/read-prod-removals.sh toast-stats-data-staging "$RUN" removed.jsonl
+jq -r 'select(.kind == "timeline") | "\(.backup) \(.path)"' removed.jsonl
+# For each line: copy the backup back to its path, then purge the CDN (step 5).
+gcloud storage cp "<backup>" "$PROD/<path>"
+```
+
+A file the next build reads again (it reports again) comes back on its
+own: the build writes it to staging and the next promote copies it.
+
+**Remove the refused ones by hand** (WRITE, production, Ron's call): take
+the names from the promote step's log, back each one up to the same
+`prod-backup-a<attempt>/` folder, then `gcloud storage rm` each exact
+object. Note the run and the names in the alert issue.
 
 ## Open questions
 

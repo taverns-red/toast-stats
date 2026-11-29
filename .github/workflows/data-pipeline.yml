@@ -198,10 +198,12 @@ env:
   # The run manifest's removal twin (#2232): one JSON line per staging object this run
   # removed (a #1671 gap district's earlier transform objects), appended by
   # scripts/pipeline/gcs-remove.sh; published to
-  # runs/<github_run_id>/removed.jsonl. An audit log only: scoped promotion
-  # derives prod's removals from bucket state, never from this file (in
-  # the pipeline job and, for its sidecar dates, the promote-reports job;
-  # reports sidecars are never removed). Absent when nothing was removed.
+  # runs/<github_run_id>/removed-a<attempt>.jsonl (one per attempt, #3350).
+  # Scoped promotion derives prod's gap removals from bucket state, never
+  # from this file (in the pipeline job and, for its sidecar dates, the
+  # promote-reports job; reports sidecars are never removed). The one
+  # reader: the rollup promote removes from prod the education timeline
+  # files it names (#3350). Absent when nothing was removed.
   RUN_REMOVALS_FILE: '/tmp/run-manifest/removed.jsonl'
   # The prod removal record (#2856): one JSON line per prod object or prefix the
   # promoter removes on purpose (a prune reconcile's date prefixes, a #2232 gap
@@ -1948,7 +1950,7 @@ jobs:
           # run uploaded nothing.
           if [ -s "${RUN_REMOVALS_FILE}" ]; then
             gcloud storage cp --content-type="application/x-ndjson" \
-              "${RUN_REMOVALS_FILE}" "gs://${GCS_BUCKET}/runs/${GITHUB_RUN_ID}/removed.jsonl"
+              "${RUN_REMOVALS_FILE}" "gs://${GCS_BUCKET}/runs/${GITHUB_RUN_ID}/removed-a${GITHUB_RUN_ATTEMPT}.jsonl"
           fi
           if [ ! -s "${RUN_MANIFEST_FILE}" ]; then
             echo "No uploads recorded in ${RUN_MANIFEST_FILE}; nothing to publish"
@@ -1960,7 +1962,7 @@ jobs:
             echo "## 🧾 Run manifest (#1762)"
             echo "- **Objects written**: $(wc -l < "${RUN_MANIFEST_FILE}" | tr -d ' ') → \`runs/${GITHUB_RUN_ID}/written.jsonl\`"
             if [ -s "${RUN_REMOVALS_FILE}" ]; then
-              echo "- **Stale objects removed from staging (#2232)**: $(wc -l < "${RUN_REMOVALS_FILE}" | tr -d ' ') → \`runs/${GITHUB_RUN_ID}/removed.jsonl\`"
+              echo "- **Stale objects removed from staging (#2232)**: $(wc -l < "${RUN_REMOVALS_FILE}" | tr -d ' ') → \`runs/${GITHUB_RUN_ID}/removed-a${GITHUB_RUN_ATTEMPT}.jsonl\`"
             fi
             echo ""
             echo "| Stage | Objects |"
@@ -3412,6 +3414,39 @@ jobs:
           echo "::error title=Education rollup::a rollup step failed (hold=${HOLD}, gate=${GATE}, promote=${PROMOTE}) — prod keeps its previous rollup; the report sidecars are not affected. See that step's log."
           echo "- 🎓 ❌ **Education rollup step failed (#2222)**: hold=${HOLD}, gate=${GATE}, promote=${PROMOTE}. Prod keeps its previous rollup; see that step's log." \
             >> "$GITHUB_STEP_SUMMARY"
+
+      # The rollup promote refused to remove more education timeline files
+      # than its ceiling allows (#3350: over 20, or over 5% of a year's):
+      # none were removed, and Ron decides. One open alert, refreshed by
+      # comment. Pinned by educationTimelineProdRemovals.test.ts.
+      - name: '[rollup] Alert on refused timeline removals (#3350)'
+        if: >-
+          !cancelled()
+          && steps.rolluppromote.outputs.timeline_removals_refused == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="Education timeline removals refused by the ceiling (#3350)"
+          {
+            echo "Promotion refused to remove education timeline files from prod: more than 20, or more than 5% of a program year's files, in one run."
+            echo ""
+            echo "Nothing was removed. Prod keeps serving the stale points until someone decides. The names and counts are in the run's promote-reports log: ${RUN_URL}"
+            echo ""
+            echo "Ron decides. To remove them by hand, see docs/runbooks/data-restore.md (education timeline removals)."
+          } > "${RUNNER_TEMP}/timeline-removals-alert.md"
+          # A title search, not a capped listing: with more open issues than
+          # the cap, a listing misses the alert and files a duplicate.
+          EXISTING=$(gh issue list --state open \
+            --search "in:title \"${TITLE}\"" --limit 100 \
+            --json number,title \
+            --jq "[.[] | select(.title == \"${TITLE}\")][0].number // empty")
+          if [ -n "${EXISTING}" ]; then
+            gh issue comment "${EXISTING}" --body-file "${RUNNER_TEMP}/timeline-removals-alert.md"
+          else
+            gh issue create --title "${TITLE}" --body-file "${RUNNER_TEMP}/timeline-removals-alert.md"
+          fi
+          echo "- 🎓 ❌ **Education timeline removals refused (#3350)**: none removed; alert filed" >> "$GITHUB_STEP_SUMMARY"
 
       # The one prod-write mechanism: the same promoter as the pipeline job,
       # on the sidecar manifest, holding the dates the verdict holds.
