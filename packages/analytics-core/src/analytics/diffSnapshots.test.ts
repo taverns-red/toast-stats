@@ -41,6 +41,8 @@ function snapshot(opts: {
   perf?: ScrapedRecord[]
   /** Raw District.aspx rows — the only home of `Late Ren.`/`Total Chart` (#1459). */
   districtPerf?: ScrapedRecord[]
+  /** Raw Division.aspx rows, the home of the club-visit award flags (#3391). */
+  divisionPerf?: ScrapedRecord[]
 }): DistrictStatisticsFile {
   const { clubs } = opts
   return {
@@ -59,7 +61,7 @@ function snapshot(opts: {
       selectDistinguishedClubs: 0,
       presidentDistinguishedClubs: 0,
     },
-    divisionPerformance: [],
+    divisionPerformance: opts.divisionPerf ?? [],
     clubPerformance: opts.perf ?? clubs.map(c => perf(c.clubId, '')),
     districtPerformance: opts.districtPerf ?? [],
   }
@@ -1104,5 +1106,127 @@ describe('diffSnapshots — Club Success Plan events (#1460)', () => {
     const events = diffSnapshots(from, to).events
     // Sorted by |magnitude|: the membership +3 outranks the csp +1.
     expect(events.map(e => e.category)).toEqual(['membership', 'csp'])
+  })
+})
+
+describe('diffSnapshots — area club visit events (#3391)', () => {
+  type Awards = Record<string, string | null>
+  const visitRow = (clubId: string, awards: Awards): ScrapedRecord => ({
+    Division: 'A',
+    Area: '01',
+    Club: clubId,
+    'Club Name': 'Elgin Toastmasters',
+    ...awards,
+  })
+  const elgin = () =>
+    club({ clubId: '00001234', clubName: 'Elgin Toastmasters' })
+  const visitEvents = (
+    from: DistrictStatisticsFile,
+    to: DistrictStatisticsFile
+  ) => diffSnapshots(from, to).events.filter(e => e.category === 'club-visit')
+  const pair = (fromAwards: Awards | null, toAwards: Awards | null) => {
+    const mk = (date: string, awards: Awards | null) =>
+      snapshot({
+        date,
+        clubs: [elgin()],
+        divisionPerf: awards ? [visitRow('00001234', awards)] : [],
+      })
+    return visitEvents(mk('2026-10-31', fromAwards), mk('2026-11-15', toAwards))
+  }
+
+  it('emits one event naming the club, its area and round 1 when Nov Visit award goes 0 → 1', () => {
+    const events = pair({ 'Nov Visit award': '0' }, { 'Nov Visit award': '1' })
+    expect(events).toEqual([
+      {
+        category: 'club-visit',
+        clubId: '00001234',
+        clubName: 'Elgin Toastmasters',
+        divisionId: 'A',
+        areaId: '01',
+        label: 'Elgin Toastmasters (Area A01): round 1 visit reported',
+        magnitude: 1,
+      },
+    ])
+  })
+
+  it('shows a 1 → 0 correction as its own plain line', () => {
+    const events = pair({ 'Nov Visit award': '1' }, { 'Nov Visit award': '0' })
+    expect(events).toHaveLength(1)
+    expect(events[0]?.label).toBe(
+      'Elgin Toastmasters (Area A01): round 1 visit no longer shows as reported'
+    )
+    expect(events[0]?.magnitude).toBe(-1)
+  })
+
+  it.each(['May Visit award', 'May visit award'])(
+    'reads round 2 from the %s spelling',
+    field => {
+      const events = pair({ [field]: '0' }, { [field]: '1' })
+      expect(events.map(e => e.label)).toEqual([
+        'Elgin Toastmasters (Area A01): round 2 visit reported',
+      ])
+    }
+  )
+
+  it('reads round 2 when the two dates use different spellings', () => {
+    const events = pair({ 'May visit award': '0' }, { 'May Visit award': '1' })
+    expect(events).toHaveLength(1)
+  })
+
+  it('emits one line per round when both rounds are reported in the window', () => {
+    const events = pair(
+      { 'Nov Visit award': '0', 'May Visit award': '0' },
+      { 'Nov Visit award': '1', 'May Visit award': '1' }
+    )
+    expect(events.map(e => e.label).sort()).toEqual([
+      'Elgin Toastmasters (Area A01): round 1 visit reported',
+      'Elgin Toastmasters (Area A01): round 2 visit reported',
+    ])
+  })
+
+  it('emits nothing when neither flag changed', () => {
+    expect(
+      pair(
+        { 'Nov Visit award': '1', 'May Visit award': '0' },
+        { 'Nov Visit award': '1', 'May Visit award': '0' }
+      )
+    ).toEqual([])
+  })
+
+  it('emits nothing when the flag is missing or blank on one side', () => {
+    expect(pair({}, { 'Nov Visit award': '1' })).toEqual([])
+    expect(
+      pair({ 'Nov Visit award': null }, { 'Nov Visit award': '1' })
+    ).toEqual([])
+    expect(pair({ 'Nov Visit award': '' }, { 'Nov Visit award': '1' })).toEqual(
+      []
+    )
+    expect(pair(null, { 'Nov Visit award': '1' })).toEqual([])
+  })
+
+  it('emits nothing for a club absent from one of the two snapshots', () => {
+    const from = snapshot({
+      date: '2026-10-31',
+      clubs: [],
+      divisionPerf: [visitRow('00001234', { 'Nov Visit award': '0' })],
+    })
+    const to = snapshot({
+      date: '2026-11-15',
+      clubs: [elgin()],
+      divisionPerf: [visitRow('00001234', { 'Nov Visit award': '1' })],
+    })
+    expect(visitEvents(from, to)).toEqual([])
+  })
+
+  it('joins a padded Club column to a bare club id (#1440)', () => {
+    const mk = (date: string, award: string) =>
+      snapshot({
+        date,
+        clubs: [club({ clubId: '1234', clubName: 'Elgin Toastmasters' })],
+        divisionPerf: [visitRow('00001234', { 'Nov Visit award': award })],
+      })
+    const events = visitEvents(mk('2026-10-31', '0'), mk('2026-11-15', '1'))
+    expect(events).toHaveLength(1)
+    expect(events[0]?.clubId).toBe('1234')
   })
 })

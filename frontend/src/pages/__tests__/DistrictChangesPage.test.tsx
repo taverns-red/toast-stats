@@ -943,6 +943,79 @@ describe('DistrictChangesPage — Club Success Plan submissions (#1460)', () => 
   })
 })
 
+describe('DistrictChangesPage — area club visits (#3391)', () => {
+  beforeEach(() => {
+    mockedDistricts.mockReturnValue({
+      data: { districts: [{ id: '61', name: '61' }] },
+    } as unknown as ReturnType<typeof useDistricts>)
+    mockedDates.mockReturnValue({
+      data: { dates: ['2026-10-31', '2026-11-15'] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useDistrictCachedDates>)
+  })
+
+  const visit = (round: 1 | 2, magnitude: 1 | -1) => ({
+    category: 'club-visit' as const,
+    clubId: '00001234',
+    clubName: 'Elgin Toastmasters',
+    divisionId: 'A',
+    areaId: '01',
+    label:
+      magnitude > 0
+        ? `Elgin Toastmasters (Area A01): round ${round} visit reported`
+        : `Elgin Toastmasters (Area A01): round ${round} visit no longer shows as reported`,
+    magnitude,
+  })
+
+  it('renders an Area club visits group after the area status changes, one line per round', () => {
+    mockedDiff.mockReturnValue({
+      data: diffFixture({
+        events: [
+          visit(1, 1),
+          visit(2, -1),
+          {
+            category: 'area-status',
+            clubId: '',
+            clubName: '',
+            divisionId: 'A',
+            areaId: '01',
+            entityName: 'Area 01',
+            label: 'Area 01 became Distinguished',
+            magnitude: 1,
+          },
+        ],
+      }),
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof useSnapshotDiff>)
+
+    const { container } = renderPage()
+
+    const group = Array.from(container.querySelectorAll('details')).find(d =>
+      /Area club visits/.test(d.querySelector('summary')?.textContent ?? '')
+    )
+    expect(group).toBeDefined()
+    const items = Array.from(group!.querySelectorAll('li')).map(
+      li => li.textContent
+    )
+    expect(items).toEqual([
+      'Elgin Toastmasters (Area A01): round 1 visit reported',
+      'Elgin Toastmasters (Area A01): round 2 visit no longer shows as reported',
+    ])
+    expect(
+      screen.getAllByRole('link', { name: 'Elgin Toastmasters' })[0]
+    ).toHaveAttribute('href', '/district/61/club/00001234')
+
+    const headings = Array.from(
+      container.querySelectorAll('details summary')
+    ).map(s => s.textContent ?? '')
+    const area = headings.findIndex(h => /Area status changes/.test(h))
+    const visits = headings.findIndex(h => /Area club visits/.test(h))
+    expect(area).toBeGreaterThanOrEqual(0)
+    expect(visits).toBe(area + 1)
+  })
+})
+
 /* #1461 (epic #1458 Sprint 3) — export parity. Every other data-heavy surface
    offers CSV; this page had no affordance at all. The exporter already exists
    (`exportSnapshotDiff`, wired into ClubsTable) — this mounts the existing
