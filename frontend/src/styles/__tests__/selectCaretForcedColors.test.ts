@@ -52,6 +52,9 @@ describe('select carets under forced-colors (#3305)', () => {
       expect(rule).toMatch(/(?<!-webkit-)appearance:\s*auto/)
       expect(rule).toMatch(/-webkit-appearance:\s*auto/)
       expect(rule).toMatch(/background-image:\s*none/)
+      // The native arrow brings its own space, so the room kept for the
+      // drawn caret would leave a blank gap on the right.
+      expect(rule).toMatch(/padding-right:/)
     })
 
     it(`${cls} beats its dark-mode caret under forced-colors`, () => {
