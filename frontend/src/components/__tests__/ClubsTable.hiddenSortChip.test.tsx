@@ -14,6 +14,7 @@ import { ClubsTable } from '../ClubsTable'
 import type { ClubTrend } from '../../hooks/useDistrictAnalytics'
 import type { FilterState } from '../filters/types'
 import { stubViewportWidth } from '../../test-utils/viewportMatchMedia'
+import { SHORT_LANDSCAPE_QUERY } from '../../utils/contextBar'
 
 const makeClub = (over: Partial<ClubTrend> = {}): ClubTrend => ({
   clubId: 'c1',
@@ -134,5 +135,130 @@ describe('filtered by something the phone rows do not show (#3272)', () => {
     })
     const bar = screen.getByRole('region', { name: 'Active filters' })
     expect(bar).not.toHaveTextContent('(hidden)')
+  })
+})
+
+describe('the Coach badge counts as shown on phones (#3272 review)', () => {
+  it('does not mark a coach filter "(hidden)"', () => {
+    stubViewportWidth(375)
+    renderTable({
+      initialFilterState: {
+        coach: {
+          field: 'coach',
+          type: 'categorical',
+          value: ['Active'],
+          operator: 'in',
+        },
+      },
+    })
+    const bar = screen.getByRole('region', { name: 'Active filters' })
+    expect(bar).toHaveTextContent('Coach:')
+    expect(bar).not.toHaveTextContent('(hidden)')
+  })
+})
+
+const neededFilter: FilterState = {
+  membersNeeded: {
+    field: 'membersNeeded',
+    type: 'numeric',
+    value: [1, null],
+  },
+}
+
+describe('Clear all with a hidden sort (#3272 review)', () => {
+  it('clears the filters and the hidden sort', async () => {
+    const user = userEvent.setup()
+    const onSortChange = vi.fn()
+    stubViewportWidth(375)
+    renderTable({
+      initialSortField: 'newMembers',
+      initialSortDirection: 'desc',
+      initialFilterState: neededFilter,
+      onSortChange,
+    })
+    await user.click(screen.getByRole('button', { name: 'Clear all' }))
+    expect(onSortChange).toHaveBeenCalledWith('name', 'asc')
+    expect(screen.queryByText(/Sorted by/)).toBeNull()
+  })
+})
+
+describe('focus after removing a chip (#3272 review)', () => {
+  it('moves to Filter & sort when the sort chip was the only chip', async () => {
+    const user = userEvent.setup()
+    stubViewportWidth(375)
+    renderTable({
+      initialSortField: 'newMembers',
+      initialSortDirection: 'desc',
+    })
+    await user.click(
+      screen.getByRole('button', { name: 'Clear sort by New members' })
+    )
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Filter & sort' })
+    )
+  })
+
+  it('moves to the Filters button when the last filter chip goes', async () => {
+    const user = userEvent.setup()
+    stubViewportWidth(1024)
+    renderTable({ initialFilterState: neededFilter })
+    await user.click(
+      screen.getByRole('button', { name: 'Remove Needed filter' })
+    )
+    expect(document.activeElement).toHaveClass('clubs-filters-trigger')
+  })
+
+  it('moves to the next chip when other chips remain', async () => {
+    const user = userEvent.setup()
+    stubViewportWidth(375)
+    renderTable({
+      initialSortField: 'newMembers',
+      initialSortDirection: 'desc',
+      initialFilterState: neededFilter,
+    })
+    await user.click(
+      screen.getByRole('button', { name: 'Clear sort by New members' })
+    )
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Remove Needed filter' })
+    )
+  })
+
+  it('moves to Filter & sort after Clear all', async () => {
+    const user = userEvent.setup()
+    stubViewportWidth(375)
+    renderTable({ initialFilterState: neededFilter })
+    await user.click(screen.getByRole('button', { name: 'Clear all' }))
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: /^Filter & sort/ })
+    )
+  })
+})
+
+describe('short landscape uses the phone rows (#3272 review)', () => {
+  it('shows the hidden-sort chip', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query === SHORT_LANDSCAPE_QUERY,
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }))
+    )
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    renderTable({
+      initialSortField: 'newMembers',
+      initialSortDirection: 'desc',
+      compactToolbarTarget: target,
+    })
+    const bar = screen.getByRole('region', { name: 'Active filters' })
+    expect(bar).toHaveTextContent('Sorted by New members (hidden)')
+    target.remove()
   })
 })
