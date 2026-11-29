@@ -20,6 +20,7 @@ const forcedColorsCss = (src: string): string =>
 const cases = [
   ['context-sheet__select', '../components/context-bar.css'],
   ['action-list-scope__select', '../components/action-list.css'],
+  ['realign__select', '../../components/map/realign/realign.css'],
 ] as const
 
 describe('select carets under forced-colors (#3305)', () => {
@@ -32,6 +33,15 @@ describe('select carets under forced-colors (#3305)', () => {
       expect(rule).toMatch(/(?<!-webkit-)appearance:\s*auto/)
       expect(rule).toMatch(/-webkit-appearance:\s*auto/)
       expect(rule).toMatch(/background-image:\s*none/)
+    })
+
+    it(`${cls} beats its dark-mode caret under forced-colors`, () => {
+      const src = read(file)
+      const dark = `[data-theme='dark'] .${cls}`
+      if (!src.includes(`${dark} {`)) return
+      // The dark caret rule is more specific than a bare class, so the
+      // forced-colors override has to name the dark selector too.
+      expect(forcedColorsCss(src)).toContain(dark)
     })
 
     it(`${cls} keeps the drawn caret outside forced-colors`, () => {
