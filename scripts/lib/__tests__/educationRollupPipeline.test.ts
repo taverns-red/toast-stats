@@ -45,8 +45,12 @@ import {
 } from '@taverns-red/shared-contracts'
 import {
   foldReportsDate,
+  ghostFromTimeline,
+  joinTimeline,
   splitTimeline,
   upsertTimelineDate,
+  withPrior,
+  type EducationTimeline,
 } from '../educationTimeline.js'
 import { prodWriteReasons, type Workflow } from '../prodWriteGuard.js'
 import { PROMOTED_PREFIXES } from '../promotionContentGate.js'
@@ -605,7 +609,7 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
     )
   )
   /** What an earlier day's run left in the bucket: the PY's entity files. */
-  const filesAt = (programYear: string, date: string) => {
+  const filesAt = (programYear: string, date: string, records = 30) => {
     const ach = d49.sections.educationAchievements
     const earlier = {
       ...d49,
@@ -614,7 +618,7 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
         ...d49.sections,
         educationAchievements: ach && {
           ...ach,
-          records: ach.records.slice(0, 30),
+          records: ach.records.slice(0, records),
         },
       },
     }
@@ -905,10 +909,12 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
         true
       )
     }
-    const currentFiles = () =>
+    // #3367: the new year's ghosts follow a refolded prior year, so a run
+    // with the close keeps only the new year's points as they were.
+    const currentPoints = () =>
       timelineObjects()
         .filter(o => o.startsWith(`${TLP}/2026-2027/`))
-        .map(o => [o, fs.readFileSync(path.join(root, BUCKET, o), 'utf-8')])
+        .map(o => [o, readEntity(o).points])
 
     it('folds the close into the prior year and names its new asOf in the index', () => {
       seedAll()
@@ -932,12 +938,12 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
       expect(lines(manifest).join('\n')).toContain(PRIOR_DISTRICT)
     })
 
-    it('leaves the new year files as a run without the close leaves them', () => {
+    it('leaves the new year points as a run without the close leaves them', () => {
       seedAll()
       putFiles('2026-2027', filesAt('2026-2027', '2026-10-11'))
       putFiles(PRIOR_PY, filesAt(PRIOR_PY, '2026-06-29'))
       expect(runScript().status).toBe(0)
-      const without = currentFiles()
+      const without = currentPoints()
       fs.rmSync(root, { recursive: true, force: true })
       fs.mkdirSync(path.join(root, BUCKET), { recursive: true })
       seedAll()
@@ -945,16 +951,71 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
       putFiles(PRIOR_PY, filesAt(PRIOR_PY, '2026-06-29'))
       stageClose()
       expect(runScript().status).toBe(0)
-      expect(currentFiles()).toEqual(without)
+      expect(currentPoints()).toEqual(without)
     })
 
-    it('reads the prior year in full only when its close is newer than its asOf', () => {
+    // #3367 changed this: a same-date close with new totals is read in full,
+    // so "not read" now needs the stored close to hold the same totals.
+    it('does not read the prior year in full when its stored close has the same totals', () => {
       seedAll()
       putFiles('2026-2027', filesAt('2026-2027', '2026-10-11'))
-      putFiles(PRIOR_PY, filesAt(PRIOR_PY, '2026-06-30'))
+      putFiles(PRIOR_PY, filesAt(PRIOR_PY, '2026-06-30', Infinity))
       stageClose()
       expect(runScript().status).toBe(0)
       expect(timelineReads().join('\n')).not.toContain(`/${PRIOR_PY}/*.json`)
+    })
+
+    describe('the ghost copy and a same-date re-collection (#3367)', () => {
+      /** The new year as an earlier run left it: ghosts from 06-29. */
+      const putGhosted = (): void => {
+        const prior = joinTimeline(
+          filesAt(PRIOR_PY, '2026-06-29')
+        ) as EducationTimeline
+        putFiles(
+          '2026-2027',
+          splitTimeline(
+            withPrior(
+              joinTimeline(
+                filesAt('2026-2027', '2026-10-11')
+              ) as EducationTimeline,
+              ghostFromTimeline(prior)
+            )
+          )
+        )
+      }
+
+      it('the new year ghost ends at the refolded close', () => {
+        seedAll()
+        putGhosted()
+        putFiles(PRIOR_PY, filesAt(PRIOR_PY, '2026-06-29'))
+        stageClose()
+        const r = runScript()
+        expect(r.status, r.stderr).toBe(0)
+        for (const o of [WORLD, DISTRICT]) {
+          const priorLast = readEntity(
+            o.replace('/2026-2027/', `/${PRIOR_PY}/`)
+          ).points.at(-1)
+          expect(readEntity(o).prior?.points.at(-1), o).toMatchObject({
+            at: '2026-06-30',
+          })
+          expect(priorLast?.date, o).toBe('2026-06-30')
+        }
+      })
+
+      it('a re-collected close at the stored asOf with new totals is refolded', () => {
+        seedAll()
+        putGhosted()
+        putFiles(PRIOR_PY, filesAt(PRIOR_PY, '2026-06-30'))
+        stageClose()
+        const r = runScript()
+        expect(r.status, r.stderr).toBe(0)
+        expect(timelineReads().join('\n')).toContain(`/${PRIOR_PY}/*.json`)
+        expect(readEntity(PRIOR_WORLD).points).toEqual(
+          filesAt(PRIOR_PY, '2026-06-30', Infinity).get('world.json')?.points
+        )
+        const ghost = readEntity(WORLD).prior?.points
+        expect(ghost?.map(p => p.at)).toEqual(['2026-06-30'])
+      })
     })
 
     const stageLate = (): void => {
