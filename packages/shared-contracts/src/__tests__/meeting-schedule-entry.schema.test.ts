@@ -72,6 +72,26 @@ describe('MeetingScheduleEntrySchema (#2627) — additive fields', () => {
     ).toBe(false)
   })
 
+  it('accepts the months a club meets and an exceptHolidays flag', () => {
+    expect(
+      MeetingScheduleEntrySchema.safeParse({
+        day: 'Thursday',
+        months: [1, 2, 3, 4, 5, 9, 10, 11, 12],
+        exceptHolidays: true,
+      }).success
+    ).toBe(true)
+  })
+
+  it.each([[[0]], [[13]], [[1.5]], [['September']]])(
+    'rejects %j as months',
+    months => {
+      expect(
+        MeetingScheduleEntrySchema.safeParse({ day: 'Thursday', months })
+          .success
+      ).toBe(false)
+    }
+  )
+
   it('stays strict about unknown keys', () => {
     expect(
       MeetingScheduleEntrySchema.safeParse({ day: 'Tuesday', guests: 'no' })
