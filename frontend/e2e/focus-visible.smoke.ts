@@ -193,6 +193,137 @@ test('club name link shows a ring (dark)', async ({ page }) => {
   await expectVisibleRing(page, 'club name link (dark)')
 })
 
+/** Each side where the focused element's outline (offset plus width) comes
+ *  within 1px of an ancestor that clips it. Empty when the whole ring shows
+ *  with at least 1px to spare. */
+async function clippedRing(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const el = document.activeElement as HTMLElement
+    const cs = getComputedStyle(el)
+    const reach =
+      cs.outlineStyle === 'none'
+        ? 0
+        : parseFloat(cs.outlineOffset) + parseFloat(cs.outlineWidth)
+    const r = el.getBoundingClientRect()
+    const ring = {
+      left: r.left - reach,
+      right: r.right + reach,
+      top: r.top - reach,
+      bottom: r.bottom + reach,
+    }
+    const out: string[] = []
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      const pcs = getComputedStyle(p)
+      if (pcs.overflowX === 'visible' && pcs.overflowY === 'visible') continue
+      if (p === document.documentElement || p === document.body) continue
+      const b = p.getBoundingClientRect()
+      const clip = {
+        left: b.left + p.clientLeft,
+        top: b.top + p.clientTop,
+        right: b.left + p.clientLeft + p.clientWidth,
+        bottom: b.top + p.clientTop + p.clientHeight,
+      }
+      const over = {
+        left: clip.left - ring.left,
+        right: ring.right - clip.right,
+        top: clip.top - ring.top,
+        bottom: ring.bottom - clip.bottom,
+      }
+      for (const [side, px] of Object.entries(over)) {
+        if (px > -1) out.push(`${p.className}: ${side} ${px.toFixed(1)}px`)
+      }
+    }
+    return out
+  })
+}
+
+/** Each "·" that starts a footer line and sits less than 2px outside its
+ *  group's clip edge, so part of it could show. Measured from the glyph's
+ *  own box, which is what the clip has to hide. */
+async function visibleLineStartSeps(page: Page, host: string) {
+  return page.evaluate(h => {
+    const out: string[] = []
+    let checked = 0
+    const groups = document.querySelectorAll<HTMLElement>(
+      `${h} .app-shell-footer__group`
+    )
+    for (const g of groups) {
+      const clipLeft = g.getBoundingClientRect().left + g.clientLeft
+      const items = [
+        ...g.querySelectorAll<HTMLElement>('.app-shell-footer__item'),
+      ]
+      items.forEach((item, i) => {
+        const sep = item.querySelector('.app-shell-footer__sep')
+        const prev = items[i - 1]
+        if (!sep || !prev) return
+        const top = item.getBoundingClientRect().top
+        if (top < prev.getBoundingClientRect().bottom - 1) return
+        checked++
+        const range = document.createRange()
+        range.selectNodeContents(sep)
+        const glyph = range.getBoundingClientRect()
+        const margin = clipLeft - glyph.right
+        if (margin < 2) {
+          out.push(`${item.innerText.trim()}: ${margin.toFixed(1)}px`)
+        }
+      })
+    }
+    return { showing: out, checked }
+  }, host)
+}
+
+/* #3304: the footer group clips its "·" gutter, and with it the left edge
+ * of the ring on a link that starts a line. Every footer control, at the
+ * footer's widths and in the phone About menu, shows its whole ring, and
+ * the "·" before a line-start item stays clipped. */
+for (const width of [320, 375, 768, 1280]) {
+  test(`footer links show their whole ring at ${width}px`, async ({ page }) => {
+    test.setTimeout(90_000)
+    await open(page, '/regions', 'light', width)
+    if (width < 768) {
+      // Open the About menu from the keyboard: a click would leave WebKit in
+      // mouse modality, and the links would then not match :focus-visible.
+      for (const opener of [
+        '.app-shell-nav-toggle',
+        '.app-shell-nav-about__summary',
+      ]) {
+        await page.locator(opener).focus()
+        await page.keyboard.press('Enter')
+      }
+    }
+    const host = width < 768 ? '.app-shell-nav-about__content' : 'footer'
+    const controls = page.locator(
+      `${host} .app-shell-footer__group :is(a[href], button)`
+    )
+    await controls.first().waitFor({ state: 'visible', timeout: 30_000 })
+    const n = await controls.count()
+    expect(n, 'footer controls found').toBeGreaterThanOrEqual(6)
+    const clipped: string[] = []
+    for (let i = 0; i < n; i++) {
+      const c = controls.nth(i)
+      if (!(await c.isVisible())) continue
+      await page.keyboard.press('Shift')
+      await c.focus()
+      expect(
+        await c.evaluate(el => el.matches(':focus-visible')),
+        'keyboard focus'
+      ).toBe(true)
+      const name = (await c.innerText()).trim()
+      for (const line of await clippedRing(page)) {
+        clipped.push(`${name} -> ${line}`)
+      }
+    }
+    expect.soft(clipped, 'focus ring clipped').toEqual([])
+
+    const seps = await visibleLineStartSeps(page, host)
+    if (width < 768) {
+      // The phone About menu wraps both groups, so the check is not vacuous.
+      expect(seps.checked, 'line-start items found').toBeGreaterThan(0)
+    }
+    expect(seps.showing, 'a line-start "·" is not clipped').toEqual([])
+  })
+}
+
 test('the skip link moves focus to <main>', async ({ page }) => {
   test.setTimeout(90_000)
   await open(page, '/', 'light')

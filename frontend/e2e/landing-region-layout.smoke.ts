@@ -162,7 +162,7 @@ for (const width of [768, 1280]) {
 }
 
 /* Footer row regression on wide desktops. The first group is sized to its
- * content minus the 14px gutter it clips, so its list is exactly as wide as
+ * content minus the 17px gutter it clips, so its list is exactly as wide as
  * its items: zero slack. Any sub-pixel difference in how a browser lays out
  * the text wraps the last item ("Privacy & cookies") onto a second line and
  * leaves a "·" at the end of the first. The slack, not the wrap itself, is
