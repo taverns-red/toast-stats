@@ -121,7 +121,8 @@
 }
 
 /* The health cell's label is a span, and the global span line-height made
-   line 2 21 px; pin it to the 20 px the row heights count (#3343). */
+   line 2 21 px; pin it to the 20 px the row heights count (#3343).
+   Not Clubs-only: two-line ClubMiniList rows (Division, Area) go 21 → 20 px. */
 .mobile-row__chip .dt-health,
 .mobile-row__chip .dt-health__label {
   line-height: 20px;
@@ -313,10 +314,11 @@
   max-height: 82px;
 }
 
-/* The 82 px budget counts line 2 as 20 px. A status pill on line 2 (clubs,
-   `chipPlacement="meta"`) is an inline-block with 2 px padding sitting on a
-   text baseline: 25 px. Lay the chip out as a box and drop the pill's
-   vertical padding so line 2 is 20 px and a wrapped row stays at 82 (#2335). */
+/* The 82 px budget counts line 2 as 20 px. A chip on line 2
+   (`chipPlacement="meta"`) sat on a text baseline: 25 px for a status pill,
+   an inline-block with 2 px padding. Lay the chip out as a box, and drop the
+   vertical padding of the pills the ActionTable rows still draw, so line 2
+   is 20 px and a wrapped row stays at 82 (#2335). */
 .mobile-row-list--wrap .mobile-row__line2 .mobile-row__chip {
   display: flex;
 }
