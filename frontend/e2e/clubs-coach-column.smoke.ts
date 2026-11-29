@@ -45,9 +45,11 @@ for (const theme of ['light', 'dark'] as const) {
       content: 'html,body{overflow-x:visible !important}',
     })
     const m = await page.evaluate(() => {
+      // The health cell's sr-only " required" is a 1 px box by design
+      // (#3343), so only visible text counts as clipped.
       const clipped = (el: Element | null) =>
         !el ||
-        Array.from(el.querySelectorAll('*'))
+        Array.from(el.querySelectorAll('*:not(.sr-only)'))
           .concat(el)
           .some(e => e.scrollWidth > e.clientWidth + 0.5)
       const inside = (el: Element | null, r: DOMRect) => {

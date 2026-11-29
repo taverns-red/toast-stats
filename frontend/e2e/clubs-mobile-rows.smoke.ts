@@ -127,8 +127,10 @@ async function measure(page: Page): Promise<RowGeometry> {
               c.top >= r.top - 0.5 &&
               c.bottom <= r.bottom + 0.5
             : false,
+          // The health cell's sr-only " required" is a 1 px box by design
+          // (#3343), so only visible text counts as clipped.
           chipClipped: chip
-            ? Array.from(chip.querySelectorAll('*'))
+            ? Array.from(chip.querySelectorAll('*:not(.sr-only)'))
                 .concat(chip)
                 .some(el => el.scrollWidth > el.clientWidth + 0.5)
             : true,
