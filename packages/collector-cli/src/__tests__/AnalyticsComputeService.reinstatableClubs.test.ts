@@ -133,6 +133,38 @@ describe('AnalyticsComputeService — reinstatable-clubs.json (#3007)', () => {
     )
   })
 
+  it('dates a retired district from the June 30 rankings that still list it (#3134)', async () => {
+    // District 07's last closure is in 2024-25, but the 2026-06-30 rankings
+    // (process-dates.sh pulls them into the cache) still list it.
+    await fs.writeFile(
+      path.join(cacheDir, 'config/closed-club-names.json'),
+      JSON.stringify({
+        ...CLOSED,
+        programYears: {
+          '2024-2025': {
+            ...CLOSED.programYears['2024-2025'],
+            '07': [['8000007', 'Old Seven Club', '2025-03-31']],
+          },
+        },
+      })
+    )
+    const june = path.join(cacheDir, 'snapshots/2026-06-30')
+    await fs.mkdir(june, { recursive: true })
+    await fs.writeFile(
+      path.join(june, 'all-districts-rankings.json'),
+      JSON.stringify({
+        rankings: [{ districtId: '07' }, { districtId: '61' }],
+      })
+    )
+    await compute()
+    const file = ReinstatableClubsSchema.parse(
+      JSON.parse(await fs.readFile(outPath(), 'utf-8'))
+    )
+    expect(file.districts['07']!.map(c => c.districtRetiredOn)).toEqual([
+      '2026-07-01',
+    ])
+  })
+
   it('without the date’s rankings, takes no district as retired (#3101)', async () => {
     await fs.writeFile(
       path.join(cacheDir, 'config/closed-club-names.json'),
