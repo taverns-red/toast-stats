@@ -96,7 +96,7 @@
      pages' "How this is counted". Touch and phone widths only, so a mouse
      keeps the compact box. Guarded by e2e/touch-targets.smoke.ts, which
      also checks the box covers no other control. */
-  @media (pointer: coarse), (max-width: 767px) {
+  @media (pointer: coarse), (max-width: 767.98px) {
     #distinguished-tier-gaps a[href$='1490-district-recognition-program.pdf'] {
       padding-block: 16px;
     }
