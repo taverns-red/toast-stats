@@ -107,6 +107,18 @@ export interface BuildReinstatableClubsInput {
    * it, no district is taken as retired.
    */
   districtIds?: readonly string[] | null
+  /**
+   * The district sets of earlier June 30 `all-districts-rankings.json`
+   * files, when they are known (#3134). A district on one existed through
+   * that program year.
+   */
+  juneRankings?: readonly JuneDistrictSet[]
+}
+
+/** One June 30 `all-districts-rankings.json`: its date and district ids. */
+export interface JuneDistrictSet {
+  snapshotDate: string
+  districtIds: readonly string[]
 }
 
 /** One club on the date's roster (`district_{id}.json` `clubs[]`). */
