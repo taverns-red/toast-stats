@@ -56,7 +56,9 @@
  *   at a rollover (64 on 2026-07-01, four on 2025-07-01). A closed or
  *   carried club whose district is in neither that set nor the suspended
  *   list is listed under its old number with `districtRetiredOn`, the
- *   July 1 the district was retired. A district in the set but not in the
+ *   July 1 the district was retired, dated from the newest sign of it
+ *   (optional `juneRankings`, the earlier June 30 district sets, count;
+ *   #3134). A district in the set but not in the
  *   suspended list stays unknown: its list was not read. Without the set,
  *   or with one that is empty or lacks a suspended-list district, no
  *   district is taken as retired and those clubs are left out.

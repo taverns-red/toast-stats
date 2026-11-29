@@ -919,10 +919,10 @@ describe('buildReinstatableClubs (#3007 phase 2)', () => {
       ).toBe(false)
     })
 
-    it('known limit: a retired district with no closure or list row in its last year is dated a year early', () => {
+    it('without the June 30 rankings, a retired district with no closure or list row in its last year is dated a year early', () => {
       // District 07 existed in 2025-26 (retired 2026-07-01), but the only
       // sign of it is a 2024-25 closure. The evidence rule dates it from
-      // that year. Exact dates need each year's June 30 district set.
+      // that year. The June 30 rankings below give the exact date (#3134).
       const out = build({
         closed: {
           ...closedIndex({
