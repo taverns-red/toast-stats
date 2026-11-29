@@ -27,11 +27,7 @@ import {
   type SinceLastYearMode,
 } from '../utils/sinceLastYear'
 import { SinceLastYearLine, SinceLastYearSelect } from './clubsSinceLastYear'
-import {
-  buildSinceLastYearColumn,
-  sinceLastYearMeta,
-  sinceLastYearPhoneMeta,
-} from './clubsSinceLastYearColumn'
+import { buildSinceLastYearColumn } from './clubsSinceLastYearColumn'
 import { ActiveFiltersBar } from './ActiveFiltersBar'
 import { ColumnsMenu } from './ColumnsMenu'
 import { formatDisplayDate } from '../utils/dateFormatting'
@@ -51,7 +47,11 @@ import {
   clubColumnStickyClass,
   clubColumnTdClass,
 } from './clubsColumns'
-import { CHANGES_COLUMN_IDS, COLUMN_SIZING } from './clubsColumnMeta'
+import {
+  CHANGES_COLUMN_IDS,
+  COLUMN_SIZING,
+  columnMeta,
+} from './clubsColumnMeta'
 import { DataTable } from './dataTable/DataTable'
 import { DataTableSkeleton } from './dataTable/DataTableSkeleton'
 import { RowListSkeleton } from './dataTable/RowListSkeleton'
@@ -60,16 +60,14 @@ import {
   type ClubsTableFeatures,
 } from './clubsTableFeatures'
 import { buildClubsDeltaColumns } from './clubsDeltaColumns'
+import { isShownOnPhoneRow, toClubMobileRow } from './clubsMobileRow'
 import {
   MobileRowList,
   type MobileRow,
   type MobileRowGroup,
 } from './MobileRowList'
 import { HealthLegend } from './dataTable/cells/HealthLegend'
-import { HealthStatusCell } from './dataTable/cells/HealthStatusCell'
 import { StatusMarker } from './dataTable/cells/StatusMarker'
-import { ClubTrendSparkline, formatSignedNet } from './ClubTrendSparkline'
-import { getClubHealthStatusLabel } from '../utils/clubHealthStatus'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { SHORT_LANDSCAPE_QUERY } from '../utils/contextBar'
@@ -115,6 +113,10 @@ interface ClubsTableProps {
   /** Callback when filters change — for URL param sync (#272) */
   onFilterChange?:
     ((state: import('./filters/types').FilterState) => void) | undefined
+  /** Clear all filters and, when `resetSort`, the sort too, in ONE URL write.
+   *  Two writes in one click race (lesson 070) and bring the filters back
+   *  (DistrictClubsPage.test.tsx, #3272). */
+  onClearFiltersAndSort?: ((resetSort: boolean) => void) | undefined
   /** Initial "Close to Distinguished" preset state from URL params (#979) */
   initialPresetActive?: boolean | undefined
   /** Callback when the preset toggles — for URL param sync (#979). */
@@ -190,11 +192,6 @@ export interface SinceLastYearProps {
   isError?: boolean | undefined
 }
 
-/** Signed net change with a true minus sign; `null` when the base is unknown. */
-function formatNet(club: ProcessedClubTrend): string | null {
-  return club.netChange == null ? null : formatSignedNet(club.netChange)
-}
-
 /**
  * ClubsTable Component
  *
@@ -237,6 +234,7 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
   onSortChange,
   initialFilterState,
   onFilterChange,
+  onClearFiltersAndSort,
   initialPresetActive,
   onPresetChange,
   referenceDate,
@@ -709,51 +707,12 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
     sortDirection === 'asc'
 
   const toMobileRow = useCallback(
-    (club: ProcessedClubTrend): MobileRow => {
-      const members = club.latestMembership
-      const net = formatNet(club)
-      // #2432 — while the since-last-year preset is on, DCP carries last
-      // year's value ("was 3") or why there is none.
-      const sinceEntry = sinceByClub
-        ? lookupSinceLastYear(sinceByClub, club.clubId)
-        : undefined
-      const since = sinceLastYearMeta(sinceEntry)
-      const memberText = `${members} member${members === 1 ? '' : 's'}`
-      const coached = club.coach?.status === 'active'
-      return {
-        id: club.clubId,
+    (club: ProcessedClubTrend): MobileRow =>
+      toClubMobileRow(club, {
         to: clubLinkTo(club),
         state: clubLinkState,
-        title: club.clubName,
-        // HealthLegend sits above this list, so health uses the table's own
-        // cell and its shapes (#3343, ClubsTable.legendMarks.test.tsx).
-        chip: <HealthStatusCell status={club.currentStatus} />,
-        // Line 2 keeps the chip and DCP; the member count rides under the
-        // trend sparkline with its net (#1792) — measured at 375, the count
-        // beside a 60 px trend ellipsized every row by up to 60 px.
-        meta: sinceLastYearPhoneMeta(sinceEntry, club.latestDcpGoals),
-        // Coach flag (#1968): line 2 has no room at 375 ("· Coach" clipped to
-        // "· C…", #1954), so an active coach rides line 1 after the name,
-        // which ellipsizes first. Completed engagements stay desktop-only.
-        badge: coached ? 'Coach' : undefined,
-        // The row's trend (#1792): the same 60×16 sparkline as the desktop
-        // Trend column, then "members (net)". The link's accessible name
-        // already says all of it, so the visual pair is hidden from AT.
-        trailing: (
-          <span className="clubs-row-trend" aria-hidden="true">
-            <ClubTrendSparkline club={club} />
-            <span className="clubs-row-trend__net tabular-nums">
-              {net ? `${members} (${net})` : members}
-            </span>
-          </span>
-        ),
-        ariaLabel: `${club.clubName} — ${getClubHealthStatusLabel(
-          club.currentStatus
-        )}${coached ? ', active coach' : ''}, ${memberText}${net ? `, net ${net}` : ''}, ${
-          club.latestDcpGoals
-        } of 10 DCP goals${since ? `; last year: ${since}` : ''}`,
-      }
-    },
+        sinceByClub,
+      }),
     [clubLinkTo, clubLinkState, sinceByClub]
   )
 
@@ -1072,6 +1031,31 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
     sinceOnModeChange,
   ])
   const isNarrowed = hasActiveFilters || presetActive || sinceMode !== null
+  // The table reveals a sorted or filtered column (ClubsTable.layout.test.tsx),
+  // so only the phone rows can hide one: below 768, and in short landscape,
+  // which uses the phone rows at any width (ClubsTable.hiddenSortChip.test.tsx).
+  const sortHidden = isMobile && !isShownOnPhoneRow(sortField)
+  const hiddenFilterFields: ReadonlySet<string> = isMobile
+    ? new Set(
+        Object.keys(filterState).filter(
+          f => filterState[f] && !isShownOnPhoneRow(f, filterState[f])
+        )
+      )
+    : new Set()
+
+  // Clear all in the bar also clears a hidden sort, as one URL write.
+  const clearFiltersAndHiddenSort = () => {
+    clearAllFiltersInternal()
+    if (sortHidden) {
+      setSortField('name')
+      setSortDirection('asc')
+    }
+    if (onClearFiltersAndSort) onClearFiltersAndSort(sortHidden)
+    else {
+      onFilterChange?.({})
+      if (sortHidden) onSortChange?.('name', 'asc')
+    }
+  }
 
   return (
     <div className="redesign-panel">
@@ -1170,7 +1154,17 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
         <ActiveFiltersBar
           filterState={filterState}
           setFilter={setFilter}
-          clearAllFilters={clearAllFilters}
+          clearAllFilters={clearFiltersAndHiddenSort}
+          hiddenFields={hiddenFilterFields}
+          focusWhenEmptyRef={filtersTriggerRef}
+          hiddenSort={
+            sortHidden
+              ? {
+                  label: columnMeta[sortField]?.label ?? sortField,
+                  onClear: () => setSort('name', 'asc'),
+                }
+              : undefined
+          }
         />
       </div>
 

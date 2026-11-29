@@ -165,6 +165,27 @@ const DistrictClubsPage: React.FC = () => {
     [setSearchParams]
   )
 
+  // Clear all, plus the sort when the phone rows hide it (#3272), in one
+  // updater: two writes in one click race (lesson 070) and the second brings
+  // the cleared filters back (DistrictClubsPage.test.tsx).
+  const handleClearFiltersAndSort = useCallback(
+    (resetSort: boolean) => {
+      setSearchParams(
+        prev => {
+          const next = new URLSearchParams(prev)
+          for (const key of FILTER_PARAM_KEYS) next.delete(key)
+          if (resetSort) {
+            next.delete('sort')
+            next.delete('dir')
+          }
+          return next
+        },
+        { replace: true }
+      )
+    },
+    [setSearchParams]
+  )
+
   // Program-year + date wiring (matches DistrictDetailPage so the header
   // controls behave the same way across the two routes).
   // Validated against this district's snapshots once, in the shared hook
@@ -381,6 +402,7 @@ const DistrictClubsPage: React.FC = () => {
                   onSortChange={handleSortChange}
                   initialFilterState={initialFilterState}
                   onFilterChange={handleFilterChange}
+                  onClearFiltersAndSort={handleClearFiltersAndSort}
                   initialPresetActive={initialPresetActive}
                   onPresetChange={handlePresetChange}
                   snapshotDiff={snapshotDiff}

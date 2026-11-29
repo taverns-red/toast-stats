@@ -1114,3 +1114,44 @@ describe('DistrictClubsPage states (#2676)', () => {
     expect(line.textContent).toBe('Clubs as of Jul 1, 2025')
   })
 })
+
+// #3272 review: Clear all with a hidden sort must clear both in ONE URL write.
+// Two setSearchParams calls in one click race (lesson 070): the second is
+// built from the render-time params and brings the cleared filter back.
+describe('DistrictClubsPage Clear all with a hidden sort (#3272)', () => {
+  beforeEach(() => {
+    vi.mocked(useDistrictAnalytics).mockReset()
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockImplementation((query: string) => ({
+        matches: true,
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }))
+    )
+  })
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  it('leaves neither the filter nor the sort in the URL', async () => {
+    const user = userEvent.setup()
+    const { router } = renderAt(
+      '/district/61/clubs?sort=newMembers&dir=desc&membersNeeded=1..'
+    )
+    await user.click(await screen.findByRole('button', { name: 'Clear all' }))
+    await waitFor(() => {
+      const params = new URLSearchParams(router.state.location.search)
+      expect(params.get('sort')).toBeNull()
+      expect(params.get('dir')).toBeNull()
+    })
+    const params = new URLSearchParams(router.state.location.search)
+    expect(params.get('membersNeeded')).toBeNull()
+  })
+})
