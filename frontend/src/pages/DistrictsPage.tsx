@@ -1547,13 +1547,20 @@ const DistrictsPage: React.FC = () => {
               )
               const pickedUnassigned =
                 countUnassignedDistricts(filteredRankings)
+              // "3 of 3 regions" alone sounds like everything is shown, so
+              // say when the unassigned districts are filtered out
+              // (DistrictsPage.regionFilter.test.tsx, #3365).
+              const unassignedHidden =
+                regions.length > numbered.length && pickedUnassigned === 0
+                  ? '. Districts with no region are hidden.'
+                  : ''
               const stateLabel = isAllActive
                 ? 'Showing all regions'
                 : pickedNumbered.length === 0 && pickedUnassigned > 0
                   ? 'Showing only districts not assigned a region'
                   : pickedNumbered.length === 1 && pickedUnassigned === 0
                     ? `Showing region ${pickedNumbered[0]} only`
-                    : `Showing ${pickedNumbered.length} of ${formatRegionCount(numbered.length, pickedUnassigned)}`
+                    : `Showing ${pickedNumbered.length} of ${formatRegionCount(numbered.length, pickedUnassigned)}${unassignedHidden}`
               return (
                 <div className="districts-toolbar__row">
                   <span className="districts-toolbar__label">Regions:</span>
