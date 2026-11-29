@@ -1133,11 +1133,18 @@ const MONTH_RANGE_SEP =
 /** Groups: 1 "from"/"de"/"du"/"d'" before it, 2 first month, 3 separator,
  *  4 last month. */
 const MONTH_RANGE = new RegExp(
-  `(\\b(?:from|de|du)\\s+|\\bd')?(${MONTH})(${MONTH_RANGE_SEP})(${MONTH})`,
+  `(\\b(?:from|de|du)\\s+|\\bd['’])?(${MONTH})(${MONTH_RANGE_SEP})(${MONTH})`,
   'g'
 )
 const RANGE_BETWEEN = new RegExp(`^${MONTH_RANGE_SEP}$`)
-const SEASON_WORD = /\b(?:season|saison)\b/
+/** "Season", but not "off season" or "hors saison", which name the
+ *  months off. */
+const SEASON_WORD = /(?<!\b(?:off[\s-]?|hors\s+))\b(?:season|saison)\b/
+const PART_BREAK = /<br\s*\/?>|\n/
+const ALL_MONTHS = '1,2,3,4,5,6,7,8,9,10,11,12'
+/** A part that says it runs every week or all year. */
+const ALL_YEAR =
+  /\b(?:every\s+week|each\s+week|weekly|all\s+year|year[\s-]round|chaque\s+semaine|toutes\s+les\s+semaines|toute\s+l'annee)\b/
 const MONTHS_OFF = new RegExp(
   `\\b(?:except(?:\\s+(?:in|during))?|excluding|no\\s+meetings?\\s+(?:in|during)|closed\\s+(?:in|during)|off\\s+(?:in|during)|sauf(?:\\s+en)?|relache\\s+en|pas\\s+de\\s+reunions?\\s+en)\\s+((?:${MONTH})(?:\\s*(?:,|and|&|/|et|or|ou|-+|–|to|a)\\s*(?:${MONTH}))*)`,
   'g'
@@ -1184,29 +1191,47 @@ function monthList(list: string): number[] {
 function seasonMonthsIn(
   ...texts: (string | null | undefined)[]
 ): number[] | undefined {
-  const on = new Set<number>()
-  const off = new Set<number>()
+  // One signature per schedule part: a line with its own season, or one
+  // that says it runs all year ("Online (every week)"). The club's months
+  // are set only when every such part agrees, so a season on one venue
+  // line of club 07749943 does not make an all-year club seasonal.
+  const signatures = new Set<string>()
   for (const raw of texts) {
     if (typeof raw !== 'string') continue
-    const rest = fold(raw).replace(MONTHS_OFF, (_whole, list: string) => {
-      monthList(list).forEach(m => off.add(m))
-      return ' '
-    })
-    const namesSeason = SEASON_WORD.test(rest)
-    for (const [, lead, from = '', sep = '', to = ''] of rest.matchAll(
-      MONTH_RANGE
-    )) {
-      if (!lead && !namesSeason && !/[a-z]/.test(sep)) continue
-      for (const m of monthsBetween(monthNumber(from), monthNumber(to))) {
-        on.add(m)
-      }
+    for (const part of fold(raw).split(PART_BREAK)) {
+      const months = partMonths(part)
+      if (months !== undefined) signatures.add(months.join(','))
+      else if (ALL_YEAR.test(part)) signatures.add(ALL_MONTHS)
+    }
+  }
+  if (signatures.size !== 1) return undefined
+  const [only = ALL_MONTHS] = signatures
+  return only === ALL_MONTHS || only === ''
+    ? undefined
+    : only.split(',').map(Number)
+}
+
+/** The months one folded part names, or undefined when it names none. */
+function partMonths(part: string): number[] | undefined {
+  const on = new Set<number>()
+  const off = new Set<number>()
+  const rest = part.replace(MONTHS_OFF, (_whole, list: string) => {
+    monthList(list).forEach(m => off.add(m))
+    return ' '
+  })
+  const namesSeason = SEASON_WORD.test(rest)
+  for (const [, lead, from = '', sep = '', to = ''] of rest.matchAll(
+    MONTH_RANGE
+  )) {
+    if (!lead && !namesSeason && !/[a-z]/.test(sep)) continue
+    for (const m of monthsBetween(monthNumber(from), monthNumber(to))) {
+      on.add(m)
     }
   }
   if (on.size === 0 && off.size === 0) return undefined
-  const months = monthsBetween(1, 12).filter(
+  return monthsBetween(1, 12).filter(
     m => (on.size === 0 || on.has(m)) && !off.has(m)
   )
-  return months.length === 0 || months.length === 12 ? undefined : months
 }
 
 /**
