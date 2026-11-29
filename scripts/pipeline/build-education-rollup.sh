@@ -372,9 +372,23 @@ if [ -n "${CURRENT}" ] && [ -s "${WORK}/out/needs-full.txt" ]; then
       echo "::error::build-education-rollup: '${py}' is not a program year before ${CURRENT}; refusing to read it in full, nothing uploaded" >&2
       exit 1
     fi
-    grep -q " ${py}\$" "${WORK}/timeline.names" || continue
+    listed="$(awk -v p="${py}" '$2 == p { print $1 }' "${WORK}/timeline.names")"
+    if [ -z "${listed}" ]; then
+      echo "::error::build-education-rollup: '${py}' has no files in the ${TIMELINE_ROOT}/ listing; refusing to read it in full, nothing uploaded" >&2
+      exit 1
+    fi
     mkdir -p "${TL_IN}/${py}"
-    "${GCLOUD}" storage cp "gs://${BUCKET}/${TIMELINE_ROOT}/${py}/*.json" "${TL_IN}/${py}/"
+    if ! "${GCLOUD}" storage cp "gs://${BUCKET}/${TIMELINE_ROOT}/${py}/*.json" "${TL_IN}/${py}/"; then
+      echo "::error::build-education-rollup: could not read ${TIMELINE_ROOT}/${py}/ in full; nothing uploaded" >&2
+      exit 1
+    fi
+    # Every listed object must land, or the fold would rewrite an unread
+    # entity's file with only the new point (a list/copy race).
+    landed="$(find "${TL_IN}/${py}" -maxdepth 1 -type f -name '*.json' | wc -l | tr -d ' ')"
+    if [ "${landed}" -ne "${listed}" ]; then
+      echo "::error::build-education-rollup: ${landed} of the ${listed} listed ${TIMELINE_ROOT}/${py}/ files landed; refusing to fold ${py}, nothing uploaded" >&2
+      exit 1
+    fi
     FULL+=("${py}")
   done <"${WORK}/out/needs-full.txt"
   if [ "${#FULL[@]}" -gt 0 ]; then

@@ -476,6 +476,7 @@ export interface TimelineUpdatePlan {
    * Earlier program years whose rollup is newer than their stored timeline
    * (a late re-collection of a June 30 close, #3321) but which were not read
    * in full. The caller reads each one's whole prefix and plans again.
+   * Enforced by the "#3321" tests in educationTimeline.test.ts.
    */
   needsFull: string[]
 }
