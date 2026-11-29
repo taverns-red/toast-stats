@@ -962,8 +962,8 @@ describe('DistrictChangesPage — area club visits (#3391)', () => {
     areaId: '01',
     label:
       magnitude > 0
-        ? `Elgin Toastmasters (Area A01): round ${round} visit reported`
-        : `Elgin Toastmasters (Area A01): round ${round} visit no longer shows as reported`,
+        ? `Elgin Toastmasters (Area 01): round ${round} visit reported`
+        : `Elgin Toastmasters (Area 01): round ${round} visit no longer shows as reported`,
     magnitude,
   })
 
@@ -999,8 +999,8 @@ describe('DistrictChangesPage — area club visits (#3391)', () => {
       li => li.textContent
     )
     expect(items).toEqual([
-      'Elgin Toastmasters (Area A01): round 1 visit reported',
-      'Elgin Toastmasters (Area A01): round 2 visit no longer shows as reported',
+      'Elgin Toastmasters (Area 01): round 1 visit reported',
+      'Elgin Toastmasters (Area 01): round 2 visit no longer shows as reported',
     ])
     expect(
       screen.getAllByRole('link', { name: 'Elgin Toastmasters' })[0]

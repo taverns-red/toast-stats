@@ -1143,7 +1143,7 @@ describe('diffSnapshots — area club visit events (#3391)', () => {
         clubName: 'Elgin Toastmasters',
         divisionId: 'A',
         areaId: '01',
-        label: 'Elgin Toastmasters (Area A01): round 1 visit reported',
+        label: 'Elgin Toastmasters (Area 01): round 1 visit reported',
         magnitude: 1,
       },
     ])
@@ -1153,7 +1153,7 @@ describe('diffSnapshots — area club visit events (#3391)', () => {
     const events = pair({ 'Nov Visit award': '1' }, { 'Nov Visit award': '0' })
     expect(events).toHaveLength(1)
     expect(events[0]?.label).toBe(
-      'Elgin Toastmasters (Area A01): round 1 visit no longer shows as reported'
+      'Elgin Toastmasters (Area 01): round 1 visit no longer shows as reported'
     )
     expect(events[0]?.magnitude).toBe(-1)
   })
@@ -1163,7 +1163,7 @@ describe('diffSnapshots — area club visit events (#3391)', () => {
     field => {
       const events = pair({ [field]: '0' }, { [field]: '1' })
       expect(events.map(e => e.label)).toEqual([
-        'Elgin Toastmasters (Area A01): round 2 visit reported',
+        'Elgin Toastmasters (Area 01): round 2 visit reported',
       ])
     }
   )
@@ -1179,8 +1179,8 @@ describe('diffSnapshots — area club visit events (#3391)', () => {
       { 'Nov Visit award': '1', 'May Visit award': '1' }
     )
     expect(events.map(e => e.label).sort()).toEqual([
-      'Elgin Toastmasters (Area A01): round 1 visit reported',
-      'Elgin Toastmasters (Area A01): round 2 visit reported',
+      'Elgin Toastmasters (Area 01): round 1 visit reported',
+      'Elgin Toastmasters (Area 01): round 2 visit reported',
     ])
   })
 
