@@ -305,7 +305,11 @@ const DistrictsPage: React.FC = () => {
       return fetchCdnRankings()
     },
     staleTime: 15 * 60 * 1000, // 15 minutes
-    placeholderData: prev => prev,
+    // Keep the last rows only while "latest" is asked for. Rows from another
+    // date would be drawn next to this date's rollups and awards
+    // (DistrictsPage.dateGate.test.tsx).
+    placeholderData: prev =>
+      effectiveRankingsDate === undefined ? prev : undefined,
   })
 
   // Freshness pill: DataControlsBar derives the "as of" date + month-end
