@@ -1497,10 +1497,13 @@ const DistrictsPage: React.FC = () => {
               selects every region and is the active state when no filtering
               is happening. */}
             {(() => {
+              // Compare sets, not lengths: a junk id in the link can make up
+              // the count while a real chip stays off
+              // (DistrictsPage.regionFilter.test.tsx).
               const isAllActive =
                 regions.length > 0 &&
                 (selectedRegions.length === 0 ||
-                  selectedRegions.length === regions.length)
+                  regions.every(r => selectedRegions.includes(r)))
               const handleRegionClick = (region: string) => {
                 // From the "All" state nothing is individually pressed (the
                 // chips all render aria-pressed=false), so the first click
@@ -1588,6 +1591,7 @@ const DistrictsPage: React.FC = () => {
                     })}
                     <span
                       className="districts-toolbar__region-state"
+                      aria-live="polite"
                       style={{
                         fontSize: 12,
                         color: 'var(--ink-3)',
