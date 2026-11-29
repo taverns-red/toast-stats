@@ -472,6 +472,12 @@ export interface TimelineUpdatePlan {
    * stale point back. Enforced by educationTimeline.test.ts.
    */
   removed: { programYear: string; files: string[] }[]
+  /**
+   * Earlier program years whose rollup is newer than their stored timeline
+   * (a late re-collection of a June 30 close, #3321) but which were not read
+   * in full. The caller reads each one's whole prefix and plans again.
+   */
+  needsFull: string[]
 }
 
 /** One entity's prior-year series, from that entity's own prior-year file. */
@@ -512,7 +518,8 @@ export function planTimelineUpdates(
   existing: ReadonlyMap<string, TimelineFiles>,
   current: string,
   blocked: ReadonlySet<string> = new Set(),
-  previousRows: NonNullable<EducationRollupIndex['timelines']> = []
+  previousRows: NonNullable<EducationRollupIndex['timelines']> = [],
+  full: ReadonlySet<string> = new Set()
 ): TimelineUpdatePlan {
   const bundles = new Map<string, EducationTimeline>()
   for (const [py, files] of existing) {
@@ -594,6 +601,7 @@ export function planTimelineUpdates(
     skipped,
     needsPrior: needsPrior.sort(byString),
     removed,
+    needsFull: [],
   }
 }
 

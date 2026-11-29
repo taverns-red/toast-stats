@@ -888,6 +888,76 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
     expect(timelineReads().join('\n')).not.toContain('/2025-2026/*.json')
   })
 
+  // #3321: the prior year's June 30 close, staged after the new year began,
+  // must reach the prior year's timeline; the new year's files stay as they are.
+  describe('a late re-collection of the prior year close (#3321)', () => {
+    const PRIOR_PY = '2025-2026'
+    const PRIOR_WORLD = `${TLP}/${PRIOR_PY}/world.json`
+    const PRIOR_DISTRICT = `${TLP}/${PRIOR_PY}/district-49.json`
+    const stageClose = (): void => {
+      putJson('snapshots/2026-06-30/district_49_reports.json', {
+        ...d49,
+        programYear: PRIOR_PY,
+      })
+      put(
+        'snapshots/2026-06-30/all-districts-rankings.json',
+        'snapshots/2026-10-12/all-districts-rankings.json',
+        true
+      )
+    }
+    const currentFiles = () =>
+      timelineObjects()
+        .filter(o => o.startsWith(`${TLP}/2026-2027/`))
+        .map(o => [o, fs.readFileSync(path.join(root, BUCKET, o), 'utf-8')])
+
+    it('folds the close into the prior year and names its new asOf in the index', () => {
+      seedAll()
+      putFiles('2026-2027', filesAt('2026-2027', '2026-10-11'))
+      putFiles(PRIOR_PY, filesAt(PRIOR_PY, '2026-06-29'))
+      stageClose()
+      const r = runScript()
+      expect(r.status, r.stderr).toBe(0)
+      for (const o of [PRIOR_WORLD, PRIOR_DISTRICT]) {
+        expect(
+          readEntity(o).points.map(p => p.date),
+          o
+        ).toEqual(['2026-06-29', '2026-06-30'])
+      }
+      const index = EducationRollupIndexSchema.parse(
+        readObject(`${PREFIX}index.json`)
+      )
+      expect(
+        index.timelines?.find(t => t.programYear === PRIOR_PY)
+      ).toMatchObject({ asOf: '2026-06-30', dates: 2 })
+      expect(lines(manifest).join('\n')).toContain(PRIOR_DISTRICT)
+    })
+
+    it('leaves the new year files as a run without the close leaves them', () => {
+      seedAll()
+      putFiles('2026-2027', filesAt('2026-2027', '2026-10-11'))
+      putFiles(PRIOR_PY, filesAt(PRIOR_PY, '2026-06-29'))
+      expect(runScript().status).toBe(0)
+      const without = currentFiles()
+      fs.rmSync(root, { recursive: true, force: true })
+      fs.mkdirSync(path.join(root, BUCKET), { recursive: true })
+      seedAll()
+      putFiles('2026-2027', filesAt('2026-2027', '2026-10-11'))
+      putFiles(PRIOR_PY, filesAt(PRIOR_PY, '2026-06-29'))
+      stageClose()
+      expect(runScript().status).toBe(0)
+      expect(currentFiles()).toEqual(without)
+    })
+
+    it('reads the prior year in full only when its close is newer than its asOf', () => {
+      seedAll()
+      putFiles('2026-2027', filesAt('2026-2027', '2026-10-11'))
+      putFiles(PRIOR_PY, filesAt(PRIOR_PY, '2026-06-30'))
+      stageClose()
+      expect(runScript().status).toBe(0)
+      expect(timelineReads().join('\n')).not.toContain(`/${PRIOR_PY}/*.json`)
+    })
+  })
+
   it('a transfer error on another PY world.json fails closed with nothing uploaded (review fix 2)', () => {
     seedAll()
     putFiles('2026-2027', filesAt('2026-2027', '2026-10-11'))
