@@ -494,8 +494,14 @@ export function diffSnapshots(
   const toDist = distinguishedByClub(to)
   const fromPayTypes = paymentTypesByClub(from)
   const toPayTypes = paymentTypesByClub(to)
-  const fromDivRows = divisionRowsByClub(from)
-  const toDivRows = divisionRowsByClub(to)
+  // TI resets the visit flags when a new program year starts, so a pair across
+  // July 1 would report every visited club as un-visited. Visits are compared
+  // within one program year only (diffSnapshots.test.ts, #3391).
+  const sameVisitYear =
+    getProgramYearStartYear(from.snapshotDate) ===
+    getProgramYearStartYear(to.snapshotDate)
+  const fromDivRows = sameVisitYear ? divisionRowsByClub(from) : new Map()
+  const toDivRows = sameVisitYear ? divisionRowsByClub(to) : new Map()
 
   // Keyed on the CANONICAL club id (#1440). Keying on the raw id meant two
   // dates written from differently-padded TI exports diffed as every club
