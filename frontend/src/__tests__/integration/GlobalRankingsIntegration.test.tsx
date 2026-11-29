@@ -323,13 +323,13 @@ describe('GlobalRankingsIntegration', () => {
       expect(screen.getAllByText('2022-2023').length).toBeGreaterThan(0)
     })
 
-    it('should display data freshness timestamp', async () => {
+    // #3288: the page header's freshness pill is the one freshness line.
+    it('adds no "Last updated" line of its own', async () => {
       mockUseGlobalRankings.mockReturnValue(createMockHookResult())
 
       renderWithProviders(<GlobalRankingsTab {...baseProps} />)
 
-      // Verify timestamp is displayed
-      expect(screen.getByText(/Last updated:/)).toBeInTheDocument()
+      expect(screen.queryByText(/Last updated/i)).not.toBeInTheDocument()
     })
 
     it('should correctly display rank positions with total districts', async () => {

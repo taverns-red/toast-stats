@@ -646,36 +646,18 @@ describe('GlobalRankingsTab', () => {
     })
   })
 
-  describe('Data Freshness Timestamp', () => {
-    it('displays data freshness timestamp when available', () => {
+  // #3288: the page header's freshness pill states the date once, so the tab
+  // adds no "Last updated" line of its own.
+  describe('Data freshness', () => {
+    it('shows no "Last updated" line', () => {
       mockUseGlobalRankings.mockReturnValue(createMockHookResult())
 
       renderWithProviders(<GlobalRankingsTab {...baseProps} />)
 
-      // Should show last updated timestamp
-      expect(screen.getByText(/Last updated:/)).toBeInTheDocument()
-    })
-
-    it('does not display timestamp when endOfYearRankings is null', () => {
-      mockUseGlobalRankings.mockReturnValue(
-        createMockHookResult({
-          endOfYearRankings: null,
-        })
-      )
-
-      renderWithProviders(<GlobalRankingsTab {...baseProps} />)
-
-      // Should not show last updated timestamp
-      expect(screen.queryByText(/Last updated:/)).not.toBeInTheDocument()
-    })
-
-    it('timestamp has proper accessibility label', () => {
-      mockUseGlobalRankings.mockReturnValue(createMockHookResult())
-
-      renderWithProviders(<GlobalRankingsTab {...baseProps} />)
-
-      const timestampElement = screen.getByLabelText(/Rankings last updated/i)
-      expect(timestampElement).toBeInTheDocument()
+      expect(screen.queryByText(/Last updated/i)).not.toBeInTheDocument()
+      expect(
+        screen.queryByLabelText(/Rankings last updated/i)
+      ).not.toBeInTheDocument()
     })
   })
 

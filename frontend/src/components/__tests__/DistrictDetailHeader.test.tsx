@@ -231,9 +231,9 @@ describe('DistrictDetailHeader freshness parity (#1310)', () => {
   })
 
   // #2635 — the pages hand the header the date on screen as `effectiveDate`
-  // while `selectedDate` stays undefined at the PY's latest, so the chip can
-  // still say "Latest in PY" and the pill still knows when it is not newest.
-  it('the PY latest (no explicit date) on the newest snapshot reads "Data fresh" and "Latest in PY"', () => {
+  // while `selectedDate` stays undefined at the PY's latest. #3288: the chip
+  // names that date ("Apr 26, 2026 · latest"), not "Latest in PY".
+  it('the PY latest (no explicit date) on the newest snapshot reads "Data fresh" and names the date', () => {
     renderHeader({
       selectedDate: undefined,
       effectiveDate: snap('2026-04-26'),
@@ -242,7 +242,38 @@ describe('DistrictDetailHeader freshness parity (#1310)', () => {
     expect(screen.getByTestId('freshness-pill')).toHaveTextContent(
       /Data fresh · Apr 26, 2026/
     )
-    expect(screen.getAllByText('Latest in PY').length).toBeGreaterThan(0)
+    expect(screen.getByTestId('date-chip')).toHaveTextContent(
+      'Apr 26, 2026 · latest'
+    )
+    expect(screen.queryByText('Latest in PY')).not.toBeInTheDocument()
+  })
+
+  // #3288 — a past year's latest names that year's last date, not the
+  // district's newest snapshot.
+  it('a prior PY latest names the date on screen in the chip and the phone sheet', () => {
+    renderHeader({
+      selectedDate: undefined,
+      effectiveDate: snap('2026-03-15'),
+      latestSnapshotDate: snap('2026-04-26'),
+    })
+    expect(screen.getByTestId('date-chip')).toHaveTextContent(
+      'Mar 15, 2026 · latest'
+    )
+    const sheetDate = screen.getByTestId('context-sheet-date')
+    expect(
+      within(sheetDate).getByRole('option', { name: 'Mar 15, 2026 · latest' })
+    ).toHaveValue('')
+  })
+
+  // #3288 — before the date resolves the chip holds the dated face's width,
+  // so the date lands without shifting the toolbar.
+  it('reserves the dated chip width while the date is still resolving', () => {
+    renderHeader({ selectedDate: undefined, effectiveDate: undefined })
+    const chip = screen.getByTestId('date-chip')
+    expect(chip).toHaveTextContent('Latest')
+    expect(
+      chip.querySelector('[data-testid="date-chip-sizer"]')
+    ).toBeInTheDocument()
   })
 
   it('a prior PY latest (no explicit date) reads "Data as of", not "Data fresh"', () => {
