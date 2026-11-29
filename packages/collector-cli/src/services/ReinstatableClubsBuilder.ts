@@ -252,12 +252,16 @@ function findRetiredDistricts(
       seen(districtId, programYearStart(list.snapshotDate), false)
     }
   }
+  const currentStart = programYearStart(snapshotDate)
+  // A rebuild must not see the future, as for earlierLists. Tested in
+  // ReinstatableClubsBuilder.test.ts, "never reads June 30 rankings from
+  // the date’s own program year or later".
   for (const june of juneRankings) {
+    if (programYearStart(june.snapshotDate) >= currentStart) continue
     for (const districtId of june.districtIds) {
       seen(districtId, programYearStart(june.snapshotDate), false)
     }
   }
-  const currentStart = programYearStart(snapshotDate)
   for (const [id, start] of newest) {
     retired.set(id, `${Math.min(start + 1, currentStart)}-07-01`)
   }
