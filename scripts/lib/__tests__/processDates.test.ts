@@ -806,6 +806,28 @@ describe('process-dates.sh: the previous program year’s June 30 suspended list
     expect(localDateDirs('snapshots')).toEqual([])
   })
 
+  it('also pulls the June 30 rankings of those three program years, and removes them afterwards (#3134)', () => {
+    // Their district sets date a retired district that left no closure or
+    // suspended-list row in its final program year.
+    putObject('snapshots/2026-06-30/all-districts-rankings.json', '{}', true)
+    putObject('snapshots/2025-06-30/all-districts-rankings.json', '{}', true)
+    putObject('snapshots/2024-06-30/all-districts-rankings.json', '{}', true)
+    const r = run('rescrape', ['2026-08-31'], {
+      DISTRICTS: '61',
+      STUB_DISK_LOG: diskLog,
+    })
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.counts).toEqual({ succeeded: 1, refused: 0, failed: 0 })
+    expect(seenByCompute()).toEqual(
+      expect.arrayContaining([
+        'snapshots/2026-06-30/all-districts-rankings.json',
+        'snapshots/2025-06-30/all-districts-rankings.json',
+        'snapshots/2024-06-30/all-districts-rankings.json',
+      ])
+    )
+    expect(localDateDirs('snapshots')).toEqual([])
+  })
+
   it('also pulls the March 31 lists of the date’s program year and the one before (#3103)', () => {
     // A Sept 30 suspension closes in April, so only a March 31 list still has
     // its TI date; it stays eligible for five renewal periods.
