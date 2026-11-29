@@ -888,6 +888,152 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
     expect(timelineReads().join('\n')).not.toContain('/2025-2026/*.json')
   })
 
+  // #3321: the prior year's June 30 close, staged after the new year began,
+  // must reach the prior year's timeline; the new year's files stay as they are.
+  describe('a late re-collection of the prior year close (#3321)', () => {
+    const PRIOR_PY = '2025-2026'
+    const PRIOR_WORLD = `${TLP}/${PRIOR_PY}/world.json`
+    const PRIOR_DISTRICT = `${TLP}/${PRIOR_PY}/district-49.json`
+    const stageClose = (): void => {
+      putJson('snapshots/2026-06-30/district_49_reports.json', {
+        ...d49,
+        programYear: PRIOR_PY,
+      })
+      put(
+        'snapshots/2026-06-30/all-districts-rankings.json',
+        'snapshots/2026-10-12/all-districts-rankings.json',
+        true
+      )
+    }
+    const currentFiles = () =>
+      timelineObjects()
+        .filter(o => o.startsWith(`${TLP}/2026-2027/`))
+        .map(o => [o, fs.readFileSync(path.join(root, BUCKET, o), 'utf-8')])
+
+    it('folds the close into the prior year and names its new asOf in the index', () => {
+      seedAll()
+      putFiles('2026-2027', filesAt('2026-2027', '2026-10-11'))
+      putFiles(PRIOR_PY, filesAt(PRIOR_PY, '2026-06-29'))
+      stageClose()
+      const r = runScript()
+      expect(r.status, r.stderr).toBe(0)
+      for (const o of [PRIOR_WORLD, PRIOR_DISTRICT]) {
+        expect(
+          readEntity(o).points.map(p => p.date),
+          o
+        ).toEqual(['2026-06-29', '2026-06-30'])
+      }
+      const index = EducationRollupIndexSchema.parse(
+        readObject(`${PREFIX}index.json`)
+      )
+      expect(
+        index.timelines?.find(t => t.programYear === PRIOR_PY)
+      ).toMatchObject({ asOf: '2026-06-30', dates: 2 })
+      expect(lines(manifest).join('\n')).toContain(PRIOR_DISTRICT)
+    })
+
+    it('leaves the new year files as a run without the close leaves them', () => {
+      seedAll()
+      putFiles('2026-2027', filesAt('2026-2027', '2026-10-11'))
+      putFiles(PRIOR_PY, filesAt(PRIOR_PY, '2026-06-29'))
+      expect(runScript().status).toBe(0)
+      const without = currentFiles()
+      fs.rmSync(root, { recursive: true, force: true })
+      fs.mkdirSync(path.join(root, BUCKET), { recursive: true })
+      seedAll()
+      putFiles('2026-2027', filesAt('2026-2027', '2026-10-11'))
+      putFiles(PRIOR_PY, filesAt(PRIOR_PY, '2026-06-29'))
+      stageClose()
+      expect(runScript().status).toBe(0)
+      expect(currentFiles()).toEqual(without)
+    })
+
+    it('reads the prior year in full only when its close is newer than its asOf', () => {
+      seedAll()
+      putFiles('2026-2027', filesAt('2026-2027', '2026-10-11'))
+      putFiles(PRIOR_PY, filesAt(PRIOR_PY, '2026-06-30'))
+      stageClose()
+      expect(runScript().status).toBe(0)
+      expect(timelineReads().join('\n')).not.toContain(`/${PRIOR_PY}/*.json`)
+    })
+
+    const stageLate = (): void => {
+      seedAll()
+      putFiles('2026-2027', filesAt('2026-2027', '2026-10-11'))
+      putFiles(PRIOR_PY, filesAt(PRIOR_PY, '2026-06-29'))
+      stageClose()
+    }
+    const stub = (name: string, body: string): string => {
+      const dir = path.join(tmp, 'stubs')
+      fs.mkdirSync(dir, { recursive: true })
+      const p = path.join(dir, name)
+      writeStubExecutable(p, body, '#!/usr/bin/env bash')
+      return p
+    }
+
+    it('a full read that lands short of the listing fails closed with nothing uploaded', () => {
+      stageLate()
+      const before = fs.readFileSync(path.join(root, BUCKET, PRIOR_DISTRICT))
+      // A list/copy race: the prefix read in full lands one object short.
+      const gcloud = stub(
+        'gcloud',
+        [
+          `"${SHIM}" "$@" || exit $?`,
+          'if [ "$1 $2" = "storage cp" ]; then',
+          '  case "$3" in',
+          `    *"/${TLP}/${PRIOR_PY}/*.json") rm -f "$4/district-49.json" ;;`,
+          '  esac',
+          'fi',
+        ].join('\n')
+      )
+      const r = runScript({ GCLOUD: gcloud })
+      expect(r.status).toBe(1)
+      expect(r.stderr).toMatch(/::error::.*2025-2026/)
+      expect(rollupObjects()).toEqual([])
+      expect(timelineUploads()).toEqual([])
+      expect(fs.readFileSync(path.join(root, BUCKET, PRIOR_DISTRICT))).toEqual(
+        before
+      )
+    })
+
+    it('a failed full read says ::error:: and uploads nothing (review fix 2)', () => {
+      stageLate()
+      const r = runScript({
+        SHIM_FAIL_MATCH: `^cp .*${PRIOR_PY}/\\*\\.json`,
+      })
+      expect(r.status).toBe(1)
+      expect(r.stderr).toMatch(/::error::.*could not read .*2025-2026/)
+      expect(rollupObjects()).toEqual([])
+      expect(timelineUploads()).toEqual([])
+    })
+
+    for (const [why, name] of [
+      ['not a program year', 'not-a-year'],
+      ['not before the current year', '2027-2028'],
+      ['not in the timeline listing', '2024-2025'],
+    ] as const) {
+      it(`a needs-full name that is ${why} is refused, nothing uploaded`, () => {
+        stageLate()
+        const tsx = stub(
+          'tsx',
+          [
+            `"${REPO}/node_modules/.bin/tsx" "$@" || exit $?`,
+            'if [ "$2" = build ]; then',
+            '  out="" prev=""',
+            '  for a in "$@"; do [ "$prev" = --out ] && out="$a"; prev="$a"; done',
+            `  printf '%s\\n' '${name}' >>"$out/needs-full.txt"`,
+            'fi',
+          ].join('\n')
+        )
+        const r = runScript({ TSX: tsx })
+        expect(r.status).toBe(1)
+        expect(r.stderr).toContain(`::error::build-education-rollup: '${name}'`)
+        expect(rollupObjects()).toEqual([])
+        expect(timelineUploads()).toEqual([])
+      })
+    }
+  })
+
   it('a transfer error on another PY world.json fails closed with nothing uploaded (review fix 2)', () => {
     seedAll()
     putFiles('2026-2027', filesAt('2026-2027', '2026-10-11'))

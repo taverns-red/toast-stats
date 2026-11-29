@@ -901,4 +901,114 @@ describe('planTimelineUpdates (the daily, incremental step)', () => {
       expect(valid(day2)).toBe(true)
     })
   })
+
+  describe('a late re-collection of the prior year close (#3321)', () => {
+    const PRIOR = '2025-2026'
+    const LAST = '2026-06-29'
+    const CLOSE = '2026-06-30'
+    const priorStored = (): TimelineFiles =>
+      splitTimeline(
+        upsertTimelineDate(null, PRIOR, LAST, rollupAt(PRIOR, LAST, 30))
+      )
+    const worldOnly = (): TimelineFiles =>
+      new Map([['world.json', priorStored().get('world.json') as never]])
+    const today = () => rollupAt(PY, D3, 81)
+    const late = () => rollupAt(PRIOR, CLOSE, 81)
+    const plan = (prior: TimelineFiles, full: ReadonlySet<string>) =>
+      planTimelineUpdates(
+        [late(), today()],
+        new Map<string, TimelineFiles>([
+          [PY, filesOf([D1, D2])],
+          [PRIOR, prior],
+        ]),
+        PY,
+        new Set(),
+        [],
+        full
+      )
+
+    it('upserts the close into the prior year, read in full, when it is newer than its asOf', () => {
+      const r = plan(priorStored(), new Set([PRIOR]))
+      const w = r.written.find(x => x.programYear === PRIOR)?.files
+      expect(w?.get('world.json')?.points.map(p => p.date)).toEqual([
+        LAST,
+        CLOSE,
+      ])
+      expect(w?.get('district-49.json')?.points.at(-1)).toMatchObject({
+        date: CLOSE,
+      })
+      expect(awardsAt(w?.get('district-49.json')?.points.at(-1) as never)).toBe(
+        rawTotal(81)
+      )
+      expect(r.rows.find(x => x.programYear === PRIOR)).toMatchObject({
+        asOf: CLOSE,
+        dates: 2,
+      })
+      expect(r.needsFull).toEqual([])
+    })
+
+    it('leaves the new year exactly as it would be without the late close', () => {
+      const without = planTimelineUpdates(
+        [today()],
+        new Map<string, TimelineFiles>([
+          [PY, filesOf([D1, D2])],
+          [PRIOR, priorStored()],
+        ]),
+        PY
+      )
+      const r = plan(priorStored(), new Set([PRIOR]))
+      expect(r.written.find(x => x.programYear === PY)).toEqual(
+        without.written.find(x => x.programYear === PY)
+      )
+      expect(r.needsPrior).toEqual(without.needsPrior)
+      expect(r.removed).toEqual(without.removed)
+    })
+
+    it('a prior year read only by its world.json is not written: it is named for a full read', () => {
+      const r = plan(worldOnly(), new Set())
+      expect(r.written.map(x => x.programYear)).toEqual([PY])
+      expect(r.needsFull).toEqual([PRIOR])
+      expect(r.rows.find(x => x.programYear === PRIOR)?.asOf).toBe(LAST)
+    })
+
+    it('a close no newer than the stored asOf writes nothing and asks for nothing', () => {
+      const stored = splitTimeline(
+        upsertTimelineDate(null, PRIOR, CLOSE, rollupAt(PRIOR, CLOSE, 30))
+      )
+      const r = plan(stored, new Set())
+      expect(r.written.map(x => x.programYear)).toEqual([PY])
+      expect(r.needsFull).toEqual([])
+    })
+
+    it('never seeds a prior year with no stored timeline, nor touches a blocked one', () => {
+      const none = planTimelineUpdates(
+        [late(), today()],
+        new Map<string, TimelineFiles>([[PY, filesOf([D1, D2])]]),
+        PY,
+        new Set(),
+        [],
+        new Set([PRIOR])
+      )
+      expect(none.written.map(x => x.programYear)).toEqual([PY])
+      expect(none.needsFull).toEqual([])
+      const blocked = planTimelineUpdates(
+        [late(), today()],
+        new Map<string, TimelineFiles>([
+          [PY, filesOf([D1, D2])],
+          [PRIOR, priorStored()],
+        ]),
+        PY,
+        new Set([PRIOR]),
+        [],
+        new Set([PRIOR])
+      )
+      expect(blocked.written.map(x => x.programYear)).toEqual([PY])
+      expect(blocked.needsFull).toEqual([])
+    })
+
+    it('names no prior-year file for removal', () => {
+      const r = plan(priorStored(), new Set([PRIOR]))
+      expect(r.removed.every(x => x.programYear === PY)).toBe(true)
+    })
+  })
 })

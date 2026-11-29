@@ -32,6 +32,10 @@
  *     Other PYs in <dir> may hold just world.json, to be named in the index
  *     (`timelines`, by PY prefix). A PY whose files fail their contract is
  *     warned about, left as it is and not named: it never stops the rollup.
+ *     Optional --timeline-full <PY,...> (#3321): earlier PYs whose whole
+ *     prefix the caller read. An earlier PY whose rollup date is newer than
+ *     its stored asOf is folded only if listed here; otherwise it is named in
+ *     <out>/needs-full.txt for the caller to read and build again.
  *
  * Logs go to stderr; stdout is ONE JSON line (R4).
  * Exit codes: 0 written · 1 a missing or invalid input, or a fold error
@@ -229,15 +233,22 @@ function foldTimelines(rollups: readonly EducationRollupProgramYear[]) {
       skipped: [],
       needsPrior: [],
       removed: [],
+      needsFull: [],
     } as ReturnType<typeof planTimelineUpdates>
   }
   const { existing, blocked } = readExistingTimelines()
+  const full = new Set(
+    (optArg('timeline-full') ?? '')
+      .split(',')
+      .filter(py => PROGRAM_YEAR.test(py))
+  )
   const plan = planTimelineUpdates(
     rollups,
     existing,
     current,
     blocked,
-    previousTimelineRows()
+    previousTimelineRows(),
+    full
   )
   for (const s of plan.skipped) {
     log(
@@ -344,7 +355,8 @@ function build(): void {
 
   if (rollups.length === 0) fail('no program year could be rolled up')
 
-  const { written, rows, needsPrior, removed } = foldTimelines(rollups)
+  const { written, rows, needsPrior, removed, needsFull } =
+    foldTimelines(rollups)
   const index = buildEducationRollupIndex(rollups, omitted, rows)
   const checkedIndex = EducationRollupIndexSchema.safeParse(index)
   if (!checkedIndex.success) {
@@ -380,6 +392,12 @@ function build(): void {
   fs.writeFileSync(
     path.join(outDir, 'needs-prior.txt'),
     needsPrior.map(n => `${n}\n`).join('')
+  )
+  // Not an upload: the earlier program years whose late close (#3321) needs
+  // their whole prefix read, for the caller to fetch and rebuild.
+  fs.writeFileSync(
+    path.join(outDir, 'needs-full.txt'),
+    needsFull.map(py => `${py}\n`).join('')
   )
   // Not an upload: `<PY>/<file>` per stored entity file the fold left with no
   // point (#3320), for the caller to remove from staging.
