@@ -17,9 +17,11 @@ function load(name: string): string {
   ).replace(/\/\*[\s\S]*?\*\//g, '')
 }
 
-/** Body of the first `@media (pointer: coarse)` block (brace-balanced). */
+/** Body of the `@media (pointer: coarse) {` block (brace-balanced). The exact
+ *  header, so a block with more queries, such as `(pointer: coarse),
+ *  (max-width: 767.98px)` (#3317), is never the one read. */
 function coarseBlock(css: string): string {
-  const start = css.indexOf('@media (pointer: coarse)')
+  const start = css.search(/@media \(pointer: coarse\)\s*\{/)
   if (start < 0) throw new Error('no coarse block')
   const open = css.indexOf('{', start)
   let depth = 0
