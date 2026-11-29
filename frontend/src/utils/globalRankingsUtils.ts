@@ -101,6 +101,9 @@ export interface UseGlobalRankingsParams {
   districtId: string
   /** Selected program year (optional, defaults to most recent) */
   selectedProgramYear?: ProgramYear
+  /** The date on screen, from the page (R3); the cards read the rank-history
+   * point at or before it (#3288). Defaults to the newest point. */
+  asOfDate?: string
 }
 
 /**
@@ -168,16 +171,19 @@ export function convertToProgramYear(
  */
 export function extractEndOfYearRankings(
   history: RankHistoryResponse | null,
-  programYearData: ProgramYearWithData | undefined
+  programYearData: ProgramYearWithData | undefined,
+  /** The date on screen (#3288): use the point at or before it, so the
+   * cards match the date chip. Omitted, the newest point. */
+  asOfDate?: string
 ): EndOfYearRankings | null {
   if (!history || history.history.length === 0) {
     return null
   }
 
   // Get the most recent data point (last in the sorted array)
-  const sortedHistory = [...history.history].sort((a, b) =>
-    a.date.localeCompare(b.date)
-  )
+  const sortedHistory = [...history.history]
+    .filter(point => !asOfDate || point.date <= asOfDate)
+    .sort((a, b) => a.date.localeCompare(b.date))
   const latestPoint = sortedHistory[sortedHistory.length - 1]
 
   if (!latestPoint) {

@@ -39,6 +39,9 @@ export interface GlobalRankingsTabProps {
   districtName: string
   /** Selected program year from the parent page selector */
   selectedProgramYear?: ProgramYear
+  /** The date the page header names; the cards show the ranks at or before
+   * it (#3288). Omitted, the newest ranks. */
+  asOfDate?: string | undefined
 }
 
 /**
@@ -150,6 +153,7 @@ const GlobalRankingsTab: React.FC<GlobalRankingsTabProps> = ({
   districtId,
   districtName,
   selectedProgramYear,
+  asOfDate,
 }) => {
   // Local state for selected metric (chart toggle) synced to URL.
   // #571 renamed the key from `rank_metric` to `metric` and mapped the
@@ -166,14 +170,21 @@ const GlobalRankingsTab: React.FC<GlobalRankingsTabProps> = ({
   // Build hook params - only include selectedProgramYear when it has a value
   // This is required for exactOptionalPropertyTypes compliance
   const hookParams = useMemo(() => {
-    const params: { districtId: string; selectedProgramYear?: ProgramYear } = {
+    const params: {
+      districtId: string
+      selectedProgramYear?: ProgramYear
+      asOfDate?: string
+    } = {
       districtId,
     }
     if (selectedProgramYear) {
       params.selectedProgramYear = selectedProgramYear
     }
+    if (asOfDate) {
+      params.asOfDate = asOfDate
+    }
     return params
-  }, [districtId, selectedProgramYear])
+  }, [districtId, selectedProgramYear, asOfDate])
 
   // Fetch global rankings data
   const {

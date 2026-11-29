@@ -133,6 +133,7 @@ const DistrictRankingsPage: React.FC = () => {
               districtId={districtId}
               districtName={districtName}
               selectedProgramYear={selectedProgramYear}
+              asOfDate={effectiveEndDate ?? undefined}
             />
           </div>
         </div>

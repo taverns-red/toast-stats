@@ -29,6 +29,8 @@ export interface ContextSheetControlsProps {
   /** The date on screen with no date picked; the "latest" choice names it
    * (#3288). */
   resolvedDate?: string | undefined
+  /** True when `resolvedDate` closes an ended program year ("· year end"). */
+  resolvedYearEnded?: boolean
   /** Optional freshness line ("Data fresh · Oct 10, 2026"). */
   freshness?: string | undefined
 }
@@ -44,6 +46,7 @@ export const ContextSheetControls: React.FC<ContextSheetControlsProps> = ({
   selectedDate,
   onDateChange,
   resolvedDate,
+  resolvedYearEnded = false,
   freshness,
 }) => {
   const pyId = useId()
@@ -95,7 +98,11 @@ export const ContextSheetControls: React.FC<ContextSheetControlsProps> = ({
             )
           }
         >
-          <option value="">{latestDateLabel(resolvedDate)}</option>
+          <option value="">
+            {latestDateLabel(selectedDate ? undefined : resolvedDate, {
+              yearEnded: resolvedYearEnded,
+            })}
+          </option>
           {sortedDates.map(d => (
             <option key={d} value={d}>
               {formatDisplayDate(d)}

@@ -54,6 +54,9 @@ export interface DataControlsBarProps {
   namesResolvedDate?: boolean
   /** The date on screen, passed by the page that fetched it (R3). */
   resolvedDate?: string | undefined
+  /** True when `resolvedDate` closes an ended program year: the chip then
+   * reads "Jun 30, 2025 · year end" rather than "· latest". */
+  resolvedYearEnded?: boolean
   /** #922 — true while the query feeding latestSnapshotDate is still in
    * flight. On a cold load the rankings query usually resolves first, so
    * without this the toolbar paints 2-chip and rewraps (one row shorter on
@@ -221,10 +224,14 @@ export const DataControlsBar: React.FC<DataControlsBarProps> = ({
   onDateChange,
   namesResolvedDate = false,
   resolvedDate,
+  resolvedYearEnded = false,
   freshnessPending = false,
 }) => {
+  // With a date picked, the date on screen is that pick, not the year's
+  // newest, so the "latest" choice stays generic.
   const latestLabel = latestDateLabel(
-    namesResolvedDate ? resolvedDate : undefined
+    namesResolvedDate && !selectedDate ? resolvedDate : undefined,
+    { yearEnded: resolvedYearEnded }
   )
   const sortedDates = [...availableDates].sort((a, b) => b.localeCompare(a))
   // Single source of truth for the pill (#1310): derive the display date and

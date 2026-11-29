@@ -12,6 +12,7 @@ import { HeaderActionsMenu } from './HeaderActionsMenu'
 import { DistrictRevisedNote } from './DistrictRevisedNote'
 import { ProgramYearTitleSuffix } from './ProgramYearTitleSuffix'
 import { useLatestAsOfDate } from '../hooks/useLatestAsOfDate'
+import { getProgramYearForDate } from '../utils/programYear'
 import type { ProgramYear } from '../utils/programYear'
 import type { SnapshotDate } from '../types/snapshotDate'
 import type {
@@ -88,6 +89,14 @@ export const DistrictDetailHeader: React.FC<DistrictDetailHeaderProps> = ({
     useLatestAsOfDate()
   const viewedDate = effectiveDate ?? selectedDate ?? latestSnapshotDate
   const atNewest = viewedDate === latestSnapshotDate
+  // A year has ended once a later year has data: its last date is then its
+  // year end, not the latest (#3288; DistrictDetailHeader.test.tsx, "an
+  // ended PY names its year end").
+  const resolvedYearEnded =
+    !!effectiveDate &&
+    !!latestSnapshotDate &&
+    getProgramYearForDate(effectiveDate).year <
+      getProgramYearForDate(latestSnapshotDate).year
   const isLatest =
     atNewest &&
     !!latestSnapshotDate &&
@@ -158,6 +167,7 @@ export const DistrictDetailHeader: React.FC<DistrictDetailHeaderProps> = ({
             selectedDate={selectedDate}
             onDateChange={onDateChange}
             resolvedDate={effectiveDate}
+            resolvedYearEnded={resolvedYearEnded}
             freshness={freshnessLine}
           />
         }
@@ -217,6 +227,7 @@ export const DistrictDetailHeader: React.FC<DistrictDetailHeaderProps> = ({
             onDateChange={onDateChange}
             namesResolvedDate
             resolvedDate={effectiveDate}
+            resolvedYearEnded={resolvedYearEnded}
             freshnessPending={freshnessPending}
           />
           <HeaderActionsMenu districtId={districtId} />
