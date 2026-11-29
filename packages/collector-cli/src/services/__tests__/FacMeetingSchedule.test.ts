@@ -1957,7 +1957,15 @@ describe('parseMeetingSchedule (#2627) — gap 10: seasons and exceptions', () =
     ['Jeudi soir (de septembre à mai)', '19 h 00', undefined, SEPT_TO_MAY],
     ['Mercredi soir (de septembre à mai)', '19h', undefined, SEPT_TO_MAY],
     ['Tuesday, September to June', '7 pm', undefined, SEPT_TO_JUNE],
-    ['Tuesday (Sept. - June)', '7 pm', undefined, SEPT_TO_JUNE],
+    ['Tuesday (season: Sept. - June)', '7 pm', undefined, SEPT_TO_JUNE],
+    ['Mardi (de septembre - juin)', '19h', undefined, SEPT_TO_JUNE],
+    ['Jeudi, sauf juill. et août', '19h', undefined, SEPT_TO_JUNE],
+    [
+      'Thursday, except July and may change',
+      '7 pm',
+      undefined,
+      [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12],
+    ],
     [
       'Monday',
       '7 pm, from October through April',
@@ -2002,13 +2010,28 @@ describe('parseMeetingSchedule (#2627) — gap 10: seasons and exceptions', () =
     ['Thursday, May 5 to June 9', '7 pm'],
     ['Tuesday, January to December', '7 pm'],
     ['Mardi', '19 h'],
-  ])('%j / %j names no season', (meetingDay, meetingTime) => {
-    const entries = parseMeetingSchedule({ meetingDay, meetingTime })
-    expect(entries?.length).toBeGreaterThan(0)
-    for (const entry of entries ?? []) {
-      expect(entry).not.toHaveProperty('months')
+    ['Thursday', '7pm, except Dec. 25'],
+    ['Thursday', '7pm, except Sept. 5'],
+    ['Thursday', '7 pm, except May be online'],
+    ['Thursday', '7 pm, except in summer (July-Aug)'],
+    ['Thursday', 'Summer: online (June-August)'],
+    // A bare hyphen range has no season context, so it is not read.
+    ['Tuesday (Sept. - June)', '7 pm'],
+    ['Thursday', '7 pm', 'Contact Jan - Oct board'],
+  ])(
+    '%j / %j / %j names no season',
+    (meetingDay: string, meetingTime: string, location?: string) => {
+      const entries = parseMeetingSchedule({
+        meetingDay,
+        meetingTime,
+        location,
+      })
+      expect(entries?.length).toBeGreaterThan(0)
+      for (const entry of entries ?? []) {
+        expect(entry).not.toHaveProperty('months')
+      }
     }
-  })
+  )
 
   it.each([
     ['Monday (except holidays)', '7 pm'],
