@@ -1026,8 +1026,9 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
     sinceOnModeChange,
   ])
   const isNarrowed = hasActiveFilters || presetActive || sinceMode !== null
-  // From 768 up the sorted or filtered column is revealed instead, so only the
-  // phone rows can hide one (ClubsTable.layout.test.tsx).
+  // The table reveals a sorted or filtered column (ClubsTable.layout.test.tsx),
+  // so only the phone rows can hide one: below 768, and in short landscape,
+  // which uses the phone rows at any width (ClubsTable.hiddenSortChip.test.tsx).
   const phoneHiddenFields: ReadonlySet<string> = isMobile
     ? new Set(
         [
@@ -1136,6 +1137,7 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
           setFilter={setFilter}
           clearAllFilters={clearAllFilters}
           hiddenFields={phoneHiddenFields}
+          focusWhenEmptyRef={filtersTriggerRef}
           hiddenSort={
             phoneHiddenFields.has(sortField)
               ? {

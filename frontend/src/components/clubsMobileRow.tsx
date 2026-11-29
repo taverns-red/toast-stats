@@ -23,6 +23,8 @@ export const PHONE_ROW_FIELDS: ReadonlySet<string> = new Set([
   'membership',
   'netChange',
   'dcpGoals',
+  // An active coach shows as the "Coach" badge.
+  'coach',
 ])
 
 /** Signed net change with a true minus sign; `null` when the base is unknown. */

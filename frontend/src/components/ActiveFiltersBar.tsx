@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useRef, type RefObject } from 'react'
 import { ColumnFilter, FilterState, SortField } from './filters/types'
 import { describeActiveFilters } from '../utils/clubFilterDescribe'
 
@@ -10,6 +10,9 @@ export interface ActiveFiltersBarProps {
   hiddenFields?: ReadonlySet<string>
   /** The sort, when it is by a field the reader can't see. */
   hiddenSort?: { label: string; onClear: () => void } | undefined
+  /** Where focus goes when removing a chip empties the bar, so it never
+   *  drops to the page body (ClubsTable.hiddenSortChip.test.tsx). */
+  focusWhenEmptyRef?: RefObject<HTMLElement | null>
 }
 
 const RemoveIcon: React.FC = () => (
@@ -50,9 +53,33 @@ export const ActiveFiltersBar: React.FC<ActiveFiltersBarProps> = ({
   clearAllFilters,
   hiddenFields,
   hiddenSort,
+  focusWhenEmptyRef,
 }) => {
+  const listRef = useRef<HTMLUListElement>(null)
   const descriptors = describeActiveFilters(filterState)
-  if (descriptors.length === 0 && !hiddenSort) return null
+  const chipCount = descriptors.length + (hiddenSort ? 1 : 0)
+  if (chipCount === 0) return null
+
+  // Focus the next chip's remove button, or the previous one at the end. The
+  // chips are keyed, so that button survives the re-render.
+  const removeChip = (button: HTMLElement, remove: () => void) => {
+    const buttons = Array.from(
+      listRef.current?.querySelectorAll<HTMLElement>(
+        '.clubs-active-filters__remove'
+      ) ?? []
+    )
+    const at = buttons.indexOf(button)
+    const neighbour = buttons[at + 1] ?? buttons[at - 1]
+    remove()
+    if (chipCount > 1 && neighbour) neighbour.focus()
+    else focusWhenEmptyRef?.current?.focus()
+  }
+
+  const clearAll = () => {
+    clearAllFilters()
+    hiddenSort?.onClear()
+    focusWhenEmptyRef?.current?.focus()
+  }
 
   return (
     <div
@@ -61,9 +88,9 @@ export const ActiveFiltersBar: React.FC<ActiveFiltersBarProps> = ({
       aria-label="Active filters"
     >
       <span className="clubs-active-filters__label">Active:</span>
-      <ul className="clubs-active-filters__list">
+      <ul ref={listRef} className="clubs-active-filters__list">
         {hiddenSort && (
-          <li className="clubs-active-filters__chip">
+          <li key="sort" className="clubs-active-filters__chip">
             {/* One text run, so on a phone it wraps like a sentence rather
                 than as two columns. */}
             <span className="clubs-active-filters__chip-value">
@@ -76,7 +103,7 @@ export const ActiveFiltersBar: React.FC<ActiveFiltersBarProps> = ({
               type="button"
               className="clubs-active-filters__remove"
               aria-label={`Clear sort by ${hiddenSort.label}`}
-              onClick={hiddenSort.onClear}
+              onClick={e => removeChip(e.currentTarget, hiddenSort.onClear)}
             >
               <RemoveIcon />
             </button>
@@ -92,7 +119,11 @@ export const ActiveFiltersBar: React.FC<ActiveFiltersBarProps> = ({
               type="button"
               className="clubs-active-filters__remove"
               aria-label={`Remove ${label} filter`}
-              onClick={() => setFilter(field as SortField, null)}
+              onClick={e =>
+                removeChip(e.currentTarget, () =>
+                  setFilter(field as SortField, null)
+                )
+              }
             >
               <RemoveIcon />
             </button>
@@ -103,7 +134,7 @@ export const ActiveFiltersBar: React.FC<ActiveFiltersBarProps> = ({
         <button
           type="button"
           className="clubs-active-filters__clear-all"
-          onClick={clearAllFilters}
+          onClick={clearAll}
         >
           Clear all
         </button>
