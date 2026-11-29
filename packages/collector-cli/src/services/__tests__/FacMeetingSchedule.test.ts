@@ -1959,6 +1959,13 @@ describe('parseMeetingSchedule (#2627) — gap 10: seasons and exceptions', () =
     ['Tuesday, September to June', '7 pm', undefined, SEPT_TO_JUNE],
     ['Tuesday (season: Sept. - June)', '7 pm', undefined, SEPT_TO_JUNE],
     ['Mardi (de septembre - juin)', '19h', undefined, SEPT_TO_JUNE],
+    ['Jeudi (d’octobre - avril)', '19h', undefined, [1, 2, 3, 4, 10, 11, 12]],
+    [
+      'Wednesday',
+      '7 pm',
+      'Library, Room 2<br>Meetings September to June',
+      SEPT_TO_JUNE,
+    ],
     ['Jeudi, sauf juill. et août', '19h', undefined, SEPT_TO_JUNE],
     [
       'Thursday, except July and may change',
@@ -2018,6 +2025,16 @@ describe('parseMeetingSchedule (#2627) — gap 10: seasons and exceptions', () =
     // A bare hyphen range has no season context, so it is not read.
     ['Tuesday (Sept. - June)', '7 pm'],
     ['Thursday', '7 pm', 'Contact Jan - Oct board'],
+    ['Thursday', '7 pm, Dec.-Feb. off season'],
+    ['Thursday', '7 pm, Dec.-Feb. off-season'],
+    ['Jeudi', '19h, déc.-fév. hors saison'],
+    // Recorded D61 club 07749943: online every week, the venue only from
+    // September to June, so the club meets all year.
+    [
+      'Tuesdays',
+      '18:45',
+      'Online (every week)<br>Richcraft Recreation Complex (3rd week of the month, September to June)',
+    ],
   ])(
     '%j / %j / %j names no season',
     (meetingDay: string, meetingTime: string, location?: string) => {
@@ -2116,6 +2133,12 @@ describe('parseMeetingSchedule (#3086) — a venue named beside an online option
     ],
   ])('%s is hybrid', (_club, location, street) => {
     expect(modeOf(location, street)).toBe('hybrid')
+    const entry = parseMeetingSchedule({
+      meetingDay: 'Tuesday',
+      location,
+      street,
+    })?.[0]
+    expect(entry).not.toHaveProperty('months')
   })
 
   // Online-only by RT District's labels: "only", or wording that says how
