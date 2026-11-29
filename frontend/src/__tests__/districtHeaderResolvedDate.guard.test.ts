@@ -55,5 +55,6 @@ describe('district header date prop presence (#3288)', () => {
     const headerDate = header.match(/effectiveDate=\{([^}]*)\}/)?.[1]?.trim()
     expect(headerDate).toBeTruthy()
     expect(tab).toContain(`asOfDate={${headerDate}}`)
+    expect(tab).toMatch(/snapshotDates=\{/)
   })
 })

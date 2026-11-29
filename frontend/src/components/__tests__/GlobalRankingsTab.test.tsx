@@ -660,6 +660,67 @@ describe('GlobalRankingsTab', () => {
         expect.objectContaining({ districtId: '57', asOfDate: '2024-09-15' })
       )
     })
+
+    it('hands the hook the snapshot dates, so it can place each rank point', () => {
+      mockUseGlobalRankings.mockReturnValue(createMockHookResult())
+      const snapshotDates = ['2024-08-15', '2024-09-15']
+
+      renderWithProviders(
+        <GlobalRankingsTab
+          {...baseProps}
+          asOfDate="2024-08-15"
+          snapshotDates={snapshotDates}
+        />
+      )
+
+      expect(mockUseGlobalRankings).toHaveBeenCalledWith(
+        expect.objectContaining({ asOfDate: '2024-08-15', snapshotDates })
+      )
+    })
+
+    it('the chart headline shows the rank for the date, like the cards', () => {
+      const history = {
+        ...mockRankHistory,
+        history: mockRankHistory.history.map((p, i) => ({
+          ...p,
+          overallRank: [30, 20, 3][i],
+        })),
+      }
+      mockUseGlobalRankings.mockReturnValue(
+        createMockHookResult({
+          currentYearHistory: history,
+          endOfYearRankings: {
+            ...mockEndOfYearRankings,
+            overall: { rank: 20, totalDistricts: 126, percentile: 84.1 },
+            asOfDate: '2024-08-15',
+          },
+        })
+      )
+
+      renderWithProviders(
+        <GlobalRankingsTab {...baseProps} asOfDate="2024-08-15" />
+      )
+
+      expect(screen.getAllByText('Rank #20').length).toBeGreaterThan(0)
+      expect(screen.queryByText('Rank #3')).not.toBeInTheDocument()
+    })
+
+    it('says there are no rankings yet for a date before the first one', () => {
+      mockUseGlobalRankings.mockReturnValue(
+        createMockHookResult({ endOfYearRankings: null })
+      )
+
+      renderWithProviders(
+        <GlobalRankingsTab {...baseProps} asOfDate="2024-07-02" />
+      )
+
+      expect(
+        screen.getByText('No rankings yet for this date.')
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByText("Couldn't load rankings.")
+      ).not.toBeInTheDocument()
+    })
   })
 
   describe('Data freshness', () => {
