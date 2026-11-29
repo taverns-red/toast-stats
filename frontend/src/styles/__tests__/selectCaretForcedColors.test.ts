@@ -11,11 +11,22 @@ import { dirname, resolve } from 'node:path'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const read = (p: string) => readFileSync(resolve(__dirname, p), 'utf-8')
 
-const forcedColorsCss = (src: string): string =>
-  (
-    src.match(/@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*?\n\s*\}\n/g) ??
-    []
-  ).join('\n')
+// Every forced-colors media block in full, found by matching braces so a
+// block holding several rules is read to its end, not to its first `}`.
+const forcedColorsCss = (src: string): string => {
+  const blocks: string[] = []
+  for (const m of src.matchAll(/@media\s*\(forced-colors:\s*active\)\s*\{/g)) {
+    let depth = 1
+    let i = m.index + m[0].length
+    while (depth > 0 && i < src.length) {
+      if (src[i] === '{') depth++
+      else if (src[i] === '}') depth--
+      i++
+    }
+    blocks.push(src.slice(m.index, i))
+  }
+  return blocks.join('\n')
+}
 
 const cases = [
   ['context-sheet__select', '../components/context-bar.css'],
@@ -24,6 +35,14 @@ const cases = [
 ] as const
 
 describe('select carets under forced-colors (#3305)', () => {
+  it('reads a forced-colors block past its first rule', () => {
+    const src =
+      '@media (forced-colors: active) {\n  .a {\n    x: 1;\n  }\n\n  .b {\n    y: 2;\n  }\n}\n.c { z: 3; }\n'
+    const block = forcedColorsCss(src)
+    expect(block).toContain('.b')
+    expect(block).not.toContain('.c')
+  })
+
   for (const [cls, file] of cases) {
     it(`${cls} gets its native caret back`, () => {
       const block = forcedColorsCss(read(file))
