@@ -56,7 +56,9 @@
             "day": "Thursday",
             "cadence": "monthly",
             "lastWeek": true,
-            "startTime": "19:30"
+            "startTime": "19:30",
+            "months": [1, 2, 3, 4, 5, 9, 10, 11, 12],
+            "exceptHolidays": true
           }
         ],
         "allowsVirtualAttendance": false,

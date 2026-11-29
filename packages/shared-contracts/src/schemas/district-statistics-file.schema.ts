@@ -70,6 +70,14 @@ const ClockTimeSchema = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/)
  * - `uncertain`: true when the time text holds more than one time that the
  *   parser could not tie to a day, so `startTime` is the first one only
  *   (#2627).
+ * - `months`: the months the club meets in, 1-12 ascending, when its text
+ *   names a season or months off ("de septembre à mai" → [1-5, 9-12];
+ *   "except July and August"). Absent means all year (#2627). Ascending
+ *   and never repeated: tested by "rejects %j as months" in
+ *   meeting-schedule-entry.schema.test.ts.
+ * - `exceptHolidays`: true when the club's text says it skips holidays
+ *   ("except holidays", "sauf jours fériés"). Which holidays is not known.
+ *   Never false: tested by "never says exceptHolidays: false" (#2627).
  *
  * Strict: every key is optional but `day`, so an unknown key must fail
  * rather than be stripped. The original {day, startTime, endTime,
@@ -86,6 +94,13 @@ export const MeetingScheduleEntrySchema = z.strictObject({
   mode: z.enum(['in-person', 'online', 'hybrid']).optional(),
   restricted: z.boolean().optional(),
   uncertain: z.boolean().optional(),
+  months: z
+    .array(z.number().int().min(1).max(12))
+    .refine(ms => ms.every((m, i) => i === 0 || m > (ms[i - 1] ?? 0)), {
+      message: 'months must be ascending, each once',
+    })
+    .optional(),
+  exceptHolidays: z.literal(true).optional(),
 })
 
 /**

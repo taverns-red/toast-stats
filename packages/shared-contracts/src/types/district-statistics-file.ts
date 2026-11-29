@@ -279,6 +279,10 @@ export interface MeetingScheduleEntry {
   /** True when more than one time was written and none could be tied to
    *  this day, so `startTime` is the first only. */
   uncertain?: boolean
+  /** Months the club meets in, 1-12 ascending. Absent means all year. */
+  months?: number[]
+  /** True when the club's text says it skips holidays. */
+  exceptHolidays?: true
 }
 
 /**
