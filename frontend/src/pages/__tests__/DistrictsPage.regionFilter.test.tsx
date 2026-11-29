@@ -408,6 +408,40 @@ describe('Region filter — counts regions, not chips (#3306, D11)', () => {
     await waitFor(() => expect(visibleIds()).toEqual(['102', '76']))
     expect(screen.getByText('Showing 2 of 3 regions')).toBeInTheDocument()
   })
+
+  it('does not say "all" when a junk id stands in for the hidden unassigned districts (#3333)', async () => {
+    setupWithUnassigned()
+    renderPage('/?regions=01,02,03,zz')
+    await awaitLoaded()
+
+    await waitFor(() => expect(visibleIds()).toEqual(['102', '76', '59', '99']))
+    expect(screen.queryByText(/showing all regions/i)).toBeNull()
+    expect(screen.getByText('Showing 3 of 3 regions')).toBeInTheDocument()
+    expect(allChip()).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('reads "0 of 3" over the empty table when the link holds only a junk id (#3333)', async () => {
+    setupWithUnassigned()
+    renderPage('/?regions=zz')
+
+    await waitFor(() =>
+      expect(screen.getByText('Showing 0 of 3 regions')).toBeInTheDocument()
+    )
+    expect(visibleIds()).toEqual([])
+  })
+})
+
+describe('Region filter — screen readers hear the state change (#3333)', () => {
+  it('puts the state label in a polite live region', async () => {
+    setup()
+    renderPage()
+    await awaitLoaded()
+
+    expect(screen.getByText(/showing all regions/i)).toHaveAttribute(
+      'aria-live',
+      'polite'
+    )
+  })
 })
 
 describe('Region filter — URL round-trip (?regions=, #978)', () => {
