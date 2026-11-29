@@ -1,4 +1,5 @@
 import { test, expect, type Page } from './fixtures/test'
+import { fixtureFetch } from './helpers/cdnFixtures'
 import {
   NOT_PROSE_LINKS,
   describeTarget,
@@ -247,6 +248,13 @@ const CITE_TRAINING_REGIONS =
   '.regions-training-world a[href="/methodology#officer-training"]'
 const CITE_TRAINING_REGION =
   '.training-note a[href="/methodology#officer-training"]'
+/** A CDN file the link needs, and what it must hold. `check` returns why the
+ *  file cannot render the link, or null when it can. */
+interface CiteData {
+  file: string
+  glob: string
+  check: (body: unknown) => string | null
+}
 interface CiteRoute {
   path: string
   sel: string
@@ -254,17 +262,128 @@ interface CiteRoute {
   reveal?: string
   /** Clicked when visible: below 768 the tier table folds behind "Every tier". */
   open?: string
+  needs: CiteData[]
 }
+type Json = Record<string, unknown> | undefined
+const obj = (v: unknown): Json =>
+  v && typeof v === 'object' ? (v as Record<string, unknown>) : undefined
+const ROLLUPS = '**/snapshots/*/region-rollups.json'
 const CITE_ROUTES: CiteRoute[] = [
   {
     path: '/district/61',
     sel: CITE_ITEM_1490,
     reveal: '[data-testid="trophy-case-slot"]',
     open: 'button[aria-controls="distinguished-tier-gaps"]',
+    needs: [
+      {
+        // DistinguishedDistrictTrophyCase renders the tier table only when
+        // the district has a next tier.
+        file: 'competitive-awards.json',
+        glob: '**/snapshots/*/competitive-awards.json',
+        check: b =>
+          obj(obj(obj(b)?.['distinguishedDistrict'])?.['61'])?.['nextTierGap']
+            ? null
+            : "no distinguishedDistrict['61'].nextTierGap",
+      },
+      {
+        // ...and a rankings row to fill it.
+        file: 'all-districts-rankings.json',
+        glob: '**/snapshots/*/all-districts-rankings.json',
+        check: b => {
+          const rows = obj(b)?.['rankings']
+          return Array.isArray(rows) &&
+            rows.some(r => String(obj(r)?.['districtId']) === '61')
+            ? null
+            : 'no rankings row for district 61'
+        },
+      },
+    ],
   },
-  { path: '/regions', sel: CITE_TRAINING_REGIONS },
-  { path: '/region/1/training', sel: CITE_TRAINING_REGION },
+  {
+    path: '/regions',
+    sel: CITE_TRAINING_REGIONS,
+    needs: [
+      {
+        file: 'region-rollups.json',
+        glob: ROLLUPS,
+        check: b => (obj(obj(b)?.['world']) ? null : 'no world rollup'),
+      },
+    ],
+  },
+  {
+    path: '/region/1/training',
+    sel: CITE_TRAINING_REGION,
+    needs: [
+      {
+        // RegionTrainingPage renders the note only when a district in the
+        // region has training figures.
+        file: 'region-rollups.json',
+        glob: ROLLUPS,
+        check: b => {
+          const ids = obj(obj(obj(b)?.['regions'])?.['01'])?.['districtIds']
+          const districts = obj(obj(b)?.['districts'])
+          if (!Array.isArray(ids)) return "no regions['01']"
+          return ids.some(
+            id => obj(districts?.[String(id)])?.['officerTraining']
+          )
+            ? null
+            : "no officerTraining for any district in regions['01']"
+        },
+      },
+    ],
+  },
 ]
+
+/** Reads each needed file through the CDN fixture (#2545) and records, per
+ *  file, whether it was requested and why it cannot render the link. */
+async function watchCiteData(
+  page: Page,
+  needs: CiteData[]
+): Promise<Map<string, string[]>> {
+  const seen = new Map<string, string[]>()
+  for (const need of needs) {
+    await page.route(need.glob, async route => {
+      const res = await fixtureFetch(route)
+      let body: unknown
+      let reason: string | null
+      try {
+        body = await res.json()
+        reason = need.check(body)
+      } catch (e) {
+        reason = `unreadable (${res.status()}): ${String(e)}`
+      }
+      const path = new URL(route.request().url()).pathname
+      const list = seen.get(need.file) ?? []
+      list.push(reason ? `${path}: ${reason}` : '')
+      seen.set(need.file, list)
+      await route.fulfill({
+        status: res.status(),
+        ...(body === undefined ? { body: '' } : { json: body }),
+        headers: { 'access-control-allow-origin': '*' },
+      })
+    })
+  }
+  return seen
+}
+
+/** Fails, naming the file and the gap, when the data cannot render the link. */
+async function expectCiteData(
+  seen: Map<string, string[]>,
+  needs: CiteData[]
+): Promise<void> {
+  for (const { file } of needs) {
+    await expect
+      .poll(() => seen.get(file)?.length ?? 0, {
+        message: `${file} was never requested`,
+        timeout: 30_000,
+      })
+      .toBeGreaterThan(0)
+    expect(
+      seen.get(file)!.filter(Boolean),
+      `${file} cannot render the link`
+    ).toEqual([])
+  }
+}
 
 interface CiteBox {
   h: number
@@ -276,14 +395,16 @@ interface CiteBox {
 
 async function measureCite(
   page: Page,
-  { path, sel, reveal, open }: CiteRoute
+  { path, sel, reveal, open, needs }: CiteRoute
 ): Promise<CiteBox[]> {
+  const seen = await watchCiteData(page, needs)
   await page.goto(path, { waitUntil: 'networkidle', timeout: 60_000 })
   if (reveal) {
     const slot = page.locator(reveal).first()
     await slot.waitFor({ state: 'attached', timeout: 30_000 })
     await slot.scrollIntoViewIfNeeded()
   }
+  await expectCiteData(seen, needs)
   if (open) {
     const toggle = page.locator(open)
     await toggle.first().waitFor({ state: 'attached', timeout: 30_000 })
@@ -359,6 +480,8 @@ for (const { label, viewport, hasTouch } of [
 ] as const) {
   test.describe(`citation links at ${label} (#3317)`, () => {
     test.use({ viewport, hasTouch })
+    // The data watch may still be serving a read when a test fails early.
+    test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
     for (const route of CITE_ROUTES) {
       const { path, sel } = route
       test(`${path} citation link clears ${FLOOR}px, centred, no overlap`, async ({
@@ -380,6 +503,7 @@ for (const { label, viewport, hasTouch } of [
 
 test.describe('citation links at 1280 mouse (#3317)', () => {
   test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false })
+  test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
   for (const route of CITE_ROUTES) {
     const { path, sel } = route
     test(`${path} citation link keeps its compact mouse size`, async ({
