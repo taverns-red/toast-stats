@@ -377,7 +377,7 @@ describe('Region filter — counts regions, not chips (#3306, D11)', () => {
     await waitFor(() => expect(visibleIds()).toEqual(['102', '76']))
     expect(
       screen.getByText(
-        'Showing 2 of 3 regions. Districts not assigned a region are hidden.'
+        'Showing 2 of 3 regions. Districts with no region are hidden.'
       )
     ).toBeInTheDocument()
   })
@@ -412,7 +412,7 @@ describe('Region filter — counts regions, not chips (#3306, D11)', () => {
     await waitFor(() => expect(visibleIds()).toEqual(['102', '76']))
     expect(
       screen.getByText(
-        'Showing 2 of 3 regions. Districts not assigned a region are hidden.'
+        'Showing 2 of 3 regions. Districts with no region are hidden.'
       )
     ).toBeInTheDocument()
   })
@@ -426,7 +426,7 @@ describe('Region filter — counts regions, not chips (#3306, D11)', () => {
     expect(screen.queryByText(/showing all regions/i)).toBeNull()
     expect(
       screen.getByText(
-        'Showing 3 of 3 regions. Districts not assigned a region are hidden.'
+        'Showing 3 of 3 regions. Districts with no region are hidden.'
       )
     ).toBeInTheDocument()
     expect(allChip()).toHaveAttribute('aria-pressed', 'false')
@@ -440,7 +440,7 @@ describe('Region filter — counts regions, not chips (#3306, D11)', () => {
     await waitFor(() => expect(visibleIds()).toEqual(['102', '76', '59', '99']))
     expect(
       screen.getByText(
-        'Showing 3 of 3 regions. Districts not assigned a region are hidden.'
+        'Showing 3 of 3 regions. Districts with no region are hidden.'
       )
     ).toBeInTheDocument()
   })
@@ -453,7 +453,7 @@ describe('Region filter — counts regions, not chips (#3306, D11)', () => {
     await waitFor(() => expect(visibleIds()).toEqual(['102', '76', '59', '99']))
     expect(
       screen.getByText(
-        'Showing 3 of 3 regions. Districts not assigned a region are hidden.'
+        'Showing 3 of 3 regions. Districts with no region are hidden.'
       )
     ).toBeInTheDocument()
   })
@@ -475,7 +475,7 @@ describe('Region filter — counts regions, not chips (#3306, D11)', () => {
     await waitFor(() =>
       expect(
         screen.getByText(
-          'Showing 0 of 3 regions. Districts not assigned a region are hidden.'
+          'Showing 0 of 3 regions. Districts with no region are hidden.'
         )
       ).toBeInTheDocument()
     )

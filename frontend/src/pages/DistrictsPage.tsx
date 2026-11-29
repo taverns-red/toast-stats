@@ -1544,7 +1544,7 @@ const DistrictsPage: React.FC = () => {
               // (DistrictsPage.regionFilter.test.tsx, #3365).
               const unassignedHidden =
                 regions.length > numbered.length && pickedUnassigned === 0
-                  ? '. Districts not assigned a region are hidden.'
+                  ? '. Districts with no region are hidden.'
                   : ''
               const stateLabel = isAllActive
                 ? 'Showing all regions'
