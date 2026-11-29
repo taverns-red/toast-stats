@@ -73,6 +73,7 @@ import {
 } from '@taverns-red/shared-contracts'
 import {
   buildReinstatableClubs,
+  type JuneDistrictSet,
   type RosterEntry,
 } from './ReinstatableClubsBuilder.js'
 import { calculateProgramYear } from '../utils/CachePaths.js'
@@ -2298,7 +2299,8 @@ export class AnalyticsComputeService {
    * of the three program years before the date's (process-dates.sh pulls
    * them into the cache) and the date's district snapshots, for each club's
    * status on the roster, and the date's `all-districts-rankings.json`, whose
-   * district set tells a retired district from one not read (#3101).
+   * district set tells a retired district from one not read (#3101), and
+   * the June 30 rankings of the three program years, which date it (#3134).
    * Without the previous year's list, from Jul 1 to
    * Sep 30, there is no file: the list is unknown.
    *
@@ -2408,6 +2410,22 @@ export class AnalyticsComputeService {
         rankingsRaw === null
           ? null
           : readSnapshotRankings(snapshotDir).map(row => row.districtId)
+      // The June 30 rankings of the same three program years (#3134): a
+      // district on one existed through that year, which dates a district
+      // that left no closure or list row in its final year.
+      const juneRankings: JuneDistrictSet[] = []
+      for (const year of [pyStart, pyStart - 1, pyStart - 2]) {
+        const date = `${year}-06-30`
+        const dir = this.getSnapshotDir(date)
+        const raw = await readOptional(
+          path.join(dir, 'all-districts-rankings.json')
+        )
+        if (raw === null) continue
+        juneRankings.push({
+          snapshotDate: date,
+          districtIds: readSnapshotRankings(dir).map(row => row.districtId),
+        })
+      }
 
       const built = buildReinstatableClubs({
         snapshotDate,
@@ -2420,6 +2438,7 @@ export class AnalyticsComputeService {
         legacyDeadlinesThrough: legacy?.through ?? null,
         roster,
         districtIds,
+        juneRankings,
       })
       if (built === null) {
         // Jul 1 - Sep 30 without the previous list: Mar 31 suspensions that
