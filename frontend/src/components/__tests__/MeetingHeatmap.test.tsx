@@ -152,19 +152,40 @@ describe('MeetingHeatmap', () => {
         meetingSchedule: [{ day: 'Tuesday', startTime: '19:30' }],
       },
     ]
-    const renderSeasonal = (selection: MeetingSelection | null = null) =>
+    const renderSeasonal = (
+      selection: MeetingSelection | null = null,
+      list: MeetingClub[] = seasonal
+    ) =>
       render(
         <MemoryRouter initialEntries={['/district/61/meetings']}>
           <MeetingHeatmap
-            clubs={seasonal}
+            clubs={list}
             districtId="61"
             mode="all"
             selection={selection}
             month={7}
-            mapContext={{ py: '2025', date: '2026-07-15' }}
+            mapContext={{ py: '2026', date: '2026-07-15' }}
           />
         </MemoryRouter>
       )
+
+    it('says "they" for more than one club off that month', () => {
+      renderSeasonal(null, [
+        ...seasonal,
+        { ...seasonal[0]!, clubId: '9003', clubName: 'Winter Club' },
+      ])
+      const note = screen.getByTestId('meeting-off-season')
+      expect(note).toHaveTextContent(
+        '2 clubs don’t meet in July, so they are left out of the grid.'
+      )
+    })
+
+    it('names the viewed month in the evening-gaps note', () => {
+      renderSeasonal()
+      expect(screen.getByTestId('meeting-evening-gaps')).toHaveTextContent(
+        /^In July, no club starts between 17:00 and 22:00 on Monday, /
+      )
+    })
 
     it('leaves a club out of the grid in its months off, and says so', () => {
       renderSeasonal()

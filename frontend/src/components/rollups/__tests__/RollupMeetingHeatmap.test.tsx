@@ -79,6 +79,13 @@ describe('RollupMeetingHeatmap', () => {
     )
   })
 
+  it('says seasonal clubs count in every month here (#3377, #3389)', () => {
+    renderBody()
+    expect(screen.getByTestId('meetings-seasonal-basis')).toHaveTextContent(
+      'Region and world counts include seasonal clubs in every month.'
+    )
+  })
+
   it('KPIs count the unscheduled clubs, never drop them', () => {
     renderBody()
     const kpis = screen.getByRole('list', { name: /meetings at a glance/i })

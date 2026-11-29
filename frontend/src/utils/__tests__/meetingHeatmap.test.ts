@@ -324,9 +324,18 @@ describe('seasonal clubs (#3377)', () => {
     )
     expect(
       describeMeetingEntry({ day: 'Friday', months: [1, 2, 6, 7, 11, 12] })
-    ).toBe('Friday, time not stated · June to July and November to February')
+    ).toBe('Friday, time not stated · June, July and November to February')
     expect(describeMeetingEntry({ day: 'Friday', months: [7] })).toBe(
       'Friday, time not stated · July only'
+    )
+  })
+
+  it('says two months in a row as "June and July", not a range', () => {
+    expect(describeMeetingEntry({ day: 'Friday', months: [6, 7] })).toBe(
+      'Friday, time not stated · June and July'
+    )
+    expect(describeMeetingEntry({ day: 'Friday', months: [1, 12] })).toBe(
+      'Friday, time not stated · December and January'
     )
   })
 

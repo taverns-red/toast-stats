@@ -61,7 +61,9 @@ describe('ClubWhereItMeets', () => {
     expect(screen.getByText('Kingston, ON')).toBeInTheDocument()
   })
 
-  it('shows a seasonal club’s months and holiday note with the facts (#3377)', () => {
+  // The phone hero has a height budget (club-page-mobile.smoke.ts), so the
+  // holiday note stays in the full schedule, not the hero (PR #3388 review).
+  it('shows a seasonal club’s months with the facts, without the holiday note (#3377)', () => {
     render(
       <ClubWhereItMeets
         info={{
@@ -71,18 +73,18 @@ describe('ClubWhereItMeets', () => {
         }}
       />
     )
-    expect(
-      screen.getByRole('list', { name: 'Where the club meets' })
-    ).toHaveTextContent('September to June · Not on holidays')
+    const facts = screen.getByRole('list', { name: 'Where the club meets' })
+    expect(facts).toHaveTextContent('September to June')
+    expect(document.body).not.toHaveTextContent('Not on holidays')
   })
 
-  it('shows the holiday note alone for an all-year club', () => {
+  it('adds no line for an all-year club that skips holidays', () => {
     render(
       <ClubWhereItMeets info={{ ...INFO, holidayNote: 'Not on holidays' }} />
     )
-    expect(
-      screen.getByRole('list', { name: 'Where the club meets' })
-    ).toHaveTextContent('Not on holidays')
+    const facts = screen.getByRole('list', { name: 'Where the club meets' })
+    expect(facts.querySelectorAll('li')).toHaveLength(3)
+    expect(document.body).not.toHaveTextContent('Not on holidays')
   })
 
   it('renders nothing when there is no info', () => {
