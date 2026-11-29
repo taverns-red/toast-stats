@@ -36,7 +36,9 @@ import {
 } from './AnalyticsUtils.js'
 import {
   normalizeClubId,
+  readClubVisitAward,
   spansDistrictReformation,
+  type VisitRound,
 } from '@taverns-red/shared-contracts'
 
 function aggregate(from: number, to: number): AggregateDelta {
@@ -271,6 +273,31 @@ function cspTransition(
       }
 }
 
+/** Raw divisionPerformance rows keyed canonically by club id; first row wins. */
+function divisionRowsByClub(
+  snapshot: DistrictStatisticsFile
+): Map<string, Record<string, unknown>> {
+  const map = new Map<string, Record<string, unknown>>()
+  for (const row of snapshot.divisionPerformance) {
+    const key = normalizeClubId(row['Club'])
+    if (key && !map.has(key)) map.set(key, row)
+  }
+  return map
+}
+
+const VISIT_ROUNDS: readonly VisitRound[] = [1, 2]
+
+function visitLabel(
+  club: ClubStatisticsFile,
+  round: VisitRound,
+  reported: boolean
+): string {
+  const where = `${club.clubName} (Area ${club.divisionId}${club.areaId})`
+  return reported
+    ? `${where}: round ${round} visit reported`
+    : `${where}: round ${round} visit no longer shows as reported`
+}
+
 function distinguishedLabel(name: string, from: string, to: string): string {
   if (!from && to) return `${name} became ${tierName(to)}`
   if (from && !to) return `${name} lost Distinguished status`
@@ -467,6 +494,8 @@ export function diffSnapshots(
   const toDist = distinguishedByClub(to)
   const fromPayTypes = paymentTypesByClub(from)
   const toPayTypes = paymentTypesByClub(to)
+  const fromDivRows = divisionRowsByClub(from)
+  const toDivRows = divisionRowsByClub(to)
 
   // Keyed on the CANONICAL club id (#1440). Keying on the raw id meant two
   // dates written from differently-padded TI exports diffed as every club
@@ -616,6 +645,22 @@ export function diffSnapshots(
         clubName: toClub.clubName,
         label: csp.label(toClub.clubName),
         magnitude: csp.magnitude,
+      })
+    }
+    const fromRow = fromDivRows.get(key)
+    const toRow = toDivRows.get(key)
+    for (const round of VISIT_ROUNDS) {
+      const was = fromRow ? readClubVisitAward(fromRow, round) : undefined
+      const now = toRow ? readClubVisitAward(toRow, round) : undefined
+      if (was === undefined || now === undefined || was === now) continue
+      events.push({
+        category: 'club-visit',
+        clubId,
+        clubName: toClub.clubName,
+        divisionId: toClub.divisionId,
+        areaId: toClub.areaId,
+        label: visitLabel(toClub, round, now),
+        magnitude: now ? 1 : -1,
       })
     }
   }

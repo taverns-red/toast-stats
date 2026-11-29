@@ -75,6 +75,12 @@ export type AggregateDelta = z.infer<typeof AggregateDeltaSchema>
  * pair straddles a detected discontinuity (`SnapshotDiff.rosterDiscontinuity`);
  * genuine charters and closures keep the roster categories so they stay
  * visible instead of being buried among the transfers.
+ *
+ * `club-visit` (#3391) carries an area director's club visit flipping between
+ * not reported and reported, read from the raw `divisionPerformance` award
+ * flags (`readClubVisitAward`). One event per club per round; +1 reported, -1
+ * for a TI correction. It sets `divisionId`/`areaId` beside the club refs.
+ * Silent when either side lacks the flag.
  */
 export const DiffEventCategorySchema = z.enum([
   'membership',
@@ -89,6 +95,7 @@ export const DiffEventCategorySchema = z.enum([
   'club-status',
   'area-status',
   'division-status',
+  'club-visit',
 ])
 export type DiffEventCategory = z.infer<typeof DiffEventCategorySchema>
 
