@@ -269,12 +269,15 @@ Spec in the Clubs table rework (ADR-006 Addendum 2). Clubs shipped first; the la
 - **Text size.** 14px floor for data; table headers are 14px sentence case
   (replacing 9px caps); 12px is the absolute minimum.
 - **Columns** are chosen through one Columns control, never hidden with CSS.
-  Width only sets the default set. From 768 up, a column the table is sorted
-  or filtered by is shown while that lasts. The phone rows show only club,
-  health, members, trend and DCP, so a sort on anything else adds a "Sorted by
-  New members (hidden)" chip to the Active bar, and a filter chip on such a
-  field reads "Needed (hidden):" (#3272). Removing the sort chip puts the sort
-  back to club name A to Z.
+  Width only sets the default set. Wherever the table shows, a column it is
+  sorted or filtered by is shown while that lasts. The phone rows (below 768,
+  and in short landscape at any width) show only club, health, members, trend,
+  DCP and the Coach badge, so a sort on anything else adds a "Sorted by New
+  members (hidden)" chip to the Active bar, and a filter chip on such a field
+  reads "Needed (hidden):" (#3272). Removing the sort chip puts the sort back
+  to club name A to Z. Clear all clears that sort too. After a chip is
+  removed, focus moves to the next chip, or to the Filters button (Filter &
+  sort on phones) when none are left.
 - **Overflow mode (Q2).** If the user adds more columns than fit, the table
   scrolls sideways and its header scrolls away with it; there is no synced header
   clone.
