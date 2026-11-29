@@ -909,6 +909,13 @@ describe('runContentGate retries transient read errors (#3188)', () => {
       }
     )
 
+    it('lets a status code win over a transient-sounding message', () => {
+      const throttled403 = Object.assign(new Error('rate limit exceeded'), {
+        code: '403',
+      })
+      expect(isTransientReadError(throttled403)).toBe(false)
+    })
+
     it('does not treat a parse failure as transient', () => {
       expect(
         isTransientReadError(new SyntaxError('Unexpected token < in JSON'))
