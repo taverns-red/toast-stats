@@ -77,6 +77,9 @@ const setupWithData = () => {
 describe('DistrictsPage — landing hero wiring (#2249)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // The page fetches rankings only once the dates index answers, so a
+    // render unmounted before then leaves its queued answer unused.
+    mockedFetchCdnRankings.mockReset()
     window.localStorage.clear()
   })
 
@@ -125,6 +128,7 @@ describe('DistrictsPage — landing hero wiring (#2249)', () => {
     const { container, unmount } = renderWithProviders(<DistrictsPage />)
     expect(container.querySelector('.red-vote-block')).not.toBeNull()
     unmount()
+    mockedFetchCdnRankings.mockReset()
 
     setupWithData()
     const { container: c2 } = renderWithProviders(<DistrictsPage />)
@@ -140,6 +144,7 @@ describe('DistrictsPage — landing hero wiring (#2249)', () => {
     const { unmount } = renderWithProviders(<DistrictsPage />)
     expect(screen.getByTestId('kpi-paid-clubs-delta')).toHaveTextContent('—')
     unmount()
+    mockedFetchCdnRankings.mockReset()
 
     setupWithData()
     renderWithProviders(<DistrictsPage />)

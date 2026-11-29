@@ -12,7 +12,7 @@ import DistrictsPage from '../DistrictsPage'
 import '../../__tests__/preloadRankingsTable'
 import {
   fetchCdnDates,
-  fetchCdnRankings,
+  fetchCdnRankingsForDate,
   fetchCdnSnapshotIndex,
 } from '../../services/cdn'
 import { renderWithProviders } from '../../__tests__/test-utils'
@@ -27,6 +27,11 @@ vi.mock('../../services/cdn', () => ({
     D1: ['2025-11-22'],
   }),
   fetchCdnRankings: vi.fn().mockResolvedValue({
+    rankings: [],
+    asOfDate: '2025-11-22',
+    generatedAt: '2025-11-22T00:00:00Z',
+  }),
+  fetchCdnRankingsForDate: vi.fn().mockResolvedValue({
     rankings: [],
     asOfDate: '2025-11-22',
     generatedAt: '2025-11-22T00:00:00Z',
@@ -56,8 +61,13 @@ describe('DistrictsPage — landing fetch budget (#1830)', () => {
   it('reads the program-year dates from v1/dates.json, not the 473 KB snapshot index', async () => {
     renderWithProviders(<DistrictsPage />)
 
-    await waitFor(() => expect(vi.mocked(fetchCdnRankings)).toHaveBeenCalled())
     await waitFor(() => expect(vi.mocked(fetchCdnDates)).toHaveBeenCalled())
+    // The rankings wait for the dates index, then read that date's file.
+    await waitFor(() =>
+      expect(vi.mocked(fetchCdnRankingsForDate)).toHaveBeenCalledWith(
+        '2025-11-22'
+      )
+    )
     await settle()
 
     expect(vi.mocked(fetchCdnSnapshotIndex)).not.toHaveBeenCalled()

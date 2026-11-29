@@ -305,7 +305,13 @@ const DistrictsPage: React.FC = () => {
       return fetchCdnRankings()
     },
     staleTime: 15 * 60 * 1000, // 15 minutes
-    placeholderData: prev => prev,
+    // Wait for the dates index, so first load never draws "latest" rows and
+    // then swaps them for the shell when the date resolves. Keep the last
+    // rows only until the dates index answers: another date's rows would sit
+    // next to this date's rollups and awards (DistrictsPage.dateGate.test.tsx).
+    enabled: !isDatesPending,
+    placeholderData: prev =>
+      effectiveRankingsDate === undefined ? prev : undefined,
   })
 
   // Freshness pill: DataControlsBar derives the "as of" date + month-end
@@ -316,7 +322,7 @@ const DistrictsPage: React.FC = () => {
   // query resolves separately from the rankings query above) doesn't shove
   // the toolbar + table down ~286px → CLS (#750).
   const { data: competitiveAwards, isLoading: isLoadingAwards } =
-    useCompetitiveAwards(effectiveRankingsDate)
+    useCompetitiveAwards(effectiveRankingsDate, { enabled: !isDatesPending })
 
   // District Club Growth Achievement holdings (#1537) for the rankings-table
   // badge. Program year + pinned date are the page's own (R3); each settled
@@ -925,8 +931,10 @@ const DistrictsPage: React.FC = () => {
   )
 
   // The rollups add "+N qualifying today" to the KPI and the rows, so the
-  // rows wait for their answer (DistrictsPage.rollupsGate.test.tsx).
-  if (isLoading || (rollupsLoading && !isError)) {
+  // rows wait for their answer (DistrictsPage.rollupsGate.test.tsx). A held
+  // rankings query is not "loading", so the dates index is waited for here
+  // (DistrictsPage.dateGate.test.tsx).
+  if (isDatesPending || isLoading || (rollupsLoading && !isError)) {
     return renderShell(
       <div
         className="animate-pulse"
