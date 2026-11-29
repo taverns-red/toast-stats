@@ -77,8 +77,14 @@ export function describeSeason(e: SeasonFields): string | null {
   const runs = monthRuns(months)
   if (runs.length === 1 && runs[0]![0] === runs[0]![1])
     return `${name(runs[0]![0])} only`
+  // A run of two months reads as two names: "June and July", not "June to July".
+  const runLength = ([a, b]: [number, number]) => ((b - a + 12) % 12) + 1
   return joinWords(
-    runs.map(([a, b]) => (a === b ? name(a) : `${name(a)} to ${name(b)}`))
+    runs.flatMap(r =>
+      runLength(r) <= 2
+        ? [...new Set([name(r[0]), name(r[1])])]
+        : [`${name(r[0])} to ${name(r[1])}`]
+    )
   )
 }
 

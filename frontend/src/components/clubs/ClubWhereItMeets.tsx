@@ -14,8 +14,9 @@ export function ClubWhereItMeets({ info }: { info: ClubMeetingInfo | null }) {
 
   const external = { target: '_blank', rel: 'noopener noreferrer' } as const
 
-  const season =
-    [info.season, info.holidayNote].filter(Boolean).join(' · ') || null
+  // The phone hero has a 200px height budget (club-page-mobile.smoke.ts):
+  // the season fits, "Not on holidays" stays in the full schedule.
+  const season = info.season ?? null
   const hasFacts = !!(info.schedule || season || info.mode || info.place)
   const hasLinks = !!(
     info.websiteUrl ||

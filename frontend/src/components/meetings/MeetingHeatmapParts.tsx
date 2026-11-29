@@ -90,14 +90,19 @@ export const MeetingModeSwitch: React.FC<{
 export const EveningGapsNote: React.FC<{
   gaps: readonly MeetingWeekday[]
   mode: MeetingMode
+  /** The viewed month's name, when the grid is for one month (#3377). */
+  monthName?: string | null
   children?: React.ReactNode
-}> = ({ gaps, mode, children }) => {
+}> = ({ gaps, mode, monthName, children }) => {
   const suffix = modeSuffixOf(mode)
+  const lead = monthName ? `In ${monthName}, ` : ''
+  const every = monthName ? 'every' : 'Every'
+  const no = monthName ? 'no' : 'No'
   return (
     <p className="meetings-note" data-testid="meeting-evening-gaps">
       {gaps.length === 0
-        ? `Every evening has a club starting between ${pad(EVENING_START_HOUR)}:00 and ${pad(EVENING_END_HOUR)}:00${suffix}.`
-        : `No club starts between ${pad(EVENING_START_HOUR)}:00 and ${pad(EVENING_END_HOUR)}:00${suffix} on ${gaps.join(', ')}.`}
+        ? `${lead}${every} evening has a club starting between ${pad(EVENING_START_HOUR)}:00 and ${pad(EVENING_END_HOUR)}:00${suffix}.`
+        : `${lead}${no} club starts between ${pad(EVENING_START_HOUR)}:00 and ${pad(EVENING_END_HOUR)}:00${suffix} on ${gaps.join(', ')}.`}
       {children}
     </p>
   )

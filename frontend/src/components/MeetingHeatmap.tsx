@@ -105,7 +105,11 @@ export const MeetingHeatmap: React.FC<MeetingHeatmapProps> = ({
 
       <MeetingModeSwitch mode={mode} href={href} />
 
-      <EveningGapsNote gaps={map.eveningGaps} mode={mode}>
+      <EveningGapsNote
+        gaps={map.eveningGaps}
+        mode={mode}
+        monthName={month ? monthName(month) : null}
+      >
         {map.modeNotStated.length > 0 && (
           <>
             {' '}
