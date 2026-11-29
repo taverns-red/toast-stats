@@ -1425,6 +1425,29 @@ describe('DistrictActionListPage — officer training list size (#2296, N10)', (
     )
   })
 
+  it('shows its top three rows while it leads collapsed (#3290)', async () => {
+    renderAt('/district/61/action-list')
+    const section = await screen.findByTestId('section-training')
+    const peek = within(section).getByTestId('section-training-peek')
+    expect(
+      within(peek)
+        .getAllByRole('rowheader')
+        .map(c => c.textContent)
+    ).toEqual(['Club 00', 'Club 01', 'Club 02'])
+    expect(peek).toHaveTextContent(
+      'Showing 3 of 12. Select the heading to see them all.'
+    )
+    // Only the leading section peeks: a later collapsed one shows no rows.
+    const visits = await screen.findByTestId('section-visits')
+    expect(within(visits).getAllByRole('button')[0]).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    )
+    expect(within(visits).queryByTestId('section-visits-peek')).toBeNull()
+    await userEvent.click(within(section).getAllByRole('button')[0]!)
+    expect(within(section).queryByTestId('section-training-peek')).toBeNull()
+  })
+
   it('shows the 10 clubs needing the fewest officers, then "Show all 12"', async () => {
     renderAt('/district/61/action-list')
     const section = await openSection('section-training')
