@@ -65,13 +65,11 @@ import {
   type MobileRow,
   type MobileRowGroup,
 } from './MobileRowList'
-import { StatusChip } from './StatusChip'
 import { HealthLegend } from './dataTable/cells/HealthLegend'
+import { HealthStatusCell } from './dataTable/cells/HealthStatusCell'
+import { StatusMarker } from './dataTable/cells/StatusMarker'
 import { ClubTrendSparkline, formatSignedNet } from './ClubTrendSparkline'
-import {
-  getClubHealthStatusLabel,
-  getClubHealthStatusShortLabel,
-} from '../utils/clubHealthStatus'
+import { getClubHealthStatusLabel } from '../utils/clubHealthStatus'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { SHORT_LANDSCAPE_QUERY } from '../utils/contextBar'
@@ -727,12 +725,9 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
         to: clubLinkTo(club),
         state: clubLinkState,
         title: club.clubName,
-        chip: (
-          <StatusChip
-            status={club.currentStatus}
-            label={getClubHealthStatusShortLabel(club.currentStatus)}
-          />
-        ),
+        // HealthLegend sits above this list, so health uses the table's own
+        // cell and its shapes (#3343, ClubsTable.legendMarks.test.tsx).
+        chip: <HealthStatusCell status={club.currentStatus} />,
         // Line 2 keeps the chip and DCP; the member count rides under the
         // trend sparkline with its net (#1792) — measured at 375, the count
         // beside a 60 px trend ellipsized every row by up to 60 px.
@@ -790,9 +785,24 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
         a.label.localeCompare(b.label, undefined, { numeric: true })
       )
       .map(([id, g]) => {
-        const summary = [g.x ? `\u2717 ${g.x}` : '', g.v ? `\u26a0 ${g.v}` : '']
-          .filter(Boolean)
-          .join(' \u00b7 ')
+        const summary =
+          g.x || g.v ? (
+            <>
+              {g.x > 0 && (
+                <span className="mobile-row-group__tally">
+                  <StatusMarker status="intervention-required" />
+                  {g.x}
+                </span>
+              )}
+              {g.x > 0 && g.v > 0 && <span aria-hidden="true">{'\u00b7'}</span>}
+              {g.v > 0 && (
+                <span className="mobile-row-group__tally">
+                  <StatusMarker status="vulnerable" />
+                  {g.v}
+                </span>
+              )}
+            </>
+          ) : null
         const n = g.rows.length
         const accessibleName = [
           `${g.label}, ${n} ${n === 1 ? 'club' : 'clubs'}`,
@@ -1299,11 +1309,9 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
       {/* One always-visible legend for the Health markers and "provisional"
           (#2676, HUB-20/HUB-30), above both the table and the phone list. */}
       {/* Short landscape keeps the first row within 200px (#1912), so there
-          the legend rides in the compact footer instead. That placement
-          stands after the PR 3 layout (#2676): the rows there are phone rows
-          whose chips spell the status out in text, so the marker key is not
-          needed above them, and a two-line legend above would push the first
-          row past the 200px budget. */}
+          the legend rides in the compact footer instead: the rows there spell
+          the status out beside each marker, and a two-line legend above would
+          push the first row past the 200px budget. */}
       {!isLoading && sortedClubs.length > 0 && !compactToolbar && (
         <HealthLegend />
       )}

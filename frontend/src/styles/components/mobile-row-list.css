@@ -120,6 +120,13 @@
   line-height: 20px;
 }
 
+/* The health cell's label is a span, and the global span line-height made
+   line 2 21 px; pin it to the 20 px the row heights count (#3343). */
+.mobile-row__chip .dt-health,
+.mobile-row__chip .dt-health__label {
+  line-height: 20px;
+}
+
 .mobile-row__meta {
   min-width: 0;
   overflow: hidden;
@@ -230,9 +237,18 @@
 
 .mobile-row-group__summary {
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 14px;
   color: var(--ink-3);
   white-space: nowrap;
+}
+
+.mobile-row-group__tally {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .mobile-row-group__count {
@@ -321,17 +337,13 @@
     gap: 6px;
   }
 
-  /* Line 2 at 320 px (#2340): the 166 px body holds the status pill and
-     "N/10 DCP". "✕ Intervention" is 113 px in macOS system-ui and 127 px in
-     CI's Linux font, which left the figure 45–60 px of the 65 it needs, so it
-     ellipsized to "2/10 …". Tightening padding, gaps, the chevron and the
-     trend won about 30 px, not enough in the Linux font once a wide
-     "members (net)" sets the trend column. Below 360 px the pill shows its
-     glyph only (✓ / ⚠ / ✕ on its colour, the notation the division
-     headers already use for counts); the word stays in the row's
-     accessible name. The pill never shrinks, and line 2 stays one 20 px
-     line, so the row heights hold. */
-  .clubs-mobile-rows .mobile-row__line2 .status-chip__label {
+  /* Line 2 at 320 px (#2340): the 166 px body holds the health status and
+     "N/10 DCP". With the word, the status left the figure too little room
+     in CI's Linux font, so "2/10 DCP" ellipsized. Below 360 px the status
+     shows its marker only, the shape the legend above explains (#3343); the
+     word stays in the row's accessible name. Line 2 stays one 20 px line,
+     so the row heights hold (e2e/clubs-mobile-dcp-figure.smoke.ts). */
+  .clubs-mobile-rows .mobile-row__line2 .dt-health__label {
     display: none;
   }
 }
