@@ -778,7 +778,7 @@ describe('process-dates.sh: the previous program year’s June 30 suspended list
       /No snapshots\/2026-06-30\/suspended-clubs\.json/
     )
     expect(summaryText()).toContain(
-      '- **Earlier suspended lists that failed to download (#3007)**: 0'
+      '- **Earlier suspended lists and June 30 rankings that failed to download (#3007, #3134)**: 0'
     )
     expect(localDateDirs('snapshots')).toEqual([])
   })
@@ -893,7 +893,7 @@ describe('process-dates.sh: the previous program year’s June 30 suspended list
       /::warning::Could not download snapshots\/2026-06-30\/suspended-clubs\.json/
     )
     expect(summaryText()).toContain(
-      '- **Earlier suspended lists that failed to download (#3007)**: 1'
+      '- **Earlier suspended lists and June 30 rankings that failed to download (#3007, #3134)**: 1'
     )
     expect(localDateDirs('snapshots')).toEqual([])
   })

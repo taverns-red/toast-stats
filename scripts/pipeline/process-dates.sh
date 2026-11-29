@@ -513,7 +513,8 @@ pull_previous_suspended() {
 # reinstatable-clubs.json (#3134): a district on it existed through that
 # program year, which dates a retired district that left no closure or
 # suspended-list row in its final year. Best effort: without it the date
-# comes from that other evidence and can be a year early.
+# comes from that other evidence and can be a year early. A download error
+# (not a missing file) is counted in SUSPENDED_PULL_ERRORS.
 pull_june_rankings() {
   local err
   err="$(mktemp)"
@@ -526,6 +527,7 @@ pull_june_rankings() {
   else
     cat "${err}" >&2
     echo "::warning::Could not download snapshots/$2/all-districts-rankings.json (an error, not a missing file); a retired district in reinstatable-clubs.json for $1 may be dated a year early (#3134)"
+    SUSPENDED_PULL_ERRORS=$((SUSPENDED_PULL_ERRORS + 1))
   fi
   rm -f "${err}"
   return 0
@@ -1439,7 +1441,7 @@ fi
   echo "- **Dates unenriched (no raw-fac)**: ${UNENRICHED}"
   echo "- **Dates with a prior-year snapshot (YoY)**: ${YOY_PRESENT}"
   echo "- **Dates without one (no YoY)**: ${YOY_ABSENT}"
-  echo "- **Earlier suspended lists that failed to download (#3007)**: ${SUSPENDED_PULL_ERRORS}"
+  echo "- **Earlier suspended lists and June 30 rankings that failed to download (#3007, #3134)**: ${SUSPENDED_PULL_ERRORS}"
   march_close_summary
   echo "- **Identity histories**: ${IDENTITY_STATUS}"
   echo "- **Education rollup**: ${EDUCATION_STATUS}"
