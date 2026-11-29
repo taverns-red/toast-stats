@@ -1104,15 +1104,119 @@ function isRestricted(...texts: (string | null | undefined)[]): boolean {
   return texts.some(t => typeof t === 'string' && RESTRICTED.test(fold(t)))
 }
 
+/** Month names in English and French, diacritics folded, January first.
+ *  A bare "mar" is left out: it is also short for mardi and martes. */
+const MONTH_WORDS = [
+  'january|jan|janvier|janv',
+  'february|feb|fevrier|fevr?',
+  'march|mars',
+  'april|apr|avril|avr',
+  'may|mai',
+  'june|jun|juin',
+  'july|jul|juillet|juil',
+  'august|aug|aout',
+  'september|sept?|septembre',
+  'october|oct|octobre',
+  'november|nov|novembre',
+  'december|dec|decembre',
+]
+const MONTH_EXACT = MONTH_WORDS.map(w => new RegExp(`^(?:${w})$`))
+/** A month name not followed by a day number: "December 25" is a date. */
+const MONTH = `(?<![a-z])(?:${MONTH_WORDS.join('|')})(?![a-z])\\.?(?!\\s*\\d)`
+const MONTH_G = new RegExp(MONTH, 'g')
+const MONTH_RANGE_SEP =
+  "\\s*(?:-+|–|—|to|through|thru|until|till|a|au|jusqu'?(?:en|a|au)?)\\s*"
+const MONTH_RANGE = new RegExp(`(${MONTH})${MONTH_RANGE_SEP}(${MONTH})`, 'g')
+const RANGE_BETWEEN = new RegExp(`^${MONTH_RANGE_SEP}$`)
+const MONTHS_OFF = new RegExp(
+  `\\b(?:except(?:\\s+(?:in|during))?|excluding|no\\s+meetings?\\s+(?:in|during)|closed\\s+(?:in|during)|off\\s+(?:in|during)|sauf(?:\\s+en)?|relache\\s+en|pas\\s+de\\s+reunions?\\s+en)\\s+((?:${MONTH})(?:\\s*(?:,|and|&|/|et|or|ou|-+|–|to|a)\\s*(?:${MONTH}))*)`,
+  'g'
+)
+
+function monthNumber(word: string): number {
+  const bare = word.replace(/\.$/, '')
+  return MONTH_EXACT.findIndex(re => re.test(bare)) + 1
+}
+
+/** Months from `from` to `to`, both included, across the new year. */
+function monthsBetween(from: number, to: number): number[] {
+  const out: number[] = []
+  for (let m = from; ; m = (m % 12) + 1) {
+    out.push(m)
+    if (m === to) return out
+  }
+}
+
+/** "July and August" → [7, 8]; "July-August" → [7, 8]. */
+function monthList(list: string): number[] {
+  const out: number[] = []
+  let previous: { month: number; end: number } | undefined
+  for (const match of list.matchAll(MONTH_G)) {
+    const month = monthNumber(match[0])
+    const start = match.index
+    if (previous && RANGE_BETWEEN.test(list.slice(previous.end, start))) {
+      out.push(...monthsBetween(previous.month, month))
+    } else out.push(month)
+    previous = { month, end: start + match[0].length }
+  }
+  return out
+}
+
+/**
+ * The months a club meets in, when its text names a season ("de septembre
+ * à mai") or months off ("except July and August"). Undefined when it
+ * names neither, or when the months come to the whole year or to none.
+ * Tested in FacMeetingSchedule.test.ts under "parseMeetingSchedule
+ * (#2627) — gap 10: seasons and exceptions".
+ */
+function seasonMonthsIn(
+  ...texts: (string | null | undefined)[]
+): number[] | undefined {
+  const on = new Set<number>()
+  const off = new Set<number>()
+  for (const raw of texts) {
+    if (typeof raw !== 'string') continue
+    const rest = fold(raw).replace(MONTHS_OFF, (_whole, list: string) => {
+      monthList(list).forEach(m => off.add(m))
+      return ' '
+    })
+    for (const [, from = '', to = ''] of rest.matchAll(MONTH_RANGE)) {
+      for (const m of monthsBetween(monthNumber(from), monthNumber(to))) {
+        on.add(m)
+      }
+    }
+  }
+  if (on.size === 0 && off.size === 0) return undefined
+  const months = monthsBetween(1, 12).filter(
+    m => (on.size === 0 || on.has(m)) && !off.has(m)
+  )
+  return months.length === 0 || months.length === 12 ? undefined : months
+}
+
+/**
+ * The club says it does not meet on holidays: "except holidays", "skip
+ * holidays", "no meetings on statutory holidays", "sauf jours fériés". A
+ * holiday that moves the meeting ("Thu if holiday") or names other days
+ * ("except Mon/Fri holidays") is not read. Tested under "gap 10: seasons
+ * and exceptions".
+ */
+const EXCEPT_HOLIDAYS =
+  /\b(?:except(?:\s+(?:on|for|during))?|excluding|skip(?:s|ping)?|not\s+on|no\s+meetings?\s+(?:on|during)|closed\s+(?:on|during))\s+(?:the\s+|all\s+|most\s+)?(?:(?:public|statutory|stat|bank|legal|school|major)\s+)?holidays?\b|\bholidays\s+(?:excluded|off)\b|\bsauf\s+(?:les\s+)?(?:jours\s+)?feries?\b|\bpas\s+de\s+reunions?\s+les\s+(?:jours\s+)?feries?\b/
+
+function skipsHolidays(...texts: (string | null | undefined)[]): boolean {
+  return texts.some(t => typeof t === 'string' && EXCEPT_HOLIDAYS.test(fold(t)))
+}
+
 /* ── Parser ────────────────────────────────────────────────────────── */
 
 export interface MeetingScheduleSource {
   meetingDay?: string | null
   meetingTime?: string | null
   /**
-   * FAC Location, raw. Read only for the mode: its words count even on a
-   * line the scrubber drops ("ZOOM - contact … for link" is online), but a
-   * place only counts when a public line is left.
+   * FAC Location, raw. Read for the mode, guest restriction, season and
+   * holidays: its words count even on a line the scrubber drops ("ZOOM -
+   * contact … for link" is online), but a place only counts when a public
+   * line is left.
    */
   location?: string | null
   /** FAC Address.Street, raw. Read only for the mode (#3086). */
@@ -1180,6 +1284,18 @@ export function parseMeetingSchedule(
   )
     ? true
     : undefined
+  const months = seasonMonthsIn(
+    source.meetingDay,
+    source.meetingTime,
+    source.location
+  )
+  const exceptHolidays = skipsHolidays(
+    source.meetingDay,
+    source.meetingTime,
+    source.location
+  )
+    ? true
+    : undefined
 
   const entries: MeetingScheduleEntry[] = []
   days.forEach((day, index) => {
@@ -1199,6 +1315,8 @@ export function parseMeetingSchedule(
             mode: group.mode ?? defaultMode,
             restricted,
             uncertain,
+            months,
+            exceptHolidays,
           })
         )
       }
@@ -1213,6 +1331,8 @@ export function parseMeetingSchedule(
           mode: defaultMode,
           restricted,
           uncertain,
+          months,
+          exceptHolidays,
         })
       )
     }
