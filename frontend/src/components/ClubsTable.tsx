@@ -27,11 +27,7 @@ import {
   type SinceLastYearMode,
 } from '../utils/sinceLastYear'
 import { SinceLastYearLine, SinceLastYearSelect } from './clubsSinceLastYear'
-import {
-  buildSinceLastYearColumn,
-  sinceLastYearMeta,
-  sinceLastYearPhoneMeta,
-} from './clubsSinceLastYearColumn'
+import { buildSinceLastYearColumn } from './clubsSinceLastYearColumn'
 import { ActiveFiltersBar } from './ActiveFiltersBar'
 import { ColumnsMenu } from './ColumnsMenu'
 import { formatDisplayDate } from '../utils/dateFormatting'
@@ -64,16 +60,14 @@ import {
   type ClubsTableFeatures,
 } from './clubsTableFeatures'
 import { buildClubsDeltaColumns } from './clubsDeltaColumns'
+import { PHONE_ROW_FIELDS, toClubMobileRow } from './clubsMobileRow'
 import {
   MobileRowList,
   type MobileRow,
   type MobileRowGroup,
 } from './MobileRowList'
 import { HealthLegend } from './dataTable/cells/HealthLegend'
-import { HealthStatusCell } from './dataTable/cells/HealthStatusCell'
 import { StatusMarker } from './dataTable/cells/StatusMarker'
-import { ClubTrendSparkline, formatSignedNet } from './ClubTrendSparkline'
-import { getClubHealthStatusLabel } from '../utils/clubHealthStatus'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { SHORT_LANDSCAPE_QUERY } from '../utils/contextBar'
@@ -84,16 +78,6 @@ import { couldntLoad } from '../utils/loadFailureText'
 // `clubsColumns.tsx` (the TanStack migration, #835); which columns show at which
 // width lives in `clubsColumnMeta.ts` and `useColumnVisibility` (#2676).
 // ClubsTable keeps only the row-level concerns below.
-
-// What a phone row shows (toMobileRow). A sort or filter on anything else gets
-// a "(hidden)" chip (ClubsTable.hiddenSortChip.test.tsx).
-const PHONE_ROW_FIELDS: ReadonlySet<string> = new Set([
-  'name',
-  'status',
-  'membership',
-  'netChange',
-  'dcpGoals',
-])
 
 /**
  * Props for the ClubsTable component
@@ -202,11 +186,6 @@ export interface SinceLastYearProps {
   /** Undefined while last year's snapshot is loading (or the preset is off). */
   prior: PriorYearClubGoals | undefined
   isError?: boolean | undefined
-}
-
-/** Signed net change with a true minus sign; `null` when the base is unknown. */
-function formatNet(club: ProcessedClubTrend): string | null {
-  return club.netChange == null ? null : formatSignedNet(club.netChange)
 }
 
 /**
@@ -723,51 +702,12 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
     sortDirection === 'asc'
 
   const toMobileRow = useCallback(
-    (club: ProcessedClubTrend): MobileRow => {
-      const members = club.latestMembership
-      const net = formatNet(club)
-      // #2432 — while the since-last-year preset is on, DCP carries last
-      // year's value ("was 3") or why there is none.
-      const sinceEntry = sinceByClub
-        ? lookupSinceLastYear(sinceByClub, club.clubId)
-        : undefined
-      const since = sinceLastYearMeta(sinceEntry)
-      const memberText = `${members} member${members === 1 ? '' : 's'}`
-      const coached = club.coach?.status === 'active'
-      return {
-        id: club.clubId,
+    (club: ProcessedClubTrend): MobileRow =>
+      toClubMobileRow(club, {
         to: clubLinkTo(club),
         state: clubLinkState,
-        title: club.clubName,
-        // HealthLegend sits above this list, so health uses the table's own
-        // cell and its shapes (#3343, ClubsTable.legendMarks.test.tsx).
-        chip: <HealthStatusCell status={club.currentStatus} />,
-        // Line 2 keeps the chip and DCP; the member count rides under the
-        // trend sparkline with its net (#1792) — measured at 375, the count
-        // beside a 60 px trend ellipsized every row by up to 60 px.
-        meta: sinceLastYearPhoneMeta(sinceEntry, club.latestDcpGoals),
-        // Coach flag (#1968): line 2 has no room at 375 ("· Coach" clipped to
-        // "· C…", #1954), so an active coach rides line 1 after the name,
-        // which ellipsizes first. Completed engagements stay desktop-only.
-        badge: coached ? 'Coach' : undefined,
-        // The row's trend (#1792): the same 60×16 sparkline as the desktop
-        // Trend column, then "members (net)". The link's accessible name
-        // already says all of it, so the visual pair is hidden from AT.
-        trailing: (
-          <span className="clubs-row-trend" aria-hidden="true">
-            <ClubTrendSparkline club={club} />
-            <span className="clubs-row-trend__net tabular-nums">
-              {net ? `${members} (${net})` : members}
-            </span>
-          </span>
-        ),
-        ariaLabel: `${club.clubName} — ${getClubHealthStatusLabel(
-          club.currentStatus
-        )}${coached ? ', active coach' : ''}, ${memberText}${net ? `, net ${net}` : ''}, ${
-          club.latestDcpGoals
-        } of 10 DCP goals${since ? `; last year: ${since}` : ''}`,
-      }
-    },
+        sinceByClub,
+      }),
     [clubLinkTo, clubLinkState, sinceByClub]
   )
 
