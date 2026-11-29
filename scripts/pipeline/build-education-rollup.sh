@@ -361,7 +361,8 @@ run_builder() {
 run_builder
 
 # 5a. An earlier PY whose rollup date is newer than its timeline (its June 30
-#     close collected after the new year began, #3321) is folded only over
+#     close collected after the new year began, #3321), or at its asOf with
+#     other world totals (#3367), is folded only over
 #     its whole prefix: a partial read would overwrite the unread entities'
 #     history. The builder names those PYs; read each in full and build
 #     again. The "#3321" tests in educationRollupPipeline.test.ts.
