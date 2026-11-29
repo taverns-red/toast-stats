@@ -1,5 +1,6 @@
 import React, { useId } from 'react'
 import { formatDisplayDate } from '../utils/dateFormatting'
+import { latestDateLabel } from '../utils/latestDateLabel'
 import type { ProgramYear } from '../utils/programYear'
 import type { SnapshotDate } from '../types/snapshotDate'
 import type {
@@ -25,6 +26,9 @@ export interface ContextSheetControlsProps {
   selectedDate: SnapshotDate | undefined
   /** Called with `USER_PICK` — a pick pushes a history entry (#2412). */
   onDateChange: SnapshotDateSetter
+  /** The date on screen with no date picked; the "latest" choice names it
+   * (#3288). */
+  resolvedDate?: string | undefined
   /** Optional freshness line ("Data fresh · Oct 10, 2026"). */
   freshness?: string | undefined
 }
@@ -39,6 +43,7 @@ export const ContextSheetControls: React.FC<ContextSheetControlsProps> = ({
   availableDates,
   selectedDate,
   onDateChange,
+  resolvedDate,
   freshness,
 }) => {
   const pyId = useId()
@@ -90,7 +95,7 @@ export const ContextSheetControls: React.FC<ContextSheetControlsProps> = ({
             )
           }
         >
-          <option value="">Latest in PY</option>
+          <option value="">{latestDateLabel(resolvedDate)}</option>
           {sortedDates.map(d => (
             <option key={d} value={d}>
               {formatDisplayDate(d)}

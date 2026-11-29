@@ -250,7 +250,7 @@ describe('DistrictDetailHeader freshness parity (#1310)', () => {
 
   // #3288 — a past year's latest names that year's last date, not the
   // district's newest snapshot.
-  it('a prior PY latest names the date on screen in the chip and the phone sheet', () => {
+  it('a prior PY latest names the date on screen in the chip and the phone sheet', async () => {
     renderHeader({
       selectedDate: undefined,
       effectiveDate: snap('2026-03-15'),
@@ -259,6 +259,7 @@ describe('DistrictDetailHeader freshness parity (#1310)', () => {
     expect(screen.getByTestId('date-chip')).toHaveTextContent(
       'Mar 15, 2026 · latest'
     )
+    await userEvent.click(screen.getByTestId('context-bar-chip'))
     const sheetDate = screen.getByTestId('context-sheet-date')
     expect(
       within(sheetDate).getByRole('option', { name: 'Mar 15, 2026 · latest' })

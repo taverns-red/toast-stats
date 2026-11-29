@@ -129,18 +129,6 @@ const EndOfYearRankingsPanel: React.FC<EndOfYearRankingsPanelProps> = ({
 }) => {
   const hasRankedDistricts = (rankings?.overall.totalDistricts ?? 0) > 0
 
-  // Format the as-of date for display
-  // Uses UTC to ensure consistent display regardless of timezone
-  const formatAsOfDate = (dateString: string): string => {
-    const date = new Date(dateString)
-    return date.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      timeZone: 'UTC',
-    })
-  }
-
   return (
     <section
       className="w-full"
@@ -156,14 +144,7 @@ const EndOfYearRankingsPanel: React.FC<EndOfYearRankingsPanelProps> = ({
           End-of-Year Rankings
         </h2>
 
-        {/* Data freshness and partial year indicators */}
         <div className="flex flex-wrap items-center gap-2">
-          {rankings && (
-            <span className="text-sm text-gray-600 font-tm-body">
-              As of {formatAsOfDate(rankings.asOfDate)}
-            </span>
-          )}
-
           {rankings?.isPartialYear && (
             <span
               className="inline-flex items-center px-2.5 py-1 rounded-lg text-sm font-medium bg-amber-100 text-amber-800"

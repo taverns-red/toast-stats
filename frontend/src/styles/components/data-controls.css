@@ -53,6 +53,20 @@
       border-color 120ms ease;
   }
 
+  /* #3288: the label and an invisible wide sample share one grid cell, so
+     the face is as wide as the dated label before the date lands (no CLS). */
+  .data-controls__sized {
+    display: inline-grid;
+  }
+
+  .data-controls__sized > * {
+    grid-area: 1 / 1;
+  }
+
+  .data-controls__sizer {
+    visibility: hidden;
+  }
+
   .data-controls__caret {
     font-size: 13px;
     color: var(--ink-2);

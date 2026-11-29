@@ -36,11 +36,13 @@ interface DistrictDetailHeaderProps {
   availableProgramYears: ProgramYear[]
   selectedDate: SnapshotDate | undefined
   /**
-   * The snapshot date whose data is on screen. With no explicit
-   * `selectedDate` (the PY's latest) it still tells the freshness pill when
-   * the page is showing a snapshot older than the newest one (#2635).
+   * The snapshot date whose data is on screen, from the page that fetched it
+   * (R3). With no explicit `selectedDate` (the PY's latest) the date chip
+   * names it (#3288) and the freshness pill knows when the page shows a
+   * snapshot older than the newest one (#2635). Required so no page leaves
+   * the chip saying "Latest in PY" (districtHeaderResolvedDate.guard.test.ts).
    */
-  effectiveDate?: SnapshotDate | undefined
+  effectiveDate: SnapshotDate | undefined
   onDateChange: SnapshotDateSetter
   availableDates: SnapshotDate[]
   latestSnapshotDate: string | undefined
@@ -155,6 +157,7 @@ export const DistrictDetailHeader: React.FC<DistrictDetailHeaderProps> = ({
             availableDates={availableDates}
             selectedDate={selectedDate}
             onDateChange={onDateChange}
+            resolvedDate={effectiveDate}
             freshness={freshnessLine}
           />
         }
@@ -212,6 +215,8 @@ export const DistrictDetailHeader: React.FC<DistrictDetailHeaderProps> = ({
             availableDates={availableDates}
             selectedDate={selectedDate}
             onDateChange={onDateChange}
+            namesResolvedDate
+            resolvedDate={effectiveDate}
             freshnessPending={freshnessPending}
           />
           <HeaderActionsMenu districtId={districtId} />
