@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import {
+  act,
   render,
   screen,
   cleanup,
@@ -94,13 +95,12 @@ const districtCells = (table: HTMLElement) =>
     .getAllByTestId('region-district-cell')
     .map(c => c.textContent ?? '')
 
-const renderAt = (url: string) =>
+const renderAt = (url: string) => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
   render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
+    <QueryClientProvider client={client}>
       <ProgramYearProvider>
         <MemoryRouter initialEntries={[url]}>
           <Routes>
@@ -110,6 +110,8 @@ const renderAt = (url: string) =>
       </ProgramYearProvider>
     </QueryClientProvider>
   )
+  return client
+}
 
 beforeEach(() => {
   localStorage.clear()
@@ -130,17 +132,22 @@ describe('RegionPage keeps rows and awards on one date (#3328)', () => {
     mockedAwards.mockImplementation(date =>
       date === '2026-05-01' ? newAwards.promise : Promise.resolve(null)
     )
-    renderAt('/region/07')
+    const client = renderAt('/region/07')
     const before = await screen.findByRole('table', TABLE)
     expect(districtCells(before).join()).toContain('57')
 
     await userEvent.selectOptions(screen.getByTestId('py-chip-select'), '2025')
     await waitFor(() => expect(mockedAwards).toHaveBeenCalledWith('2026-05-01'))
     newAwards.resolve(null)
+    await waitFor(() =>
+      expect(
+        client.getQueryState(['competitive-awards', '2026-05-01'])?.status
+      ).toBe('success')
+    )
+    await act(() => new Promise(r => setTimeout(r, 0)))
 
-    await expect(
-      screen.findByRole('table', TABLE, { timeout: 1000 })
-    ).rejects.toThrow()
+    expect(screen.getByTestId('region-loading-shell')).toBeInTheDocument()
+    expect(screen.queryByTestId('district-number-chip-D57')).toBeNull()
 
     newRankings.resolve(rankingsWith('61'))
     const after = await screen.findByRole('table', TABLE)
