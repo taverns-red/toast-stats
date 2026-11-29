@@ -248,11 +248,16 @@ const CITE_TRAINING_REGIONS =
   '.regions-training-world a[href="/methodology#officer-training"]'
 const CITE_TRAINING_REGION =
   '.training-note a[href="/methodology#officer-training"]'
-/** A CDN file the link needs, and what it must hold. `check` returns why the
- *  file cannot render the link, or null when it can. */
+/* Every route loads at a pinned date, so the shards read fixed fixtures
+ * (literal 2026-08-15 entries in scripts/smoke-fixtures.manifest.json), not
+ * the latest snapshot, whose data moves. On that date D61 has a next tier and
+ * every Region 1 district has round 1 training figures. */
+const CITE_DATE = '2026-08-15'
+
+/** A CDN file the link needs, at the pinned date, and what it must hold.
+ *  `check` returns why the file cannot render the link, or null when it can. */
 interface CiteData {
   file: string
-  glob: string
   check: (body: unknown) => string | null
 }
 interface CiteRoute {
@@ -267,7 +272,7 @@ interface CiteRoute {
 type Json = Record<string, unknown> | undefined
 const obj = (v: unknown): Json =>
   v && typeof v === 'object' ? (v as Record<string, unknown>) : undefined
-const ROLLUPS = '**/snapshots/*/region-rollups.json'
+const ROLLUPS = `snapshots/${CITE_DATE}/region-rollups.json`
 const CITE_ROUTES: CiteRoute[] = [
   {
     path: '/district/61',
@@ -278,8 +283,7 @@ const CITE_ROUTES: CiteRoute[] = [
       {
         // DistinguishedDistrictTrophyCase renders the tier table only when
         // the district has a next tier.
-        file: 'competitive-awards.json',
-        glob: '**/snapshots/*/competitive-awards.json',
+        file: `snapshots/${CITE_DATE}/competitive-awards.json`,
         check: b =>
           obj(obj(obj(b)?.['distinguishedDistrict'])?.['61'])?.['nextTierGap']
             ? null
@@ -287,8 +291,7 @@ const CITE_ROUTES: CiteRoute[] = [
       },
       {
         // ...and a rankings row to fill it.
-        file: 'all-districts-rankings.json',
-        glob: '**/snapshots/*/all-districts-rankings.json',
+        file: `snapshots/${CITE_DATE}/all-districts-rankings.json`,
         check: b => {
           const rows = obj(b)?.['rankings']
           return Array.isArray(rows) &&
@@ -304,8 +307,7 @@ const CITE_ROUTES: CiteRoute[] = [
     sel: CITE_TRAINING_REGIONS,
     needs: [
       {
-        file: 'region-rollups.json',
-        glob: ROLLUPS,
+        file: ROLLUPS,
         check: b => (obj(obj(b)?.['world']) ? null : 'no world rollup'),
       },
     ],
@@ -317,8 +319,7 @@ const CITE_ROUTES: CiteRoute[] = [
       {
         // RegionTrainingPage renders the note only when a district in the
         // region has training figures.
-        file: 'region-rollups.json',
-        glob: ROLLUPS,
+        file: ROLLUPS,
         check: b => {
           const ids = obj(obj(obj(b)?.['regions'])?.['01'])?.['districtIds']
           const districts = obj(obj(b)?.['districts'])
@@ -342,7 +343,9 @@ async function watchCiteData(
 ): Promise<Map<string, string[]>> {
   const seen = new Map<string, string[]>()
   for (const need of needs) {
-    await page.route(need.glob, async route => {
+    // Only the page's own date: copies at other dates (year end, month end)
+    // feed other cards and do not decide whether this link renders.
+    await page.route(`**/${need.file}`, async route => {
       const res = await fixtureFetch(route)
       let body: unknown
       let reason: string | null
@@ -352,9 +355,8 @@ async function watchCiteData(
       } catch (e) {
         reason = `unreadable (${res.status()}): ${String(e)}`
       }
-      const path = new URL(route.request().url()).pathname
       const list = seen.get(need.file) ?? []
-      list.push(reason ? `${path}: ${reason}` : '')
+      list.push(reason ?? '')
       seen.set(need.file, list)
       await route.fulfill({
         status: res.status(),
@@ -398,7 +400,10 @@ async function measureCite(
   { path, sel, reveal, open, needs }: CiteRoute
 ): Promise<CiteBox[]> {
   const seen = await watchCiteData(page, needs)
-  await page.goto(path, { waitUntil: 'networkidle', timeout: 60_000 })
+  await page.goto(`${path}?date=${CITE_DATE}`, {
+    waitUntil: 'networkidle',
+    timeout: 60_000,
+  })
   if (reveal) {
     const slot = page.locator(reveal).first()
     await slot.waitFor({ state: 'attached', timeout: 30_000 })
