@@ -1142,9 +1142,10 @@ const RANGE_BETWEEN = new RegExp(`^${MONTH_RANGE_SEP}$`)
 const SEASON_WORD = /(?<!\b(?:off[\s-]?|hors\s+))\b(?:season|saison)\b/
 const PART_BREAK = /<br\s*\/?>|\n/
 const ALL_MONTHS = '1,2,3,4,5,6,7,8,9,10,11,12'
-/** A part that says it runs every week or all year. */
+/** A part that says it runs every week or all year. Not "weekly": that
+ *  says how often, so "7 pm weekly" keeps a season named elsewhere. */
 const ALL_YEAR =
-  /\b(?:every\s+week|each\s+week|weekly|all\s+year|year[\s-]round|chaque\s+semaine|toutes\s+les\s+semaines|toute\s+l'annee)\b/
+  /\b(?:every\s+week|each\s+week|all\s+year|year[\s-]round|chaque\s+semaine|toutes\s+les\s+semaines|toute\s+l['’]annee)\b/
 const MONTHS_OFF = new RegExp(
   `\\b(?:except(?:\\s+(?:in|during))?|excluding|no\\s+meetings?\\s+(?:in|during)|closed\\s+(?:in|during)|off\\s+(?:in|during)|sauf(?:\\s+en)?|relache\\s+en|pas\\s+de\\s+reunions?\\s+en)\\s+((?:${MONTH})(?:\\s*(?:,|and|&|/|et|or|ou|-+|–|to|a)\\s*(?:${MONTH}))*)`,
   'g'
