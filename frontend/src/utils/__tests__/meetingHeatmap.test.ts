@@ -324,7 +324,7 @@ describe('seasonal clubs (#3377)', () => {
     )
     expect(
       describeMeetingEntry({ day: 'Friday', months: [1, 2, 6, 7, 11, 12] })
-    ).toBe('Friday, time not stated · June, July and November to February')
+    ).toBe('Friday, time not stated · June and July, and November to February')
     expect(describeMeetingEntry({ day: 'Friday', months: [7] })).toBe(
       'Friday, time not stated · July only'
     )
@@ -336,6 +336,22 @@ describe('seasonal clubs (#3377)', () => {
     )
     expect(describeMeetingEntry({ day: 'Friday', months: [1, 12] })).toBe(
       'Friday, time not stated · December and January'
+    )
+  })
+
+  // #3397 — "June, July and November to February" can read as June, then
+  // July through February: a two-month run keeps its own "and".
+  it('keeps a two-month run together when it sits beside another run', () => {
+    const say = (months: number[]) =>
+      describeMeetingEntry({ day: 'Friday', months })
+    expect(say([1, 2, 6, 7, 11, 12])).toBe(
+      'Friday, time not stated · June and July, and November to February'
+    )
+    expect(say([3, 4, 5, 9, 10])).toBe(
+      'Friday, time not stated · March to May, and September and October'
+    )
+    expect(say([1, 3, 4, 9, 10, 11])).toBe(
+      'Friday, time not stated · January, March and April, and September to November'
     )
   })
 
