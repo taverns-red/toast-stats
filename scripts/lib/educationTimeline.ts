@@ -643,12 +643,24 @@ export function planTimelineUpdates(
     // #3399: the world point misses awards that move between districts, and
     // a new-year file a partial upload left with the old ghost. Enforced by
     // the "#3399" tests in educationTimeline.test.ts.
+    // #3411: a blocked current year never runs the ghost refresh, so a
+    // disagreeing ghost would ask for a full read on every run for nothing.
     const disagree =
-      py === priorYear && sameDate
+      py === priorYear && sameDate && !blocked.has(current)
         ? ghostsBehind(existing.get(current), r, r.sourceDate)
         : []
     if (!(r.sourceDate > bundle.asOf) && !recollected && disagree.length === 0)
       continue
+    // #3411: with no region rollups, the fold would drop every region's
+    // point at this date. Refused before the full read, so a missing region
+    // history doesn't read the year in full on every run either.
+    if (r.regions === null) {
+      skipped.push({
+        programYear: py,
+        reason: `its rollup has no region history for ${py}, so refolding ${r.sourceDate} would drop every region's point that date. Its files are kept as they are.`,
+      })
+      continue
+    }
     if (py === priorYear) {
       behind = disagree
       priorClose = { rollup: r, date: r.sourceDate }
