@@ -53,7 +53,5 @@ export function formatDistrict(id: string): string {
 
 /** The accessible name that goes with `formatDistrict`: "District 93". */
 export function districtAriaLabel(id: string): string {
-  const raw = id.trim()
-  if (raw === 'U') return 'Undistricted'
-  return districtDisplayName(raw)
+  return districtDisplayName(id)
 }
