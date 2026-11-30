@@ -1,5 +1,5 @@
 import type { ProgramYear } from './programYear'
-import { computeFreshness } from './dataFreshness'
+import { computeFreshness, isFreshnessCurrent } from './dataFreshness'
 import { formatDisplayDate } from './dateFormatting'
 
 /* Non-component helpers for the phone context bar + bottom sheet (#1831),
@@ -33,7 +33,7 @@ export function formatFreshnessLine(params: {
   const date = formatDisplayDate(f.displayDate)
   if (f.reconcilingMonthLabel)
     return `As of ${date} · ${f.reconcilingMonthLabel} month-end reconciliation`
-  return (params.isNewestSnapshot ?? params.isLatest)
+  return isFreshnessCurrent(params)
     ? `Data fresh · ${date}`
     : `Data as of · ${date}`
 }
