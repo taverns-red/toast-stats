@@ -4507,7 +4507,7 @@
 
   .clubs-active-filters__label {
     font-family: var(--sans);
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -4531,8 +4531,8 @@
     background-color: var(--loyal-50);
     color: var(--link);
     font-family: var(--sans);
-    font-size: 12px;
-    line-height: 1;
+    font-size: 14px;
+    line-height: 1.25;
   }
 
   .clubs-active-filters__chip-label {
@@ -4576,7 +4576,7 @@
     background-color: transparent;
     color: var(--maroon-500);
     font-family: var(--sans);
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 600;
     cursor: pointer;
     padding: 4px 8px;
