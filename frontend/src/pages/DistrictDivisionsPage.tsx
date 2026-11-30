@@ -173,6 +173,7 @@ const DistrictDivisionsPage: React.FC = () => {
             latestSnapshotDate={
               cachedDatesData?.dateRange?.endDate ?? availableDates[0]
             }
+            freshnessPending={isDatesPending}
           />
 
           <DistrictSubnav districtId={districtId} />
