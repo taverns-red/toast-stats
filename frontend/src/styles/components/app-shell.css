@@ -2950,30 +2950,9 @@
     grid-column: 1 / -1;
   }
 
+  /* The chevron comes from MobileDisclosure itself (#3285). */
   .club-stats-grid .mobile-disclosure__summary {
     font-size: 14px;
-    list-style: none;
-  }
-
-  /* A flex <summary> drops the native marker in Chromium, so draw the
-     chevron: down when open, right when folded. Decoration only. */
-  .club-stats-grid .mobile-disclosure__summary::after {
-    content: '';
-    flex-shrink: 0;
-    width: 8px;
-    height: 8px;
-    margin-left: auto;
-    border-right: 1.75px solid var(--ink-3);
-    border-bottom: 1.75px solid var(--ink-3);
-    transform: rotate(-45deg);
-  }
-
-  .club-stats-grid .mobile-disclosure[open] .mobile-disclosure__summary::after {
-    transform: rotate(45deg);
-  }
-
-  .club-stats-grid .mobile-disclosure__summary::-webkit-details-marker {
-    display: none;
   }
 
   .club-stats-grid .mobile-disclosure__content {
@@ -5457,16 +5436,34 @@
     font-size: 14px;
     letter-spacing: -0.005em;
     color: var(--ink);
+    list-style: none;
   }
 
   .mobile-disclosure__summary:hover {
     color: var(--link);
   }
 
-  /* The native marker triangle is the affordance the audit asked for
-     ("Milestones (PY 25–26) ▾"); keep it, push the label off it. */
+  /* A flex <summary> drops the native marker in Chromium and keeps it in
+     Safari, so hide it everywhere and draw the mobile row list's chevron
+     (#3285): right when folded, down when open. */
   .mobile-disclosure__summary::-webkit-details-marker {
-    order: 1;
+    display: none;
+  }
+
+  .mobile-disclosure__chevron {
+    flex-shrink: 0;
+    color: var(--ink-3);
+    transition: transform 150ms ease;
+  }
+
+  .mobile-disclosure[open] > .mobile-disclosure__summary > .mobile-disclosure__chevron {
+    transform: rotate(90deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mobile-disclosure__chevron {
+      transition: none;
+    }
   }
 
   .mobile-disclosure[open] > .mobile-disclosure__content {

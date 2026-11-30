@@ -1,6 +1,7 @@
 import React from 'react'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useUrlBoolean } from '../hooks/useUrlBoolean'
+import { Chevron } from './MobileRowList'
 
 export interface MobileDisclosureProps {
   /** Label shown on the collapsed summary row (mobile only). */
@@ -50,7 +51,7 @@ export const MobileDisclosure: React.FC<MobileDisclosureProps> = ({
 
   return (
     <details className="mobile-disclosure">
-      <summary className="mobile-disclosure__summary">{summaryLabel}</summary>
+      <Summary label={summaryLabel} />
       <div className="mobile-disclosure__content">{children}</div>
     </details>
   )
@@ -68,10 +69,20 @@ const UrlSyncedDisclosure: React.FC<{
       open={open}
       onToggle={e => setOpen(e.currentTarget.open)}
     >
-      <summary className="mobile-disclosure__summary">{summaryLabel}</summary>
+      <Summary label={summaryLabel} />
       <div className="mobile-disclosure__content">{children}</div>
     </details>
   )
 }
+
+/* A flex <summary> loses the native marker, so the folded row read as an
+   empty card (#3285). It draws the mobile row list's chevron instead; the
+   <details> element still tells screen readers whether it is open. */
+const Summary: React.FC<{ label: string }> = ({ label }) => (
+  <summary className="mobile-disclosure__summary">
+    <Chevron className="mobile-disclosure__chevron" />
+    {label}
+  </summary>
+)
 
 export default MobileDisclosure
