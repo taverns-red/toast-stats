@@ -219,6 +219,13 @@
   color: var(--bg);
 }
 
+/* #3432: the secondary button fills with the same light blue on hover, so its
+   white label would drop to 2.46:1 too. Same dark label as the primary. */
+[data-theme='dark'] .tm-btn-secondary:hover:not(:disabled),
+[data-theme='dark'] .tm-button-secondary:hover:not(:disabled) {
+  color: var(--bg);
+}
+
 [data-theme='dark'] .tm-card {
   background-color: var(--surface-card);
   color: var(--text-body);
