@@ -1455,7 +1455,7 @@ describe('DistrictActionListPage — officer training list size (#2296, N10)', (
         .map(c => c.textContent)
     ).toEqual(['Club 00', 'Club 01', 'Club 02'])
     expect(
-      within(peek).getByRole('button', { name: 'Show all 12' })
+      within(peek).getByRole('button', { name: /^Show all 12,/ })
     ).toBeInTheDocument()
     // Only the leading section peeks: a later collapsed one shows no rows.
     const visits = await screen.findByTestId('section-visits')
@@ -1469,7 +1469,7 @@ describe('DistrictActionListPage — officer training list size (#2296, N10)', (
     renderAt('/district/61/action-list')
     const section = await screen.findByTestId('section-training')
     await userEvent.click(
-      within(section).getByRole('button', { name: 'Show all 12' })
+      within(section).getByRole('button', { name: /^Show all 12,/ })
     )
     const toggle = headingToggle(section)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
@@ -1499,7 +1499,7 @@ describe('DistrictActionListPage — officer training list size (#2296, N10)', (
     expect(within(peek).getAllByRole('rowheader')).toHaveLength(2)
     expect(within(peek).queryByRole('button', { name: /Show all/ })).toBe(null)
     await userEvent.click(
-      within(peek).getByRole('button', { name: 'Open this section' })
+      within(peek).getByRole('button', { name: /^Open this section,/ })
     )
     expect(headingToggle(section)).toHaveAttribute('aria-expanded', 'true')
     expect(cellsOf('section-training')).toHaveLength(2)
@@ -1574,7 +1574,7 @@ describe('DistrictActionListPage — officer training list size (#2296, N10)', (
         .map(r => r[3])
     ).toEqual(['1 more officer', '1 more officer'])
     await userEvent.click(
-      within(section).getByRole('button', { name: 'Show all 12' })
+      within(section).getByRole('button', { name: /^Show all 12,/ })
     )
     expect(cellsOf('section-training')).toHaveLength(12)
     // The count badge and the CSV always carry all 12.
