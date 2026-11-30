@@ -77,4 +77,37 @@
     position: absolute;
     inset: -15px;
   }
+
+  /* #3281 — a Tooltip whose child can't take focus makes its wrapper the
+     trigger. It fits its text, is at least 44px wide so a "—" has no
+     sideways overhang, and centres a 44px hit area on itself. Checked by
+     infoTooltipLayout.test.ts and e2e/kpi-rank-hit-areas.smoke.ts; the
+     touch-target smoke credits it through the .info-tooltip__trigger class. */
+  .info-tooltip__trigger.info-tooltip__trigger--fit {
+    width: auto;
+    height: auto;
+    min-width: 44px;
+    line-height: inherit;
+  }
+
+  .info-tooltip__trigger.info-tooltip__trigger--fit::after {
+    inset: auto;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    translate: -50% -50%;
+  }
+
+  /* #3281 — in a KPI card's rank line the hit area grows upwards from the
+     trigger's bottom edge instead of from its centre. Below the line are the
+     region link (when it wraps) and the bar's marker; above it is the value,
+     which isn't interactive. So the line keeps its 6px gap and no padding,
+     and the 44px areas still touch nothing they shouldn't. Checked by
+     e2e/kpi-rank-hit-areas.smoke.ts. */
+  .kpi-rank-line .info-tooltip__trigger.info-tooltip__trigger--fit::after {
+    top: auto;
+    bottom: 0;
+    translate: -50% 0;
+  }
 }

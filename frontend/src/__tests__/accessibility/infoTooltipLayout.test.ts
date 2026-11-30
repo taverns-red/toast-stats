@@ -39,6 +39,32 @@ describe('InfoTooltip trigger does not inflate its line (#2644)', () => {
     expect(body).toMatch(/inset:\s*-15px/)
   })
 
+  // #3281: a Tooltip whose child can't take focus makes its wrapper the
+  // trigger. Under base.css's role=button floor the KPI rank line grew from
+  // about 16px to 44-48px, so the wrapper fits its text and keeps a hit area
+  // of at least 44px in a centred ::after.
+  it('a Tooltip-owned trigger fits its content and keeps a 44px ::after', () => {
+    const fit = ruleBody(
+      css,
+      '.info-tooltip__trigger.info-tooltip__trigger--fit'
+    )
+    expect(fit, '--fit rule missing').not.toBeNull()
+    expect(fit).toMatch(/width:\s*auto/)
+    expect(fit).toMatch(/height:\s*auto/)
+
+    const after = ruleBody(
+      css,
+      '.info-tooltip__trigger.info-tooltip__trigger--fit::after'
+    )
+    expect(after, '--fit ::after rule missing').not.toBeNull()
+    expect(after).toMatch(/width:\s*max\(100%,\s*44px\)/)
+    expect(after).toMatch(/height:\s*max\(100%,\s*44px\)/)
+    expect(after).toMatch(/translate:\s*-50% -50%/)
+    expect(read('components/Tooltip.tsx')).toContain(
+      'info-tooltip__trigger info-tooltip__trigger--fit'
+    )
+  })
+
   it('the component uses that class and the panel text is at least 14px', () => {
     const src = read('components/InfoTooltip.tsx')
     expect(src).toContain('info-tooltip__trigger')

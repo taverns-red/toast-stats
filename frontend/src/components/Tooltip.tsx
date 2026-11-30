@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { useViewportClampedTooltip } from '../hooks/useViewportClampedTooltip'
 
 /**
@@ -15,16 +15,27 @@ interface TooltipProps {
   className?: string
   /** Delay before showing tooltip in milliseconds */
   delay?: number
+  /** Accessible name for the trigger when the child is not focusable and has
+   * no text of its own, such as a bare `<InfoIcon />`. */
+  label?: string
 }
+
+const FOCUSABLE =
+  'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])'
 
 /**
  * Tooltip Component
  *
- * Displays helpful information when users hover over or focus on an element.
- * Fully accessible with keyboard navigation and screen reader support.
+ * Displays helpful information when users hover over, focus or tap an element.
+ *
+ * Hover and focus open it; a tap or click pins it open (touch has no hover) and
+ * a second one closes it; Escape closes it and focus stays put (WCAG 1.4.13).
+ * When the child can't take focus, the wrapper becomes the trigger: a
+ * focusable `role="button"` named by `label` or by the child's text.
+ * Tooltip.test.tsx covers each of these.
  *
  * Features:
- * - Keyboard accessible (shows on focus)
+ * - Keyboard accessible (focus opens it, Enter or Space toggles it)
  * - Screen reader friendly with aria-describedby
  * - Configurable position
  * - Optional delay before showing
@@ -44,39 +55,103 @@ export const Tooltip: React.FC<TooltipProps> = ({
   position = 'top',
   className = '',
   delay = 200,
+  label,
 }) => {
-  const [isVisible, setIsVisible] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [pinned, setPinned] = useState(false)
+  // Set by Escape or a closing tap; cleared by the next hover or focus.
+  const [dismissed, setDismissed] = useState(false)
+  const isVisible = (open || pinned) && !dismissed
+  // True when no child can take focus, so the wrapper must be the trigger.
+  const [ownsFocus, setOwnsFocus] = useState(false)
   const [tooltipId] = useState(
     () => `tooltip-${Math.random().toString(36).substr(2, 9)}`
   )
+  const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLDivElement>(null)
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Keeps the panel inside the viewport when the trigger sits near an edge.
   const { panelRef, style: clampStyle } =
     useViewportClampedTooltip<HTMLDivElement>(isVisible)
 
-  const showTooltip = () => {
+  useLayoutEffect(() => {
+    setOwnsFocus(!triggerRef.current?.querySelector(FOCUSABLE))
+  }, [children])
+
+  const clearPending = () => {
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current)
     }
+  }
+
+  const showTooltip = () => {
+    clearPending()
+    setDismissed(false)
     timeoutRef.current = setTimeout(() => {
-      setIsVisible(true)
+      setOpen(true)
     }, delay)
   }
 
+  // No delay on focus: aria-describedby must be set when focus lands, or a
+  // screen reader announces the trigger without its description.
+  const showOnFocus = () => {
+    clearPending()
+    setDismissed(false)
+    setOpen(true)
+  }
+
   const hideTooltip = () => {
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current)
+    clearPending()
+    setOpen(false)
+  }
+
+  const toggle = () => {
+    clearPending()
+    if (isVisible && pinned) {
+      setPinned(false)
+      setDismissed(true)
+    } else {
+      setDismissed(false)
+      setPinned(true)
     }
-    setIsVisible(false)
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!ownsFocus || e.target !== e.currentTarget) return
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    e.preventDefault()
+    if (e.repeat) return
+    toggle()
   }
 
   useEffect(() => {
-    return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current)
-      }
-    }
+    return clearPending
   }, [])
+
+  useEffect(() => {
+    if (!isVisible) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      clearPending()
+      setDismissed(true)
+      setPinned(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [isVisible])
+
+  // Safari does not focus on tap, so blur never fires: close a pinned
+  // tooltip on any press outside it.
+  useEffect(() => {
+    if (!pinned) return
+    const onPointerDown = (e: PointerEvent) => {
+      if (rootRef.current?.contains(e.target as Node)) return
+      setPinned(false)
+      setOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [pinned])
 
   /* Placement. The horizontal centring (and the viewport-collision shift that
      composes into it) lives in `styles/components/tooltip.css` — see #1405:
@@ -111,14 +186,24 @@ export const Tooltip: React.FC<TooltipProps> = ({
   }
 
   return (
-    <div className="relative inline-block">
+    <div ref={rootRef} className="relative inline-block">
       <div
+        ref={triggerRef}
         onMouseEnter={showTooltip}
         onMouseLeave={hideTooltip}
-        onFocus={showTooltip}
-        onBlur={hideTooltip}
+        onFocus={showOnFocus}
+        onBlur={() => {
+          hideTooltip()
+          setPinned(false)
+        }}
+        onClick={toggle}
+        onKeyDown={handleKeyDown}
+        role={ownsFocus ? 'button' : undefined}
+        tabIndex={ownsFocus ? 0 : undefined}
+        aria-label={ownsFocus ? label : undefined}
+        aria-expanded={ownsFocus ? isVisible : undefined}
         aria-describedby={isVisible ? tooltipId : undefined}
-        className="inline-flex items-center"
+        className={`inline-flex items-center${ownsFocus ? ' info-tooltip__trigger info-tooltip__trigger--fit justify-center rounded cursor-help focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]' : ''}`}
       >
         {children}
       </div>
