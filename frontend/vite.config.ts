@@ -86,6 +86,19 @@ export default defineConfig(({ mode }) => {
                 test: /node_modules[\\/](maplibre-gl|@maplibre|@mapbox|@protomaps)[\\/]/,
                 priority: 10,
               },
+              {
+                // #3393: everything the entry imports statically, in one place.
+                // Left to automatic splitting, whether rolldown folded these
+                // shared modules into the entry depended on the rest of the
+                // graph: one 8-line module in a lazy page's imports split out
+                // 24 of them, doubled index.html's modulepreloads and pushed
+                // the district page over its Lighthouse budget. Initial modules
+                // load on every route anyway, so grouping them costs nothing.
+                // frontend/preload-baseline.json (check:preloads) guards it.
+                name: 'initial',
+                tags: ['$initial'],
+                priority: 5,
+              },
             ],
           },
         },
