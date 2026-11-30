@@ -116,6 +116,27 @@ describe('RegionsPage — program year selector (#1301)', () => {
     )
   })
 
+  // #3299 — the date chip names the date on screen, like the district (#3288).
+  it('names the latest date in the date chip', async () => {
+    renderAt('/regions')
+    await screen.findByRole('link', { name: /^region 01/i })
+    await waitFor(() =>
+      expect(screen.getByTestId('date-chip')).toHaveTextContent(
+        'Aug 1, 2026 · latest'
+      )
+    )
+  })
+
+  it("names an ended year's last date as its year end", async () => {
+    renderAt('/regions?py=2025')
+    await screen.findByRole('link', { name: /^region 01/i })
+    await waitFor(() =>
+      expect(screen.getByTestId('date-chip')).toHaveTextContent(
+        'May 1, 2026 · year end'
+      )
+    )
+  })
+
   it('re-queries when the PY selector changes', async () => {
     renderAt('/regions')
     await screen.findByRole('link', { name: /^region 01/i })

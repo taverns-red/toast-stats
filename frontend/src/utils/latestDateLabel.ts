@@ -11,6 +11,17 @@ export function latestDateLabel(
   return `${formatDisplayDate(resolvedDate)} · ${yearEnded ? 'year end' : 'latest'}`
 }
 
+/** True when a later program year has data, so the selected year's last date
+ * is its year end, not the latest (#3288, #3299). `available` is newest
+ * first, as the PY controls list it. */
+export function isEndedProgramYear(
+  selected: { year: number },
+  available: readonly { year: number }[]
+): boolean {
+  const newest = available[0]
+  return !!newest && selected.year < newest.year
+}
+
 /** The widest dated label: every day of 2026, both endings, in the chip's
  * font (Chromium, 2026-11-28). May is widest at 128.5px; July narrowest at
  * 122.9px; digits are tabular. The date chip lays it out invisibly so its

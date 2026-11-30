@@ -19,6 +19,7 @@ import { DataControlsBar } from '../components/DataControlsBar'
 import { ContextBar } from '../components/ContextBar'
 import { ContextSheetControls } from '../components/ContextSheetControls'
 import { formatFreshnessLine } from '../utils/contextBar'
+import { isEndedProgramYear } from '../utils/latestDateLabel'
 import type { DistinguishedDistrictTier } from '../services/cdn'
 import { DistrictChipAndName } from '../components/DistrictChipAndName'
 import { useUrlSort } from '../hooks/useUrlSort'
@@ -575,6 +576,11 @@ const RegionPage: React.FC = () => {
             availableDates={cachedDates}
             selectedDate={selectedDate}
             onDateChange={setSelectedDate}
+            resolvedDate={effectiveDate}
+            resolvedYearEnded={isEndedProgramYear(
+              selectedProgramYear,
+              availableProgramYears
+            )}
             freshness={formatFreshnessLine({
               asOfDate: data?.asOfDate,
               snapshotDate: effectiveDate,
@@ -611,6 +617,12 @@ const RegionPage: React.FC = () => {
             availableDates={cachedDates}
             selectedDate={selectedDate}
             onDateChange={setSelectedDate}
+            namesResolvedDate
+            resolvedDate={effectiveDate}
+            resolvedYearEnded={isEndedProgramYear(
+              selectedProgramYear,
+              availableProgramYears
+            )}
             freshnessPending={isDatesPending}
           />
         </div>
