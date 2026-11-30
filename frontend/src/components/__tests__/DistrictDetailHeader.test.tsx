@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { DistrictDetailHeader } from '../DistrictDetailHeader'
@@ -189,7 +195,11 @@ describe('DistrictDetailHeader freshness parity (#1310)', () => {
     const pill = screen.getByTestId('freshness-pill')
     // #2472: the visible label is "Reconciling · <as-of date>".
     expect(pill).toHaveTextContent(/Reconciling · Jul 2, 2026/)
-    expect(pill).toHaveTextContent(/month-end reconciliation/i)
+    // #3280: the meaning opens from the pill's tooltip.
+    fireEvent.focus(within(pill).getByRole('button'))
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      /month-end reconciliation/i
+    )
     expect(pill.getAttribute('data-reconciling')).toBe('true')
   })
 

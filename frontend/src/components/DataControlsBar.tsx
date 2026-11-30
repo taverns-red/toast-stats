@@ -8,6 +8,7 @@ import type {
 import { USER_PICK } from '../hooks/useUrlProgramYear'
 import { formatDisplayDate } from '../utils/dateFormatting'
 import { computeFreshness, isFreshnessCurrent } from '../utils/dataFreshness'
+import { Tooltip } from './Tooltip'
 import {
   latestDateLabel,
   LATEST_DATE_LABEL_SIZER,
@@ -82,49 +83,49 @@ const FreshnessPill: React.FC<{
   isCurrent?: boolean
 }> = ({ date, reconcilingMonthLabel, isCurrent = true }) => {
   const reconciling = Boolean(reconcilingMonthLabel)
+  const shownDate = formatDisplayDate(date)
+  const meaning = reconciling
+    ? `${reconcilingMonthLabel} month-end reconciliation: figures change daily until they're final. As of ${shownDate}.`
+    : isCurrent
+      ? `These are the newest figures, as of ${shownDate}.`
+      : `Figures as of ${shownDate}. Newer figures exist.`
   return (
     <div
       data-testid="freshness-pill"
       data-reconciling={reconciling ? 'true' : undefined}
       className={`${ITEM_BASE} data-controls__fresh`}
-      title={
-        reconciling
-          ? `${reconcilingMonthLabel} month-end reconciliation — figures update daily until finalized. As of ${formatDisplayDate(date)}.`
-          : isCurrent
-            ? `Latest snapshot: ${date}`
-            : `Snapshot of ${date}, not the latest`
-      }
     >
-      <span
-        data-testid="freshness-dot"
-        aria-hidden="true"
-        className={`data-controls__dot ${
-          reconciling
-            ? 'bg-amber-500'
-            : isCurrent
-              ? 'bg-green-500'
-              : 'bg-gray-400'
-        }`}
-      />
-      {/* #2472 — the visible label stays as short as "Data fresh · <date>":
-          every layout reserves FRESHNESS_PILL_WIDTH for it (the landing
-          intro at 1024, the club hero's one-row toolbar at 768). The longer
-          "As of <date> · month-end reconciliation" squeezed and wrapped both
-          each reconciliation window. Screen readers get the full sentence
-          (the pill is position: relative, so the sr-only span stays inside
-          it, #2451); sighted users get it in the tooltip. */}
-      <span>
-        {reconciling
-          ? `Reconciling · ${formatDisplayDate(date)}`
-          : isCurrent
-            ? `Data fresh · ${formatDisplayDate(date)}`
-            : `Data as of · ${formatDisplayDate(date)}`}
-      </span>
-      {reconciling && (
-        <span className="sr-only">
-          {` — ${reconcilingMonthLabel} month-end reconciliation, figures update daily until finalized`}
+      {/* #3280 — the meaning opens from the pill itself (tap, keyboard,
+          hover), so touch and keyboard users get it and no icon adds width.
+          #2472: the visible label stays as short as "Data fresh · <date>",
+          since every layout reserves FRESHNESS_PILL_WIDTH for it. The panel
+          inherits the pill's nowrap, hence whitespace-normal. */}
+      <Tooltip
+        content={meaning}
+        position="bottom"
+        className="whitespace-normal"
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            data-testid="freshness-dot"
+            aria-hidden="true"
+            className={`data-controls__dot ${
+              reconciling
+                ? 'bg-amber-500'
+                : isCurrent
+                  ? 'bg-green-500'
+                  : 'bg-gray-400'
+            }`}
+          />
+          <span>
+            {reconciling
+              ? `Reconciling · ${shownDate}`
+              : isCurrent
+                ? `Data fresh · ${shownDate}`
+                : `Data as of · ${shownDate}`}
+          </span>
         </span>
-      )}
+      </Tooltip>
     </div>
   )
 }

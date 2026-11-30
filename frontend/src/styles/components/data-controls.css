@@ -108,3 +108,10 @@
     outline-color: #ffffff;
   }
 }
+
+/* #3280: the freshness pill is a Tooltip trigger ringed in var(--focus-ring),
+   the hero's own navy in light theme. Unlayered on purpose: that ring is a
+   Tailwind utility, and @layer utilities outranks @layer brand. */
+.club-hero .data-controls__fresh .info-tooltip__trigger:focus-visible {
+  outline-color: var(--tm-white);
+}

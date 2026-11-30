@@ -30,6 +30,8 @@ import type {
   RankingsTableMeta,
 } from '../../components/rankingsTableFeatures'
 import { withRecognitionState } from '../../test-utils/areaFixture'
+import { DataControlsBar } from '../../components/DataControlsBar'
+import { getProgramYear } from '../../utils/programYear'
 
 afterEach(cleanup)
 
@@ -181,6 +183,31 @@ describe('meanings are reachable by touch and not announced twice (#2644)', () =
     expect(openAndRead(trigger).length).toBeGreaterThan(10)
     expect(container.querySelectorAll('[title]')).toHaveLength(0)
     expect(srOnlyText(container)).toBe('')
+  })
+
+  it('DataControlsBar: the freshness pill opens its meaning from a button (#3280)', () => {
+    const { container } = render(
+      <DataControlsBar
+        latestSnapshotDate="2026-10-31"
+        asOfDate="2026-11-01"
+        isLatest
+        availableProgramYears={[getProgramYear(2026)]}
+        selectedProgramYear={getProgramYear(2026)}
+        onProgramYearChange={() => undefined}
+        availableDates={[]}
+        selectedDate={undefined}
+        onDateChange={() => undefined}
+      />
+    )
+    const pill = screen.getByTestId('freshness-pill')
+    const trigger = within(pill).getByRole('button', {
+      name: /^Reconciling · Nov 1, 2026$/,
+    })
+    expect(openAndRead(trigger)).toMatch(
+      /October 2026 month-end reconciliation/
+    )
+    expect(container.querySelectorAll('[title]')).toHaveLength(0)
+    expect(srOnlyText(pill)).toBe('')
   })
 
   it('DistrictCell: the star helper is read once (its describedby target is hidden)', () => {

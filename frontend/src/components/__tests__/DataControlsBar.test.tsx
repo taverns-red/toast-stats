@@ -60,10 +60,11 @@ describe('DataControlsBar (#529 #528)', () => {
       />
     )
     const pill = screen.getByTestId('freshness-pill')
-    expect(pill).toHaveTextContent(/month-end reconciliation/i)
     expect(pill).toHaveTextContent(/Jul 2, 2026/)
     expect(pill.getAttribute('data-reconciling')).toBe('true')
-    expect(pill.getAttribute('title')).toMatch(
+    // #3280: the meaning opens from the pill, not a title attribute.
+    fireEvent.focus(screen.getByRole('button', { name: /Reconciling/ }))
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
       /June 2026 month-end reconciliation/
     )
     const dot = pill.querySelector('[data-testid="freshness-dot"]')
@@ -106,8 +107,13 @@ describe('DataControlsBar (#529 #528)', () => {
     const reconciling = visibleLabel(pill)
     expect(reconciling).toMatch(/Nov 1, 2026/)
     expect(reconciling.length).toBeLessThanOrEqual(fresh.length + 1)
-    // Screen readers still get the month and what the state means.
-    expect(pill).toHaveTextContent(/October 2026 month-end reconciliation/)
+    // Everyone still gets the month and what the state means, from the
+    // pill's tooltip, which describes the pill while open (#3280).
+    const trigger = screen.getByRole('button', { name: /Reconciling/ })
+    fireEvent.focus(trigger)
+    const tip = screen.getByRole('tooltip')
+    expect(tip).toHaveTextContent(/October 2026 month-end reconciliation/)
+    expect(trigger).toHaveAttribute('aria-describedby', tip.id)
   })
 
   // A finalized historical month-end selected via the date picker must NEVER be
