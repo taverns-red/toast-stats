@@ -149,6 +149,39 @@ describe('privacy button off a coarse pointer (#2889, #2891)', () => {
   })
 })
 
+// The awards "How we count" link is centred in its flex meta row (#3315). The
+// same class also sits mid-sentence in the Retention footnote, where an
+// inline-flex box takes the base 44px floor and opens a gap between the
+// footnote's lines. So the inline-flex rule must be scoped to the meta row.
+describe('awards methodology link centring (#3315)', () => {
+  const tap = load('tap-targets.css')
+  const LINK = '.awards-page-card__methodology-link'
+
+  /** Every selector that targets the link in a rule setting inline-flex. */
+  function inlineFlexSelectors(css: string): string[] {
+    const out: string[] = []
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!/display:\s*inline-flex/.test(m[2])) continue
+      for (const sel of m[1].split(',').map(s => s.trim())) {
+        if (sel.endsWith(LINK)) out.push(sel)
+      }
+    }
+    return out
+  }
+
+  it('is a centred flex box inside the meta row', () => {
+    const r = decls(tap, `.awards-page-card__meta ${LINK}`)
+    expect(r['display']).toBe('inline-flex')
+    expect(r['align-items']).toBe('center')
+  })
+
+  it('stays inline in running text, such as the Retention footnote', () => {
+    expect(inlineFlexSelectors(tap)).toEqual([
+      `.awards-page-card__meta ${LINK}`,
+    ])
+  })
+})
+
 /** [start, end) spans of every block whose at-rule header equals `query`. */
 function spans(css: string, query: string): [number, number][] {
   const out: [number, number][] = []
