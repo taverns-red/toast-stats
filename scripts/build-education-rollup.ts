@@ -53,6 +53,7 @@ import {
   AllDistrictsRankingsDataSchema,
   DistrictRegionHistorySchema,
   DistrictReportsDatasetSchema,
+  EDUCATION_TIMELINE_PREFIX,
   EducationLedgerHistoryFileSchema,
   EducationRollupIndexSchema,
   EducationRollupProgramYearSchema,
@@ -74,6 +75,7 @@ import {
   type OmittedProgramYear,
 } from './lib/educationRollup.js'
 import { planTimelineUpdates } from './lib/educationTimeline.js'
+import { timelineRemovalRefusal } from './lib/educationTimelineProdRemovals.js'
 import { summarizeZodIssues } from './lib/zodIssueSummary.js'
 
 const PROGRAM_YEAR = /^\d{4}-\d{4}$/
@@ -275,6 +277,28 @@ function foldTimelines(rollups: readonly EducationRollupProgramYear[]) {
   for (const b of plan.blockedRefresh) {
     log(`::error::education timeline ${b.programYear}: ${b.reason}`)
   }
+  // #3387: staging gets the ceiling prod has (#3350), counted against the
+  // files this run read of each year it removes from (all of them, since
+  // only a year read in full is folded). Over it, the removals are held
+  // back, as prod holds them, and the uploads go on: failing the run would
+  // stop the daily education data until someone acts.
+  const removing = plan.removed.flatMap(r =>
+    r.files.map(n => `${EDUCATION_TIMELINE_PREFIX}/${r.programYear}/${n}`)
+  )
+  const holds = new Set(
+    plan.removed.flatMap(r =>
+      [
+        ...(existing.get(r.programYear)?.keys() ?? []),
+        ...(unreadable.get(r.programYear) ?? []),
+      ].map(n => `${EDUCATION_TIMELINE_PREFIX}/${r.programYear}/${n}`)
+    )
+  )
+  const refusal = timelineRemovalRefusal(removing, holds)
+  if (refusal !== null) {
+    log(
+      `::warning::education timeline removals held back: ${refusal}. None removed: ${removing.join(', ')}`
+    )
+  }
   for (const w of plan.written) {
     for (const [name, file] of w.files) {
       const checked = EducationTimelineEntitySchema.safeParse(file)
@@ -285,7 +309,7 @@ function foldTimelines(rollups: readonly EducationRollupProgramYear[]) {
       }
     }
   }
-  return plan
+  return refusal === null ? plan : { ...plan, removed: [] }
 }
 
 function build(): void {

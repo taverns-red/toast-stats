@@ -654,6 +654,21 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
       putJson(`${TLP}/${programYear}/${name}`, f)
     }
   }
+  /**
+   * 20 more district files with a point at `date` only, which a fold of a
+   * later date keeps, so removing one emptied file stays within the 5% a
+   * year may lose in one run (#3387).
+   */
+  const padYear = (programYear: string, date: string): void => {
+    const d = filesAt(programYear, date).get('district-49.json')
+    if (!d) throw new Error('district-49 file')
+    for (let i = 0; i < 20; i++) {
+      putJson(`${TLP}/${programYear}/district-P${i}.json`, {
+        ...d,
+        entity: { kind: 'district', id: `P${i}` },
+      })
+    }
+  }
   const readEntity = (o: string) =>
     EducationTimelineEntitySchema.parse(readObject(o))
   const timelineUploads = () =>
@@ -1098,6 +1113,75 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
       })
     })
 
+    // #3387: a same-date refold that drops a district empties its prior-year
+    // file. Left in place, the next full read brings the stale point back.
+    const removalEnv = () => ({
+      GCS_BUCKET: BUCKET,
+      RUN_REMOVALS_FILE: path.join(tmp, 'removed.jsonl'),
+      GITHUB_RUN_ID: '',
+      GITHUB_RUN_ATTEMPT: '',
+    })
+    /** The prior year's close, plus a file for `id` whose only point is it. */
+    const seedDropped = (id: string): string => {
+      seedAll()
+      putFiles('2026-2027', filesAt('2026-2027', '2026-10-11'))
+      const prior = filesAt(PRIOR_PY, '2026-06-30')
+      putFiles(PRIOR_PY, prior)
+      const file = `${TLP}/${PRIOR_PY}/district-${id}.json`
+      putJson(file, {
+        ...prior.get('district-49.json'),
+        entity: { kind: 'district', id },
+      })
+      stageClose()
+      return file
+    }
+
+    it('removes a prior-year file the refold empties, from staging (#3387)', () => {
+      const gone = seedDropped('99')
+      padYear(PRIOR_PY, '2026-06-29')
+      const r = runScript(removalEnv())
+      expect(r.status, r.stderr).toBe(0)
+      expect(timelineObjects()).not.toContain(gone)
+      expect(lines(shimLog).filter(l => l.startsWith('storage rm '))).toEqual([
+        `storage rm gs://${BUCKET}/${gone}`,
+      ])
+      expect(readEntity(PRIOR_DISTRICT).points.map(p => p.date)).toEqual([
+        '2026-06-30',
+      ])
+    })
+
+    // Review of #3427: the rankings still name D61; only its reports file
+    // is missing at the close. A partial re-collection is not a drop.
+    it('keeps the file of a district the rankings still name (#3387)', () => {
+      const kept = seedDropped('61')
+      padYear(PRIOR_PY, '2026-06-29')
+      const r = runScript(removalEnv())
+      expect(r.status, r.stderr).toBe(0)
+      expect(timelineObjects()).toContain(kept)
+      expect(lines(shimLog).filter(l => l.startsWith('storage rm '))).toEqual(
+        []
+      )
+    })
+
+    // Review of #3427: staging gets the ceiling prod has (#3350), and acts
+    // as prod does: over it, the removals are held back with a warning and
+    // the run goes on, so one small year cannot stop the daily data.
+    // 1 of a handful of files is over 5%.
+    it('holds back removals over 5% of a year with a warning, and still uploads (#3387)', () => {
+      const gone = seedDropped('99')
+      const r = runScript(removalEnv())
+      expect(r.status, r.stderr).toBe(0)
+      expect(r.stderr).toMatch(
+        /::warning::.*held back.*1 of the \d+ timeline files of 2025-2026, more than 5%/
+      )
+      expect(lines(shimLog).filter(l => l.startsWith('storage rm '))).toEqual(
+        []
+      )
+      expect(rollupObjects()).toContain(`${PREFIX}index.json`)
+      expect(timelineObjects()).toContain(gone)
+      expect(readEntity(PRIOR_WORLD).points.at(-1)?.date).toBe('2026-06-30')
+    })
+
     const stageLate = (): void => {
       seedAll()
       putFiles('2026-2027', filesAt('2026-2027', '2026-10-11'))
@@ -1211,6 +1295,7 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
       seedAll()
       const today = filesAt('2026-2027', '2026-10-12')
       putFiles('2026-2027', today)
+      padYear('2026-2027', '2026-10-11')
       const d = today.get('district-49.json')
       if (!d) throw new Error('district-49 file')
       putJson(STALE, { ...d, entity: { kind: 'district', id: '99' } })
@@ -1361,10 +1446,14 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
 
     // #3350, COO condition 1: without region history every region file the
     // fold empties looks emptied, so the run refuses instead of warning.
+    // Since #3387 the builder refuses that fold itself, so the removal is
+    // named by the stub: this pins the script's own backstop.
     it('without a region history, a run that would remove a file refuses, with nothing uploaded (#3350)', () => {
       seedStale()
       fs.rmSync(path.join(root, BUCKET, 'config/district-region-history.json'))
-      const r = runScript(removeEnv())
+      const r = runScript(
+        removeEnv({ TSX: tsxAppending('2026-2027/district-99.json') })
+      )
       expect(r.status).toBe(1)
       expect(r.stderr).toMatch(
         /::error::build-education-rollup: no config\/district-region-history\.json/

@@ -1482,4 +1482,297 @@ describe('planTimelineUpdates (the daily, incremental step)', () => {
       })
     })
   })
+
+  describe('older-year ghosts, dropped districts and a missing region history (#3387)', () => {
+    type Plan = ReturnType<typeof planTimelineUpdates>
+    const PRIOR = '2025-2026'
+    const OLDER = '2024-2025'
+    const OLDER_LAST = '2025-06-29'
+    const OLDER_CLOSE = '2025-06-30'
+    const PRIOR_DAY = '2025-10-12'
+    const CLOSE = '2026-06-30'
+    const today = () => rollupAt(PY, D3, 81)
+    /** A rollup of `programYear` at `date` with the given districts. */
+    const fold = (programYear: string, date: string, ns: [string, number][]) =>
+      foldReportsDate({
+        programYear,
+        date,
+        reports: ns.map(([id, n]) => ({ ...dataset(id, n), programYear })),
+        regionHistory,
+      })
+    const filesFor = (
+      programYear: string,
+      date: string,
+      ns: [string, number][],
+      ghostOf?: TimelineFiles
+    ): TimelineFiles => {
+      const t = upsertTimelineDate(
+        null,
+        programYear,
+        date,
+        fold(programYear, date, ns)
+      )
+      return splitTimeline(
+        ghostOf
+          ? withPrior(
+              t,
+              ghostFromTimeline(joinTimeline(ghostOf) as EducationTimeline)
+            )
+          : t
+      )
+    }
+    const plan = (
+      rollups: ReturnType<typeof fold>[],
+      existing: [string, TimelineFiles][],
+      full: string[] = []
+    ): Plan =>
+      planTimelineUpdates(
+        rollups,
+        new Map(existing),
+        PY,
+        new Set(),
+        [],
+        new Set(full)
+      )
+    const landed = (stored: TimelineFiles, r: Plan, py: string) => {
+      const out = new Map(stored)
+      for (const [name, f] of r.written.find(x => x.programYear === py)
+        ?.files ?? [])
+        out.set(name, f)
+      for (const name of r.removed.find(x => x.programYear === py)?.files ?? [])
+        out.delete(name)
+      return out
+    }
+    const worldOf = (files: TimelineFiles): TimelineFiles =>
+      new Map([
+        ['world.json', files.get('world.json') as EducationTimelineEntity],
+      ])
+
+    describe('a refolded year two back refreshes the ghost of the year after it', () => {
+      const older = () => filesFor(OLDER, OLDER_LAST, [['49', 30]])
+      const prior = () => filesFor(PRIOR, PRIOR_DAY, [['49', 30]], older())
+      const rollups = () => [
+        fold(OLDER, OLDER_CLOSE, [['49', 81]]),
+        fold(PRIOR, PRIOR_DAY, [['49', 30]]),
+        today(),
+      ]
+
+      it('asks for both years in full', () => {
+        const r = plan(rollups(), [
+          [PY, filesOf([D1, D2])],
+          [PRIOR, worldOf(prior())],
+          [OLDER, worldOf(older())],
+        ])
+        expect(r.needsFull).toEqual([OLDER, PRIOR])
+      })
+
+      it('read in full, the year after it takes the refolded close as its ghost', () => {
+        const r = plan(
+          rollups(),
+          [
+            [PY, filesOf([D1, D2])],
+            [PRIOR, prior()],
+            [OLDER, older()],
+          ],
+          [OLDER, PRIOR]
+        )
+        const w = r.written.find(x => x.programYear === PRIOR)?.files
+        for (const name of ['world.json', 'district-49.json']) {
+          expect(w?.get(name)?.prior?.points, name).toEqual([
+            { at: OLDER_LAST, total: rawTotal(30) },
+            { at: OLDER_CLOSE, total: rawTotal(81) },
+          ])
+          // Its own points are not touched.
+          expect(w?.get(name)?.points, name).toEqual(prior().get(name)?.points)
+        }
+        expect(r.needsFull).toEqual([])
+      })
+
+      it('an upload that stops after the older year leaves a ghost the next run refreshes', () => {
+        const run1 = plan(
+          rollups(),
+          [
+            [PY, filesOf([D1, D2])],
+            [PRIOR, prior()],
+            [OLDER, older()],
+          ],
+          [OLDER, PRIOR]
+        )
+        const older2 = landed(older(), run1, OLDER)
+        // The year after it never landed: it keeps the old ghost.
+        const run2 = (p: TimelineFiles, o: TimelineFiles, full: string[]) =>
+          plan(
+            rollups(),
+            [
+              [PY, filesOf([D1, D2])],
+              [PRIOR, p],
+              [OLDER, o],
+            ],
+            full
+          )
+        expect(run2(worldOf(prior()), worldOf(older2), []).needsFull).toEqual([
+          OLDER,
+          PRIOR,
+        ])
+        const r = run2(prior(), older2, [OLDER, PRIOR])
+        expect(
+          r.written
+            .find(x => x.programYear === PRIOR)
+            ?.files.get('world.json')
+            ?.prior?.points.at(-1)
+        ).toEqual({ at: OLDER_CLOSE, total: rawTotal(81) })
+        expect(r.written.map(x => x.programYear)).not.toContain(OLDER)
+        const settled = run2(
+          worldOf(landed(prior(), r, PRIOR)),
+          worldOf(older2),
+          []
+        )
+        expect(settled.needsFull).toEqual([])
+      })
+    })
+
+    describe('a same-date refold that drops a district', () => {
+      const prior = () =>
+        filesFor(PRIOR, CLOSE, [
+          ['49', 30],
+          ['61', 30],
+        ])
+      const refold = () => fold(PRIOR, CLOSE, [['49', 81]])
+      const run = () =>
+        plan(
+          [refold(), today()],
+          [
+            [
+              PY,
+              splitTimeline(
+                withPrior(
+                  build([D1, D2]) as EducationTimeline,
+                  ghostFromTimeline(joinTimeline(prior()) as EducationTimeline)
+                )
+              ),
+            ],
+            [PRIOR, prior()],
+          ],
+          [PRIOR]
+        )
+
+      it('names the earlier year files it empties for removal', () => {
+        const r = run()
+        const gone = r.removed.find(x => x.programYear === PRIOR)?.files
+        expect(gone).toContain('district-61.json')
+        expect(gone).not.toContain('district-49.json')
+        // What is left is what a fresh fold of the refolded date gives.
+        expect([...landed(prior(), r, PRIOR).keys()].sort()).toEqual(
+          [
+            ...splitTimeline(
+              upsertTimelineDate(null, PRIOR, CLOSE, refold())
+            ).keys(),
+          ].sort()
+        )
+      })
+
+      it('drops the dropped district ghost in the new year', () => {
+        const r = run()
+        const d61 = r.written
+          .find(x => x.programYear === PY)
+          ?.files.get('district-61.json')
+        expect(d61?.prior).toBeNull()
+      })
+
+      it('in a year two back, removes its file there too', () => {
+        const older = filesFor(OLDER, OLDER_CLOSE, [
+          ['49', 30],
+          ['61', 30],
+        ])
+        const r = plan(
+          [fold(OLDER, OLDER_CLOSE, [['49', 81]]), today()],
+          [
+            [PY, filesOf([D1, D2])],
+            [PRIOR, filesFor(PRIOR, PRIOR_DAY, [['49', 30]], older)],
+            [OLDER, older],
+          ],
+          [OLDER, PRIOR]
+        )
+        expect(r.removed.find(x => x.programYear === OLDER)?.files).toContain(
+          'district-61.json'
+        )
+      })
+
+      // A partial re-collection: the rankings still name D61, but its
+      // reports file is missing that date. That is not a dropped district.
+      it('keeps a district the rankings still name but whose file is missing, and its new-year ghost', () => {
+        const partial = rollUpEducationProgramYear({
+          programYear: PRIOR,
+          source: 'reports',
+          sourceDate: CLOSE,
+          ledgerFiles: [],
+          reports: [{ ...dataset('49', 81), programYear: PRIOR }],
+          districtIds: ['49', '61'],
+          regionHistory,
+        })
+        expect(partial.districts['61']).toMatchObject({
+          status: 'not-available',
+          reason: 'no-file',
+        })
+        const current = splitTimeline(
+          withPrior(
+            build([D1, D2]) as EducationTimeline,
+            ghostFromTimeline(joinTimeline(prior()) as EducationTimeline)
+          )
+        )
+        const r = plan(
+          [partial, today()],
+          [
+            [PY, current],
+            [PRIOR, prior()],
+          ],
+          [PRIOR]
+        )
+        expect(r.removed.find(x => x.programYear === PRIOR)).toBeUndefined()
+        const d61 =
+          r.written
+            .find(x => x.programYear === PY)
+            ?.files.get('district-61.json') ?? current.get('district-61.json')
+        expect(d61?.prior).toEqual(current.get('district-61.json')?.prior)
+      })
+    })
+
+    describe('the current-year fold without region history', () => {
+      const noRegions = () =>
+        foldReportsDate({
+          programYear: PY,
+          date: D3,
+          reports: STATES[D3] ?? [],
+          regionHistory: null,
+        })
+
+      it('is refused, with a reason, when the stored year has region files', () => {
+        const stored = filesOf([D1, D2])
+        expect([...stored.keys()].some(n => n.startsWith('region-'))).toBe(true)
+        const r = planTimelineUpdates(
+          [noRegions()],
+          new Map([[PY, stored]]),
+          PY
+        )
+        expect(r.written).toEqual([])
+        expect(r.removed).toEqual([])
+        expect(r.skipped).toEqual([
+          {
+            programYear: PY,
+            reason: expect.stringContaining('region history'),
+          },
+        ])
+      })
+
+      it('still folds a year that has no region files to lose', () => {
+        const r = planTimelineUpdates(
+          [noRegions()],
+          new Map([[PY, new Map()]]),
+          PY
+        )
+        expect(r.written.map(x => x.programYear)).toEqual([PY])
+        expect(r.skipped).toEqual([])
+      })
+    })
+  })
 })
