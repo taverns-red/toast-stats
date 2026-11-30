@@ -1789,6 +1789,124 @@ describe('planTimelineUpdates (the daily, incremental step)', () => {
             ?.files.get('district-61.json') ?? current.get('district-61.json')
         expect(d61?.prior).toEqual(current.get('district-61.json')?.prior)
       })
+
+      // #3433: removals over the ceiling are held back. The plan is made
+      // again with them held, so a held file is kept like one the rankings
+      // still name: not removed, and its ghosts are not cleared.
+      describe('with its removals held back over the ceiling (#3433)', () => {
+        const current = () =>
+          splitTimeline(
+            withPrior(
+              build([D1, D2]) as EducationTimeline,
+              ghostFromTimeline(joinTimeline(prior()) as EducationTimeline)
+            )
+          )
+        const heldOf = (r: Plan) =>
+          new Map(r.removed.map(x => [x.programYear, new Set(x.files)]))
+        const runHeld = (
+          rollups: ReturnType<typeof fold>[],
+          existing: [string, TimelineFiles][],
+          full: string[],
+          held: ReadonlyMap<string, ReadonlySet<string>>
+        ): Plan =>
+          planTimelineUpdates(
+            rollups,
+            new Map(existing),
+            PY,
+            new Set(),
+            [],
+            new Set(full),
+            new Map(),
+            held
+          )
+
+        it('keeps the held file in its year and names nothing for removal', () => {
+          const held = heldOf(run())
+          expect(held.get(PRIOR)?.has('district-61.json')).toBe(true)
+          const r = runHeld(
+            [refold(), today()],
+            [
+              [PY, current()],
+              [PRIOR, prior()],
+            ],
+            [PRIOR],
+            held
+          )
+          expect(r.removed).toEqual([])
+          expect(landed(prior(), r, PRIOR).get('district-61.json')).toEqual(
+            prior().get('district-61.json')
+          )
+        })
+
+        it('keeps the held district ghost in the new year', () => {
+          const r = runHeld(
+            [refold(), today()],
+            [
+              [PY, current()],
+              [PRIOR, prior()],
+            ],
+            [PRIOR],
+            heldOf(run())
+          )
+          const d61 =
+            r.written
+              .find(x => x.programYear === PY)
+              ?.files.get('district-61.json') ??
+            current().get('district-61.json')
+          expect(d61?.prior).not.toBeNull()
+          expect(d61?.prior).toEqual(current().get('district-61.json')?.prior)
+          expect(r.needsPrior).not.toContain('district-61.json')
+        })
+
+        it('in a year two back, keeps the ghost of the year after it', () => {
+          const older = filesFor(OLDER, OLDER_CLOSE, [
+            ['49', 30],
+            ['61', 30],
+          ])
+          const after = filesFor(
+            PRIOR,
+            PRIOR_DAY,
+            [
+              ['49', 30],
+              ['61', 30],
+            ],
+            older
+          )
+          const rollups = [fold(OLDER, OLDER_CLOSE, [['49', 81]]), today()]
+          const existing: [string, TimelineFiles][] = [
+            [PY, filesOf([D1, D2])],
+            [PRIOR, after],
+            [OLDER, older],
+          ]
+          const free = plan(rollups, existing, [OLDER, PRIOR])
+          // Without the hold, its ghost goes with the removal (#3387).
+          expect(
+            free.written
+              .find(x => x.programYear === PRIOR)
+              ?.files.get('district-61.json')?.prior
+          ).toBeNull()
+          const r = runHeld(rollups, existing, [OLDER, PRIOR], heldOf(free))
+          expect(r.removed).toEqual([])
+          const d61 =
+            r.written
+              .find(x => x.programYear === PRIOR)
+              ?.files.get('district-61.json') ?? after.get('district-61.json')
+          expect(d61?.prior).toEqual(after.get('district-61.json')?.prior)
+        })
+
+        it('in the current year, keeps the held files as they are', () => {
+          const stored = filesOf([D3])
+          const rollups = [rollupAt(PY, D3, 81)]
+          const free = planTimelineUpdates(rollups, new Map([[PY, stored]]), PY)
+          expect(free.removed).not.toEqual([])
+          const r = runHeld(rollups, [[PY, stored]], [], heldOf(free))
+          expect(r.removed).toEqual([])
+          for (const name of heldOf(free).get(PY) ?? []) {
+            expect(r.written[0]?.files.has(name), name).toBe(false)
+            expect(stored.has(name), name).toBe(true)
+          }
+        })
+      })
     })
 
     describe('the current-year fold without region history', () => {

@@ -631,7 +631,8 @@ export function planTimelineUpdates(
   blocked: ReadonlySet<string> = new Set(),
   previousRows: NonNullable<EducationRollupIndex['timelines']> = [],
   full: ReadonlySet<string> = new Set(),
-  unreadable: ReadonlyMap<string, ReadonlySet<string>> = new Map()
+  unreadable: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
+  held: ReadonlyMap<string, ReadonlySet<string>> = new Map()
 ): TimelineUpdatePlan {
   // #3399: one bad file must not block a whole earlier PY read in full, or
   // the refresh never lands and the PY is read in full on every run. The
