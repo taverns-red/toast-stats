@@ -71,15 +71,27 @@ for (const width of [375, 390]) {
       await page.evaluate(() => document.fonts.ready.then(() => undefined))
 
       const m = await facts.evaluate((list, short) => {
-        // One line box per distinct top: a text that wraps has two or more.
-        const lines = (node: Node) => {
-          const range = document.createRange()
-          range.selectNodeContents(node)
-          return new Set(
-            [...range.getClientRects()]
-              .filter(r => r.width > 0)
-              .map(r => Math.round(r.top))
-          ).size
+        /* Count line boxes from text rects only. A range over the whole item
+         * also returns the inline-block's own box, whose top can sit a pixel
+         * off the text's, so tops closer than half a line are one line. */
+        const lines = (el: Element) => {
+          const style = getComputedStyle(el)
+          // "normal" line height parses as NaN, which would merge every line.
+          const lineH =
+            parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2
+          const half = lineH / 2
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+          const tops: number[] = []
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            const range = document.createRange()
+            range.selectNodeContents(n)
+            for (const r of range.getClientRects()) {
+              if (r.width > 0) tops.push(r.top)
+            }
+          }
+          tops.sort((a, b) => a - b)
+          return tops.filter((t, i) => i === 0 || t - tops[i - 1] >= half)
+            .length
         }
         const items = [...list.querySelectorAll('li')].map(li => ({
           text: (li.textContent ?? '').trim(),
