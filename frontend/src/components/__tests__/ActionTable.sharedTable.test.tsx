@@ -201,6 +201,21 @@ describe('ActionTable phone cards, touch rows and print (#2701)', () => {
     expect(phone).toMatch(/tbody td\s*\{[^}]*min-width:\s*0/)
   })
 
+  // `anywhere` let a narrow card column split "Intervention" mid-word
+  // (#3311). The cell may wrap between the marker and the word, never
+  // inside the word.
+  it('never breaks the health label inside a word (#3311)', () => {
+    const rules = [
+      ...css.matchAll(/([^{}]*\.dt-health[^{}]*)\{([^{}]*)\}/g),
+    ].map(m => m[2]!)
+    expect(rules.length).toBeGreaterThan(0)
+    for (const body of rules) {
+      expect(body).not.toMatch(/overflow-wrap:\s*anywhere/)
+      expect(body).not.toMatch(/word-break:\s*break-(all|word)/)
+      expect(body).not.toMatch(/line-break:\s*anywhere/)
+    }
+  })
+
   it('lets the coarse-pointer 48px row beat the base 44px row', () => {
     const coarse = mediaBody(/@media \(pointer: coarse\)/)
     expect(coarse).toMatch(
