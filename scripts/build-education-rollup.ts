@@ -240,8 +240,13 @@ function previousTimelineRows(): NonNullable<
   return parsed.data.timelines ?? []
 }
 
-/** Fold today's reports date into the current PY's entity files; validate. */
-function foldTimelines(rollups: readonly EducationRollupProgramYear[]) {
+/**
+ * Fold today's reports date into the current PY's entity files; validate.
+ * `held`: the files the removal ceiling held back, as `<PY>/<file>`.
+ */
+function foldTimelines(
+  rollups: readonly EducationRollupProgramYear[]
+): ReturnType<typeof planTimelineUpdates> & { held: string[] } {
   const current = optArg('timeline-current')
   if (!current) {
     return {
@@ -252,7 +257,8 @@ function foldTimelines(rollups: readonly EducationRollupProgramYear[]) {
       removed: [],
       needsFull: [],
       blockedRefresh: [],
-    } as ReturnType<typeof planTimelineUpdates>
+      held: [],
+    }
   }
   const full = new Set(
     (optArg('timeline-full') ?? '')
@@ -260,33 +266,29 @@ function foldTimelines(rollups: readonly EducationRollupProgramYear[]) {
       .filter(py => PROGRAM_YEAR.test(py))
   )
   const { existing, blocked, unreadable } = readExistingTimelines(full)
-  const plan = planTimelineUpdates(
-    rollups,
-    existing,
-    current,
-    blocked,
-    previousTimelineRows(),
-    full,
-    unreadable
-  )
-  for (const s of plan.skipped) {
-    log(
-      `::warning::education timeline ${s.programYear} not updated: ${s.reason}`
+  const previousRows = previousTimelineRows()
+  const planWith = (held: ReadonlyMap<string, ReadonlySet<string>>) =>
+    planTimelineUpdates(
+      rollups,
+      existing,
+      current,
+      blocked,
+      previousRows,
+      full,
+      unreadable,
+      held
     )
-  }
-  for (const b of plan.blockedRefresh) {
-    log(`::error::education timeline ${b.programYear}: ${b.reason}`)
-  }
+  const first = planWith(new Map())
   // #3387: staging gets the ceiling prod has (#3350), counted against the
   // files this run read of each year it removes from (all of them, since
   // only a year read in full is folded). Over it, the removals are held
   // back, as prod holds them, and the uploads go on: failing the run would
   // stop the daily education data until someone acts.
-  const removing = plan.removed.flatMap(r =>
+  const removing = first.removed.flatMap(r =>
     r.files.map(n => `${EDUCATION_TIMELINE_PREFIX}/${r.programYear}/${n}`)
   )
   const holds = new Set(
-    plan.removed.flatMap(r =>
+    first.removed.flatMap(r =>
       [
         ...(existing.get(r.programYear)?.keys() ?? []),
         ...(unreadable.get(r.programYear) ?? []),
@@ -294,10 +296,26 @@ function foldTimelines(rollups: readonly EducationRollupProgramYear[]) {
     )
   )
   const refusal = timelineRemovalRefusal(removing, holds)
+  // #3433: held back, the files are planned again as kept, so no ghost is
+  // cleared and no world is rebuilt on the removal that did not happen.
+  const plan =
+    refusal === null
+      ? first
+      : planWith(
+          new Map(first.removed.map(r => [r.programYear, new Set(r.files)]))
+        )
   if (refusal !== null) {
     log(
-      `::warning::education timeline removals held back: ${refusal}. None removed: ${removing.join(', ')}`
+      `::error::education timeline removals held back: ${refusal}. None removed, and they are kept as they are: ${removing.join(', ')}`
     )
+  }
+  for (const s of plan.skipped) {
+    log(
+      `::warning::education timeline ${s.programYear} not updated: ${s.reason}`
+    )
+  }
+  for (const b of plan.blockedRefresh) {
+    log(`::error::education timeline ${b.programYear}: ${b.reason}`)
   }
   for (const w of plan.written) {
     for (const [name, file] of w.files) {
@@ -309,7 +327,12 @@ function foldTimelines(rollups: readonly EducationRollupProgramYear[]) {
       }
     }
   }
-  return refusal === null ? plan : { ...plan, removed: [] }
+  const held = first.removed.flatMap(r =>
+    r.files.map(n => `${r.programYear}/${n}`)
+  )
+  return refusal === null
+    ? { ...plan, held: [] }
+    : { ...plan, removed: [], held }
 }
 
 function build(): void {
@@ -399,7 +422,7 @@ function build(): void {
 
   if (rollups.length === 0) fail('no program year could be rolled up')
 
-  const { written, rows, needsPrior, removed, needsFull } =
+  const { written, rows, needsPrior, removed, needsFull, held } =
     foldTimelines(rollups)
   const index = buildEducationRollupIndex(rollups, omitted, rows)
   const checkedIndex = EducationRollupIndexSchema.safeParse(index)
@@ -448,6 +471,12 @@ function build(): void {
   fs.writeFileSync(
     path.join(outDir, 'timeline-removed.txt'),
     removed.flatMap(r => r.files.map(n => `${r.programYear}/${n}\n`)).join('')
+  )
+  // Not an upload: `<PY>/<file>` per removal the ceiling held back (#3433),
+  // so the caller's no-region-history refusal (#3350) still sees them.
+  fs.writeFileSync(
+    path.join(outDir, 'timeline-held.txt'),
+    held.map(n => `${n}\n`).join('')
   )
 
   for (const r of rollups) {
