@@ -427,7 +427,7 @@ const AreaPage: React.FC = () => {
               director's own visit and council-call sheet. */}
           <button
             type="button"
-            className="area-workbook-button"
+            className="tm-btn-secondary"
             onClick={handleWorkbook}
             disabled={!snapshot || !effectiveEndDate}
           >
