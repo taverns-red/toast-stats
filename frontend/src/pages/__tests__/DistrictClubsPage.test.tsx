@@ -720,6 +720,25 @@ describe('DistrictClubsPage loading vs empty state (#1999)', () => {
     expect(screen.queryByText(/no clubs recorded/i)).toBeNull()
   })
 
+  // #3288: the freshness pill lands with the dates. Without a reserved slot
+  // it widened the header's controls at 1024px, the intro beside them
+  // narrowed, its eyebrow wrapped to a second line and the table moved down
+  // (CLS 0.144 in district-subpages-cls.smoke.ts).
+  it('reserves the freshness pill slot while dates are pending', async () => {
+    vi.mocked(useDistrictCachedDates).mockReturnValue({
+      data: undefined,
+      isPending: true,
+      isLoading: true,
+    } as unknown as ReturnType<typeof useDistrictCachedDates>)
+    vi.mocked(useDistrictAnalytics).mockReturnValue(disabledAnalytics)
+
+    renderAt('/district/61/clubs')
+
+    await screen.findByRole('status', { name: /loading table/i })
+    expect(screen.getByTestId('freshness-pill-skeleton')).toBeInTheDocument()
+    expect(screen.queryByTestId('freshness-pill')).toBeNull()
+  })
+
   // #2636 — a failed date-index fetch used to fall through to "No Clubs
   // Found… no data has been cached yet", blaming the data for a network error.
   it('shows a retryable error, not the empty state, when the dates query fails', async () => {
