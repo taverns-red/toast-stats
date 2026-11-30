@@ -131,6 +131,14 @@ function prefersReducedMotion(): boolean {
   }
 }
 
+/** Appended to a section's "Show all N" buttons (#3385): a screen reader
+ *  listing the page's buttons would otherwise hear several identical
+ *  "Show all 12". The visible label is unchanged and still starts the
+ *  accessible name, so voice control can say what it sees. */
+const SectionNameForScreenReaders: React.FC<{ heading: string }> = ({
+  heading,
+}) => <span className="sr-only">, {heading}</span>
+
 /** One action section, as a WAI-ARIA disclosure (#1569): a heading-wrapped
  *  <button> carrying `aria-expanded`/`aria-controls` over a panel holding
  *  either the empty state or the caller-supplied body — since #1577 an
@@ -221,6 +229,7 @@ const ActionListSection: React.FC<{
             }}
           >
             {count > PEEK_ROWS ? `Show all ${count}` : 'Open this section'}
+            <SectionNameForScreenReaders heading={heading} />
           </button>
           {footnote && (
             <p className="action-list-section__footnote">{footnote}</p>
@@ -835,6 +844,10 @@ const DistrictActionListPage: React.FC = () => {
     />
   )
 
+  const trainingHeading = sections.trainingRound
+    ? `Clubs short of ${thresholdPhrase(sections.trainingThreshold)} · Round ${sections.trainingRound.round}`
+    : 'Clubs short of officer training'
+
   const sectionViews: Record<ActionSectionId, ActionSectionView> = {
     'action-close': {
       testId: 'section-close',
@@ -884,9 +897,7 @@ const DistrictActionListPage: React.FC = () => {
     },
     'action-training': {
       testId: 'section-training',
-      heading: sections.trainingRound
-        ? `Clubs short of ${thresholdPhrase(sections.trainingThreshold)} · Round ${sections.trainingRound.round}`
-        : 'Clubs short of officer training',
+      heading: trainingHeading,
       count: sections.trainingShort.length,
       emptyText: `Every club in this scope has ${thresholdPhrase(sections.trainingThreshold)} this round.`,
       footnote: sections.trainingRound
@@ -922,6 +933,7 @@ const DistrictActionListPage: React.FC = () => {
                 onClick={() => setShowAllTraining(true)}
               >
                 Show all {sections.trainingShort.length}
+                <SectionNameForScreenReaders heading={trainingHeading} />
               </button>
             )}
           <p className="action-list-section__footnote">

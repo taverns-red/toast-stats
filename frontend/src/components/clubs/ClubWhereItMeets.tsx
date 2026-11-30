@@ -1,5 +1,12 @@
 import type { ClubMeetingInfo } from '../../utils/clubMeetingInfo'
 
+/* #3409 — the longest schedule kept whole on phones. A whole item longer
+ * than the line wraps inside its own full-width box and pushes the next fact
+ * to a new line, a line the hero can't spare (club 977: "1st Thu (online) |
+ * 3rd Thu (in-person) · 7:00 to 8:30 PM"). 32 characters fit the 256 px
+ * line of a 320 px phone; "Wednesday · 12:00 to 1:00 PM" is 28. */
+const SHORT_SCHEDULE_MAX = 32
+
 /**
  * #1783 — the club hero's "where it meets" line: schedule · mode · place ·
  * website · "Contact on toastmasters.org". Presentational only; the
@@ -39,8 +46,17 @@ export function ClubWhereItMeets({ info }: { info: ClubMeetingInfo | null }) {
     <div className="club-meets">
       {hasFacts && (
         <ul className="club-meets__facts" aria-label="Where the club meets">
+          {/* #3409 — `--short` items never break inside on phones; the
+              season and the place can be longer than a line, so they wrap.
+              So can a schedule, as TI's day is free text. */}
           {info.schedule && (
-            <li className="club-meets__item">
+            <li
+              className={
+                info.schedule.length <= SHORT_SCHEDULE_MAX
+                  ? 'club-meets__item club-meets__item--short'
+                  : 'club-meets__item'
+              }
+            >
               <svg
                 className="club-meets__ico"
                 width="14"
@@ -63,12 +79,12 @@ export function ClubWhereItMeets({ info }: { info: ClubMeetingInfo | null }) {
             </li>
           )}
           {holidayNote && (
-            <li className="club-meets__item">
+            <li className="club-meets__item club-meets__item--short">
               <span>{holidayNote}</span>
             </li>
           )}
           {info.mode && (
-            <li className="club-meets__item">
+            <li className="club-meets__item club-meets__item--short">
               <span>{info.mode}</span>
             </li>
           )}

@@ -86,6 +86,9 @@ export function describeSeason(e: SeasonFields): string | null {
   const phrases = runs.map(phrase)
   // #3397 — a two-month run's own "and" would blur into the list's, so
   // "June and July, and November to February", never "June, July and …".
+  // #3409 — with two runs, a last two-month run's own "and" ends the list:
+  // "January, June and July", not "January, and June and July".
+  if (runs.length === 2 && runLength(runs[1]!) === 2) return phrases.join(', ')
   if (runs.length > 1 && runs.some(r => runLength(r) === 2))
     return `${phrases.slice(0, -1).join(', ')}, and ${phrases[phrases.length - 1]}`
   return joinWords(phrases)

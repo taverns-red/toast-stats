@@ -1455,7 +1455,7 @@ describe('DistrictActionListPage — officer training list size (#2296, N10)', (
         .map(c => c.textContent)
     ).toEqual(['Club 00', 'Club 01', 'Club 02'])
     expect(
-      within(peek).getByRole('button', { name: 'Show all 12' })
+      within(peek).getByRole('button', { name: /^Show all 12,/ })
     ).toBeInTheDocument()
     // Only the leading section peeks: a later collapsed one shows no rows.
     const visits = await screen.findByTestId('section-visits')
@@ -1469,7 +1469,7 @@ describe('DistrictActionListPage — officer training list size (#2296, N10)', (
     renderAt('/district/61/action-list')
     const section = await screen.findByTestId('section-training')
     await userEvent.click(
-      within(section).getByRole('button', { name: 'Show all 12' })
+      within(section).getByRole('button', { name: /^Show all 12,/ })
     )
     const toggle = headingToggle(section)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
@@ -1499,10 +1499,69 @@ describe('DistrictActionListPage — officer training list size (#2296, N10)', (
     expect(within(peek).getAllByRole('rowheader')).toHaveLength(2)
     expect(within(peek).queryByRole('button', { name: /Show all/ })).toBe(null)
     await userEvent.click(
-      within(peek).getByRole('button', { name: 'Open this section' })
+      within(peek).getByRole('button', { name: /^Open this section,/ })
     )
     expect(headingToggle(section)).toHaveAttribute('aria-expanded', 'true')
     expect(cellsOf('section-training')).toHaveLength(2)
+  })
+
+  /* #3385: a screen reader listing the page's buttons heard several bare
+     "Show all 12". Each button's name now carries its section's heading;
+     the visible label stays the same. */
+  const sectionHeadingOf = (section: HTMLElement): string =>
+    (
+      section.querySelector('.action-list-section__heading-text')
+        ?.textContent ?? ''
+    ).trim()
+  const visibleTextOf = (el: HTMLElement): string => {
+    const copy = el.cloneNode(true) as HTMLElement
+    copy.querySelectorAll('.sr-only').forEach(n => n.remove())
+    return (copy.textContent ?? '').trim()
+  }
+
+  it("names the peek's Show all button after its section (#3385)", async () => {
+    renderAt('/district/61/action-list')
+    const section = await screen.findByTestId('section-training')
+    const heading = sectionHeadingOf(section)
+    expect(heading).toMatch(/^Clubs short of/)
+    const peek = within(section).getByTestId('section-training-peek')
+    const button = within(peek).getByRole('button', { name: /^Show all 12/ })
+    expect(button).toHaveAccessibleName(`Show all 12, ${heading}`)
+    expect(visibleTextOf(button)).toBe('Show all 12')
+  })
+
+  it('names the peek\'s "Open this section" button after its section (#3385)', async () => {
+    vi.mocked(useDistrictStatistics).mockReturnValue({
+      data: {
+        data: {
+          clubPerformance: twelve.data.clubPerformance.map((row, i) => ({
+            ...row,
+            'Off. Trained Round 2': i < 2 ? '3' : '7',
+          })),
+        },
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useDistrictStatistics>)
+    renderAt('/district/61/action-list')
+    const section = await screen.findByTestId('section-training')
+    const heading = sectionHeadingOf(section)
+    const peek = within(section).getByTestId('section-training-peek')
+    const button = within(peek).getByRole('button', {
+      name: /^Open this section/,
+    })
+    expect(button).toHaveAccessibleName(`Open this section, ${heading}`)
+    expect(visibleTextOf(button)).toBe('Open this section')
+  })
+
+  it("names the open training list's Show all button after its section (#3385)", async () => {
+    renderAt('/district/61/action-list')
+    const section = await openSection('section-training')
+    const heading = sectionHeadingOf(section)
+    const button = within(section).getByRole('button', {
+      name: /^Show all 12/,
+    })
+    expect(button).toHaveAccessibleName(`Show all 12, ${heading}`)
+    expect(visibleTextOf(button)).toBe('Show all 12')
   })
 
   it('shows the 10 clubs needing the fewest officers, then "Show all 12"', async () => {
@@ -1515,7 +1574,7 @@ describe('DistrictActionListPage — officer training list size (#2296, N10)', (
         .map(r => r[3])
     ).toEqual(['1 more officer', '1 more officer'])
     await userEvent.click(
-      within(section).getByRole('button', { name: 'Show all 12' })
+      within(section).getByRole('button', { name: /^Show all 12,/ })
     )
     expect(cellsOf('section-training')).toHaveLength(12)
     // The count badge and the CSV always carry all 12.
