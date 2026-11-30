@@ -21,6 +21,7 @@ import { RegionsTrainingWorld } from '../components/RegionsTrainingWorld'
 import { ContextBar } from '../components/ContextBar'
 import { ContextSheetControls } from '../components/ContextSheetControls'
 import { formatFreshnessLine } from '../utils/contextBar'
+import { isEndedProgramYear } from '../utils/latestDateLabel'
 import {
   countUnassignedDistricts,
   formatRegionCount,
@@ -196,6 +197,11 @@ const RegionsPage: React.FC = () => {
             availableDates={cachedDates}
             selectedDate={selectedDate}
             onDateChange={setSelectedDate}
+            resolvedDate={effectiveDate}
+            resolvedYearEnded={isEndedProgramYear(
+              selectedProgramYear,
+              availableProgramYears
+            )}
             freshness={formatFreshnessLine({
               asOfDate: data?.asOfDate,
               snapshotDate: effectiveDate,
@@ -225,6 +231,12 @@ const RegionsPage: React.FC = () => {
             availableDates={cachedDates}
             selectedDate={selectedDate}
             onDateChange={setSelectedDate}
+            namesResolvedDate
+            resolvedDate={effectiveDate}
+            resolvedYearEnded={isEndedProgramYear(
+              selectedProgramYear,
+              availableProgramYears
+            )}
             freshnessPending={isDatesPending}
           />
         </div>

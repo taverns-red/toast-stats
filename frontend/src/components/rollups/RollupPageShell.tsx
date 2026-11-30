@@ -7,6 +7,7 @@ import { ContextBar, type ContextCrumb } from '../ContextBar'
 import { ContextSheetControls } from '../ContextSheetControls'
 import { MobileRowList, type MobileRow } from '../MobileRowList'
 import { formatFreshnessLine } from '../../utils/contextBar'
+import { isEndedProgramYear } from '../../utils/latestDateLabel'
 import { RegionSubnav } from './RegionSubnav'
 import { formatShare, type AttentionRow } from '../../utils/regionRollupView'
 
@@ -43,6 +44,9 @@ export const RollupPageShell: React.FC<RollupPageShellProps> = ({
   controls: c,
   children,
 }) => {
+  const yearEnded = c
+    ? isEndedProgramYear(c.selectedProgramYear, c.availableProgramYears)
+    : false
   return (
     <div className="districts-page rollup-page">
       <ContextBar
@@ -60,6 +64,8 @@ export const RollupPageShell: React.FC<RollupPageShellProps> = ({
                   availableDates={c.cachedDates}
                   selectedDate={c.selectedDate}
                   onDateChange={c.setSelectedDate}
+                  resolvedDate={c.effectiveDate}
+                  resolvedYearEnded={yearEnded}
                   freshness={formatFreshnessLine({
                     asOfDate: undefined,
                     snapshotDate: c.effectiveDate,
@@ -89,6 +95,9 @@ export const RollupPageShell: React.FC<RollupPageShellProps> = ({
               availableDates={c.cachedDates}
               selectedDate={c.selectedDate}
               onDateChange={c.setSelectedDate}
+              namesResolvedDate
+              resolvedDate={c.effectiveDate}
+              resolvedYearEnded={yearEnded}
               freshnessPending={c.isDatesPending}
             />
           </div>
