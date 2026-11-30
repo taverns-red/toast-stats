@@ -279,7 +279,9 @@ function foldTimelines(rollups: readonly EducationRollupProgramYear[]) {
   }
   // #3387: staging gets the ceiling prod has (#3350), counted against the
   // files this run read of each year it removes from (all of them, since
-  // only a year read in full is folded). Over it, nothing is uploaded.
+  // only a year read in full is folded). Over it, the removals are held
+  // back, as prod holds them, and the uploads go on: failing the run would
+  // stop the daily education data until someone acts.
   const removing = plan.removed.flatMap(r =>
     r.files.map(n => `${EDUCATION_TIMELINE_PREFIX}/${r.programYear}/${n}`)
   )
@@ -293,8 +295,8 @@ function foldTimelines(rollups: readonly EducationRollupProgramYear[]) {
   )
   const refusal = timelineRemovalRefusal(removing, holds)
   if (refusal !== null) {
-    fail(
-      `refusing to remove education timeline files from staging: ${refusal}; nothing uploaded`
+    log(
+      `::warning::education timeline removals held back: ${refusal}. None removed: ${removing.join(', ')}`
     )
   }
   for (const w of plan.written) {
@@ -307,7 +309,7 @@ function foldTimelines(rollups: readonly EducationRollupProgramYear[]) {
       }
     }
   }
-  return plan
+  return refusal === null ? plan : { ...plan, removed: [] }
 }
 
 function build(): void {
