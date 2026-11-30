@@ -2,6 +2,10 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import React from 'react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, resolve } from 'node:path'
+import postcss from 'postcss'
 
 import { MobileDisclosure } from '../MobileDisclosure'
 
@@ -60,6 +64,64 @@ describe('MobileDisclosure (#867)', () => {
     ).toBe('summary')
     // Children stay mounted (native <details> keeps content in the DOM).
     expect(screen.getByTestId('payload')).toBeInTheDocument()
+  })
+
+  // #3285: a flex <summary> loses the native marker, so the folded rows read
+  // as empty cards. The summary draws the mobile row list's chevron, hidden
+  // from screen readers; <details> still exposes the open state.
+  it.each([
+    ['uncontrolled', undefined],
+    ['URL-synced', 'clubsExpanded'],
+  ])('%s: the summary shows a decorative chevron', (_name, urlParam) => {
+    stubViewport(true)
+    const { container } = render(
+      <MemoryRouter>
+        <MobileDisclosure summaryLabel="Milestones" urlParam={urlParam}>
+          <p>contents</p>
+        </MobileDisclosure>
+      </MemoryRouter>
+    )
+    const summary = container.querySelector('summary')!
+    const chevron = summary.querySelector('svg.mobile-disclosure__chevron')
+    expect(chevron).not.toBeNull()
+    expect(chevron).toHaveAttribute('aria-hidden', 'true')
+    // The label is still the summary's whole accessible text.
+    expect(summary).toHaveTextContent(/^Milestones$/)
+  })
+
+  it('the chevron turns when open, and the native marker is hidden so it is not drawn twice', () => {
+    const css = readFileSync(
+      resolve(
+        dirname(fileURLToPath(import.meta.url)),
+        '../../styles/components/app-shell.css'
+      ),
+      'utf-8'
+    )
+    const decls = (match: (selector: string) => boolean) => {
+      const out: Record<string, string> = {}
+      postcss.parse(css).walkRules(rule => {
+        if (!match(rule.selector)) return
+        rule.walkDecls(d => {
+          out[d.prop] = d.value
+        })
+      })
+      return out
+    }
+    expect(
+      decls(
+        s =>
+          s.includes('.mobile-disclosure[open]') &&
+          s.includes('.mobile-disclosure__chevron')
+      ).transform
+    ).toMatch(/^rotate\(90deg\)$/)
+    expect(
+      decls(s => s.trim() === '.mobile-disclosure__summary')['list-style']
+    ).toBe('none')
+    expect(
+      decls(
+        s => s.trim() === '.mobile-disclosure__summary::-webkit-details-marker'
+      ).display
+    ).toBe('none')
   })
 
   it('honors a custom breakpoint', () => {
