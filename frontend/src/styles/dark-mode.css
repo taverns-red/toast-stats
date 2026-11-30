@@ -908,6 +908,20 @@
   color: #e8879a;
 }
 
+/* Active filters bar "Clear all" (#3403): same --maroon-500 trap, 1.69:1 on
+   the dark panel. --tm-true-maroon is the remapped dark maroon. */
+[data-theme='dark'] .clubs-active-filters__clear-all {
+  color: var(--tm-true-maroon);
+}
+
+[data-theme='dark'] .clubs-active-filters__clear-all:hover {
+  background-color: var(--tm-true-maroon-10);
+}
+
+[data-theme='dark'] .clubs-active-filters__clear-all:focus-visible {
+  outline: 2px solid var(--tm-true-maroon);
+}
+
 /* ─── Tier chart fills: District composition bar (#1636) ───
    The bar paints tiers with the generic `.bg-tm-true-maroon` /
    `.bg-tm-loyal-blue` / `-80` / `.bg-green-600` utilities, whose dark remaps
