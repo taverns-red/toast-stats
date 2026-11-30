@@ -124,6 +124,33 @@ describe('MobileDisclosure (#867)', () => {
     ).toBe('none')
   })
 
+  // The club page's stat fold sits above the ClubPanel cards, whose chevron
+  // trails the label. Its chevron must trail too, or the page mixes sides;
+  // the district hub keeps the leading chevron from the base rule.
+  it('the club stat fold puts its chevron after the label', () => {
+    const css = readFileSync(
+      resolve(
+        dirname(fileURLToPath(import.meta.url)),
+        '../../styles/components/app-shell.css'
+      ),
+      'utf-8'
+    )
+    const decls = (selector: string) => {
+      const out: Record<string, string> = {}
+      postcss.parse(css).walkRules(rule => {
+        if (rule.selector.trim() !== selector) return
+        rule.walkDecls(d => {
+          out[d.prop] = d.value
+        })
+      })
+      return out
+    }
+    const fold = decls('.club-stats-grid .mobile-disclosure__chevron')
+    expect(Number(fold.order)).toBeGreaterThan(0)
+    expect(fold['margin-left']).toBe('auto')
+    expect(decls('.mobile-disclosure__chevron').order).toBeUndefined()
+  })
+
   it('honors a custom breakpoint', () => {
     // 1024px viewport is "mobile" relative to a 1280 breakpoint.
     stubViewport(true)
