@@ -125,6 +125,36 @@ describe('MapClubSummary', () => {
     expect(text).not.toMatch(/\b(?:812|999)\b/)
   })
 
+  it('adds a seasonal club’s season and holiday note to the meeting line (#3377)', () => {
+    render(
+      <MemoryRouter>
+        <MapClubSummary
+          clubs={[
+            club({
+              meetingDay: 'Tuesdays',
+              meetingTime: '7:00 PM',
+              allowsVirtualAttendance: false,
+              meetingSchedule: [
+                {
+                  day: 'Tuesday',
+                  startTime: '19:00',
+                  months: [1, 2, 3, 4, 5, 6, 9, 10, 11, 12],
+                  exceptHolidays: true,
+                },
+              ],
+            }),
+          ]}
+          districtId="61"
+        />
+      </MemoryRouter>
+    )
+    expect(
+      screen.getByText(
+        'Tuesdays · 7:00 PM · September to June · Not on holidays · In person'
+      )
+    ).toBeVisible()
+  })
+
   it('says the meeting time is not readable instead of TI\'s "?" text (#2247)', () => {
     render(
       <MemoryRouter>

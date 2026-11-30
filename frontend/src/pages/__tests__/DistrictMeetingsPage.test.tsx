@@ -186,4 +186,10 @@ describe('DistrictMeetingsPage (#1796)', () => {
       date: '2026-10-14',
     })
   })
+
+  it("hands down the viewed date's month, so seasonal clubs count only when they meet (#3377)", async () => {
+    renderAt('/district/61/meetings?date=2026-10-14')
+    await screen.findByRole('list', { name: /meetings at a glance/i })
+    expect(heatmapProps.at(-1)!['month']).toBe(10)
+  })
 })

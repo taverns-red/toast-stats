@@ -101,7 +101,9 @@ export async function loadVisitIndex(
 export function applyMapFilters(
   clubs: readonly ClubTrend[],
   params: URLSearchParams,
-  visits: VisitIndex | null | undefined
+  visits: VisitIndex | null | undefined,
+  /** The viewed date's month (R3), so `?meets=` skips clubs on a break. */
+  month?: number | null
 ): ClubTrend[] {
   let out = [...clubs]
   const rounds = visitRounds(params)
@@ -117,7 +119,7 @@ export function applyMapFilters(
   // the clubs a cell lists. OR within; a garbage token matches nothing.
   const meets = values(params, 'meets')
   if (meets.length > 0)
-    out = out.filter(c => meets.some(t => matchesMeetingFilter(c, t)))
+    out = out.filter(c => meets.some(t => matchesMeetingFilter(c, t, month)))
   return out
 }
 

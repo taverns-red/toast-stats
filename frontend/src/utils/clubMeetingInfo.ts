@@ -1,5 +1,10 @@
-import { isShortenedLink, scrubPlaceText } from '@taverns-red/shared-contracts'
+import {
+  isShortenedLink,
+  scrubPlaceText,
+  type MeetingScheduleEntry,
+} from '@taverns-red/shared-contracts'
 import { toastmastersClubPageUrl } from './toastmastersClubPageUrl'
+import { HOLIDAY_NOTE, clubSeason } from './meetingSeason'
 
 export { toastmastersClubPageUrl }
 
@@ -25,6 +30,11 @@ export interface ClubMeetingInfo {
    * the "?" text is never shown; `schedule` keeps any readable half.
    */
   scheduleNote?: string
+  /** #3377 — the months a seasonal club meets ("September to June"), from
+   *  the parsed schedule. Absent for a club that meets all year. */
+  season?: string
+  /** #3377 — "Not on holidays" when the club says it skips them. */
+  holidayNote?: string
   /**
    * "Meets online" when TI's street is a meeting link; else "Online or
    * hybrid" / "In person" from allowsVirtualAttendance.
@@ -59,6 +69,7 @@ export interface ClubMeetingSource {
   meetingTime?: string
   allowsVirtualAttendance?: boolean
   coordinates?: { lat: number; lng: number }
+  meetingSchedule?: readonly MeetingScheduleEntry[] | null
 }
 
 /** Trim and collapse internal runs of whitespace; empty → null. */
@@ -324,9 +335,13 @@ export function buildClubMeetingInfo(
     club.coordinates !== undefined
   if (!hasFac) return null
 
+  const { season, exceptHolidays } = clubSeason(club.meetingSchedule)
+
   return {
     schedule,
     ...(scheduleNote !== null && { scheduleNote }),
+    ...(season !== null && { season }),
+    ...(exceptHolidays && { holidayNote: HOLIDAY_NOTE }),
     mode,
     place,
     ...(placeNote !== null && { placeNote }),

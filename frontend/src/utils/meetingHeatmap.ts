@@ -17,6 +17,10 @@
  * The map's `?meets=` filter uses the same predicate (`matchesMeetingFilter`),
  * so "Show on the map" lands on exactly the clubs the cell lists.
  *
+ * Given the viewed date's month (R3: from the page), a seasonal club counts
+ * only in the months it meets; in its months off it is `outOfSeason`, listed
+ * rather than dropped (#3377).
+ *
  * Privacy: only the parsed fields are read. Never the free-text day, time or
  * location, never a link, email or phone.
  */
@@ -24,6 +28,7 @@ import type {
   MeetingScheduleEntry,
   MeetingWeekday,
 } from '@taverns-red/shared-contracts'
+import { HOLIDAY_NOTE, describeSeason, entryMeetsIn } from './meetingSeason'
 
 export const WEEKDAYS: readonly MeetingWeekday[] = [
   'Monday',
@@ -67,8 +72,11 @@ export interface MeetingSlot {
   hour: number | null
 }
 
-/** A selection: a cell, the unknown-schedule list, or the no-mode list. */
-export type MeetingSelection = MeetingSlot | 'unknown' | 'nomode'
+/** A selection: a cell, or the unknown-schedule, no-mode or off-season list. */
+export type MeetingSelection = MeetingSlot | 'unknown' | 'nomode' | 'offseason'
+
+/** The viewed month, 1-12; absent or null counts every club all year. */
+type Month = number | null | undefined
 
 export interface MeetingHeatmap {
   /** [weekday 0 = Monday][hour 0–23] → distinct clubs. */
@@ -84,6 +92,8 @@ export interface MeetingHeatmap {
   unknown: MeetingClub[]
   /** Mode views only: scheduled clubs whose schedule states no mode at all. */
   modeNotStated: MeetingClub[]
+  /** Scheduled clubs with no meeting in the viewed month, out of the grid. */
+  outOfSeason: MeetingClub[]
   /** Clubs with an online or hybrid meeting. */
   onlineCapable: number
   /** Clubs with an in-person or hybrid meeting. */
@@ -114,6 +124,13 @@ export function entryHour(e: MeetingScheduleEntry): number | null {
 const schedule = (c: MeetingClub): MeetingScheduleEntry[] =>
   Array.isArray(c.meetingSchedule) ? c.meetingSchedule : []
 
+/** The club's meetings that run in the viewed month. */
+const inSeason = (c: MeetingClub, month: Month): MeetingScheduleEntry[] =>
+  schedule(c).filter(e => entryMeetsIn(e, month))
+
+const isOutOfSeason = (c: MeetingClub, month: Month) =>
+  schedule(c).length > 0 && inSeason(c, month).length === 0
+
 const entryInSlot = (
   e: MeetingScheduleEntry,
   slot: MeetingSlot,
@@ -132,7 +149,8 @@ export function eveningGapsOf(
 
 export function buildMeetingHeatmap(
   clubs: readonly MeetingClub[],
-  mode: MeetingMode
+  mode: MeetingMode,
+  month?: Month
 ): MeetingHeatmap {
   const cells = WEEKDAYS.map(() =>
     Array.from({ length: 24 }, () => new Set<string>())
@@ -140,6 +158,7 @@ export function buildMeetingHeatmap(
   const noTime = WEEKDAYS.map(() => new Set<string>())
   const unknown: MeetingClub[] = []
   const modeNotStated: MeetingClub[] = []
+  const outOfSeason: MeetingClub[] = []
   let scheduled = 0
   let onlineCapable = 0
   let inPerson = 0
@@ -153,9 +172,14 @@ export function buildMeetingHeatmap(
     scheduled++
     if (entries.some(e => entryMatchesMode(e, 'online'))) onlineCapable++
     if (entries.some(e => entryMatchesMode(e, 'in-person'))) inPerson++
+    const meeting = inSeason(club, month)
+    if (meeting.length === 0) {
+      outOfSeason.push(club)
+      continue
+    }
     if (mode !== 'all' && entries.every(e => e.mode === undefined))
       modeNotStated.push(club)
-    for (const e of entries) {
+    for (const e of meeting) {
       if (!entryMatchesMode(e, mode)) continue
       const d = WEEKDAYS.indexOf(e.day)
       if (d < 0) continue
@@ -176,6 +200,7 @@ export function buildMeetingHeatmap(
     scheduled,
     unknown,
     modeNotStated,
+    outOfSeason,
     onlineCapable,
     inPerson,
     eveningGaps,
@@ -195,10 +220,11 @@ const byName = (a: MeetingClub, b: MeetingClub) =>
 export function clubsInSlot<C extends MeetingClub>(
   clubs: readonly C[],
   slot: MeetingSlot,
-  mode: MeetingMode
+  mode: MeetingMode,
+  month?: Month
 ): C[] {
   return clubs
-    .filter(c => schedule(c).some(e => entryInSlot(e, slot, mode)))
+    .filter(c => inSeason(c, month).some(e => entryInSlot(e, slot, mode)))
     .sort(byName)
 }
 
@@ -206,30 +232,34 @@ export function clubsInSlot<C extends MeetingClub>(
 export function clubsForSelection<C extends MeetingClub>(
   clubs: readonly C[],
   selection: MeetingSelection,
-  mode: MeetingMode
+  mode: MeetingMode,
+  month?: Month
 ): C[] {
   if (selection === 'unknown')
     return clubs.filter(c => schedule(c).length === 0).sort(byName)
+  if (selection === 'offseason')
+    return clubs.filter(c => isOutOfSeason(c, month)).sort(byName)
   if (selection === 'nomode')
     return mode === 'all'
       ? []
       : clubs
           .filter(
             c =>
-              schedule(c).length > 0 &&
+              inSeason(c, month).length > 0 &&
               schedule(c).every(e => e.mode === undefined)
           )
           .sort(byName)
-  return clubsInSlot(clubs, selection, mode)
+  return clubsInSlot(clubs, selection, mode, month)
 }
 
 /** The entries of a club that put it in a slot (for the list's detail). */
 export function entriesInSlot(
   club: MeetingClub,
   slot: MeetingSlot,
-  mode: MeetingMode
+  mode: MeetingMode,
+  month?: Month
 ): MeetingScheduleEntry[] {
-  return schedule(club).filter(e => entryInSlot(e, slot, mode))
+  return inSeason(club, month).filter(e => entryInSlot(e, slot, mode))
 }
 
 const pad = (h: number) => String(h).padStart(2, '0')
@@ -250,7 +280,7 @@ function parseDayHour(day: string, hour: string): MeetingSlot | null {
 
 /** `?slot=` is URL-seedable: whitelisted here, garbage → null. */
 export function parseMeetingSlot(raw: string | null): MeetingSelection | null {
-  if (raw === 'unknown' || raw === 'nomode') return raw
+  if (raw === 'unknown' || raw === 'nomode' || raw === 'offseason') return raw
   const m = /^([a-z]{3})-([a-z0-9]+)$/.exec(raw ?? '')
   return m ? parseDayHour(m[1]!, m[2]!) : null
 }
@@ -293,11 +323,12 @@ function parseMeetingFilter(token: string): MeetingFilter | null {
 /** Does a club match a map `?meets=` token? Garbage matches nothing. */
 export function matchesMeetingFilter(
   club: MeetingClub,
-  token: string
+  token: string,
+  month?: Month
 ): boolean {
   const f = parseMeetingFilter(token)
   if (!f) return false
-  return schedule(club).some(
+  return inSeason(club, month).some(
     e =>
       e.day === f.day &&
       (f.hour === undefined || entryHour(e) === f.hour) &&
@@ -332,7 +363,8 @@ const MODE_TEXT: Record<NonNullable<MeetingScheduleEntry['mode']>, string> = {
   hybrid: 'Hybrid',
 }
 
-/** "Wednesday 19:30 · 1st & 3rd of the month · In person". */
+/** "Wednesday 19:30 · 1st & 3rd of the month · In person · September to
+ *  May · Not on holidays". */
 export function describeMeetingEntry(e: MeetingScheduleEntry): string {
   const time = e.startTime
     ? ` ${e.startTime}${e.endTime ? `–${e.endTime}` : ''}`
@@ -349,5 +381,8 @@ export function describeMeetingEntry(e: MeetingScheduleEntry): string {
     parts.push(weeks.length ? `${weeks.join(' & ')} of the month` : 'Monthly')
   }
   if (e.mode) parts.push(MODE_TEXT[e.mode])
+  const season = describeSeason(e)
+  if (season) parts.push(season)
+  if (e.exceptHolidays === true) parts.push(HOLIDAY_NOTE)
   return parts.join(' · ')
 }

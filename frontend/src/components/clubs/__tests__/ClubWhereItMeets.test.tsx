@@ -61,6 +61,32 @@ describe('ClubWhereItMeets', () => {
     expect(screen.getByText('Kingston, ON')).toBeInTheDocument()
   })
 
+  // The phone hero has a height budget (club-page-mobile.smoke.ts), so the
+  // holiday note stays in the full schedule, not the hero (PR #3388 review).
+  it('shows a seasonal club’s months with the facts, without the holiday note (#3377)', () => {
+    render(
+      <ClubWhereItMeets
+        info={{
+          ...INFO,
+          season: 'September to June',
+          holidayNote: 'Not on holidays',
+        }}
+      />
+    )
+    const facts = screen.getByRole('list', { name: 'Where the club meets' })
+    expect(facts).toHaveTextContent('September to June')
+    expect(document.body).not.toHaveTextContent('Not on holidays')
+  })
+
+  it('adds no line for an all-year club that skips holidays', () => {
+    render(
+      <ClubWhereItMeets info={{ ...INFO, holidayNote: 'Not on holidays' }} />
+    )
+    const facts = screen.getByRole('list', { name: 'Where the club meets' })
+    expect(facts.querySelectorAll('li')).toHaveLength(3)
+    expect(document.body).not.toHaveTextContent('Not on holidays')
+  })
+
   it('renders nothing when there is no info', () => {
     const { container } = render(<ClubWhereItMeets info={null} />)
     expect(container).toBeEmptyDOMElement()

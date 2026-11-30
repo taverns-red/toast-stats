@@ -90,6 +90,42 @@ describe('buildClubMeetingInfo', () => {
     expect(info?.mode).toBe('Online or hybrid')
   })
 
+  it('names the season and the holiday break from the parsed schedule (#3377)', () => {
+    const info = buildClubMeetingInfo({
+      ...LIVE_SHAPE,
+      meetingSchedule: [
+        {
+          day: 'Wednesday',
+          months: [1, 2, 3, 4, 5, 6, 9, 10, 11, 12],
+          exceptHolidays: true,
+        },
+        {
+          day: 'Wednesday',
+          months: [1, 2, 3, 4, 5, 6, 9, 10, 11, 12],
+          exceptHolidays: true,
+        },
+      ],
+    })
+    expect(info?.season).toBe('September to June')
+    expect(info?.holidayNote).toBe('Not on holidays')
+  })
+
+  it('adds no season for an all-year schedule or none at all', () => {
+    const allYear = buildClubMeetingInfo({
+      ...LIVE_SHAPE,
+      meetingSchedule: [
+        { day: 'Wednesday', months: [9, 10] },
+        { day: 'Friday' },
+      ],
+    })
+    expect(allYear).not.toHaveProperty('season')
+    expect(allYear).not.toHaveProperty('holidayNote')
+    expect(buildClubMeetingInfo(LIVE_SHAPE)).not.toHaveProperty('season')
+    expect(
+      buildClubMeetingInfo({ ...LIVE_SHAPE, meetingSchedule: null })
+    ).not.toHaveProperty('season')
+  })
+
   it('omits the mode when attendance is unknown', () => {
     const { allowsVirtualAttendance: _drop, ...rest } = LIVE_SHAPE
     void _drop

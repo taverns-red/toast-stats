@@ -113,6 +113,11 @@ export const RollupMeetingHeatmap: React.FC<RollupMeetingHeatmapProps> = ({
         in different time zones are counted at their own hour, so 19:00 means 7
         pm where the club meets.
       </p>
+      {/* District pages leave seasonal clubs out in their months off; these
+          sums do not yet (#3389). */}
+      <p className="meetings-note" data-testid="meetings-seasonal-basis">
+        Region and world counts include seasonal clubs in every month.
+      </p>
 
       <div className="meetings-filter">
         <label className="meetings-filter__label" htmlFor="meetings-filter">

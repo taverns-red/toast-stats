@@ -297,3 +297,101 @@ describe('describeMeetingEntry', () => {
     ).toBe('Sunday 09:00 · Hybrid')
   })
 })
+
+describe('seasonal clubs (#3377)', () => {
+  const SEPT_TO_MAY = [1, 2, 3, 4, 5, 9, 10, 11, 12]
+  const seasonal = club('9001', [
+    { day: 'Tuesday', startTime: '19:00', months: SEPT_TO_MAY },
+  ])
+  const allYear = club('9002', [{ day: 'Tuesday', startTime: '19:30' }])
+  const tue19 = { day: 'Tuesday', hour: 19 } as const
+
+  it('names the season in words, wrapping over the new year', () => {
+    expect(describeMeetingEntry({ day: 'Tuesday', months: SEPT_TO_MAY })).toBe(
+      'Tuesday, time not stated · September to May'
+    )
+    expect(
+      describeMeetingEntry({ day: 'Monday', months: [1, 2, 3, 4, 10, 11, 12] })
+    ).toBe('Monday, time not stated · October to April')
+    expect(describeMeetingEntry({ day: 'Monday', months: [6, 7, 8] })).toBe(
+      'Monday, time not stated · June to August'
+    )
+  })
+
+  it('lists months that are not one run', () => {
+    expect(describeMeetingEntry({ day: 'Friday', months: [1, 3, 5] })).toBe(
+      'Friday, time not stated · January, March and May'
+    )
+    expect(
+      describeMeetingEntry({ day: 'Friday', months: [1, 2, 6, 7, 11, 12] })
+    ).toBe('Friday, time not stated · June, July and November to February')
+    expect(describeMeetingEntry({ day: 'Friday', months: [7] })).toBe(
+      'Friday, time not stated · July only'
+    )
+  })
+
+  it('says two months in a row as "June and July", not a range', () => {
+    expect(describeMeetingEntry({ day: 'Friday', months: [6, 7] })).toBe(
+      'Friday, time not stated · June and July'
+    )
+    expect(describeMeetingEntry({ day: 'Friday', months: [1, 12] })).toBe(
+      'Friday, time not stated · December and January'
+    )
+  })
+
+  it('notes holidays off without naming them', () => {
+    expect(
+      describeMeetingEntry({
+        day: 'Wednesday',
+        startTime: '12:00',
+        months: SEPT_TO_MAY,
+        exceptHolidays: true,
+      })
+    ).toBe('Wednesday 12:00 · September to May · Not on holidays')
+    expect(
+      describeMeetingEntry({ day: 'Wednesday', exceptHolidays: true })
+    ).toBe('Wednesday, time not stated · Not on holidays')
+  })
+
+  it('reads months it cannot use as all year (tolerant reader)', () => {
+    const odd = [0, 13, 2.5] as unknown as number[]
+    expect(describeMeetingEntry({ day: 'Monday', months: odd })).toBe(
+      'Monday, time not stated'
+    )
+    expect(describeMeetingEntry({ day: 'Monday', months: [] })).toBe(
+      'Monday, time not stated'
+    )
+  })
+
+  it('counts a seasonal club only in the months it meets', () => {
+    const july = buildMeetingHeatmap([seasonal, allYear], 'all', 7)
+    expect(july.counts[1]![19]).toBe(1)
+    expect(july.outOfSeason.map(c => c.clubId)).toEqual(['9001'])
+    expect(july.scheduled).toBe(2)
+
+    const october = buildMeetingHeatmap([seasonal, allYear], 'all', 10)
+    expect(october.counts[1]![19]).toBe(2)
+    expect(october.outOfSeason).toEqual([])
+  })
+
+  it('counts every month when no month is given', () => {
+    const any = buildMeetingHeatmap([seasonal, allYear], 'all')
+    expect(any.counts[1]![19]).toBe(2)
+    expect(any.outOfSeason).toEqual([])
+  })
+
+  it('lists and maps the same clubs as the cell for that month', () => {
+    const both = [seasonal, allYear]
+    expect(clubsInSlot(both, tue19, 'all', 7).map(c => c.clubId)).toEqual([
+      '9002',
+    ])
+    expect(clubsInSlot(both, tue19, 'all', 10)).toHaveLength(2)
+    expect(matchesMeetingFilter(seasonal, 'tue-19', 7)).toBe(false)
+    expect(matchesMeetingFilter(seasonal, 'tue-19', 9)).toBe(true)
+    expect(matchesMeetingFilter(seasonal, 'tue-19')).toBe(true)
+  })
+
+  it('whitelists ?slot=offseason', () => {
+    expect(parseMeetingSlot('offseason')).toBe('offseason')
+  })
+})

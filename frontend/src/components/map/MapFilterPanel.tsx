@@ -13,6 +13,7 @@ import {
   needsVisitData,
   setMapFilter,
 } from './mapFilters'
+import { monthOfDate } from '../../utils/meetingSeason'
 
 /* The map's filters (#1788): visit round, online-capable, division and
    area. One on-demand chunk — the page mounts it when the URL carries
@@ -68,11 +69,13 @@ export const MapFilterPanel: React.FC<MapFilterPanelProps> = ({
     staleTime: 15 * 60 * 1000,
   })
   const ready = !wantsVisits || visits !== undefined
+  const month = monthOfDate(date)
   useEffect(() => {
-    const filter: MapFilter = (list, p) => applyMapFilters(list, p, visits)
+    const filter: MapFilter = (list, p) =>
+      applyMapFilters(list, p, visits, month)
     // A function state value goes through an updater.
     onFilter(() => (ready ? filter : null))
-  }, [ready, visits, onFilter])
+  }, [ready, visits, month, onFilter])
 
   const facets = mapFilterFacets(clubs, params, (param, next) =>
     setParams(prev => setMapFilter(prev, param, next), { replace: true })
