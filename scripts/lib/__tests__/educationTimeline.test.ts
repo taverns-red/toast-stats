@@ -1396,6 +1396,90 @@ describe('planTimelineUpdates (the daily, incremental step)', () => {
         )
         expect(next.needsFull).toEqual([])
       })
+
+      it('a blocked current year with a disagreeing ghost asks for no full read (#3411)', () => {
+        const prior = priorAt(CLOSE, 30, 81)
+        const current = ghostedFrom(prior)
+        const moved = pair(CLOSE, 81, 30)
+        // Unblocked, the ghosts disagree and the prior year is read for.
+        expect(
+          run([moved, today()], current, worldOf(prior)).needsFull
+        ).toEqual([PRIOR])
+        // Blocked, the ghost refresh cannot run, so a full read buys nothing.
+        const r = run(
+          [moved, today()],
+          current,
+          worldOf(prior),
+          new Set(),
+          new Set([PY]),
+          new Map([[PY, new Set(['region-14.json'])]])
+        )
+        expect(r.needsFull).toEqual([])
+      })
+    })
+
+    describe('a refold without region history (#3411)', () => {
+      const both = (date: string, n: number, withRegions: boolean) =>
+        foldReportsDate({
+          programYear: PRIOR,
+          date,
+          reports: [
+            { ...dataset('49', n), programYear: PRIOR },
+            { ...dataset('61', n), programYear: PRIOR },
+          ],
+          regionHistory: withRegions ? regionHistory : null,
+        })
+      const prior = (): TimelineFiles =>
+        splitTimeline(
+          upsertTimelineDate(
+            upsertTimelineDate(null, PRIOR, LAST, both(LAST, 20, true)),
+            PRIOR,
+            CLOSE,
+            both(CLOSE, 30, true)
+          )
+        )
+      const refold = () =>
+        planTimelineUpdates(
+          [both(CLOSE, 81, false), today()],
+          new Map<string, TimelineFiles>([
+            [PY, filesOf([D1, D2])],
+            [PRIOR, prior()],
+          ]),
+          PY,
+          new Set(),
+          [],
+          new Set([PRIOR])
+        )
+
+      it('keeps every region point at the refolded date', () => {
+        const stored = prior()
+        const regions = [...stored.keys()].filter(n => n.startsWith('region-'))
+        expect(regions.length).toBeGreaterThan(0)
+        const r = refold()
+        const after = new Map(stored)
+        for (const [name, f] of r.written.find(x => x.programYear === PRIOR)
+          ?.files ?? [])
+          after.set(name, f)
+        for (const name of regions) {
+          expect(
+            after.get(name)?.points.map(p => p.date),
+            name
+          ).toEqual([LAST, CLOSE])
+        }
+      })
+
+      it('refuses the refold, keeps the files and names the reason', () => {
+        const r = refold()
+        expect(r.written.map(x => x.programYear)).toEqual([PY])
+        expect(r.skipped).toEqual([
+          {
+            programYear: PRIOR,
+            reason: expect.stringContaining('region history'),
+          },
+        ])
+        expect(r.needsFull).toEqual([])
+        expect(r.removed.every(x => x.programYear === PY)).toBe(true)
+      })
     })
   })
 })
