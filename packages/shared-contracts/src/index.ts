@@ -458,6 +458,8 @@ export {
   countMeetingSlots,
   meetingEntryMatchesMode,
   meetingEntryHour,
+  meetingEntryMeetsIn,
+  meetingEntryMonths,
   type MeetingSlotClub,
   type MeetingSlotCounts,
 } from './meeting/meetingSlots.js'

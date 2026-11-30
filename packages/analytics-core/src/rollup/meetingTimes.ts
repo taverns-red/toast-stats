@@ -15,9 +15,12 @@
  * 3. **One counting rule**, {@link countMeetingSlots} from shared-contracts,
  *    which the district page uses too: per district and mode, the grids are
  *    exactly what `/district/:id/meetings` shows.
- * 4. **Counts only.** No club id, name, free text, link or place is
+ * 4. **Seasonal clubs count in the snapshot's month only** (#3389), as on
+ *    the district page (#3377). The month is the logical date's, so a June
+ *    close collected in July counts June's clubs.
+ * 5. **Counts only.** No club id, name, free text, link or place is
  *    written; only `meetingSchedule[]` (#1789) is read.
- * 5. **Deterministic bytes**: districts are keyed in sorted order.
+ * 6. **Deterministic bytes**: districts are keyed in sorted order.
  *
  * Pure. Its filesystem door, `readMeetingTimesInput`, lives in `snapshotReaders.ts`
  * (node-only `./node` entry, #2447).
@@ -72,6 +75,7 @@ export function buildMeetingTimes(
 ): MeetingTimesResult {
   const { snapshotDate } = input
   const programYear = programYearForSnapshotDate(snapshotDate)
+  const seasonMonth = Number(snapshotDate.slice(5, 7))
   const { regionOf, note, membership } = resolveRegionMembership(
     input.regionHistory,
     programYear,
@@ -106,7 +110,7 @@ export function buildMeetingTimes(
     const modes = {} as Record<MeetingTimesMode, MeetingTimesGrid>
     let row: Omit<MeetingTimesDistrict, 'modes' | 'region'> | null = null
     for (const mode of MEETING_TIMES_MODES) {
-      const c = countMeetingSlots(own, mode)
+      const c = countMeetingSlots(own, mode, seasonMonth)
       modes[mode] = {
         counts: c.counts,
         noTime: c.noTime,
@@ -138,6 +142,7 @@ export function buildMeetingTimes(
     programYear,
     generatedAt: input.generatedAt ?? new Date().toISOString(),
     timeBasis: 'local',
+    seasonMonth,
     regionMembership: membership,
     regionMembershipNote: note,
     totals: {

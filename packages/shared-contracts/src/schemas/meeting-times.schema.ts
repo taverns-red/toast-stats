@@ -23,6 +23,12 @@
  * - **Nothing dropped.** A club with no parsed schedule is `clubs −
  *   scheduled`; a meeting with a weekday but no time is in `noTime`; in a
  *   mode grid, a club whose schedule states no mode is `modeNotStated`.
+ * - **Seasonal clubs count in their months only (#3389).** A club whose
+ *   meetings all name months that leave out the snapshot's month is out of
+ *   every grid, as on the district page (#3377), but stays in `clubs`,
+ *   `scheduled`, `inPerson` and `onlineCapable`. The month is the logical
+ *   date's, never the collection date's (#1284), and `seasonMonth` states
+ *   it. A file without `seasonMonth` was counted all year (ADR 0019).
  * - **Each program year's own regions**, from the snapshot's logical date,
  *   like region-rollups.json; `null` when there is no usable history.
  *
@@ -91,6 +97,8 @@ export const MeetingTimesSchema = z.object({
   generatedAt: z.string(),
   /** Start hours are each club's local time; never converted. */
   timeBasis: z.literal('local'),
+  /** The month (1-12) seasonal clubs were counted by; absent = all year. */
+  seasonMonth: z.number().int().min(1).max(12).optional(),
   regionMembership: RegionMembershipSchema.nullable(),
   regionMembershipNote: z.string().nullable(),
   totals: z.object({

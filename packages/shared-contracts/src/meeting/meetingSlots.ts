@@ -13,6 +13,10 @@
  *    is "time not stated" on that day; in a mode view, a club whose schedule
  *    never states a mode is `modeNotStated`.
  *  - Start hours are the club's local time as listed; never converted.
+ *  - Given a month (1-12), a meeting with `months` that leave it out is not
+ *    counted, so a seasonal club leaves the grid in its months off and is
+ *    `outOfSeason` (#3377, #3389). Absent, empty or unusable `months` mean
+ *    all year (ADR 0019), as does no month.
  *
  * Reads only the parsed fields: never free text, a link or a place.
  *
@@ -42,6 +46,29 @@ export interface MeetingSlotCounts {
   inPerson: number
   /** Clubs with an online or hybrid meeting. */
   onlineCapable: number
+  /** Scheduled clubs with no meeting in the given month, out of the grid. */
+  outOfSeason: number
+}
+
+/** The usable months of a meeting, ascending, or null for all year. */
+export function meetingEntryMonths(
+  e: Pick<MeetingScheduleEntry, 'months'>
+): number[] | null {
+  if (!Array.isArray(e.months)) return null
+  const months = [...new Set(e.months)]
+    .filter(m => Number.isInteger(m) && m >= 1 && m <= 12)
+    .sort((a, b) => a - b)
+  return months.length === 0 || months.length === 12 ? null : months
+}
+
+/** Does a meeting run in `month` (1-12)? No month given: always. */
+export function meetingEntryMeetsIn(
+  e: Pick<MeetingScheduleEntry, 'months'>,
+  month?: number | null
+): boolean {
+  if (month === undefined || month === null) return true
+  const months = meetingEntryMonths(e)
+  return months === null || months.includes(month)
 }
 
 /** Does a meeting belong to a mode view? */
@@ -64,7 +91,8 @@ export function meetingEntryHour(
 
 export function countMeetingSlots(
   clubs: readonly MeetingSlotClub[],
-  mode: MeetingTimesMode
+  mode: MeetingTimesMode,
+  month?: number | null
 ): MeetingSlotCounts {
   const days: readonly string[] = MEETING_WEEKDAYS
   const cells = days.map(() =>
@@ -75,6 +103,7 @@ export function countMeetingSlots(
   let modeNotStated = 0
   let inPerson = 0
   let onlineCapable = 0
+  let outOfSeason = 0
 
   for (const club of clubs) {
     const entries = Array.isArray(club.meetingSchedule)
@@ -84,9 +113,14 @@ export function countMeetingSlots(
     scheduled++
     if (entries.some(e => meetingEntryMatchesMode(e, 'online'))) onlineCapable++
     if (entries.some(e => meetingEntryMatchesMode(e, 'in-person'))) inPerson++
+    const meeting = entries.filter(e => meetingEntryMeetsIn(e, month))
+    if (meeting.length === 0) {
+      outOfSeason++
+      continue
+    }
     if (mode !== 'all' && entries.every(e => e.mode === undefined))
       modeNotStated++
-    for (const e of entries) {
+    for (const e of meeting) {
       if (!meetingEntryMatchesMode(e, mode)) continue
       const d = days.indexOf(e.day)
       if (d < 0) continue
@@ -104,5 +138,6 @@ export function countMeetingSlots(
     modeNotStated,
     inPerson,
     onlineCapable,
+    outOfSeason,
   }
 }

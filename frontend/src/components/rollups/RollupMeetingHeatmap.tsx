@@ -26,6 +26,7 @@ import {
   slotTitle,
   useParamHref,
 } from '../meetings/meetingHeatmapView'
+import { monthName } from '../../utils/meetingSeason'
 
 /* Region and world meeting-time heatmap body (#1814, epic #1781).
 
@@ -43,6 +44,8 @@ export interface RollupMeetingHeatmapProps {
   scoped: ScopedMeetingTimes
   /** Districts whose counts could not be read (left out of every sum). */
   unreadable: readonly string[]
+  /** The month the file counted seasonal clubs by; null = all year. */
+  seasonMonth: number | null
   mode: MeetingMode
   selection: MeetingSelection | null
 }
@@ -53,6 +56,7 @@ const KEPT_PARAMS = ['py', 'date', 'mode'] as const
 export const RollupMeetingHeatmap: React.FC<RollupMeetingHeatmapProps> = ({
   scoped,
   unreadable,
+  seasonMonth,
   mode,
   selection,
 }) => {
@@ -113,10 +117,12 @@ export const RollupMeetingHeatmap: React.FC<RollupMeetingHeatmapProps> = ({
         in different time zones are counted at their own hour, so 19:00 means 7
         pm where the club meets.
       </p>
-      {/* District pages leave seasonal clubs out in their months off; these
-          sums do not yet (#3389). */}
+      {/* A file written before #3389 has no seasonMonth and counted every
+          seasonal club in every month (ADR 0019). */}
       <p className="meetings-note" data-testid="meetings-seasonal-basis">
-        Region and world counts include seasonal clubs in every month.
+        {seasonMonth === null
+          ? 'Region and world counts include seasonal clubs in every month.'
+          : `Seasonal clubs that don’t meet in ${monthName(seasonMonth)} are left out of these counts.`}
       </p>
 
       <div className="meetings-filter">

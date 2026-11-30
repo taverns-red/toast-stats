@@ -75,6 +75,7 @@ const RegionMeetingsPage: React.FC = () => {
         <RollupMeetingHeatmap
           scoped={scoped}
           unreadable={view.unreadable}
+          seasonMonth={view.seasonMonth}
           mode={mode}
           selection={selection}
         />
