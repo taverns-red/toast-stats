@@ -1150,7 +1150,7 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
       {/* Active-filters summary bar (#817). Visible, removable summary of the
           full filter set — including drawer-only filters the preset chips
           don't surface. Same filter state, another entry point (R11). */}
-      <div className="px-6 md:px-0 clubs-active-filters-wrap">
+      <div className="clubs-active-filters-wrap">
         <ActiveFiltersBar
           filterState={filterState}
           setFilter={setFilter}
