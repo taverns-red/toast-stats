@@ -12,6 +12,16 @@ const renderIntro = (segment: string) =>
     </MemoryRouter>
   )
 
+describe('DistrictSectionIntro h1 names the tab (#3277)', () => {
+  it.each([
+    ['changes', 'District 61: What Changed'],
+    ['council', 'District 61 council credentials'],
+  ])('%s: the h1 reads "%s"', (segment, name) => {
+    renderIntro(segment)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(name)
+  })
+})
+
 describe('DistrictSectionIntro link to the section video (#2658)', () => {
   it('links What Changed to its video card', () => {
     renderIntro('changes')

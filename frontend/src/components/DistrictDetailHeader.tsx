@@ -4,7 +4,10 @@ import { DataControlsBar } from './DataControlsBar'
 import { ContextBar, type ContextCrumb } from './ContextBar'
 import { ContextSheetControls } from './ContextSheetControls'
 import { DistrictSheetActions } from './DistrictSheetActions'
-import { DISTRICT_SECTIONS } from '../config/districtSections'
+import {
+  DISTRICT_SECTIONS,
+  districtSectionHeading,
+} from '../config/districtSections'
 import { sectionVideoId } from '../config/sectionVideos'
 import { HowToVideosLink, WatchHowLink } from './WatchHowLink'
 import { formatFreshnessLine } from '../utils/contextBar'
@@ -196,7 +199,7 @@ export const DistrictDetailHeader: React.FC<DistrictDetailHeaderProps> = ({
             <HowToVideosLink />
           </p>
           <h1 className="district-detail-page-header__title">
-            {districtName}
+            {districtSectionHeading(districtName, segment)}
             <ProgramYearTitleSuffix programYear={selectedProgramYear} />
           </h1>
           {lede && (

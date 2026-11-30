@@ -1,4 +1,8 @@
 import { test, expect } from './fixtures/test'
+import {
+  DISTRICT_SECTIONS,
+  buildDistrictSectionUrl,
+} from '../src/config/districtSections'
 
 /* Heading order and size ramp (#2650, WCAG 1.3.1).
  *
@@ -20,6 +24,15 @@ const ROUTES = [
   '/district/61/map',
   '/district/61/divisions',
   '/district/61/education',
+  // The other district tabs (#3277). The Overview is left out until its
+  // phone h3 "Needs attention" (18px) is no larger than its h2 (16px).
+  '/district/61/grid',
+  '/district/61/growth',
+  '/district/61/meetings',
+  '/district/61/training',
+  '/district/61/trends',
+  '/district/61/rankings',
+  '/district/61/action-list',
   '/region/4/education',
   '/regions/education',
   '/regions/changes',
@@ -53,6 +66,43 @@ for (const [route, name] of PAGE_NAMES) {
       timeout: 15_000,
     })
     await expect(page).toHaveTitle(`${name} — Toast Stats`)
+  })
+}
+
+/* Each district tab names itself in the h1, in sentence case (#3277). The
+ * Overview is the district itself. The accessible name leaves out the
+ * phone-only "· PY" suffix, which is aria-hidden. */
+const DISTRICT_TAB_H1S: Readonly<Record<string, string>> = {
+  '': 'District 61',
+  changes: 'District 61: What Changed',
+  clubs: 'District 61 clubs',
+  divisions: 'District 61 divisions',
+  grid: 'District 61 club grid',
+  map: 'District 61 club map',
+  growth: 'District 61 club growth',
+  education: 'District 61 education',
+  meetings: 'District 61 meeting times',
+  training: 'District 61 officer training',
+  trends: 'District 61 trends',
+  rankings: 'District 61 rankings',
+  'action-list': 'District 61 action list',
+  council: 'District 61 council credentials',
+}
+
+test('every district tab has an expected h1 listed', () => {
+  expect(Object.keys(DISTRICT_TAB_H1S).sort()).toEqual(
+    DISTRICT_SECTIONS.map(s => s.segment).sort()
+  )
+})
+
+for (const [segment, name] of Object.entries(DISTRICT_TAB_H1S)) {
+  const route = buildDistrictSectionUrl('61', segment)
+  test(`${route}: the h1 reads "${name}"`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto(route, { waitUntil: 'domcontentloaded' })
+    const h1 = page.locator('h1:visible')
+    await expect(h1).toHaveCount(1, { timeout: 15_000 })
+    await expect(h1).toHaveAccessibleName(name, { timeout: 15_000 })
   })
 }
 

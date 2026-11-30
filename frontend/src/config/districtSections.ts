@@ -16,6 +16,12 @@ export interface DistrictSection {
    */
   about: string
   /**
+   * The page's h1 (#3277), with `{district}` for the district's name, in
+   * sentence case. Each tab names itself, so a screen reader announces a
+   * different heading on each one. Read it through `districtSectionHeading`.
+   */
+  heading: string
+  /**
    * `false` keeps the section out of the 404 page's "did you mean" chips
    * (#2646): a chip past the 13th wraps to a new row, and the late-arriving
    * list then shifts the page past its CLS budget. Omit for every other use.
@@ -33,6 +39,7 @@ export const DISTRICT_SECTIONS: readonly DistrictSection[] = [
   {
     label: 'Overview',
     segment: '',
+    heading: '{district}',
     about:
       'Membership, payments, divisions, and ranking trend for the selected program year.',
   },
@@ -41,6 +48,8 @@ export const DISTRICT_SECTIONS: readonly DistrictSection[] = [
   {
     label: 'What Changed',
     segment: 'changes',
+    // "What Changed" keeps its capitals as the feature's name (#3244).
+    heading: '{district}: What Changed',
     about:
       // Two lines at 1280px, no more (#2646): a third line moves the section
       // bar under the pointer between tabs.
@@ -49,12 +58,14 @@ export const DISTRICT_SECTIONS: readonly DistrictSection[] = [
   {
     label: 'Clubs',
     segment: 'clubs',
+    heading: '{district} clubs',
     about:
       'Every club in the district, with membership, DCP goals, health and distinguished status. Filter, sort and search.',
   },
   {
     label: 'Divisions',
     segment: 'divisions',
+    heading: '{district} divisions',
     about:
       'Division and area standings and their progress toward Distinguished.',
   },
@@ -64,6 +75,7 @@ export const DISTRICT_SECTIONS: readonly DistrictSection[] = [
   {
     label: 'Grid',
     segment: 'grid',
+    heading: '{district} club grid',
     about: 'One colour-coded tile per club: the whole district at a glance.',
   },
   // 'Map' (#1784, epic #1781) — where the clubs are, pins coloured by health
@@ -72,6 +84,7 @@ export const DISTRICT_SECTIONS: readonly DistrictSection[] = [
   {
     label: 'Map',
     segment: 'map',
+    heading: '{district} club map',
     about:
       'Where the clubs are, coloured by health, distinguished level, division or area.',
   },
@@ -81,6 +94,7 @@ export const DISTRICT_SECTIONS: readonly DistrictSection[] = [
   {
     label: 'Growth',
     segment: 'growth',
+    heading: '{district} club growth',
     about:
       'The club growth funnel: prospective, chartered, coached and suspended clubs.',
   },
@@ -90,6 +104,7 @@ export const DISTRICT_SECTIONS: readonly DistrictSection[] = [
   {
     label: 'Education',
     segment: 'education',
+    heading: '{district} education',
     about:
       'Education awards this program year to date, by level, path, division and area.',
   },
@@ -99,6 +114,7 @@ export const DISTRICT_SECTIONS: readonly DistrictSection[] = [
   {
     label: 'Meetings',
     segment: 'meetings',
+    heading: '{district} meeting times',
     about: 'When the clubs meet: weekday and start hour, in person and online.',
   },
   // 'Training' (#2296) — club officer training (DCP goal 9) per round.
@@ -107,18 +123,21 @@ export const DISTRICT_SECTIONS: readonly DistrictSection[] = [
   {
     label: 'Training',
     segment: 'training',
+    heading: '{district} officer training',
     about:
       'Club officer training (DCP goal 9): clubs with 4+ or all seven officers trained in each round, and which clubs are short.',
   },
   {
     label: 'Trends',
     segment: 'trends',
+    heading: '{district} trends',
     about:
       'Membership and payment trends over the program year, compared with earlier years.',
   },
   {
     label: 'Rankings',
     segment: 'rankings',
+    heading: '{district} rankings',
     about:
       'Where the district ranks worldwide on paid clubs, payments and distinguished clubs.',
   },
@@ -128,6 +147,7 @@ export const DISTRICT_SECTIONS: readonly DistrictSection[] = [
   {
     label: 'Action List',
     segment: 'action-list',
+    heading: '{district} action list',
     about:
       'What to do next: clubs close to Distinguished, missing club visits and clubs that need intervention.',
   },
@@ -137,6 +157,7 @@ export const DISTRICT_SECTIONS: readonly DistrictSection[] = [
   {
     label: 'Council',
     segment: 'council',
+    heading: '{district} council credentials',
     about:
       'Clubs in good standing and their votes as of a District Council date, derived from TI’s club status. Not TI’s official credentials list.',
     suggestOnNotFound: false,
@@ -157,6 +178,20 @@ export const DISTRICT_BAR_PRIMARY_SEGMENTS: readonly string[] = [
   'divisions',
   'trends',
 ]
+
+/**
+ * The h1 of a district page (#3277). A route that is not a tab (such as
+ * growth/survival) keeps the district's name.
+ */
+export function districtSectionHeading(
+  districtName: string,
+  segment: string
+): string {
+  const section = DISTRICT_SECTIONS.find(s => s.segment === segment)
+  return section
+    ? section.heading.replace('{district}', districtName)
+    : districtName
+}
 
 /** Build the URL for a district section. Empty segment = the Overview hub. */
 export function buildDistrictSectionUrl(
