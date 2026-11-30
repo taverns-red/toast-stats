@@ -35,6 +35,7 @@ import {
   isCspRequired,
   readCSPCell,
 } from '@taverns-red/analytics-core'
+import { parseClubVisitAward } from '@taverns-red/shared-contracts'
 import { getProgramYearForDate } from './programYear'
 import { logger } from './logger'
 import {
@@ -382,14 +383,8 @@ export function countVisitCompletions(
     }
 
     const club = clubRaw as Record<string, unknown>
-    const visitValue = club[visitField]
-
-    // Only count "1" as completed
-    // Requirement 4.2/5.2: Count each club that has "1" in the visit field
-    // Any other value (including "0", empty, invalid, missing) is NOT counted
-    if (visitValue === '1' || visitValue === 1) {
-      count++
-    }
+    // The shared reader (#3394), so this count agrees with the club page.
+    if (parseClubVisitAward(club[visitField]) === true) count++
   }
 
   return count

@@ -7,7 +7,7 @@
  *
  *   - `diffSnapshots` (analytics-core) for membership, payments (with its
  *     typed October/April/new/late/charter breakdown, #1459), DCP goals,
- *     Distinguished tier and Club Success Plan events;
+ *     Distinguished tier, Club Success Plan and club visit (#3394) events;
  *   - `diffClubStatus` (frontend, #1247) for operational-status moves.
  *
  * No parallel diff: each snapshot is reduced to the club's own rows
@@ -156,7 +156,11 @@ export function reduceSnapshotToClub(
     districtPerformance: snapshot.districtPerformance.filter(
       r => normalizeClubId(r['Club']) === key
     ),
-    divisionPerformance: [],
+    // Kept for the club-visit flags; the engine compares them within one
+    // program year only (#3391, #3394).
+    divisionPerformance: snapshot.divisionPerformance.filter(
+      r => normalizeClubId(r['Club']) === key
+    ),
     divisions: [],
     areas: [],
   }
@@ -170,6 +174,7 @@ const CATEGORY_ORDER: readonly DiffEventCategory[] = [
   'payments',
   'dcp-goals',
   'csp',
+  'club-visit',
 ]
 
 const MONTHS = [
@@ -215,9 +220,16 @@ function duesDeadlineReason(
   return undefined
 }
 
-/** "90 Elgin Toastmasters gained 1 member" → "Gained 1 member". */
+/**
+ * "90 Elgin Toastmasters gained 1 member" → "Gained 1 member". A visit line
+ * also names the area ("Elgin (Area 01): round 1 visit reported"), which the
+ * club page already shows, so that goes too.
+ */
 function lineText(event: DiffEvent): string {
-  const prefix = `${event.clubName} `
+  const prefix =
+    event.category === 'club-visit'
+      ? `${event.clubName} (Area ${event.areaId ?? ''}): `
+      : `${event.clubName} `
   const rest = event.label.startsWith(prefix)
     ? event.label.slice(prefix.length)
     : event.label
@@ -270,12 +282,17 @@ export function buildClubChangeFeed(
         event.category === 'membership' && event.magnitude < 0
           ? duesDeadlineReason(from.date, to.date)
           : undefined
+      const text = lineText(event)
       all.push({
-        key: `${to.date}:${event.category}`,
+        // Both visit rounds can change in one window: one line each.
+        key:
+          event.category === 'club-visit'
+            ? `${to.date}:${event.category}:${text}`
+            : `${to.date}:${event.category}`,
         category: event.category,
         fromDate: from.date,
         toDate: to.date,
-        text: lineText(event),
+        text,
         magnitude: event.magnitude,
         spansMissingData: bridged[i]!,
         ...(reason ? { reason } : {}),

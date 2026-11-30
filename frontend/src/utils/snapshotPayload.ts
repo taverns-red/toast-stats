@@ -5,7 +5,10 @@
  * which raw field means "visited" without the map loading the extractor.
  */
 
-import { clubVisitAwardFields } from '@taverns-red/shared-contracts'
+import {
+  clubVisitAwardFields,
+  parseClubVisitAward,
+} from '@taverns-red/shared-contracts'
 
 /**
  * Unwrap a district snapshot to its payload — the single place that knows a
@@ -39,15 +42,12 @@ export function currentRoundVisitFields(round: 1 | 2): string[] {
 }
 
 /**
- * A club has completed the round's visit when any candidate field is exactly
- * `'1'` (string) or `1` (number) — mirrors `countVisitCompletions`.
+ * A club has completed the round's visit when any candidate field reads as
+ * visited with the shared `parseClubVisitAward` (#3394).
  */
 export function hasCompletedRoundVisit(
   club: Record<string, unknown>,
   fields: string[]
 ): boolean {
-  return fields.some(f => {
-    const v = club[f]
-    return v === '1' || v === 1
-  })
+  return fields.some(f => parseClubVisitAward(club[f]) === true)
 }

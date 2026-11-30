@@ -261,3 +261,85 @@ describe('buildClubChangeFeed (#2430)', () => {
     }
   })
 })
+
+describe('club visit lines in the feed (#3394)', () => {
+  // The recorded fixtures carry no Division.aspx rows, so each test adds the
+  // club's own row (padded, as TI writes it) and another club's row.
+  const withVisit = (
+    s: DistrictStatisticsFile,
+    awards: Record<string, string>
+  ): DistrictStatisticsFile => ({
+    ...s,
+    divisionPerformance: [
+      { Division: 'A', Area: '01', Club: `0${ELGIN}`, ...awards },
+      { Division: 'A', Area: '01', Club: '99999999', 'Nov Visit award': '1' },
+    ],
+  })
+
+  it('reduceSnapshotToClub keeps only the club’s own Division.aspx row', () => {
+    const reduced = reduceSnapshotToClub(
+      withVisit(snap('2026-10-31'), { 'Nov Visit award': '1' }),
+      ELGIN
+    )!
+    expect(reduced.divisionPerformance).toEqual([
+      expect.objectContaining({ Club: `0${ELGIN}`, 'Nov Visit award': '1' }),
+    ])
+  })
+
+  it('shows a round 1 visit reported within the program year', () => {
+    const feed = buildClubChangeFeed(
+      points(ELGIN, ['2026-10-22', '2026-10-31'], (date, s) =>
+        withVisit(s, {
+          'Nov Visit award': date === '2026-10-31' ? '1' : '0',
+          'May Visit award': '0',
+        })
+      )
+    )
+    const visits = feed.entries.filter(e => e.category === 'club-visit')
+    expect(visits.map(e => [e.fromDate, e.toDate, e.text])).toEqual([
+      ['2026-10-22', '2026-10-31', 'Round 1 visit reported'],
+    ])
+    expect(visits[0]!.magnitude).toBe(1)
+  })
+
+  it('gives each round its own line and key when both change in one window', () => {
+    const feed = buildClubChangeFeed(
+      points(ELGIN, ['2026-10-22', '2026-10-31'], (date, s) => {
+        const v = date === '2026-10-31' ? '1' : '0'
+        return withVisit(s, { 'Nov Visit award': v, 'May Visit award': v })
+      })
+    )
+    const visits = feed.entries.filter(e => e.category === 'club-visit')
+    expect(visits.map(e => e.text)).toEqual([
+      'Round 1 visit reported',
+      'Round 2 visit reported',
+    ])
+    const keys = feed.entries.map(e => e.key)
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+
+  it('shows no visit line across July 1, when TI resets the flags', () => {
+    const june = snap('2026-09-23')
+    june.snapshotDate = '2026-06-30'
+    const july = snap('2026-09-30')
+    july.snapshotDate = '2026-07-07'
+    const feed = buildClubChangeFeed([
+      {
+        date: '2026-06-30',
+        snapshot: reduceSnapshotToClub(
+          withVisit(june, { 'Nov Visit award': '1' }),
+          ELGIN
+        ),
+      },
+      {
+        date: '2026-07-07',
+        snapshot: reduceSnapshotToClub(
+          withVisit(july, { 'Nov Visit award': '0' }),
+          ELGIN
+        ),
+      },
+    ])
+    expect(feed.comparable).toBe(true)
+    expect(feed.entries.filter(e => e.category === 'club-visit')).toEqual([])
+  })
+})
