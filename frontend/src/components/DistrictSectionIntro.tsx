@@ -1,5 +1,8 @@
 import React from 'react'
-import { DISTRICT_SECTIONS } from '../config/districtSections'
+import {
+  DISTRICT_SECTIONS,
+  districtSectionHeading,
+} from '../config/districtSections'
 import { sectionVideoId } from '../config/sectionVideos'
 import { HowToVideosLink, WatchHowLink } from './WatchHowLink'
 
@@ -35,7 +38,9 @@ export const DistrictSectionIntro: React.FC<DistrictSectionIntroProps> = ({
           {' · '}
           <HowToVideosLink />
         </p>
-        <h1 className="district-detail-page-header__title">{districtName}</h1>
+        <h1 className="district-detail-page-header__title">
+          {districtSectionHeading(districtName, segment)}
+        </h1>
         {section && (
           <p
             className="district-detail-page-header__lede"
