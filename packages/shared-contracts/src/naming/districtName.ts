@@ -10,10 +10,12 @@
 const NUMERIC_ID = /^\d+$/
 const NAMED = /^District(?=\s|\d|$)/i
 const NAMED_NUMBER = /^District\s*0*(\d+)/i
+// TI's "U" holds the clubs in no district, so it isn't "District U" (#3335).
+const UNDISTRICTED = /^(?:(?:District\s*)?U|Undistricted)$/i
 
 /**
  * Takes a district id ("09", "61", "F", "U") or a stored name ("District 09")
- * and returns the reader-facing name. A name of several words that does not
+ * and returns the reader-facing name; U, by any spelling, is "Undistricted". A name of several words that does not
  * start with "District" is descriptive and comes back unchanged. A missing
  * route param gives ''.
  */
@@ -22,6 +24,7 @@ export function districtDisplayName(
 ): string {
   const raw = (idOrName ?? '').trim()
   if (raw === '') return ''
+  if (UNDISTRICTED.test(raw)) return 'Undistricted'
   if (NUMERIC_ID.test(raw)) return `District ${Number(raw)}`
   if (NAMED.test(raw)) {
     const named = raw.replace(NAMED_NUMBER, (_, n: string) => `District ${n}`)

@@ -20,13 +20,20 @@ function sourceFiles(directory: string): string[] {
   })
 }
 
+// Prettier's wrap of `District {id}`: the id opens the next line.
+const WRAPPED_WORD = /\bDistrict\{' '\}\s*$/
+const STARTS_WITH_EXPRESSION = /^\s*\{/
+
 /** 1-based line numbers of hand-built "District <id>" text in a source. */
 function handBuiltLines(source: string): number[] {
-  return source
-    .split('\n')
-    .flatMap((line, index) =>
-      !COMMENT_LINE.test(line) && HAND_BUILT.test(line) ? [index + 1] : []
-    )
+  const lines = source.split('\n')
+  return lines.flatMap((line, index) => {
+    if (COMMENT_LINE.test(line)) return []
+    const wrapped =
+      WRAPPED_WORD.test(line) &&
+      STARTS_WITH_EXPRESSION.test(lines[index + 1] ?? '')
+    return HAND_BUILT.test(line) || wrapped ? [index + 1] : []
+  })
 }
 
 function hits(path: string): string[] {
