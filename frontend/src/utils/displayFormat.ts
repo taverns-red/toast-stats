@@ -88,9 +88,96 @@ export function clubMovedMessage(m: {
   after: string | null
 }): string {
   const left = `${m.club} is no longer ${inDistrict(m.fromId, m.fromName)}`
-  return m.after
-    ? `${left} — it moved to ${m.toName} after ${m.after}.`
-    : `${left} — it is now ${inDistrict(m.toId, m.toName)}.`
+  if (!m.after) return `${left} — it is now ${inDistrict(m.toId, m.toName)}.`
+  return isUndistrictedId(m.toId)
+    ? `${left} — it became undistricted after ${m.after}.`
+    : `${left} — it moved to ${m.toName} after ${m.after}.`
+}
+
+/** The moved-club notice's button. */
+export function viewClubIn(
+  id: string,
+  name: string = districtDisplayName(id)
+): string {
+  return isUndistrictedId(id)
+    ? 'View this club as undistricted'
+    : `View this club in ${name}`
+}
+
+/** The club page's not-found heading: "Club 123 isn't in District 9". */
+export function clubNotInDistrict(
+  club: string,
+  id: string,
+  name: string = districtDisplayName(id)
+): string {
+  return isUndistrictedId(id)
+    ? `${club} isn't undistricted`
+    : `${club} isn't in ${name}`
+}
+
+/** A division or area not-found heading: "Area A1 isn't in District 9". */
+export function unitNotInDistrict(unit: string, id: string): string {
+  return isUndistrictedId(id)
+    ? `${unit} isn't among the undistricted clubs`
+    : `${unit} isn't in ${districtDisplayName(id)}`
+}
+
+/** The lifecycle row for a club the history never saw move. */
+export function currentDistrictTitle(id: string): string {
+  return isUndistrictedId(id) ? 'Undistricted' : `In ${districtDisplayName(id)}`
+}
+
+/** The lifecycle row for the club's last closed span. */
+export function lastRecordTitle(id: string): string {
+  return isUndistrictedId(id)
+    ? 'Last record: undistricted'
+    : `Last record in ${districtDisplayName(id)}`
+}
+
+/** The lifecycle row for a move. "Moved from District 9 to Undistricted"
+ *  reads fine, so U needs no words of its own here. */
+export function districtMoveTitle(fromId: string, toId: string): string {
+  return `Moved from ${districtDisplayName(fromId)} to ${districtDisplayName(toId)}`
+}
+
+/** The club page's banner when the club left the URL's district. */
+export function clubMovedToHeadline(id: string, after: string): string {
+  return isUndistrictedId(id)
+    ? `This club became undistricted after ${after}.`
+    : `This club moved to ${districtDisplayName(id)} after ${after}.`
+}
+
+/** The club page's banner for a past year spent in another district. */
+export function clubWasInHeadline(py: string, id: string): string {
+  return `In ${py} this club was ${inDistrict(id)}.`
+}
+
+/** "District 9's year-end snapshot", or "the undistricted year-end
+ *  snapshot" for U. */
+export function yearEndSnapshotOf(
+  id: string,
+  name: string = districtDisplayName(id)
+): string {
+  return isUndistrictedId(id)
+    ? 'the undistricted year-end snapshot'
+    : `${name}'s year-end snapshot`
+}
+
+/** The predecessor panel's note when a district has no year-end report. */
+export function yearEndReportUnavailable(id: string): string {
+  return isUndistrictedId(id)
+    ? 'The undistricted year-end report is not available.'
+    : `${districtDisplayName(id)}'s year-end report is not available.`
+}
+
+/** The mini map's caption for a club far from its district's other clubs. */
+export function restOfDistrict(
+  id: string,
+  name: string = districtDisplayName(id)
+): string {
+  return isUndistrictedId(id)
+    ? 'the other undistricted clubs'
+    : `the rest of ${name}`
 }
 
 /** The error page's lead above a district's subpage links. */

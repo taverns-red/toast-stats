@@ -1,5 +1,10 @@
 import { districtDisplayName } from '@taverns-red/shared-contracts'
 import type { ClubDistrictHistoryClub } from '@taverns-red/shared-contracts'
+import {
+  currentDistrictTitle,
+  districtMoveTitle,
+  lastRecordTitle,
+} from './displayFormat'
 
 /**
  * #1843 — the club page's Lifecycle timeline (mobile review §6.3, feature
@@ -204,7 +209,7 @@ export function buildClubLifecycle(input: {
       event: {
         key: `move-${i}-${span.districtId}`,
         kind: 'move',
-        title: `Moved from ${lifecycleDistrictLabel(prev.districtId)} to ${lifecycleDistrictLabel(span.districtId)}`,
+        title: districtMoveTitle(prev.districtId, span.districtId),
         when: monthYearOf(span.firstSeenOn) ?? formatProgramYear(from),
         current: span.to === null && i === spans.length - 1,
       },
@@ -220,7 +225,7 @@ export function buildClubLifecycle(input: {
       event: {
         key: `current-${latest.districtId}`,
         kind: 'current',
-        title: `In ${lifecycleDistrictLabel(latest.districtId)}`,
+        title: currentDistrictTitle(latest.districtId),
         when: '',
         current: true,
       },
@@ -236,7 +241,7 @@ export function buildClubLifecycle(input: {
       event: {
         key: `last-${lastSpan.districtId}`,
         kind: 'last',
-        title: `Last record in ${lifecycleDistrictLabel(lastSpan.districtId)}`,
+        title: lastRecordTitle(lastSpan.districtId),
         when: exactDay(lastSpan.lastSeenOn) ?? formatMonthYear(lastTo),
         current: false,
       },

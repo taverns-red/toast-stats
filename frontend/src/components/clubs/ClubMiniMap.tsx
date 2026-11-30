@@ -10,6 +10,7 @@ import {
 import { useNearViewport } from '../../hooks/useNearViewport'
 import { supportsWebGL } from '../../utils/webgl'
 import { LocatorDots } from '../LocatorDots'
+import { restOfDistrict } from '../../utils/displayFormat'
 
 /**
  * The club page's Location mini-map (#1843; tiles since #2162). The
@@ -239,7 +240,7 @@ export function ClubMiniMap({
         </p>
         <p className="club-minimap__legend">
           {fit.focusIsOutlier
-            ? `This club's mapped location is far from the rest of ${districtLabel}, so it is left off this view. Grey: the ${clubsLabel(shown, districtLabel)} with a location${GROUPED}.`
+            ? `This club's mapped location is far from ${restOfDistrict(districtId, districtLabel)}, so it is left off this view. Grey: the ${clubsLabel(shown, districtLabel)} with a location${GROUPED}.`
             : `Red pin: this club. Grey: the other ${shown - 1} ${districtLabel} clubs with a location${GROUPED}.`}
           {othersLeftOut > 0 &&
             ` ${othersLeftOut === 1 ? '1 far-off location is' : `${othersLeftOut} far-off locations are`} left out.`}

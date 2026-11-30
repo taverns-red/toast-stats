@@ -16,6 +16,7 @@ import type { ClubStatisticsFile } from '@taverns-red/shared-contracts'
 import { getProgramYear } from './programYear'
 import { lifecycleDistrictLabel } from './clubLifecycle'
 import { couldntLoad } from './loadFailureText'
+import { yearEndSnapshotOf } from './displayFormat'
 import {
   distinguishedTierName,
   normalizeTierCode,
@@ -202,14 +203,16 @@ export function summarizeClubHistoryGaps(
   /** Year lists for these reasons, one per district, in first-seen order. */
   const byDistrict = (
     ...reasons: ClubHistorySkipReason[]
-  ): Array<[label: string, years: string[]]> => {
-    const groups = new Map<string, string[]>()
+  ): Array<[label: string, years: string[], districtId: string]> => {
+    const groups = new Map<string, { years: string[]; districtId: string }>()
     for (const g of gaps) {
       if (!reasons.includes(g.reason)) continue
       const label = labelOf(g.districtId)
-      groups.set(label, [...(groups.get(label) ?? []), g.label])
+      const group = groups.get(label)
+      if (group) group.years.push(g.label)
+      else groups.set(label, { years: [g.label], districtId: g.districtId })
     }
-    return [...groups]
+    return [...groups].map(([label, g]) => [label, g.years, g.districtId])
   }
 
   const clauses: string[] = []
@@ -220,9 +223,9 @@ export function summarizeClubHistoryGaps(
     )
   }
 
-  for (const [label, years] of byDistrict('club-absent')) {
+  for (const [label, years, districtId] of byDistrict('club-absent')) {
     clauses.push(
-      `This club is not in ${label}'s year-end snapshot for ${listYears(years)}; it may have been in another district that year.`
+      `This club is not in ${yearEndSnapshotOf(districtId, label)} for ${listYears(years)}; it may have been in another district that year.`
     )
   }
 

@@ -29,6 +29,8 @@ import { formatShortDate } from '../utils/dateFormatting'
 import {
   formatPY,
   clubMovedMessage,
+  clubNotInDistrict,
+  viewClubIn,
   signedDelta,
   signedPercent,
 } from '../utils/displayFormat'
@@ -987,7 +989,7 @@ const ClubDetailPage: React.FC = () => {
             })}
             icon="search"
             action={{
-              label: `View this club in ${movedToName}`,
+              label: viewClubIn(movedTo.districtId, movedToName),
               onClick: () =>
                 navigate(`/district/${movedTo.districtId}/club/${clubId}`),
             }}
@@ -1000,7 +1002,11 @@ const ClubDetailPage: React.FC = () => {
   if (!club) {
     return (
       <NotFoundPanel
-        heading={`Club ${clubId} isn't in ${districtName}`}
+        heading={clubNotInDistrict(
+          `Club ${clubId}`,
+          urlDistrictId ?? '',
+          districtName
+        )}
         message="The club may have been removed or moved, or the number in the link may be wrong. Search for the club by name or number."
         suggestionsLead={`Go to ${districtName}:`}
         suggestions={[
