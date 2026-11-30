@@ -317,6 +317,49 @@ describe('DistrictDetailHeader freshness parity (#1310)', () => {
     expect(pill).not.toHaveTextContent(/Data fresh/)
   })
 
+  // #3381 — the phone sheet's freshness line follows the pill's rule: a date
+  // that is not the newest snapshot reads "Data as of", never "Data fresh".
+  it('the phone sheet says "Data as of", not "Data fresh", on a picked past date', async () => {
+    renderHeader({
+      selectedDate: snap('2026-03-15'),
+      effectiveDate: snap('2026-03-15'),
+      availableDates: [snap('2026-04-26'), snap('2026-03-15')],
+      latestSnapshotDate: snap('2026-04-26'),
+    })
+    await userEvent.click(screen.getByTestId('context-bar-chip'))
+    const line = screen.getByTestId('context-sheet-freshness')
+    expect(line).toHaveTextContent('Data as of · Mar 15, 2026')
+    expect(line).not.toHaveTextContent(/Data fresh/)
+  })
+
+  it('the phone sheet says "Data as of" on an ended PY', async () => {
+    const py2425 = getProgramYear(2024)
+    renderHeader({
+      selectedProgramYear: py2425,
+      availableProgramYears: [py2526, py2425],
+      selectedDate: undefined,
+      effectiveDate: snap('2025-06-30'),
+      availableDates: [snap('2025-06-30')],
+      latestSnapshotDate: snap('2026-04-26'),
+    })
+    await userEvent.click(screen.getByTestId('context-bar-chip'))
+    const line = screen.getByTestId('context-sheet-freshness')
+    expect(line).toHaveTextContent('Data as of · Jun 30, 2025')
+    expect(line).not.toHaveTextContent(/Data fresh/)
+  })
+
+  it('the phone sheet still says "Data fresh" on the newest snapshot', async () => {
+    renderHeader({
+      selectedDate: undefined,
+      effectiveDate: snap('2026-04-26'),
+      latestSnapshotDate: snap('2026-04-26'),
+    })
+    await userEvent.click(screen.getByTestId('context-bar-chip'))
+    expect(screen.getByTestId('context-sheet-freshness')).toHaveTextContent(
+      'Data fresh · Apr 26, 2026'
+    )
+  })
+
   // #1647 — at 412px the toolbar laid out on one row while the date index
   // loaded, then wrapped to three once the freshness pill arrived (+104px),
   // shifting everything below. The page says when the date is still pending,

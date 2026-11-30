@@ -1,5 +1,5 @@
 import type { ProgramYear } from './programYear'
-import { computeFreshness } from './dataFreshness'
+import { computeFreshness, isFreshnessCurrent } from './dataFreshness'
 import { formatDisplayDate } from './dateFormatting'
 
 /* Non-component helpers for the phone context bar + bottom sheet (#1831),
@@ -18,15 +18,22 @@ export const SHORT_LANDSCAPE_QUERY =
 export const SWIPE_CLOSE_PX = 60
 
 /** The sheet's freshness line ("Data fresh · Oct 10, 2026"), from the same
- * computeFreshness rule the desktop pill uses (#1310) — one source of truth. */
+ * computeFreshness rule the desktop pill uses (#1310) — one source of truth.
+ * Like the pill, only the newest snapshot earns "Data fresh"; a past date or
+ * an ended year reads "Data as of" (#2635, #3381). */
 export function formatFreshnessLine(params: {
   asOfDate: string | undefined
   snapshotDate: string | undefined
   isLatest: boolean
+  /** Same as DataControlsBar's `isNewestSnapshot`; defaults to `isLatest`. */
+  isNewestSnapshot?: boolean
 }): string | undefined {
   const f = computeFreshness(params)
   if (!f.displayDate) return undefined
-  return f.reconcilingMonthLabel
-    ? `As of ${formatDisplayDate(f.displayDate)} · ${f.reconcilingMonthLabel} month-end reconciliation`
-    : `Data fresh · ${formatDisplayDate(f.displayDate)}`
+  const date = formatDisplayDate(f.displayDate)
+  if (f.reconcilingMonthLabel)
+    return `As of ${date} · ${f.reconcilingMonthLabel} month-end reconciliation`
+  return isFreshnessCurrent(params)
+    ? `Data fresh · ${date}`
+    : `Data as of · ${date}`
 }

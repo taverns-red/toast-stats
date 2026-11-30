@@ -149,6 +149,7 @@ export const DistrictDetailHeader: React.FC<DistrictDetailHeaderProps> = ({
     asOfDate: isLatest ? globalAsOfDate : undefined,
     snapshotDate: viewedDate,
     isLatest,
+    isNewestSnapshot: !!latestSnapshotDate && atNewest,
   })
 
   return (
