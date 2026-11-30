@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.2](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.33.1...shared-contracts-v1.33.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* **naming:** district U reads Undistricted everywhere ([#3335](https://github.com/taverns-red/toast-stats/issues/3335)) ([#3419](https://github.com/taverns-red/toast-stats/issues/3419)) ([b2b4350](https://github.com/taverns-red/toast-stats/commit/b2b435003928c33005943abc7f79cce16090857d))
+
 ## [1.33.1](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.33.0...shared-contracts-v1.33.1) (2026-11-30)
 
 
