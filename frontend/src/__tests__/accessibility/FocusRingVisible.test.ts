@@ -156,6 +156,52 @@ describe('visible focus rings (#2632)', () => {
     })
   }
 
+  // #3280: the freshness pill on the club hero is a Tooltip trigger whose
+  // Tailwind ring is var(--focus-ring), the same navy as the hero in light
+  // theme. Its override must sit outside every @layer: Tailwind utilities
+  // outrank @layer brand, so a layered rule would lose and the ring vanish.
+  for (const [theme, isDark] of [
+    ['light', false],
+    ['dark', true],
+  ] as const) {
+    it(`the club hero freshness pill ring clears 3:1 on every hero gradient stop (${theme})`, () => {
+      const hero = ruleBody(
+        read(resolve(stylesDir, 'components/app-shell.css')),
+        '.club-hero'
+      )
+      const gradient = /background-image:\s*linear-gradient\(([^;]*)\);/.exec(
+        hero ?? ''
+      )?.[1]
+      const stops = [...(gradient ?? '').matchAll(/var\(--[\w-]+\)/g)].map(
+        m => m[0]
+      )
+      expect(stops.length).toBeGreaterThanOrEqual(2)
+
+      const css = read(resolve(stylesDir, 'components/data-controls.css'))
+      const selector =
+        '.club-hero .data-controls__fresh .info-tooltip__trigger:focus-visible'
+      const at = css.indexOf(`${selector} {`)
+      expect(at, `${selector} rule missing`).toBeGreaterThanOrEqual(0)
+      const before = css.slice(0, at)
+      const depth =
+        (before.match(/\{/g) ?? []).length - (before.match(/\}/g) ?? []).length
+      expect(depth, 'rule must be unlayered to beat Tailwind').toBe(0)
+
+      const body = ruleBody(css, selector)
+      const color = /outline-color:\s*([^;]+);/.exec(body ?? '')?.[1]
+      expect(color, 'outline-color missing').toBeDefined()
+      for (const stop of stops) {
+        expect(
+          calculateContrastRatio(
+            resolveColor(color!, isDark),
+            resolveColor(stop, isDark)
+          ),
+          stop
+        ).toBeGreaterThanOrEqual(3)
+      }
+    })
+  }
+
   it('InfoTooltip trigger keeps a visible focus indicator', () => {
     const src = readFileSync(
       resolve(srcDir, 'components/InfoTooltip.tsx'),
