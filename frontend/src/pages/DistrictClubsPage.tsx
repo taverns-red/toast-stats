@@ -3,6 +3,7 @@ import React, { useCallback, useMemo, useState } from 'react'
 import { useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useDistricts } from '../hooks/useDistricts'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { districtSectionHeading } from '../config/districtSections'
 import { useDistrictAnalytics } from '../hooks/useDistrictAnalytics'
 import { useDistrictCachedDates } from '../hooks/useDistrictData'
 import { previousRecordedDate, useSnapshotDiff } from '../hooks/useSnapshotDiff'
@@ -326,7 +327,9 @@ const DistrictClubsPage: React.FC = () => {
 
   const rawName = selectedDistrict?.name || districtId || ''
   const districtName = districtDisplayName(rawName)
-  useDocumentTitle(districtName ? `${districtName} Clubs` : null)
+  useDocumentTitle(
+    districtName ? districtSectionHeading(districtName, 'clubs') : null
+  )
 
   const availableDates = [...cachedDatesInProgramYear].sort((a, b) =>
     b.localeCompare(a)

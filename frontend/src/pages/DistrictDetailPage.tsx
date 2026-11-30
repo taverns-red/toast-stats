@@ -10,6 +10,7 @@ import {
 import { redirectLegacyDistrictTab } from '../utils/legacyTabRedirect'
 import { useDistricts } from '../hooks/useDistricts'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { districtSectionHeading } from '../config/districtSections'
 import { DistrictDetailHeader } from '../components/DistrictDetailHeader'
 import { NextDeadlineStrip } from '../components/NextDeadlineStrip'
 import { DistrictSubnav } from '../components/DistrictSubnav'
@@ -219,7 +220,9 @@ const DistrictDetailPageInner: React.FC = () => {
 
   const rawName = selectedDistrict?.name || districtId || ''
   const districtName = districtDisplayName(rawName)
-  useDocumentTitle(districtName)
+  useDocumentTitle(
+    districtName ? districtSectionHeading(districtName, '') : null
+  )
 
   // Get all clubs from analytics
   const allClubs = analytics?.allClubs || []

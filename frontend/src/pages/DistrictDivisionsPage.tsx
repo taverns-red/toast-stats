@@ -3,6 +3,7 @@ import React, { useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import { useDistricts } from '../hooks/useDistricts'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { districtSectionHeading } from '../config/districtSections'
 import { useDistrictCachedDates } from '../hooks/useDistrictData'
 import { pickerDatesFrom } from '../utils/publishedDates'
 import { useDistrictStatistics } from '../hooks/useMembershipData'
@@ -146,7 +147,9 @@ const DistrictDivisionsPage: React.FC = () => {
 
   const rawName = selectedDistrict?.name || districtId || ''
   const districtName = districtDisplayName(rawName)
-  useDocumentTitle(districtName ? `${districtName} Divisions` : null)
+  useDocumentTitle(
+    districtName ? districtSectionHeading(districtName, 'divisions') : null
+  )
 
   const availableDates = cachedDatesInProgramYear.sort((a, b) =>
     b.localeCompare(a)

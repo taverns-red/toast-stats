@@ -9,6 +9,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { MapFilter } from '../components/map/MapFilterPanel'
 import { useDistricts } from '../hooks/useDistricts'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { districtSectionHeading } from '../config/districtSections'
 import { useDistrictCachedDates } from '../hooks/useDistrictData'
 import { pickerDatesFrom } from '../utils/publishedDates'
 import { useDistrictAnalytics } from '../hooks/useDistrictAnalytics'
@@ -395,7 +396,9 @@ const DistrictMapPage: React.FC = () => {
 
   const rawName = districtsData?.districts?.find(d => d.id === districtId)?.name
   const districtName = districtDisplayName(rawName || districtId)
-  useDocumentTitle(districtName ? `${districtName} Club Map` : null)
+  useDocumentTitle(
+    districtName ? districtSectionHeading(districtName, 'map') : null
+  )
   const modeLabel = MAP_COLOR_MODES.find(m => m.id === mode)!.label
   const closeModes = React.useCallback(() => setSheet(null), [setSheet])
 

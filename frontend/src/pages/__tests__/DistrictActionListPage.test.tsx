@@ -440,7 +440,7 @@ describe('DistrictActionListPage (#1231)', () => {
       screen.getByRole('link', { name: 'Action List', current: 'page' })
     ).toBeInTheDocument()
     await waitFor(() =>
-      expect(document.title).toBe('District 61 Action List — Toast Stats')
+      expect(document.title).toBe('District 61 action list — Toast Stats')
     )
   })
 })
