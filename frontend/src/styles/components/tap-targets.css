@@ -49,8 +49,10 @@
   /* Flex-item links already get the base layer's floor (44px, 48px from
      1024 up), but their text painted at the top of that box, 9-15px off
      their centred neighbours (#3315). Centre it without restating the
-     floor, so the box keeps its size at every width. */
-  .awards-page-card__methodology-link,
+     floor, so the box keeps its size at every width. Scoped to the meta
+     row: the Retention footnote uses the same class mid-sentence, where an
+     inline-flex box would take the 44px floor and gap the lines. */
+  .awards-page-card__meta .awards-page-card__methodology-link,
   .race-podium__club-link {
     display: inline-flex;
     align-items: center;
