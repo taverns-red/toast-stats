@@ -1163,20 +1163,23 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
       )
     })
 
-    // Review of #3427: staging gets the ceiling prod has (#3350), before
-    // anything is uploaded or removed. 1 of a handful of files is over 5%.
-    it('refuses to remove more than 5% of a year, with nothing uploaded or removed (#3387)', () => {
+    // Review of #3427: staging gets the ceiling prod has (#3350), and acts
+    // as prod does: over it, the removals are held back with a warning and
+    // the run goes on, so one small year cannot stop the daily data.
+    // 1 of a handful of files is over 5%.
+    it('holds back removals over 5% of a year with a warning, and still uploads (#3387)', () => {
       const gone = seedDropped('99')
       const r = runScript(removalEnv())
-      expect(r.status).toBe(1)
+      expect(r.status, r.stderr).toBe(0)
       expect(r.stderr).toMatch(
-        /::error::.*1 of the \d+ timeline files of 2025-2026, more than 5%/
+        /::warning::.*held back.*1 of the \d+ timeline files of 2025-2026, more than 5%/
       )
       expect(lines(shimLog).filter(l => l.startsWith('storage rm '))).toEqual(
         []
       )
-      expect(rollupObjects()).toEqual([])
+      expect(rollupObjects()).toContain(`${PREFIX}index.json`)
       expect(timelineObjects()).toContain(gone)
+      expect(readEntity(PRIOR_WORLD).points.at(-1)?.date).toBe('2026-06-30')
     })
 
     const stageLate = (): void => {
