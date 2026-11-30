@@ -21,6 +21,7 @@ import {
   normalizeClubId,
   type ClosedClubNameIndex,
   districtDisplayName,
+  isUndistrictedId,
 } from '@taverns-red/shared-contracts'
 
 export type SearchEntityType =
@@ -160,7 +161,11 @@ export function buildSearchIndex(
       id: r.districtId,
       label: r.districtName,
       route: `/district/${r.districtId}`,
-      terms: dedupeTerms([r.districtId, r.districtName]),
+      terms: dedupeTerms([
+        r.districtId,
+        r.districtName,
+        ...undistrictedTerms(r.districtId),
+      ]),
       ...paddedDistrictExactTerms(r.districtId),
     })
   }
@@ -194,7 +199,7 @@ export function buildSearchIndex(
       label: districtId,
       context: `Last active ${lastDate}`,
       route: `/district/${districtId}?py=${py.year}&date=${lastDate}`,
-      terms: dedupeTerms([districtId]),
+      terms: dedupeTerms([districtId, ...undistrictedTerms(districtId)]),
       ...paddedDistrictExactTerms(districtId),
       inactive: true,
       lastSnapshotDate: lastDate,
@@ -312,6 +317,11 @@ function paddedDistrictExactTerms(districtId: string): {
       `district ${districtId}`,
     ]),
   }
+}
+
+/* U is shown as "Undistricted" (#3335), so that word has to find it. */
+function undistrictedTerms(districtId: string): string[] {
+  return isUndistrictedId(districtId) ? ['undistricted'] : []
 }
 
 function dedupeTerms(raw: string[]): string[] {

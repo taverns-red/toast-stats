@@ -3,7 +3,10 @@
    nothing here resolves a program year or reads data. Dates live in
    `dateFormatting.formatDateText`. */
 
-import { districtDisplayName } from '@taverns-red/shared-contracts'
+import {
+  districtDisplayName,
+  isUndistrictedId,
+} from '@taverns-red/shared-contracts'
 
 const MINUS = '−'
 
@@ -59,26 +62,34 @@ export function districtAriaLabel(id: string): string {
 /* Sentences built around a district's name (#3335). Each one is here, not at
    its call site, because U ("Undistricted") needs different words. */
 
-/** "in District 9". `name` overrides the formatted id (a stored name). */
+/** "in District 9", or "undistricted" for U. `name` overrides the formatted
+ *  id (a stored name). */
 export function inDistrict(
   id: string,
   name: string = districtDisplayName(id)
 ): string {
-  return `in ${name}`
+  return isUndistrictedId(id) ? 'undistricted' : `in ${name}`
 }
 
-/** "All clubs in District 9". */
+/** "All clubs in District 9", or "All undistricted clubs" for U. */
 export function allClubsIn(id: string): string {
-  return `All clubs ${inDistrict(id)}`
+  return isUndistrictedId(id)
+    ? 'All undistricted clubs'
+    : `All clubs ${inDistrict(id)}`
 }
 
 /** The error page's lead above a district's subpage links. */
 export function districtPagesQuestion(id: string | undefined): string {
-  return `Did you mean one of ${districtDisplayName(id)}'s pages?`
+  return isUndistrictedId(id)
+    ? 'Did you mean one of the Undistricted pages?'
+    : `Did you mean one of ${districtDisplayName(id)}'s pages?`
 }
 
 /** The accessible name of the "my district" star. */
 export function myDistrictToggleLabel(id: string, isMine: boolean): string {
   const name = districtDisplayName(id)
-  return isMine ? `Unset ${name} as my district` : `Set ${name} as my district`
+  if (isMine) return `Unset ${name} as my district`
+  return isUndistrictedId(id)
+    ? `Make ${name} my district`
+    : `Set ${name} as my district`
 }
