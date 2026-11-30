@@ -154,14 +154,47 @@ describe('print-pack headings and link use the shared styles', () => {
     const h2 = /\.council-pack__section h2\s*\{([^}]*)\}/.exec(src)
     expect(h2?.[1]).toMatch(/font-size:\s*var\(--heading-section-size\)/)
   })
+})
 
-  it('"Print pack" is a secondary button, a 44px bordered box (#2754)', () => {
-    const src = css('council-pack.css')
-    const m = /\.council-pack-link a\s*\{([^}]*)\}/.exec(src)
-    expect(m, 'rule').not.toBeNull()
-    expect(m![1]).toMatch(/display:\s*inline-flex/)
-    expect(m![1]).toMatch(/min-height:\s*44px/)
-    expect(m![1]).toMatch(/border:\s*1px solid var\(--line\)/)
-    expect(m![1]).toMatch(/border-radius:/)
+// "Print pack" takes the shared secondary button class rather than its own
+// look (#3316, #2754 item 2). The pages are read as text: a unit test may
+// not mount a page (R22). e2e/division-area-tables.smoke.ts measures the box.
+describe('"Print pack" is the shared secondary button (#3316)', () => {
+  const page = (rel: string): string =>
+    readFileSync(join(__dirname, '..', '..', 'pages', rel), 'utf-8')
+
+  it.each(['DivisionPage.tsx', 'AreaPage.tsx'])(
+    '%s gives the Print pack link the tm-btn-secondary class',
+    file => {
+      const m = /<Link\b([^>]*)>\s*Print pack\s*<\/Link>/.exec(page(file))
+      expect(m, 'Print pack link').not.toBeNull()
+      expect(m![1]).toMatch(/className="[^"]*\btm-btn-secondary\b[^"]*"/)
+    }
+  )
+
+  it('the shared class is a 44px flex box', () => {
+    const btn = /\.tm-btn-secondary\s*\{([^}]*)\}/.exec(css('buttons.css'))
+    expect(btn?.[1]).toMatch(/display:\s*inline-flex/)
+    expect(btn?.[1]).toMatch(/min-height:\s*var\(--tm-touch-target\)/)
+    const token = readFileSync(
+      join(__dirname, '..', '..', 'styles', 'tokens', 'spacing.css'),
+      'utf-8'
+    )
+    expect(token).toMatch(/--tm-touch-target:\s*44px/)
+  })
+
+  it('no unlayered council-pack rule restyles the link over the shared class', () => {
+    // council-pack.css is unlayered, so any box rule here beats the layered
+    // .tm-btn-secondary and the link stops looking like the other buttons.
+    const rules = [
+      ...css('council-pack.css').matchAll(
+        /([^{}]*\.council-pack-link a[^{}]*)\{([^{}]*)\}/g
+      ),
+    ]
+    for (const [, , body] of rules) {
+      expect(body).not.toMatch(
+        /\b(border|background(-color)?|color|padding|min-height|font-size|font-weight)\s*:/
+      )
+    }
   })
 })
