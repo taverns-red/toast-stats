@@ -31,6 +31,7 @@ import { buildSinceLastYearColumn } from './clubsSinceLastYearColumn'
 import { ActiveFiltersBar } from './ActiveFiltersBar'
 import { ColumnsMenu } from './ColumnsMenu'
 import { formatDisplayDate } from '../utils/dateFormatting'
+import { allClubsIn } from '../utils/displayFormat'
 import { describeActiveFilters } from '../utils/clubFilterDescribe'
 import { isProvisionallyDistinguished } from '../utils/provisionalDistinguished'
 import {
@@ -1384,7 +1385,7 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
           table={table}
           id="clubs-table"
           label="All clubs table"
-          caption={`All clubs in ${districtDisplayName(districtId)}${
+          caption={`${allClubsIn(districtId)}${
             dataDate ? ` as of ${formatDisplayDate(dataDate)}` : ''
           }, ${clubs.length} ${clubs.length === 1 ? 'club' : 'clubs'}. Column headers with buttons are sortable.`}
           sort={{ field: sortField, direction: sortDirection }}

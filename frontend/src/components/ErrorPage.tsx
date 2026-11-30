@@ -1,4 +1,4 @@
-import { districtDisplayName } from '@taverns-red/shared-contracts'
+import { districtPagesQuestion } from '../utils/displayFormat'
 import React, { useEffect, useRef } from 'react'
 import {
   Link,
@@ -208,7 +208,7 @@ const ErrorPage: React.FC = () => {
           >
             <p className="error-page__suggestions-lead">
               {recovery.kind === 'district-subpages'
-                ? `Did you mean one of ${districtDisplayName(recovery.districtId)}'s pages?`
+                ? districtPagesQuestion(recovery.districtId)
                 : 'Try browsing from the districts list:'}
             </p>
             <ul className="error-page__suggestions-list">

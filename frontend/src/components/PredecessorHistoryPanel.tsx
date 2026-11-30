@@ -31,6 +31,7 @@ import {
   type PredecessorGroupSummary,
 } from '../hooks/usePredecessorHistory'
 import { findClubInShard } from '../utils/clubDistrictHistory'
+import { yearEndReportUnavailable } from '../utils/displayFormat'
 import {
   pickProbeClubId,
   priorProgramYear,
@@ -112,8 +113,7 @@ const GroupCard: React.FC<{ g: PredecessorGroupSummary; py: number }> = ({
     </h3>
     {g.yearEndDate === null ? (
       <p className="predecessor-history__note">
-        {districtDisplayName(g.districtId)}&apos;s year-end report is not
-        available.
+        {yearEndReportUnavailable(g.districtId)}
       </p>
     ) : (
       <>

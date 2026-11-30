@@ -16,10 +16,12 @@ import {
   fetchCdnSnapshotIndex,
 } from './cdn'
 import { getProgramYearForDate } from '../utils/programYear'
+import { inDistrict } from '../utils/displayFormat'
 import {
   normalizeClubId,
   type ClosedClubNameIndex,
   districtDisplayName,
+  isUndistrictedId,
 } from '@taverns-red/shared-contracts'
 
 export type SearchEntityType =
@@ -159,7 +161,11 @@ export function buildSearchIndex(
       id: r.districtId,
       label: r.districtName,
       route: `/district/${r.districtId}`,
-      terms: dedupeTerms([r.districtId, r.districtName]),
+      terms: dedupeTerms([
+        r.districtId,
+        r.districtName,
+        ...undistrictedTerms(r.districtId),
+      ]),
       ...paddedDistrictExactTerms(r.districtId),
     })
   }
@@ -193,7 +199,7 @@ export function buildSearchIndex(
       label: districtId,
       context: `Last active ${lastDate}`,
       route: `/district/${districtId}?py=${py.year}&date=${lastDate}`,
-      terms: dedupeTerms([districtId]),
+      terms: dedupeTerms([districtId, ...undistrictedTerms(districtId)]),
       ...paddedDistrictExactTerms(districtId),
       inactive: true,
       lastSnapshotDate: lastDate,
@@ -313,6 +319,11 @@ function paddedDistrictExactTerms(districtId: string): {
   }
 }
 
+/* U is shown as "Undistricted" (#3335), so that word has to find it. */
+function undistrictedTerms(districtId: string): string[] {
+  return isUndistrictedId(districtId) ? ['undistricted'] : []
+}
+
 function dedupeTerms(raw: string[]): string[] {
   return Array.from(new Set(raw.map(t => t.toLowerCase())))
 }
@@ -401,7 +412,7 @@ export function closedClubEntity(
     type: 'club',
     id: clubId,
     label: club.name,
-    context: `closed ${club.closedYear} · last in ${districtDisplayName(club.lastDistrictId)}`,
+    context: `closed ${club.closedYear} · last ${inDistrict(club.lastDistrictId)}`,
     route: `/district/${club.lastDistrictId}/club/${clubId}?py=${py.year}`,
     terms: dedupeTerms([clubId, club.name]),
   }

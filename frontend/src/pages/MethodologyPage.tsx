@@ -1021,10 +1021,9 @@ const MethodologyPage: React.FC = () => {
                 never shows zeros.
               </li>
               <li>
-                <strong>Who is ranked.</strong> District U, the clubs that
-                aren&apos;t in any district, is left out. District F is ranked
-                like any other district. A district missing any of the figures
-                is left out too.
+                <strong>Who is ranked.</strong> Undistricted clubs (TI&apos;s
+                district U) are left out. District F is ranked like any other
+                district. A district missing any of the figures is left out too.
               </li>
             </ul>
             <p className="methodology-source">

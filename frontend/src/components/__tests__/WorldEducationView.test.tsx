@@ -80,7 +80,7 @@ describe('WorldEducationView', () => {
     expect(within(row).getByText('7 of 7')).toBeInTheDocument()
     expect(within(table).getAllByRole('link')).toHaveLength(2)
     expect(screen.getByTestId('education-unassigned')).toHaveTextContent(
-      'District U is in no region this year'
+      'Undistricted is in no region this year'
     )
   })
 

@@ -23,6 +23,7 @@ import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { ErrorDisplay } from '../components/ErrorDisplay'
 import NotFoundPanel from '../components/NotFoundPanel'
 import { buildDistrictSectionUrl } from '../config/districtSections'
+import { unitNotInDistrict } from '../utils/displayFormat'
 
 const AreaRedirectPage: React.FC = () => {
   const { districtId, areaId } = useParams<{
@@ -114,7 +115,10 @@ const AreaRedirectPage: React.FC = () => {
   if (snapshot && !target) {
     return (
       <NotFoundPanel
-        heading={`Area ${normalizedAreaId} isn't in ${districtDisplayName(districtId)}`}
+        heading={unitNotInDistrict(
+          `Area ${normalizedAreaId}`,
+          districtId ?? ''
+        )}
         message="Check the area number in the link, or open the district to see its divisions."
         suggestionsLead={`Go to ${districtDisplayName(districtId)}:`}
         suggestions={[

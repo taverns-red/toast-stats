@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react'
 import { Link } from 'react-router-dom'
+import { districtDisplayName } from '@taverns-red/shared-contracts'
 import type {
   WorldEducation,
   WorldEducationRegionRow,
@@ -283,9 +284,8 @@ const RegionsSection: React.FC<{ e: Available; programYear: string }> = ({
           <Regions rows={e.regions} programYear={programYear} />
           {unassigned.length > 0 && (
             <p className="education-note" data-testid="education-unassigned">
-              {unassigned.length === 1 ? 'District' : 'Districts'}{' '}
-              {unassigned.join(', ')} {unassigned.length === 1 ? 'is' : 'are'}{' '}
-              in no region this year;{' '}
+              {unassigned.map(id => districtDisplayName(id)).join(', ')}{' '}
+              {unassigned.length === 1 ? 'is' : 'are'} in no region this year;{' '}
               {unassigned.length === 1 ? 'its' : 'their'} awards count in the
               worldwide totals only.
             </p>

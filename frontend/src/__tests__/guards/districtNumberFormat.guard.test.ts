@@ -20,14 +20,26 @@ function sourceFiles(directory: string): string[] {
   })
 }
 
+// Prettier's wrap of `District {id}`: the id opens the next line.
+const WRAPPED_WORD = /\bDistrict\{' '\}\s*$/
+const STARTS_WITH_EXPRESSION = /^\s*\{/
+
+/** 1-based line numbers of hand-built "District <id>" text in a source. */
+function handBuiltLines(source: string): number[] {
+  const lines = source.split('\n')
+  return lines.flatMap((line, index) => {
+    if (COMMENT_LINE.test(line)) return []
+    const wrapped =
+      WRAPPED_WORD.test(line) &&
+      STARTS_WITH_EXPRESSION.test(lines[index + 1] ?? '')
+    return HAND_BUILT.test(line) || wrapped ? [index + 1] : []
+  })
+}
+
 function hits(path: string): string[] {
-  return readFileSync(path, 'utf8')
-    .split('\n')
-    .flatMap((line, index) =>
-      !COMMENT_LINE.test(line) && HAND_BUILT.test(line)
-        ? [`${relative(frontend, path)}:${index + 1}`]
-        : []
-    )
+  return handBuiltLines(readFileSync(path, 'utf8')).map(
+    line => `${relative(frontend, path)}:${line}`
+  )
 }
 
 // A stored `districtName` reads "District 09", so printing it raw beside a
@@ -55,6 +67,22 @@ const scanned = () =>
     .flatMap(dir => sourceFiles(join(frontend, dir)))
 
 describe('district names go through districtDisplayName', () => {
+  // Prettier wraps long JSX as `District{' '}` with the id on the next line.
+  it('catches "District" whose id Prettier moved to the next line', () => {
+    const wrapped = [
+      '<p>',
+      "  District{' '}",
+      '  {districtId} is in no region',
+      '</p>',
+    ].join('\n')
+    expect(handBuiltLines(wrapped)).toEqual([2])
+  })
+
+  it('leaves a wrapped "District" alone when no id follows', () => {
+    const prose = ['<p>', "  District{' '}", '  leaders can print it', '</p>']
+    expect(handBuiltLines(prose.join('\n'))).toEqual([])
+  })
+
   it('has no hand-built "District <id>" text outside comments', () => {
     expect(scanned().flatMap(hits)).toEqual([])
   })

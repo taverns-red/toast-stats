@@ -1,4 +1,3 @@
-import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React, { useState, useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -47,7 +46,7 @@ import {
   rankBadgeClassName,
 } from '../utils/rankingsFormat'
 import { arrayToCSV, downloadCSV } from '../utils/csvExport'
-import { signedDelta } from '../utils/displayFormat'
+import { myDistrictToggleLabel, signedDelta } from '../utils/displayFormat'
 import {
   countUnassignedDistricts,
   formatRegionCount,
@@ -128,11 +127,7 @@ const PhoneDistrictIdentity: React.FC<{
     <button
       type="button"
       onClick={onToggleMine}
-      aria-label={
-        isMine
-          ? `Unset ${districtDisplayName(district.districtId)} as my district`
-          : `Set ${districtDisplayName(district.districtId)} as my district`
-      }
+      aria-label={myDistrictToggleLabel(district.districtId, isMine)}
       aria-pressed={isMine}
       className={`districts-rankings-table__touch-btn flex-shrink-0 inline-flex items-center justify-center rounded ${
         isMine

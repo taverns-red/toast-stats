@@ -1,5 +1,6 @@
 import type { ClubDistrictHistoryClub } from '@taverns-red/shared-contracts'
 import { lifecycleDistrictLabel } from './clubLifecycle'
+import { clubMovedToHeadline, clubWasInHeadline } from './displayFormat'
 
 /**
  * #1804 — which district a club was in for a program year, from the
@@ -131,8 +132,8 @@ export function clubDistrictNotice(
     : null
   return {
     headline: movedAfter
-      ? `This club moved to ${shown} after ${movedAfter}.`
-      : `In ${py} this club was in ${shown}.`,
+      ? clubMovedToHeadline(shownDistrictId, movedAfter)
+      : clubWasInHeadline(py, shownDistrictId),
     detail: `Showing its ${shown} figures for ${py}.`,
     openLabel: `Open as ${shown}`,
   }

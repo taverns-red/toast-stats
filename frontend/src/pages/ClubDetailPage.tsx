@@ -26,7 +26,14 @@ import {
   sinceSnapshotBasis,
 } from '../utils/netChangeBasis'
 import { formatShortDate } from '../utils/dateFormatting'
-import { formatPY, signedDelta, signedPercent } from '../utils/displayFormat'
+import {
+  formatPY,
+  clubMovedMessage,
+  clubNotInDistrict,
+  viewClubIn,
+  signedDelta,
+  signedPercent,
+} from '../utils/displayFormat'
 import { MembershipHeadline } from '../components/clubs/MembershipHeadline'
 import { useGlobalFreshness } from '../hooks/useLatestAsOfDate'
 import { DataControlsBar } from '../components/DataControlsBar'
@@ -972,14 +979,17 @@ const ClubDetailPage: React.FC = () => {
         <div className="container mx-auto px-4 py-8">
           <EmptyState
             title="Club Moved Districts"
-            message={
-              movedToAfter
-                ? `${movedTo.clubName || `Club ${clubId}`} is no longer in ${districtName} — it moved to ${movedToName} after ${movedToAfter}.`
-                : `${movedTo.clubName || `Club ${clubId}`} is no longer in ${districtName} — it is now in ${movedToName}.`
-            }
+            message={clubMovedMessage({
+              club: movedTo.clubName || `Club ${clubId}`,
+              fromId: urlDistrictId ?? '',
+              fromName: districtName,
+              toId: movedTo.districtId,
+              toName: movedToName,
+              after: movedToAfter,
+            })}
             icon="search"
             action={{
-              label: `View this club in ${movedToName}`,
+              label: viewClubIn(movedTo.districtId, movedToName),
               onClick: () =>
                 navigate(`/district/${movedTo.districtId}/club/${clubId}`),
             }}
@@ -992,7 +1002,11 @@ const ClubDetailPage: React.FC = () => {
   if (!club) {
     return (
       <NotFoundPanel
-        heading={`Club ${clubId} isn't in ${districtName}`}
+        heading={clubNotInDistrict(
+          `Club ${clubId}`,
+          urlDistrictId ?? '',
+          districtName
+        )}
         message="The club may have been removed or moved, or the number in the link may be wrong. Search for the club by name or number."
         suggestionsLead={`Go to ${districtName}:`}
         suggestions={[
