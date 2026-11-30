@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.104.2](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.104.1...toast-stats-v2.104.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* **a11y:** each district tab names itself in its h1 ([#3277](https://github.com/taverns-red/toast-stats/issues/3277)) ([#3423](https://github.com/taverns-red/toast-stats/issues/3423)) ([36146eb](https://github.com/taverns-red/toast-stats/commit/36146eb3425ecfa9f78f17c15bcb0dda4820ff3a))
+* **a11y:** freshness pill opens its meaning by tap and keyboard ([#3280](https://github.com/taverns-red/toast-stats/issues/3280)) ([#3422](https://github.com/taverns-red/toast-stats/issues/3422)) ([b8adfa6](https://github.com/taverns-red/toast-stats/commit/b8adfa68269845efc874b1877cf5c9cd14bd913e))
+* **a11y:** the Overview's Needs attention heading no longer outsizes its section ([#3424](https://github.com/taverns-red/toast-stats/issues/3424)) ([#3426](https://github.com/taverns-red/toast-stats/issues/3426)) ([713eb1e](https://github.com/taverns-red/toast-stats/commit/713eb1e466944a12718d34eafea34ae727f04de9))
+* **awards:** centre the meta and podium row text ([#3315](https://github.com/taverns-red/toast-stats/issues/3315)) ([#3429](https://github.com/taverns-red/toast-stats/issues/3429)) ([3ff957b](https://github.com/taverns-red/toast-stats/commit/3ff957b0892f490045804b008fe125796c5855d2))
+* **naming:** district U reads Undistricted everywhere ([#3335](https://github.com/taverns-red/toast-stats/issues/3335)) ([#3419](https://github.com/taverns-red/toast-stats/issues/3419)) ([b2b4350](https://github.com/taverns-red/toast-stats/commit/b2b435003928c33005943abc7f79cce16090857d))
+* **pipeline:** don't drop region points on a refold, and stop the blocked-year full read ([#3411](https://github.com/taverns-red/toast-stats/issues/3411)) ([#3421](https://github.com/taverns-red/toast-stats/issues/3421)) ([bf824f5](https://github.com/taverns-red/toast-stats/commit/bf824f570343079aff4a78fbf7ec9cd3f435df5c))
+* **pipeline:** refresh older-year ghosts and remove dropped districts ([#3387](https://github.com/taverns-red/toast-stats/issues/3387)) ([#3427](https://github.com/taverns-red/toast-stats/issues/3427)) ([9392510](https://github.com/taverns-red/toast-stats/commit/9392510220b834700995a73653f85cc626445632))
+* **ui:** keep Intervention whole in action-table health cells ([#3311](https://github.com/taverns-red/toast-stats/issues/3311)) ([#3428](https://github.com/taverns-red/toast-stats/issues/3428)) ([4fd9dff](https://github.com/taverns-red/toast-stats/commit/4fd9dff4beafac89c9e7a7e60b875a4dfd752a71))
+* **ui:** Print pack uses the shared secondary button ([#3316](https://github.com/taverns-red/toast-stats/issues/3316)) ([#3430](https://github.com/taverns-red/toast-stats/issues/3430)) ([26866f8](https://github.com/taverns-red/toast-stats/commit/26866f8d2aff32b7c1f798fbd3753ab413b0411d))
+
 ## [2.104.1](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.104.0...toast-stats-v2.104.1) (2026-11-30)
 
 
