@@ -338,7 +338,10 @@ const DivisionPage: React.FC = () => {
           document, carrying this page's ?py= / ?date= (R3). */}
       {!isBodyPending && (
         <p className="council-pack-link">
-          <Link to={`/district/${districtId}/division/${divId}/print${search}`}>
+          <Link
+            className="tm-btn-secondary"
+            to={`/district/${districtId}/division/${divId}/print${search}`}
+          >
             Print pack
           </Link>
           <span className="council-pack-link__hint">

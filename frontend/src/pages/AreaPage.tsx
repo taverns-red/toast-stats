@@ -412,6 +412,7 @@ const AreaPage: React.FC = () => {
         <div className="area-council-tools">
           <p className="council-pack-link">
             <Link
+              className="tm-btn-secondary"
               to={`/district/${districtId}/division/${divId}/area/${areaId}/print${search}`}
             >
               Print pack
@@ -426,7 +427,7 @@ const AreaPage: React.FC = () => {
               director's own visit and council-call sheet. */}
           <button
             type="button"
-            className="area-workbook-button"
+            className="tm-btn-secondary"
             onClick={handleWorkbook}
             disabled={!snapshot || !effectiveEndDate}
           >
