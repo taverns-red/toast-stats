@@ -165,6 +165,14 @@
     color: var(--ink);
   }
 
+  /* On the phone Overview the title is an h3 under the sr-only h2 "Key
+     district metrics", so it takes the sub-section size; the region pages'
+     h2 keeps the section size (#3424). Line height is unchanged: no shift. */
+  h3.district-hub__block-title {
+    font-size: var(--heading-sub-size);
+    font-weight: var(--heading-sub-weight);
+  }
+
   .district-hub__count {
     display: inline-block;
     min-width: 32px;
