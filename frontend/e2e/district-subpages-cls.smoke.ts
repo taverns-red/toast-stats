@@ -420,6 +420,40 @@ test.describe('Clubs table CLS at the tablet and laptop tiers (#2676)', () => {
   }
 })
 
+/* Every other subpage at 1024px (#3400). At this width the header's intro
+ * shares a row with the date controls, so a freshness pill that lands with
+ * the dates narrows the intro, rewraps it and moves the page down. Clubs is
+ * measured above. */
+const LAPTOP_VIEWPORT = { width: 1024, height: 768 } as const
+const LAPTOP_SUBPAGES = SUBPAGES.filter(sub => !sub.startsWith('clubs'))
+
+test.describe('district subpages CLS at 1024px (#3400)', () => {
+  test.skip(
+    ({ browserName }) => browserName !== 'chromium',
+    'layout-shift + CDP throttling are Chromium-only'
+  )
+
+  for (const sub of LAPTOP_SUBPAGES) {
+    const path = `/district/61/${sub}`
+    test(`${path} at 1024px stays inside the 0.1 CLS budget`, async ({
+      page,
+    }) => {
+      test.setTimeout(180_000)
+      const { total, breakdown } = await measureCls(
+        page,
+        path,
+        LAPTOP_VIEWPORT,
+        '.district-detail-page'
+      )
+      expect(
+        total,
+        `${path} CLS at 1024px is ${total} (budget ${CLS_BUDGET}) on ${page.url()}\n` +
+          `Largest contributors — read the sources, not the total:\n${breakdown}`
+      ).toBeLessThan(CLS_BUDGET)
+    })
+  }
+})
+
 test.describe('division and area entity pages CLS (#1896)', () => {
   test.skip(
     ({ browserName }) => browserName !== 'chromium',

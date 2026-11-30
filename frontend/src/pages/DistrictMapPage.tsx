@@ -523,6 +523,7 @@ const DistrictMapPage: React.FC = () => {
             selectedProgramYear
           ).sort((a, b) => b.localeCompare(a))}
           latestSnapshotDate={cachedDatesData?.dateRange?.endDate}
+          freshnessPending={datesLoading}
         />
         <DistrictSubnav districtId={districtId} />
 
