@@ -48,7 +48,12 @@ function parseBlock(css: string, selector: string): Map<string, string> {
   return map
 }
 
-const light = parseBlock(tokensCss, ':root')
+// colors.css holds the --tm-* brand tokens (e.g. --tm-white), which have no
+// dark remap; redesign.css wins where both define a token.
+const light = new Map([
+  ...parseBlock(read(resolve(stylesDir, 'tokens/colors.css')), ':root'),
+  ...parseBlock(tokensCss, ':root'),
+])
 const dark = parseBlock(tokensCss, "[data-theme='dark']")
 
 function resolveColor(value: string, isDark: boolean, depth = 0): string {
