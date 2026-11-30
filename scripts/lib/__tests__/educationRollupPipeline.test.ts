@@ -1060,6 +1060,42 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
         expect(again.status, again.stderr).toBe(0)
         expect(timelineReads().join('\n')).not.toContain(`/${PRIOR_PY}/*.json`)
       })
+
+      it('without a region history, a prior-year refold is refused with a ::warning:: and its region files keep the close (#3411)', () => {
+        seedAll()
+        putGhosted()
+        // The prior year at 06-29 and 06-30, both folded with region history.
+        const at = (date: string) =>
+          [...filesAt(PRIOR_PY, date)].map(([n, f]) => [n, f] as const)
+        const close = new Map(at('2026-06-30'))
+        const twoDays = new Map(
+          at('2026-06-29').map(([n, f]) => {
+            const c = close.get(n)
+            return [
+              n,
+              c ? { ...c, points: [...f.points, ...c.points] } : f,
+            ] as const
+          })
+        )
+        putFiles(PRIOR_PY, twoDays)
+        const regions = [...twoDays.keys()].filter(n => n.startsWith('region-'))
+        expect(regions.length).toBeGreaterThan(0)
+        stageClose()
+        fs.rmSync(
+          path.join(root, BUCKET, 'config/district-region-history.json')
+        )
+        const r = runScript()
+        expect(r.status, r.stderr).toBe(0)
+        expect(r.stderr).toMatch(
+          /::warning::education timeline 2025-2026 not updated: .*region history/
+        )
+        for (const name of regions) {
+          expect(
+            readEntity(`${TLP}/${PRIOR_PY}/${name}`).points.map(p => p.date),
+            name
+          ).toEqual(['2026-06-29', '2026-06-30'])
+        }
+      })
     })
 
     const stageLate = (): void => {
