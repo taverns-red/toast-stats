@@ -1698,25 +1698,42 @@ describe('planTimelineUpdates (the daily, incremental step)', () => {
         )
       })
 
-      it('never names an unreadable file for removal', () => {
-        const stored = new Map(
-          [...prior()].filter(([name]) => name !== 'district-61.json')
+      // A partial re-collection: the rankings still name D61, but its
+      // reports file is missing that date. That is not a dropped district.
+      it('keeps a district the rankings still name but whose file is missing, and its new-year ghost', () => {
+        const partial = rollUpEducationProgramYear({
+          programYear: PRIOR,
+          source: 'reports',
+          sourceDate: CLOSE,
+          ledgerFiles: [],
+          reports: [{ ...dataset('49', 81), programYear: PRIOR }],
+          districtIds: ['49', '61'],
+          regionHistory,
+        })
+        expect(partial.districts['61']).toMatchObject({
+          status: 'not-available',
+          reason: 'no-file',
+        })
+        const current = splitTimeline(
+          withPrior(
+            build([D1, D2]) as EducationTimeline,
+            ghostFromTimeline(joinTimeline(prior()) as EducationTimeline)
+          )
         )
-        const r = planTimelineUpdates(
-          [refold(), today()],
-          new Map<string, TimelineFiles>([
-            [PY, filesOf([D1, D2])],
-            [PRIOR, stored],
-          ]),
-          PY,
-          new Set([PRIOR]),
-          [],
-          new Set([PRIOR]),
-          new Map([[PRIOR, new Set(['district-61.json'])]])
+        const r = plan(
+          [partial, today()],
+          [
+            [PY, current],
+            [PRIOR, prior()],
+          ],
+          [PRIOR]
         )
-        expect(
-          r.removed.find(x => x.programYear === PRIOR)?.files ?? []
-        ).not.toContain('district-61.json')
+        expect(r.removed.find(x => x.programYear === PRIOR)).toBeUndefined()
+        const d61 =
+          r.written
+            .find(x => x.programYear === PY)
+            ?.files.get('district-61.json') ?? current.get('district-61.json')
+        expect(d61?.prior).toEqual(current.get('district-61.json')?.prior)
       })
     })
 
