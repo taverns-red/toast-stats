@@ -1098,6 +1098,35 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
       })
     })
 
+    // #3387: a same-date refold that drops a district empties its prior-year
+    // file. Left in place, the next full read brings the stale point back.
+    it('removes a prior-year file the refold empties, from staging (#3387)', () => {
+      seedAll()
+      putFiles('2026-2027', filesAt('2026-2027', '2026-10-11'))
+      const prior = filesAt(PRIOR_PY, '2026-06-30')
+      putFiles(PRIOR_PY, prior)
+      const gone = `${TLP}/${PRIOR_PY}/district-99.json`
+      putJson(gone, {
+        ...prior.get('district-49.json'),
+        entity: { kind: 'district', id: '99' },
+      })
+      stageClose()
+      const r = runScript({
+        GCS_BUCKET: BUCKET,
+        RUN_REMOVALS_FILE: path.join(tmp, 'removed.jsonl'),
+        GITHUB_RUN_ID: '',
+        GITHUB_RUN_ATTEMPT: '',
+      })
+      expect(r.status, r.stderr).toBe(0)
+      expect(timelineObjects()).not.toContain(gone)
+      expect(lines(shimLog).filter(l => l.startsWith('storage rm '))).toEqual([
+        `storage rm gs://${BUCKET}/${gone}`,
+      ])
+      expect(readEntity(PRIOR_DISTRICT).points.map(p => p.date)).toEqual([
+        '2026-06-30',
+      ])
+    })
+
     const stageLate = (): void => {
       seedAll()
       putFiles('2026-2027', filesAt('2026-2027', '2026-10-11'))
@@ -1361,10 +1390,14 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
 
     // #3350, COO condition 1: without region history every region file the
     // fold empties looks emptied, so the run refuses instead of warning.
+    // Since #3387 the builder refuses that fold itself, so the removal is
+    // named by the stub: this pins the script's own backstop.
     it('without a region history, a run that would remove a file refuses, with nothing uploaded (#3350)', () => {
       seedStale()
       fs.rmSync(path.join(root, BUCKET, 'config/district-region-history.json'))
-      const r = runScript(removeEnv())
+      const r = runScript(
+        removeEnv({ TSX: tsxAppending('2026-2027/district-99.json') })
+      )
       expect(r.status).toBe(1)
       expect(r.stderr).toMatch(
         /::error::build-education-rollup: no config\/district-region-history\.json/
