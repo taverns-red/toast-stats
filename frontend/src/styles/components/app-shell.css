@@ -2950,9 +2950,11 @@
     grid-column: 1 / -1;
   }
 
-  /* The chevron comes from MobileDisclosure itself (#3285). */
-  .club-stats-grid .mobile-disclosure__summary {
-    font-size: 14px;
+  /* MobileDisclosure draws the chevron (#3285). Here it trails the label to
+     match the ClubPanel cards below; the district hub keeps it leading. */
+  .club-stats-grid .mobile-disclosure__chevron {
+    order: 1;
+    margin-left: auto;
   }
 
   .club-stats-grid .mobile-disclosure__content {
