@@ -236,10 +236,12 @@
 }
 
 /* Muted note under a section's list (#1555: "N suspended/ineligible clubs
-   without a plan are not listed."). Same voice as the empty state. */
+   without a plan are not listed."). Same voice and size as the empty state:
+   the peek shows it on load, so it meets the 14px floor
+   (mobile-375-gate.smoke.ts, #3290). */
 .action-list-section__footnote {
   margin: 0.5rem 0 0;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: var(--ink-3);
 }
 

@@ -16,6 +16,7 @@ import {
 } from '../utils/programYear'
 import { extractDivisionPerformance } from '../utils/extractDivisionPerformance'
 import {
+  ACTION_LIST_COLLAPSE_STORAGE_NAME,
   buildActionList,
   compareId,
   describeActionSections,
@@ -112,13 +113,13 @@ interface ActionSectionView {
   /** Rows for the CSV export, in the same order as the rendered list. */
   csvRows: (string | number)[][]
   children: React.ReactNode
+  /** The section's table cut to its first `PEEK_ROWS` rows. */
+  peek: React.ReactNode
 }
 
-/** localStorage name (via the versioned primitive) for the collapse
- *  preference. ONE key for the page, not per district: which sections a
- *  director likes open is a working preference, not data about a district —
- *  and it is never put in the URL, so a shared link never carries it (#1569). */
-const COLLAPSE_STORAGE_NAME = 'action-list-sections'
+/** Rows a collapsed first section still shows, so the first action sits
+ *  above the fold on a phone (#3290, action-list-first-row.smoke.ts). */
+const PEEK_ROWS = 3
 
 /** `true` when the viewer asked the OS to reduce motion. Wrapped because a
  *  non-browser/oddly-sandboxed environment can throw on matchMedia. */
@@ -155,6 +156,10 @@ const ActionListSection: React.FC<{
   footnote?: string | undefined
   open: boolean
   onToggle: () => void
+  /** The top rows to show while the section is collapsed (#3290). */
+  peek?: React.ReactNode
+  /** Opens the section on its full list, from the peek's button. */
+  onShowAll: () => void
   children: React.ReactNode
 }> = ({
   id,
@@ -165,9 +170,13 @@ const ActionListSection: React.FC<{
   footnote,
   open,
   onToggle,
+  peek,
+  onShowAll,
   children,
 }) => {
   const panelId = `${id}-panel`
+  const toggleRef = React.useRef<HTMLButtonElement>(null)
+  const showPeek = !open && count > 0 && peek !== undefined
   return (
     <section
       className="action-list-section"
@@ -176,6 +185,7 @@ const ActionListSection: React.FC<{
     >
       <h3 className="action-list-section__heading">
         <button
+          ref={toggleRef}
           type="button"
           id={id}
           className="action-list-section__toggle"
@@ -194,6 +204,29 @@ const ActionListSection: React.FC<{
           <span className="action-list-section__count">{count}</span>
         </button>
       </h3>
+      {showPeek && (
+        <div
+          className="action-list-section__panel"
+          data-testid={`${testId}-peek`}
+        >
+          {peek}
+          <button
+            type="button"
+            className="action-list-scope__clear action-list-section__show-all"
+            onClick={() => {
+              onShowAll()
+              // This button unmounts with the peek; keep keyboard focus on
+              // the section's own control.
+              toggleRef.current?.focus()
+            }}
+          >
+            {count > PEEK_ROWS ? `Show all ${count}` : 'Open this section'}
+          </button>
+          {footnote && (
+            <p className="action-list-section__footnote">{footnote}</p>
+          )}
+        </div>
+      )}
       <div id={panelId} className="action-list-section__panel" hidden={!open}>
         {count === 0 ? (
           <p className="action-list-section__empty">{emptyText}</p>
@@ -705,7 +738,7 @@ const DistrictActionListPage: React.FC = () => {
      store, so a private window silently gets the default. */
   const [openSections, setOpenSections] = usePersistedState<
     Partial<Record<ActionSectionId, boolean>>
-  >(COLLAPSE_STORAGE_NAME, {})
+  >(ACTION_LIST_COLLAPSE_STORAGE_NAME, {})
 
   /* The default is "the FIRST section is expanded, the rest collapsed" —
      expressed against the rendered order rather than naming a section, so it
@@ -719,6 +752,13 @@ const DistrictActionListPage: React.FC = () => {
   const toggleSection = (id: ActionSectionId) => {
     const next = !isSectionOpen(id)
     setOpenSections(prev => ({ ...prev, [id]: next }))
+  }
+
+  /** The peek's "Show all N": open the section on every row, past the
+   *  training preview's 10 (#3290). */
+  const showAllOf = (id: ActionSectionId) => {
+    setOpenSections(prev => ({ ...prev, [id]: true }))
+    if (id === 'action-training') setShowAllTraining(true)
   }
 
   /* `/district/:id/action-list#action-csp` is the district overview's headline
@@ -741,6 +781,60 @@ const DistrictActionListPage: React.FC = () => {
    *  place, keyed by the id that orders them. A section that is absent for the
    *  program year is dropped by `sectionOrder` alone, so neither the render
    *  loop nor the export special-cases it (#1569). */
+  const distId = districtId ?? ''
+  /* Each section's table, cut to `limit` rows when given (the collapsed peek
+     and the training preview). */
+  const closeTable = (testId: string, limit?: number) => (
+    <ActionTable
+      caption="Clubs close to Distinguished"
+      columns={closeColumns(distId)}
+      rows={sections.closeToDistinguished.slice(0, limit)}
+      rowKey={c => c.clubId}
+      testId={testId}
+      mobileRow={closeMobileRow(distId)}
+    />
+  )
+  const visitsTable = (testId: string, limit?: number) => (
+    <ActionTable
+      caption="Areas missing club visits"
+      columns={visitColumns(distId)}
+      rows={sections.visitGaps.slice(0, limit)}
+      rowKey={g => `${g.divisionId}-${g.areaId}`}
+      testId={testId}
+      mobileRow={visitMobileRow(distId)}
+    />
+  )
+  const interventionTable = (testId: string, limit?: number) => (
+    <ActionTable
+      caption="Clubs needing intervention"
+      columns={interventionColumns(distId)}
+      rows={sections.interventionRequired.slice(0, limit)}
+      rowKey={i => i.clubId}
+      testId={testId}
+      mobileRow={interventionMobileRow(distId)}
+    />
+  )
+  const trainingTable = (testId: string, limit?: number) => (
+    <ActionTable
+      caption="Clubs short of officer training this round"
+      columns={trainingColumns(distId)}
+      rows={sections.trainingShort.slice(0, limit)}
+      rowKey={c => c.clubId}
+      testId={testId}
+      mobileRow={trainingMobileRow(distId)}
+    />
+  )
+  const cspTable = (testId: string, limit?: number) => (
+    <ActionTable
+      caption="Clubs without a Club Success Plan"
+      columns={cspColumns(distId)}
+      rows={sections.cspNotSubmitted.slice(0, limit)}
+      rowKey={c => c.clubId}
+      testId={testId}
+      mobileRow={cspMobileRow(distId)}
+    />
+  )
+
   const sectionViews: Record<ActionSectionId, ActionSectionView> = {
     'action-close': {
       testId: 'section-close',
@@ -754,16 +848,8 @@ const DistrictActionListPage: React.FC = () => {
         c.clubName,
         formatCloseGap(c),
       ]),
-      children: (
-        <ActionTable
-          caption="Clubs close to Distinguished"
-          columns={closeColumns(districtId ?? '')}
-          rows={sections.closeToDistinguished}
-          rowKey={c => c.clubId}
-          testId="table-close"
-          mobileRow={closeMobileRow(districtId ?? '')}
-        />
-      ),
+      children: closeTable('table-close'),
+      peek: closeTable('table-close-peek', PEEK_ROWS),
     },
     'action-visits': {
       testId: 'section-visits',
@@ -778,16 +864,8 @@ const DistrictActionListPage: React.FC = () => {
         `Area ${g.areaId}`,
         formatVisitGap(g),
       ]),
-      children: (
-        <ActionTable
-          caption="Areas missing club visits"
-          columns={visitColumns(districtId ?? '')}
-          rows={sections.visitGaps}
-          rowKey={g => `${g.divisionId}-${g.areaId}`}
-          testId="table-visits"
-          mobileRow={visitMobileRow(districtId ?? '')}
-        />
-      ),
+      children: visitsTable('table-visits'),
+      peek: visitsTable('table-visits-peek', PEEK_ROWS),
     },
     'action-intervention': {
       testId: 'section-intervention',
@@ -801,16 +879,8 @@ const DistrictActionListPage: React.FC = () => {
         i.clubName,
         'Club health: intervention required',
       ]),
-      children: (
-        <ActionTable
-          caption="Clubs needing intervention"
-          columns={interventionColumns(districtId ?? '')}
-          rows={sections.interventionRequired}
-          rowKey={i => i.clubId}
-          testId="table-intervention"
-          mobileRow={interventionMobileRow(districtId ?? '')}
-        />
-      ),
+      children: interventionTable('table-intervention'),
+      peek: interventionTable('table-intervention-peek', PEEK_ROWS),
     },
     'action-training': {
       testId: 'section-training',
@@ -840,18 +910,10 @@ const DistrictActionListPage: React.FC = () => {
       ]),
       children: (
         <>
-          <ActionTable
-            caption="Clubs short of officer training this round"
-            columns={trainingColumns(districtId ?? '')}
-            rows={
-              showAllTraining
-                ? sections.trainingShort
-                : sections.trainingShort.slice(0, TRAINING_LIST_PREVIEW)
-            }
-            rowKey={c => c.clubId}
-            testId="table-training"
-            mobileRow={trainingMobileRow(districtId ?? '')}
-          />
+          {trainingTable(
+            'table-training',
+            showAllTraining ? undefined : TRAINING_LIST_PREVIEW
+          )}
           {!showAllTraining &&
             sections.trainingShort.length > TRAINING_LIST_PREVIEW && (
               <button
@@ -875,6 +937,7 @@ const DistrictActionListPage: React.FC = () => {
           </p>
         </>
       ),
+      peek: trainingTable('table-training-peek', PEEK_ROWS),
     },
     'action-csp': {
       testId: 'section-csp',
@@ -890,16 +953,8 @@ const DistrictActionListPage: React.FC = () => {
         c.clubName,
         formatCspRow(c),
       ]),
-      children: (
-        <ActionTable
-          caption="Clubs without a Club Success Plan"
-          columns={cspColumns(districtId ?? '')}
-          rows={sections.cspNotSubmitted}
-          rowKey={c => c.clubId}
-          testId="table-csp"
-          mobileRow={cspMobileRow(districtId ?? '')}
-        />
-      ),
+      children: cspTable('table-csp'),
+      peek: cspTable('table-csp-peek', PEEK_ROWS),
     },
   }
 
@@ -1077,7 +1132,7 @@ const DistrictActionListPage: React.FC = () => {
               <LoadingSkeleton variant="table" count={3} />
             ) : (
               <div className="action-list-sections">
-                {sectionOrder.map(id => {
+                {sectionOrder.map((id, index) => {
                   const view = sectionViews[id]
                   return (
                     <ActionListSection
@@ -1090,6 +1145,8 @@ const DistrictActionListPage: React.FC = () => {
                       footnote={view.footnote}
                       open={isSectionOpen(id)}
                       onToggle={() => toggleSection(id)}
+                      peek={index === 0 ? view.peek : undefined}
+                      onShowAll={() => showAllOf(id)}
                     >
                       {view.children}
                     </ActionListSection>

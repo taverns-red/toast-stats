@@ -46,6 +46,8 @@ import type {
 import { useDistrictCachedDates } from '../../hooks/useDistrictData'
 import { useDistrictStatistics } from '../../hooks/useMembershipData'
 import { downloadCSV } from '../../utils/csvExport'
+import { storageKey } from '../../utils/localStorageStore'
+import { ACTION_LIST_COLLAPSE_STORAGE_NAME } from '../../utils/actionListData'
 
 function makeClub(overrides: Partial<ClubTrend> = {}): ClubTrend {
   return {
@@ -309,9 +311,12 @@ const renderedOrder = () =>
     s.getAttribute('data-testid')
   )
 
-/** A section's disclosure header button (#1569). */
-const toggleOf = (testId: string) =>
-  within(screen.getByTestId(testId)).getByRole('button')
+/** A section's disclosure header button (#1569). A collapsed first section
+ *  also holds its peek's "Show all" button (#3290), so take the heading's. */
+const headingToggle = (section: HTMLElement): HTMLElement =>
+  within(section.querySelector('h3')!).getByRole('button')
+
+const toggleOf = (testId: string) => headingToggle(screen.getByTestId(testId))
 
 /* #1577 — the section bodies are real tables now, so the helpers below read
    structure back OUT of the DOM (`<th>` elements, `<tr>` counts, cell order)
@@ -338,7 +343,7 @@ const cellsOf = (testId: string): string[][] =>
  *  way a user would. */
 async function openSection(testId: string): Promise<HTMLElement> {
   const section = await screen.findByTestId(testId)
-  const toggle = within(section).getByRole('button')
+  const toggle = headingToggle(section)
   if (toggle.getAttribute('aria-expanded') === 'false') {
     await userEvent.click(toggle)
   }
@@ -502,6 +507,21 @@ describe('DistrictActionListPage — Clubs without a Club Success Plan (#1555)',
     expect(section).toHaveTextContent(
       '1 suspended/ineligible club without a plan is not listed.'
     )
+  })
+
+  it('keeps the footnote under its peek when the leading section is collapsed (#3290)', async () => {
+    const key = storageKey(ACTION_LIST_COLLAPSE_STORAGE_NAME)
+    window.localStorage.setItem(key, JSON.stringify({ 'action-csp': false }))
+    try {
+      renderAt('/district/61/action-list')
+      const section = await screen.findByTestId('section-csp')
+      expect(headingToggle(section)).toHaveAttribute('aria-expanded', 'false')
+      expect(within(section).getByTestId('section-csp-peek')).toHaveTextContent(
+        '1 suspended/ineligible club without a plan is not listed.'
+      )
+    } finally {
+      window.localStorage.removeItem(key)
+    }
   })
 
   it('mentions Club Success Plans in the intro paragraph', async () => {
@@ -1423,6 +1443,66 @@ describe('DistrictActionListPage — officer training list size (#2296, N10)', (
       'aria-expanded',
       'false'
     )
+  })
+
+  it('shows its top three rows while it leads collapsed (#3290)', async () => {
+    renderAt('/district/61/action-list')
+    const section = await screen.findByTestId('section-training')
+    const peek = within(section).getByTestId('section-training-peek')
+    expect(
+      within(peek)
+        .getAllByRole('rowheader')
+        .map(c => c.textContent)
+    ).toEqual(['Club 00', 'Club 01', 'Club 02'])
+    expect(
+      within(peek).getByRole('button', { name: 'Show all 12' })
+    ).toBeInTheDocument()
+    // Only the leading section peeks: a later collapsed one shows no rows.
+    const visits = await screen.findByTestId('section-visits')
+    expect(headingToggle(visits)).toHaveAttribute('aria-expanded', 'false')
+    expect(within(visits).queryByTestId('section-visits-peek')).toBeNull()
+    await userEvent.click(headingToggle(section))
+    expect(within(section).queryByTestId('section-training-peek')).toBeNull()
+  })
+
+  it('"Show all 12" opens the section on the full list, not 10 rows (#3290)', async () => {
+    renderAt('/district/61/action-list')
+    const section = await screen.findByTestId('section-training')
+    await userEvent.click(
+      within(section).getByRole('button', { name: 'Show all 12' })
+    )
+    const toggle = headingToggle(section)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(cellsOf('section-training')).toHaveLength(12)
+    expect(within(section).queryByRole('button', { name: /Show all/ })).toBe(
+      null
+    )
+    // The clicked button is gone, so focus lands on the heading's control.
+    expect(toggle).toHaveFocus()
+  })
+
+  it('labels the peek button "Open this section" when it already shows every row (#3290)', async () => {
+    vi.mocked(useDistrictStatistics).mockReturnValue({
+      data: {
+        data: {
+          clubPerformance: twelve.data.clubPerformance.map((row, i) => ({
+            ...row,
+            'Off. Trained Round 2': i < 2 ? '3' : '7',
+          })),
+        },
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useDistrictStatistics>)
+    renderAt('/district/61/action-list')
+    const section = await screen.findByTestId('section-training')
+    const peek = within(section).getByTestId('section-training-peek')
+    expect(within(peek).getAllByRole('rowheader')).toHaveLength(2)
+    expect(within(peek).queryByRole('button', { name: /Show all/ })).toBe(null)
+    await userEvent.click(
+      within(peek).getByRole('button', { name: 'Open this section' })
+    )
+    expect(headingToggle(section)).toHaveAttribute('aria-expanded', 'true')
+    expect(cellsOf('section-training')).toHaveLength(2)
   })
 
   it('shows the 10 clubs needing the fewest officers, then "Show all 12"', async () => {

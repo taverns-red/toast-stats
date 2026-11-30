@@ -388,6 +388,12 @@ export type ActionSectionId =
   | 'action-csp'
   | 'action-training'
 
+/** localStorage name (via the versioned primitive) for the collapse
+ *  preference. ONE key for the page, not per district: which sections a
+ *  director likes open is a working preference, not data about a district —
+ *  and it is never put in the URL, so a shared link never carries it (#1569). */
+export const ACTION_LIST_COLLAPSE_STORAGE_NAME = 'action-list-sections'
+
 /** The three sections that are always present, in their standing order. */
 const CORE_ACTION_SECTIONS: readonly ActionSectionId[] = [
   'action-close',
