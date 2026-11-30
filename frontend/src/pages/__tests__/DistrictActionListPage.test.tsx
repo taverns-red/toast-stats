@@ -1505,6 +1505,65 @@ describe('DistrictActionListPage — officer training list size (#2296, N10)', (
     expect(cellsOf('section-training')).toHaveLength(2)
   })
 
+  /* #3385: a screen reader listing the page's buttons heard several bare
+     "Show all 12". Each button's name now carries its section's heading;
+     the visible label stays the same. */
+  const sectionHeadingOf = (section: HTMLElement): string =>
+    (
+      section.querySelector('.action-list-section__heading-text')
+        ?.textContent ?? ''
+    ).trim()
+  const visibleTextOf = (el: HTMLElement): string => {
+    const copy = el.cloneNode(true) as HTMLElement
+    copy.querySelectorAll('.sr-only').forEach(n => n.remove())
+    return (copy.textContent ?? '').trim()
+  }
+
+  it("names the peek's Show all button after its section (#3385)", async () => {
+    renderAt('/district/61/action-list')
+    const section = await screen.findByTestId('section-training')
+    const heading = sectionHeadingOf(section)
+    expect(heading).toMatch(/^Clubs short of/)
+    const peek = within(section).getByTestId('section-training-peek')
+    const button = within(peek).getByRole('button', { name: /^Show all 12/ })
+    expect(button).toHaveAccessibleName(`Show all 12, ${heading}`)
+    expect(visibleTextOf(button)).toBe('Show all 12')
+  })
+
+  it('names the peek\'s "Open this section" button after its section (#3385)', async () => {
+    vi.mocked(useDistrictStatistics).mockReturnValue({
+      data: {
+        data: {
+          clubPerformance: twelve.data.clubPerformance.map((row, i) => ({
+            ...row,
+            'Off. Trained Round 2': i < 2 ? '3' : '7',
+          })),
+        },
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useDistrictStatistics>)
+    renderAt('/district/61/action-list')
+    const section = await screen.findByTestId('section-training')
+    const heading = sectionHeadingOf(section)
+    const peek = within(section).getByTestId('section-training-peek')
+    const button = within(peek).getByRole('button', {
+      name: /^Open this section/,
+    })
+    expect(button).toHaveAccessibleName(`Open this section, ${heading}`)
+    expect(visibleTextOf(button)).toBe('Open this section')
+  })
+
+  it("names the open training list's Show all button after its section (#3385)", async () => {
+    renderAt('/district/61/action-list')
+    const section = await openSection('section-training')
+    const heading = sectionHeadingOf(section)
+    const button = within(section).getByRole('button', {
+      name: /^Show all 12/,
+    })
+    expect(button).toHaveAccessibleName(`Show all 12, ${heading}`)
+    expect(visibleTextOf(button)).toBe('Show all 12')
+  })
+
   it('shows the 10 clubs needing the fewest officers, then "Show all 12"', async () => {
     renderAt('/district/61/action-list')
     const section = await openSection('section-training')
