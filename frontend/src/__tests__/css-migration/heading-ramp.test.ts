@@ -68,4 +68,14 @@ describe('heading rules use the ramp, not literal sizes', () => {
     expect(m, `${sel} rule`).not.toBeNull()
     expect(m![1]).toMatch(/font-size:\s*var\(--heading-/)
   })
+
+  /* The class titles a region's h2 and the phone Overview's h3. The Overview
+   * h3 sits under the h2 "Key district metrics", so it takes the sub-section
+   * size, not the section size (#3424). */
+  it('an h3 .district-hub__block-title takes the sub-section size', () => {
+    const css = read('styles/components/district-hub.css')
+    const m = css.match(/h3\.district-hub__block-title\s*\{([^}]*)\}/)
+    expect(m, 'h3.district-hub__block-title rule').not.toBeNull()
+    expect(m![1]).toMatch(/font-size:\s*var\(--heading-sub-size\)/)
+  })
 })

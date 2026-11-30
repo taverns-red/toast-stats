@@ -19,13 +19,13 @@ import {
  * here with computed styles. */
 
 const ROUTES = [
+  '/district/61',
   '/district/61/clubs',
   '/district/61/changes',
   '/district/61/map',
   '/district/61/divisions',
   '/district/61/education',
-  // The other district tabs (#3277). The Overview is left out until its
-  // phone h3 "Needs attention" (18px) is no larger than its h2 (16px).
+  // The other district tabs (#3277).
   '/district/61/grid',
   '/district/61/growth',
   '/district/61/meetings',
@@ -114,8 +114,14 @@ interface Heading {
 
 const WIDTHS = [1280, 375]
 
+/* The Overview swaps layouts at the tablet width too: phones get the hub
+ * (tiles, Needs attention), wider screens the full dashboard (#3424). */
+const EXTRA_WIDTHS: Readonly<Record<string, number[]>> = {
+  '/district/61': [768],
+}
+
 for (const route of ROUTES) {
-  for (const width of WIDTHS) {
+  for (const width of [...WIDTHS, ...(EXTRA_WIDTHS[route] ?? [])]) {
     test(`${route} at ${width}px: one h1, no skipped levels, sizes never invert`, async ({
       page,
     }) => {
