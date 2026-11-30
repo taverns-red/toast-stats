@@ -112,6 +112,57 @@ describe('ActionTable (#1577)', () => {
     ])
   })
 
+  // #3310: the phone card prints the label before the value, so a value that
+  // already starts with the column's name would read "Stage Stage 3". Such a
+  // cell is marked so the CSS skips its printed label; other cells keep it.
+  it('marks a cell whose value already names its column, and only that cell', () => {
+    interface StageRow {
+      id: string
+      name: string
+      stage: number | null
+    }
+    const stageRows: StageRow[] = [
+      { id: 's3', name: 'Charter', stage: 3 },
+      { id: 'sx', name: 'Odd', stage: null },
+    ]
+    render(
+      <ActionTable
+        caption="Stages"
+        columns={[
+          { key: 'name', header: 'Name', cell: r => r.name },
+          {
+            key: 'stage',
+            header: 'Stage',
+            cell: r =>
+              r.stage === null ? 'Not recognised' : `Stage ${r.stage}`,
+          },
+          { key: 'stages', header: 'Stages', cell: () => 'Stage 1' },
+        ]}
+        rows={stageRows}
+        rowKey={r => r.id}
+        testId="stage-table"
+      />
+    )
+    const cells = Array.from(
+      screen.getByTestId('stage-table').querySelectorAll('tbody td')
+    )
+    expect(
+      cells.map(c => [c.textContent, c.hasAttribute('data-label-in-value')])
+    ).toEqual([
+      ['Stage 3', true],
+      ['Stage 1', false],
+      ['Not recognised', false],
+      ['Stage 1', false],
+    ])
+    // The label itself stays on every cell (the contract above).
+    expect(cells.map(c => c.getAttribute('data-label'))).toEqual([
+      'Stage',
+      'Stages',
+      'Stage',
+      'Stages',
+    ])
+  })
+
   it('wraps the table in its own scroll container so the page body never scrolls sideways', () => {
     renderTable()
     const table = screen.getByTestId('example-table')
