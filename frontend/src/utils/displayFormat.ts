@@ -111,15 +111,26 @@ export function clubNotInDistrict(
   name: string = districtDisplayName(id)
 ): string {
   return isUndistrictedId(id)
-    ? `${club} isn't undistricted`
+    ? `${club} isn't among the undistricted clubs`
     : `${club} isn't in ${name}`
 }
 
 /** A division or area not-found heading: "Area A1 isn't in District 9". */
 export function unitNotInDistrict(unit: string, id: string): string {
   return isUndistrictedId(id)
-    ? `${unit} isn't among the undistricted clubs`
+    ? `No undistricted club is in ${unit}`
     : `${unit} isn't in ${districtDisplayName(id)}`
+}
+
+/** The area page's not-found heading: "Area 9 isn't in Division A of …". */
+export function areaNotInDivision(
+  area: string,
+  division: string,
+  id: string
+): string {
+  return isUndistrictedId(id)
+    ? `No undistricted club is in Area ${area} of Division ${division}`
+    : `Area ${area} isn't in Division ${division} of ${districtDisplayName(id)}`
 }
 
 /** The lifecycle row for a club the history never saw move. */

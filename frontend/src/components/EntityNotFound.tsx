@@ -2,7 +2,7 @@ import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React from 'react'
 import NotFoundPanel from './NotFoundPanel'
 import { buildDistrictSectionUrl } from '../config/districtSections'
-import { unitNotInDistrict } from '../utils/displayFormat'
+import { areaNotInDivision, unitNotInDistrict } from '../utils/displayFormat'
 
 interface DivisionNotFoundProps {
   districtId: string
@@ -42,7 +42,11 @@ export const AreaNotFound: React.FC<AreaNotFoundProps> = ({
   areaId,
 }) => (
   <NotFoundPanel
-    heading={`Area ${areaId.toUpperCase()} isn't in Division ${divId.toUpperCase()} of ${districtDisplayName(districtId)}`}
+    heading={areaNotInDivision(
+      areaId.toUpperCase(),
+      divId.toUpperCase(),
+      districtId
+    )}
     message="Check the area number in the link, or open the division to see its areas."
     suggestionsLead="Go to:"
     suggestions={[
