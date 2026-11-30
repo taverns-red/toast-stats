@@ -78,6 +78,21 @@ export function allClubsIn(id: string): string {
     : `All clubs ${inDistrict(id)}`
 }
 
+/** The club page's notice for a club that left the URL's district. */
+export function clubMovedMessage(m: {
+  club: string
+  fromId: string
+  fromName: string
+  toId: string
+  toName: string
+  after: string | null
+}): string {
+  const left = `${m.club} is no longer ${inDistrict(m.fromId, m.fromName)}`
+  return m.after
+    ? `${left} — it moved to ${m.toName} after ${m.after}.`
+    : `${left} — it is now in ${m.toName}.`
+}
+
 /** The error page's lead above a district's subpage links. */
 export function districtPagesQuestion(id: string | undefined): string {
   return isUndistrictedId(id)

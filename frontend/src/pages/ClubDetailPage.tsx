@@ -28,7 +28,7 @@ import {
 import { formatShortDate } from '../utils/dateFormatting'
 import {
   formatPY,
-  inDistrict,
+  clubMovedMessage,
   signedDelta,
   signedPercent,
 } from '../utils/displayFormat'
@@ -977,11 +977,14 @@ const ClubDetailPage: React.FC = () => {
         <div className="container mx-auto px-4 py-8">
           <EmptyState
             title="Club Moved Districts"
-            message={
-              movedToAfter
-                ? `${movedTo.clubName || `Club ${clubId}`} is no longer ${inDistrict(urlDistrictId ?? '', districtName)} — it moved to ${movedToName} after ${movedToAfter}.`
-                : `${movedTo.clubName || `Club ${clubId}`} is no longer ${inDistrict(urlDistrictId ?? '', districtName)} — it is now in ${movedToName}.`
-            }
+            message={clubMovedMessage({
+              club: movedTo.clubName || `Club ${clubId}`,
+              fromId: urlDistrictId ?? '',
+              fromName: districtName,
+              toId: movedTo.districtId,
+              toName: movedToName,
+              after: movedToAfter,
+            })}
             icon="search"
             action={{
               label: `View this club in ${movedToName}`,
