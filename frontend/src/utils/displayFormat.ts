@@ -55,3 +55,30 @@ export function formatDistrict(id: string): string {
 export function districtAriaLabel(id: string): string {
   return districtDisplayName(id)
 }
+
+/* Sentences built around a district's name (#3335). Each one is here, not at
+   its call site, because U ("Undistricted") needs different words. */
+
+/** "in District 9". `name` overrides the formatted id (a stored name). */
+export function inDistrict(
+  id: string,
+  name: string = districtDisplayName(id)
+): string {
+  return `in ${name}`
+}
+
+/** "All clubs in District 9". */
+export function allClubsIn(id: string): string {
+  return `All clubs ${inDistrict(id)}`
+}
+
+/** The error page's lead above a district's subpage links. */
+export function districtPagesQuestion(id: string | undefined): string {
+  return `Did you mean one of ${districtDisplayName(id)}'s pages?`
+}
+
+/** The accessible name of the "my district" star. */
+export function myDistrictToggleLabel(id: string, isMine: boolean): string {
+  const name = districtDisplayName(id)
+  return isMine ? `Unset ${name} as my district` : `Set ${name} as my district`
+}

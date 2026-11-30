@@ -16,6 +16,7 @@ import {
   fetchCdnSnapshotIndex,
 } from './cdn'
 import { getProgramYearForDate } from '../utils/programYear'
+import { inDistrict } from '../utils/displayFormat'
 import {
   normalizeClubId,
   type ClosedClubNameIndex,
@@ -401,7 +402,7 @@ export function closedClubEntity(
     type: 'club',
     id: clubId,
     label: club.name,
-    context: `closed ${club.closedYear} · last in ${districtDisplayName(club.lastDistrictId)}`,
+    context: `closed ${club.closedYear} · last ${inDistrict(club.lastDistrictId)}`,
     route: `/district/${club.lastDistrictId}/club/${clubId}?py=${py.year}`,
     terms: dedupeTerms([clubId, club.name]),
   }

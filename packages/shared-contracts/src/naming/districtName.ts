@@ -15,9 +15,9 @@ const UNDISTRICTED = /^(?:(?:District\s*)?U|Undistricted)$/i
 
 /**
  * Takes a district id ("09", "61", "F", "U") or a stored name ("District 09")
- * and returns the reader-facing name; U, by any spelling, is "Undistricted". A name of several words that does not
- * start with "District" is descriptive and comes back unchanged. A missing
- * route param gives ''.
+ * and returns the reader-facing name; U, by any spelling, is "Undistricted".
+ * A name of several words that does not start with "District" is descriptive
+ * and comes back unchanged. A missing route param gives ''.
  */
 export function districtDisplayName(
   idOrName: string | null | undefined
@@ -32,4 +32,12 @@ export function districtDisplayName(
   }
   if (/\s/.test(raw)) return raw
   return `District ${raw}`
+}
+
+/**
+ * True for TI's "U" id. Sentences that read "in District 9" need other words
+ * for U ("undistricted"), so callers key on the id, never on the display name.
+ */
+export function isUndistrictedId(id: string | null | undefined): boolean {
+  return (id ?? '').trim().toUpperCase() === 'U'
 }

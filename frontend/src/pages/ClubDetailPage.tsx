@@ -26,7 +26,12 @@ import {
   sinceSnapshotBasis,
 } from '../utils/netChangeBasis'
 import { formatShortDate } from '../utils/dateFormatting'
-import { formatPY, signedDelta, signedPercent } from '../utils/displayFormat'
+import {
+  formatPY,
+  inDistrict,
+  signedDelta,
+  signedPercent,
+} from '../utils/displayFormat'
 import { MembershipHeadline } from '../components/clubs/MembershipHeadline'
 import { useGlobalFreshness } from '../hooks/useLatestAsOfDate'
 import { DataControlsBar } from '../components/DataControlsBar'
@@ -974,8 +979,8 @@ const ClubDetailPage: React.FC = () => {
             title="Club Moved Districts"
             message={
               movedToAfter
-                ? `${movedTo.clubName || `Club ${clubId}`} is no longer in ${districtName} — it moved to ${movedToName} after ${movedToAfter}.`
-                : `${movedTo.clubName || `Club ${clubId}`} is no longer in ${districtName} — it is now in ${movedToName}.`
+                ? `${movedTo.clubName || `Club ${clubId}`} is no longer ${inDistrict(urlDistrictId ?? '', districtName)} — it moved to ${movedToName} after ${movedToAfter}.`
+                : `${movedTo.clubName || `Club ${clubId}`} is no longer ${inDistrict(urlDistrictId ?? '', districtName)} — it is now in ${movedToName}.`
             }
             icon="search"
             action={{
