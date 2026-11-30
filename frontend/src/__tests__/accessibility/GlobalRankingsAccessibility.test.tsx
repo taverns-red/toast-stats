@@ -1296,32 +1296,5 @@ describe('Global Rankings Accessibility Tests', () => {
         expect(mobileList).toBeInTheDocument()
       })
     })
-
-    describe('Data freshness timestamp accessibility', () => {
-      it('should have accessible label for data freshness timestamp', () => {
-        const mockRefetch = vi.fn()
-
-        mockUseGlobalRankings.mockReturnValue({
-          currentYearHistory: mockRankHistory,
-          endOfYearRankings: mockEndOfYearRankings,
-          availableProgramYears: [mockProgramYear2024, mockProgramYear2023],
-          yearlyRankings: mockYearlyRankings,
-          isLoading: false,
-          isLoadingChart: false,
-          isLoadingMultiYear: false,
-          isError: false,
-          error: null,
-          refetch: mockRefetch,
-        })
-
-        renderWithProviders(
-          <GlobalRankingsTab districtId="57" districtName="District 57" />
-        )
-
-        // Timestamp should have aria-label
-        const timestamp = screen.getByLabelText(/Rankings last updated/i)
-        expect(timestamp).toBeInTheDocument()
-      })
-    })
   })
 })

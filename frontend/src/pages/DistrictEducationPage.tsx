@@ -255,6 +255,7 @@ const DistrictEducationPage: React.FC = () => {
             setSelectedProgramYear={setSelectedProgramYear}
             availableProgramYears={availableProgramYears}
             selectedDate={selectedDate}
+            effectiveDate={effectiveEndDate ?? undefined}
             onDateChange={setSelectedDate}
             availableDates={availableDates}
             latestSnapshotDate={

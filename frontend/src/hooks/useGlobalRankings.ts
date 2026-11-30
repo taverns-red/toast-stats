@@ -59,6 +59,8 @@ export const globalRankingsQueryKeys = {
 export function useGlobalRankings({
   districtId,
   selectedProgramYear,
+  asOfDate,
+  snapshotDates,
 }: UseGlobalRankingsParams): UseGlobalRankingsResult {
   // ── Call 1: Fetch available program years (parallel with Call 2) ──
   const {
@@ -159,8 +161,13 @@ export function useGlobalRankings({
 
   // Calculate end-of-year rankings for the selected year
   const endOfYearRankings = useMemo(() => {
-    return extractEndOfYearRankings(currentYearHistory, selectedProgramYearData)
-  }, [currentYearHistory, selectedProgramYearData])
+    return extractEndOfYearRankings(
+      currentYearHistory,
+      selectedProgramYearData,
+      asOfDate,
+      snapshotDates
+    )
+  }, [currentYearHistory, selectedProgramYearData, asOfDate, snapshotDates])
 
   // Build yearly ranking summaries from selected year and all previous years
   const yearlyRankings = useMemo(() => {

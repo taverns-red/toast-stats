@@ -101,6 +101,12 @@ export interface UseGlobalRankingsParams {
   districtId: string
   /** Selected program year (optional, defaults to most recent) */
   selectedProgramYear?: ProgramYear
+  /** The date on screen, from the page (R3); the cards read the rank-history
+   * point at or before it (#3288). Defaults to the newest point. */
+  asOfDate?: string
+  /** Every snapshot date for the district, so a rank point dated by its CSV
+   * date can be placed on its snapshot (extractEndOfYearRankings). */
+  snapshotDates?: readonly string[]
 }
 
 /**
@@ -168,16 +174,29 @@ export function convertToProgramYear(
  */
 export function extractEndOfYearRankings(
   history: RankHistoryResponse | null,
-  programYearData: ProgramYearWithData | undefined
+  programYearData: ProgramYearWithData | undefined,
+  /** The snapshot date on screen (#3288). Omitted, the newest point. */
+  asOfDate?: string,
+  /** Every snapshot date, so a point can be placed (see below). */
+  snapshotDates: readonly string[] = []
 ): EndOfYearRankings | null {
   if (!history || history.history.length === 0) {
     return null
   }
 
-  // Get the most recent data point (last in the sorted array)
-  const sortedHistory = [...history.history].sort((a, b) =>
-    a.date.localeCompare(b.date)
-  )
+  // A rank point is dated by its snapshot in the daily manifest but by its
+  // CSV date after a rebuild, and a month-end close's CSV date runs days
+  // past its snapshot. So the point for a snapshot is the newest one before
+  // the NEXT snapshot date (globalRankingsUtils.asOfDate.test.ts).
+  const belongsByDate = (date: string): boolean => {
+    if (!asOfDate) return true
+    if (snapshotDates.length === 0) return date <= asOfDate
+    const next = [...snapshotDates].sort().find(d => d > asOfDate)
+    return next === undefined || date < next
+  }
+  const sortedHistory = [...history.history]
+    .filter(point => belongsByDate(point.date))
+    .sort((a, b) => a.date.localeCompare(b.date))
   const latestPoint = sortedHistory[sortedHistory.length - 1]
 
   if (!latestPoint) {

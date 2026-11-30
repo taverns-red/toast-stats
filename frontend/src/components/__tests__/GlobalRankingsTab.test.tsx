@@ -1,5 +1,13 @@
 import React from 'react'
-import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest'
+import {
+  describe,
+  it,
+  expect,
+  afterEach,
+  vi,
+  beforeEach,
+  onTestFinished,
+} from 'vitest'
 import { screen, fireEvent } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import GlobalRankingsTab, { GlobalRankingsTabProps } from '../GlobalRankingsTab'
@@ -646,36 +654,108 @@ describe('GlobalRankingsTab', () => {
     })
   })
 
-  describe('Data Freshness Timestamp', () => {
-    it('displays data freshness timestamp when available', () => {
+  // #3288: the page header's freshness pill states the date once, so the tab
+  // adds no "Last updated" line of its own.
+  describe('Date on screen (#3288)', () => {
+    it('asks for the ranks at the date the page shows', () => {
       mockUseGlobalRankings.mockReturnValue(createMockHookResult())
 
-      renderWithProviders(<GlobalRankingsTab {...baseProps} />)
+      renderWithProviders(
+        <GlobalRankingsTab {...baseProps} asOfDate="2024-09-15" />
+      )
 
-      // Should show last updated timestamp
-      expect(screen.getByText(/Last updated:/)).toBeInTheDocument()
+      expect(mockUseGlobalRankings).toHaveBeenCalledWith(
+        expect.objectContaining({ districtId: '57', asOfDate: '2024-09-15' })
+      )
     })
 
-    it('does not display timestamp when endOfYearRankings is null', () => {
+    it('hands the hook the snapshot dates, so it can place each rank point', () => {
+      mockUseGlobalRankings.mockReturnValue(createMockHookResult())
+      const snapshotDates = ['2024-08-15', '2024-09-15']
+
+      renderWithProviders(
+        <GlobalRankingsTab
+          {...baseProps}
+          asOfDate="2024-08-15"
+          snapshotDates={snapshotDates}
+        />
+      )
+
+      expect(mockUseGlobalRankings).toHaveBeenCalledWith(
+        expect.objectContaining({ asOfDate: '2024-08-15', snapshotDates })
+      )
+    })
+
+    it('the chart headline shows the rank for the date, like the cards', () => {
+      // The headline only renders on the collapsed phone view (#875).
+      const realMatchMedia = window.matchMedia
+      onTestFinished(() => {
+        window.matchMedia = realMatchMedia
+      })
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: /max-width/.test(query),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }))
+      const history = {
+        ...mockRankHistory,
+        history: mockRankHistory.history.map((p, i) => ({
+          ...p,
+          overallRank: [30, 20, 3][i],
+        })),
+      }
       mockUseGlobalRankings.mockReturnValue(
         createMockHookResult({
-          endOfYearRankings: null,
+          currentYearHistory: history,
+          endOfYearRankings: {
+            ...mockEndOfYearRankings,
+            overall: { rank: 20, totalDistricts: 126, percentile: 84.1 },
+            asOfDate: '2024-08-15',
+          },
         })
       )
 
-      renderWithProviders(<GlobalRankingsTab {...baseProps} />)
+      renderWithProviders(
+        <GlobalRankingsTab {...baseProps} asOfDate="2024-08-15" />
+      )
 
-      // Should not show last updated timestamp
-      expect(screen.queryByText(/Last updated:/)).not.toBeInTheDocument()
+      expect(screen.getAllByText('Rank #20').length).toBeGreaterThan(0)
+      expect(screen.queryByText('Rank #3')).not.toBeInTheDocument()
     })
 
-    it('timestamp has proper accessibility label', () => {
+    it('says there are no rankings yet for a date before the first one', () => {
+      mockUseGlobalRankings.mockReturnValue(
+        createMockHookResult({ endOfYearRankings: null })
+      )
+
+      renderWithProviders(
+        <GlobalRankingsTab {...baseProps} asOfDate="2024-07-02" />
+      )
+
+      expect(
+        screen.getByText('No rankings yet for this date.')
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByText("Couldn't load rankings.")
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  describe('Data freshness', () => {
+    it('shows no "Last updated" line', () => {
       mockUseGlobalRankings.mockReturnValue(createMockHookResult())
 
       renderWithProviders(<GlobalRankingsTab {...baseProps} />)
 
-      const timestampElement = screen.getByLabelText(/Rankings last updated/i)
-      expect(timestampElement).toBeInTheDocument()
+      expect(screen.queryByText(/Last updated/i)).not.toBeInTheDocument()
+      expect(
+        screen.queryByLabelText(/Rankings last updated/i)
+      ).not.toBeInTheDocument()
     })
   })
 

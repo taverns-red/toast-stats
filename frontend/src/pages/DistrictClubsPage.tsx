@@ -334,6 +334,10 @@ const DistrictClubsPage: React.FC = () => {
               cachedDatesData?.dateRange?.endDate ?? availableDates[0]
             }
             contextBarToolsRef={setContextBarTools}
+            // The pill lands with the dates; hold its slot so the controls
+            // keep one width and the intro beside them doesn't rewrap
+            // (#3288, 1024px in district-subpages-cls.smoke.ts).
+            freshnessPending={isDatesPending}
           />
 
           <DistrictSubnav districtId={districtId} />

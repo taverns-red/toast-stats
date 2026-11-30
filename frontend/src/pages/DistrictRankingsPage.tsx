@@ -107,10 +107,6 @@ const DistrictRankingsPage: React.FC = () => {
     return null
   }
 
-  // effectiveEndDate currently unused on this page but kept around so the
-  // header date selector flow lines up with the other district routes.
-  void effectiveEndDate
-
   return (
     <ErrorBoundary>
       <div className="district-detail-page-root">
@@ -122,6 +118,7 @@ const DistrictRankingsPage: React.FC = () => {
             setSelectedProgramYear={setSelectedProgramYear}
             availableProgramYears={availableProgramYears}
             selectedDate={selectedDate}
+            effectiveDate={effectiveEndDate ?? undefined}
             onDateChange={setSelectedDate}
             availableDates={availableDates}
             latestSnapshotDate={
@@ -136,6 +133,8 @@ const DistrictRankingsPage: React.FC = () => {
               districtId={districtId}
               districtName={districtName}
               selectedProgramYear={selectedProgramYear}
+              asOfDate={effectiveEndDate ?? undefined}
+              snapshotDates={pickerDatesFrom(cachedDatesData)}
             />
           </div>
         </div>

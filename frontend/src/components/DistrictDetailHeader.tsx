@@ -12,6 +12,7 @@ import { HeaderActionsMenu } from './HeaderActionsMenu'
 import { DistrictRevisedNote } from './DistrictRevisedNote'
 import { ProgramYearTitleSuffix } from './ProgramYearTitleSuffix'
 import { useLatestAsOfDate } from '../hooks/useLatestAsOfDate'
+import { getProgramYearForDate } from '../utils/programYear'
 import type { ProgramYear } from '../utils/programYear'
 import type { SnapshotDate } from '../types/snapshotDate'
 import type {
@@ -36,11 +37,13 @@ interface DistrictDetailHeaderProps {
   availableProgramYears: ProgramYear[]
   selectedDate: SnapshotDate | undefined
   /**
-   * The snapshot date whose data is on screen. With no explicit
-   * `selectedDate` (the PY's latest) it still tells the freshness pill when
-   * the page is showing a snapshot older than the newest one (#2635).
+   * The snapshot date whose data is on screen, from the page that fetched it
+   * (R3). With no explicit `selectedDate` (the PY's latest) the date chip
+   * names it (#3288) and the freshness pill knows when the page shows a
+   * snapshot older than the newest one (#2635). Required so no page leaves
+   * the chip saying "Latest in PY" (districtHeaderResolvedDate.guard.test.ts).
    */
-  effectiveDate?: SnapshotDate | undefined
+  effectiveDate: SnapshotDate | undefined
   onDateChange: SnapshotDateSetter
   availableDates: SnapshotDate[]
   latestSnapshotDate: string | undefined
@@ -86,6 +89,14 @@ export const DistrictDetailHeader: React.FC<DistrictDetailHeaderProps> = ({
     useLatestAsOfDate()
   const viewedDate = effectiveDate ?? selectedDate ?? latestSnapshotDate
   const atNewest = viewedDate === latestSnapshotDate
+  // A year has ended once a later year has data: its last date is then its
+  // year end, not the latest (#3288; DistrictDetailHeader.test.tsx, "an
+  // ended PY names its year end").
+  const resolvedYearEnded =
+    !!effectiveDate &&
+    !!latestSnapshotDate &&
+    getProgramYearForDate(effectiveDate).year <
+      getProgramYearForDate(latestSnapshotDate).year
   const isLatest =
     atNewest &&
     !!latestSnapshotDate &&
@@ -155,6 +166,8 @@ export const DistrictDetailHeader: React.FC<DistrictDetailHeaderProps> = ({
             availableDates={availableDates}
             selectedDate={selectedDate}
             onDateChange={onDateChange}
+            resolvedDate={effectiveDate}
+            resolvedYearEnded={resolvedYearEnded}
             freshness={freshnessLine}
           />
         }
@@ -212,6 +225,9 @@ export const DistrictDetailHeader: React.FC<DistrictDetailHeaderProps> = ({
             availableDates={availableDates}
             selectedDate={selectedDate}
             onDateChange={onDateChange}
+            namesResolvedDate
+            resolvedDate={effectiveDate}
+            resolvedYearEnded={resolvedYearEnded}
             freshnessPending={freshnessPending}
           />
           <HeaderActionsMenu districtId={districtId} />

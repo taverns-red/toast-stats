@@ -10,6 +10,8 @@ import { useCharterCohortSurvival } from '../hooks/useCharterCohortSurvival'
 import {
   getAvailableProgramYears,
   filterDatesByProgramYear,
+  getMostRecentDateInProgramYear,
+  isDateInProgramYear,
 } from '../utils/programYear'
 import { DistrictDetailHeader } from '../components/DistrictDetailHeader'
 import { SubpageBreadcrumb } from '../components/SubpageBreadcrumb'
@@ -63,6 +65,18 @@ const DistrictSurvivalPage: React.FC = () => {
     if (has) return selectedProgramYear
     return availableProgramYears[0] ?? null
   }, [availableProgramYears, selectedProgramYear])
+
+  // The curves ignore the date, but the header still names it (#3288).
+  const effectiveEndDate = useMemo(() => {
+    if (!effectiveProgramYear) return null
+    if (
+      selectedDate &&
+      isDateInProgramYear(selectedDate, effectiveProgramYear)
+    ) {
+      return selectedDate
+    }
+    return getMostRecentDateInProgramYear(allCachedDates, effectiveProgramYear)
+  }, [selectedDate, effectiveProgramYear, allCachedDates])
 
   const history = useCharterCohortSurvival(
     districtId ?? '',
@@ -132,6 +146,7 @@ const DistrictSurvivalPage: React.FC = () => {
             setSelectedProgramYear={setSelectedProgramYear}
             availableProgramYears={availableProgramYears}
             selectedDate={selectedDate}
+            effectiveDate={effectiveEndDate ?? undefined}
             onDateChange={setSelectedDate}
             availableDates={availableDates}
             latestSnapshotDate={

@@ -8,6 +8,10 @@ import type {
 import { USER_PICK } from '../hooks/useUrlProgramYear'
 import { formatDisplayDate } from '../utils/dateFormatting'
 import { computeFreshness } from '../utils/dataFreshness'
+import {
+  latestDateLabel,
+  LATEST_DATE_LABEL_SIZER,
+} from '../utils/latestDateLabel'
 
 /* Tight horizontal cluster — the freshness indicator, the PY picker and the
    date picker — shared by the club hero and every page header that carries
@@ -44,6 +48,15 @@ export interface DataControlsBarProps {
   selectedDate: SnapshotDate | undefined
   /** Called with `USER_PICK` — a pick pushes a history entry (#2412). */
   onDateChange: SnapshotDateSetter
+  /** True when the page names the date on screen with no date picked
+   * (#3288): the chip reads `resolvedDate` as "Nov 11, 2026 · latest" and
+   * holds that width while it resolves. Off, it reads "Latest in PY". */
+  namesResolvedDate?: boolean
+  /** The date on screen, passed by the page that fetched it (R3). */
+  resolvedDate?: string | undefined
+  /** True when `resolvedDate` closes an ended program year: the chip then
+   * reads "Jun 30, 2025 · year end" rather than "· latest". */
+  resolvedYearEnded?: boolean
   /** #922 — true while the query feeding latestSnapshotDate is still in
    * flight. On a cold load the rankings query usually resolves first, so
    * without this the toolbar paints 2-chip and rewraps (one row shorter on
@@ -144,7 +157,9 @@ const ChipSelect: React.FC<{
   onChange: (value: string) => void
   display: React.ReactNode
   options: { value: string; label: string }[]
-}> = ({ testId, ariaLabel, value, onChange, display, options }) => {
+  /** Invisible text the face is at least as wide as. */
+  sizer?: string | undefined
+}> = ({ testId, ariaLabel, value, onChange, display, options, sizer }) => {
   const currentLabel = options.find(o => o.value === value)?.label
   return (
     <label
@@ -152,7 +167,20 @@ const ChipSelect: React.FC<{
       className={`${ITEM_BASE} data-controls__picker cursor-pointer`}
     >
       <span className="data-controls__face">
-        <span>{display}</span>
+        {sizer ? (
+          <span className="data-controls__sized">
+            <span>{display}</span>
+            <span
+              aria-hidden="true"
+              data-testid={`${testId}-sizer`}
+              className="data-controls__sizer"
+            >
+              {sizer}
+            </span>
+          </span>
+        ) : (
+          <span>{display}</span>
+        )}
         <span aria-hidden="true" className="data-controls__caret">
           ▾
         </span>
@@ -194,8 +222,17 @@ export const DataControlsBar: React.FC<DataControlsBarProps> = ({
   availableDates,
   selectedDate,
   onDateChange,
+  namesResolvedDate = false,
+  resolvedDate,
+  resolvedYearEnded = false,
   freshnessPending = false,
 }) => {
+  // With a date picked, the date on screen is that pick, not the year's
+  // newest, so the "latest" choice stays generic.
+  const latestLabel = latestDateLabel(
+    namesResolvedDate && !selectedDate ? resolvedDate : undefined,
+    { yearEnded: resolvedYearEnded }
+  )
   const sortedDates = [...availableDates].sort((a, b) => b.localeCompare(a))
   // Single source of truth for the pill (#1310): derive the display date and
   // the month-end reconciliation state here so every consumer only supplies raw
@@ -249,11 +286,10 @@ export const DataControlsBar: React.FC<DataControlsBarProps> = ({
             USER_PICK
           )
         }
-        display={
-          selectedDate ? formatDisplayDate(selectedDate) : 'Latest in PY'
-        }
+        display={selectedDate ? formatDisplayDate(selectedDate) : latestLabel}
+        sizer={namesResolvedDate ? LATEST_DATE_LABEL_SIZER : undefined}
         options={[
-          { value: '', label: 'Latest in PY' },
+          { value: '', label: latestLabel },
           ...sortedDates.map(d => ({
             value: d,
             label: formatDisplayDate(d) ?? d,

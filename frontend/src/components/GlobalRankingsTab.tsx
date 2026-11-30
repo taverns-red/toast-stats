@@ -24,7 +24,6 @@ import MultiYearComparisonTable from './MultiYearComparisonTable'
 import { useGlobalRankings } from '../hooks/useGlobalRankings'
 import { toPreviousYearRankings } from '../utils/globalRankingsUtils'
 import type { ProgramYear } from '../utils/programYear'
-import { formatLongDate } from '../utils/dateFormatting'
 import {
   detectReformationDiscontinuity,
   programYearStartDate,
@@ -40,6 +39,11 @@ export interface GlobalRankingsTabProps {
   districtName: string
   /** Selected program year from the parent page selector */
   selectedProgramYear?: ProgramYear
+  /** The date the page header names; the cards show the ranks at or before
+   * it (#3288). Omitted, the newest ranks. */
+  asOfDate?: string | undefined
+  /** The district's snapshot dates, to place each rank point (#3288). */
+  snapshotDates?: readonly string[] | undefined
 }
 
 /**
@@ -132,41 +136,6 @@ const EmptyState: React.FC<EmptyStateProps> = ({ districtName }) => (
 )
 
 /**
- * Data freshness timestamp display component
- */
-interface DataFreshnessProps {
-  /** ISO date string of when rankings were last calculated */
-  lastUpdated: string | null
-}
-
-const DataFreshness: React.FC<DataFreshnessProps> = ({ lastUpdated }) => {
-  if (!lastUpdated) return null
-
-  return (
-    <div
-      className="flex items-center gap-2 text-sm text-gray-600 font-tm-body"
-      aria-label={`Rankings last updated ${formatLongDate(lastUpdated)}`}
-    >
-      <svg
-        className="w-4 h-4"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-        />
-      </svg>
-      <span>Last updated: {formatLongDate(lastUpdated)}</span>
-    </div>
-  )
-}
-
-/**
  * GlobalRankingsTab Component
  *
  * Main container component for the Global Rankings tab on the District Performance page.
@@ -181,12 +150,13 @@ const DataFreshness: React.FC<DataFreshnessProps> = ({ lastUpdated }) => {
  * - Multi-year comparison table with year-over-year changes
  * - Error state with retry button
  * - Empty state for districts without ranking data
- * - Data freshness timestamp display
  */
 const GlobalRankingsTab: React.FC<GlobalRankingsTabProps> = ({
   districtId,
   districtName,
   selectedProgramYear,
+  asOfDate,
+  snapshotDates,
 }) => {
   // Local state for selected metric (chart toggle) synced to URL.
   // #571 renamed the key from `rank_metric` to `metric` and mapped the
@@ -203,14 +173,25 @@ const GlobalRankingsTab: React.FC<GlobalRankingsTabProps> = ({
   // Build hook params - only include selectedProgramYear when it has a value
   // This is required for exactOptionalPropertyTypes compliance
   const hookParams = useMemo(() => {
-    const params: { districtId: string; selectedProgramYear?: ProgramYear } = {
+    const params: {
+      districtId: string
+      selectedProgramYear?: ProgramYear
+      asOfDate?: string
+      snapshotDates?: readonly string[]
+    } = {
       districtId,
     }
     if (selectedProgramYear) {
       params.selectedProgramYear = selectedProgramYear
     }
+    if (asOfDate) {
+      params.asOfDate = asOfDate
+    }
+    if (snapshotDates) {
+      params.snapshotDates = snapshotDates
+    }
     return params
-  }, [districtId, selectedProgramYear])
+  }, [districtId, selectedProgramYear, asOfDate, snapshotDates])
 
   // Fetch global rankings data
   const {
@@ -239,9 +220,15 @@ const GlobalRankingsTab: React.FC<GlobalRankingsTabProps> = ({
       ? ranks
       : pts.map(p => p.aggregateScore)
   }, [currentYearHistory])
-  const latestRank =
-    currentYearHistory?.history?.[currentYearHistory.history.length - 1]
-      ?.overallRank ?? null
+  // The headline names the same rank as the Overall card: the one for the
+  // date on screen, not the newest point (#3288).
+  const headlineRank = endOfYearRankings?.overall.rank ?? null
+  // No ranked point at or before the date on screen, while the year has
+  // points: an empty state, not a failure (#3288).
+  const noRankingsForDate =
+    !!asOfDate &&
+    endOfYearRankings === null &&
+    (currentYearHistory?.history.length ?? 0) > 0
 
   // Determine the effective selected program year (default to most recent)
   const effectiveSelectedYear = useMemo(() => {
@@ -300,14 +287,6 @@ const GlobalRankingsTab: React.FC<GlobalRankingsTabProps> = ({
     return null
   }, [effectiveSelectedYear, yearlyRankings, rankFieldDiscontinuity])
 
-  // Get the data freshness timestamp from the most recent ranking data
-  const lastUpdatedTimestamp = useMemo(() => {
-    if (endOfYearRankings?.asOfDate) {
-      return endOfYearRankings.asOfDate
-    }
-    return null
-  }, [endOfYearRankings])
-
   // Handle metric change for the chart
   const handleMetricChange = (metric: RankMetric) => {
     setSelectedMetric(metric)
@@ -334,11 +313,6 @@ const GlobalRankingsTab: React.FC<GlobalRankingsTabProps> = ({
       role="region"
       aria-label={`Global rankings for ${districtName}`}
     >
-      {/* Data Freshness Timestamp */}
-      <div className="flex justify-end">
-        <DataFreshness lastUpdated={lastUpdatedTimestamp} />
-      </div>
-
       {/* End-of-Year Rankings Panel — available as soon as years data loads */}
       <EndOfYearRankingsPanel
         rankings={endOfYearRankings}
@@ -346,13 +320,16 @@ const GlobalRankingsTab: React.FC<GlobalRankingsTabProps> = ({
         programYear={effectiveSelectedYear}
         previousYearRankings={previousYearRankings}
         comparisonUnavailableNote={rankComparisonUnavailableNote}
+        noRankingsForDate={noRankingsForDate}
       />
 
       {/* Full Year Ranking Chart — loads progressively */}
       <ChartSparklineExpand
         title="Ranking Progression"
         sparklineData={rankSparkline}
-        headline={latestRank !== null ? `Rank #${latestRank}` : 'Rank trend'}
+        headline={
+          headlineRank !== null ? `Rank #${headlineRank}` : 'Rank trend'
+        }
       >
         <FullYearRankingChart
           data={currentYearHistory}

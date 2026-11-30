@@ -63,10 +63,11 @@ describe('EndOfYearRankingsPanel', () => {
       expect(screen.getByText('2024-2025 Program Year')).toBeInTheDocument()
     })
 
-    it('renders as-of date when rankings are available', () => {
+    // #3288: the page header's freshness pill states the date once.
+    it('does not repeat the as-of date when rankings are available', () => {
       renderWithProviders(<EndOfYearRankingsPanel {...baseProps} />)
 
-      expect(screen.getByText(/As of Jan 15, 2025/)).toBeInTheDocument()
+      expect(screen.queryByText(/As of/)).not.toBeInTheDocument()
     })
 
     it('renders all four ranking cards', () => {
@@ -410,24 +411,6 @@ describe('EndOfYearRankingsPanel', () => {
       expect(
         screen.getByRole('status', { name: /loading overall rank ranking/i })
       ).toBeInTheDocument()
-    })
-  })
-
-  describe('Date Formatting', () => {
-    it('formats as-of date correctly for different dates', () => {
-      const rankingsWithDifferentDate: EndOfYearRankings = {
-        ...mockRankings,
-        asOfDate: '2024-06-30',
-      }
-
-      renderWithProviders(
-        <EndOfYearRankingsPanel
-          {...baseProps}
-          rankings={rankingsWithDifferentDate}
-        />
-      )
-
-      expect(screen.getByText(/As of Jun 30, 2024/)).toBeInTheDocument()
     })
   })
 })

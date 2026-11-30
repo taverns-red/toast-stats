@@ -44,6 +44,7 @@ const renderHeader = (
     setSelectedProgramYear: () => {},
     availableProgramYears: [mockProgramYear],
     selectedDate: undefined,
+    effectiveDate: snap('2025-11-22'),
     onDateChange: () => {},
     availableDates: [snap('2025-11-22'), snap('2025-10-15')],
     latestSnapshotDate: '2025-11-22',
