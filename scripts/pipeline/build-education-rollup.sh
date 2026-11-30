@@ -55,8 +55,9 @@
 #   gs://<bucket>/derived/education-timeline/<PY>/<entity>.json  the entity
 #                                      files that changed (#2591), before the
 #                                      index, which names every timeline PY
-# Removed (#3320), after the index: the current PY's region and district
-# files the fold left with no point, by exact name, through gcs-remove.sh.
+# Removed (#3320), after the index: the region and district files the fold
+# left with no point, by exact name, through gcs-remove.sh: the current PY's,
+# and those of an earlier PY read in full and refolded (#3387).
 # derived/ is NOT a promoted prefix: this script only ever writes to
 # <bucket> (the #1755 prod-write guard checks it). Prod gets the result from
 # the promote-reports job, through the report-sidecar manifest and the
@@ -374,8 +375,8 @@ run_builder
 #     its whole prefix: a partial read would overwrite the unread entities'
 #     history. The builder names those PYs; read each in full and build
 #     again. The "#3321" tests in educationRollupPipeline.test.ts.
+FULL=()
 if [ -n "${CURRENT}" ] && [ -s "${WORK}/out/needs-full.txt" ]; then
-  FULL=()
   while IFS= read -r py; do
     if ! [[ "${py}" =~ ^[0-9]{4}-[0-9]{4}$ ]] || ! [[ "${py}" < "${CURRENT}" ]]; then
       echo "::error::build-education-rollup: '${py}' is not a program year before ${CURRENT}; refusing to read it in full, nothing uploaded" >&2
@@ -431,15 +432,20 @@ fi
 # 5c. The current PY's entity files the fold left with no point (#3320): left
 #     in place, the next run would read the stale point back. Checked here,
 #     before any upload: each must be one region or district file of the
-#     current PY that the listing holds, named exactly (no glob, no prefix).
+#     current PY, or of an earlier PY read in full and refolded (#3387),
+#     that the listing holds, named exactly (no glob, no prefix).
 #     world.json never empties (the fold refuses a date with no district).
-#     Enforced by the "#3320" tests in educationRollupPipeline.test.ts.
+#     Enforced by the "#3320" and "#3387" tests in educationRollupPipeline.test.ts.
 REMOVE=()
 if [ -n "${CURRENT}" ] && [ -s "${WORK}/out/timeline-removed.txt" ]; then
-  REMOVABLE="^${CURRENT}/(region|district)-[A-Za-z0-9]+\\.json\$"
+  YEARS="${CURRENT}"
+  for py in ${FULL[@]+"${FULL[@]}"}; do
+    YEARS="${YEARS}|${py}"
+  done
+  REMOVABLE="^(${YEARS})/(region|district)-[A-Za-z0-9]+\\.json\$"
   while IFS= read -r rel; do
     if ! [[ "${rel}" =~ ${REMOVABLE} ]]; then
-      echo "::error::build-education-rollup: '${rel}' is not a ${CURRENT} region or district timeline file; refusing to remove it, nothing uploaded" >&2
+      echo "::error::build-education-rollup: '${rel}' is not a region or district timeline file of ${YEARS//|/, }; refusing to remove it, nothing uploaded" >&2
       exit 1
     fi
     url="gs://${BUCKET}/${TIMELINE_ROOT}/${rel}"
