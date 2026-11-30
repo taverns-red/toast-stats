@@ -41,7 +41,7 @@ const colors = css('tokens/colors.css')
 // Dark token lookup order: dark-mode.css, redesign.css dark, then :root.
 const tokenSources = [
   ruleBody(darkMode, "[data-theme='dark']"),
-  redesign.slice(redesign.indexOf("[data-theme='dark']")),
+  ruleBody(redesign, "[data-theme='dark']"),
   colors,
   redesign,
 ]
