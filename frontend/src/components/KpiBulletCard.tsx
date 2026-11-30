@@ -340,12 +340,11 @@ export const KpiBulletCard: React.FC<KpiBulletCardProps> = ({
         )}
       </p>
 
-      {/* The rank and percentile hit areas reach 14px past their 16px line
-          (tooltip.css --fit). gap-y-7 keeps a wrapped line's area off the
-          next line, and pb-3.5 keeps it off the bar's current-value marker
-          (padding, because a margin would collapse into the bar's mt-8).
-          Checked by e2e/kpi-rank-hit-areas.smoke.ts. */}
-      <div className="mt-2 pb-3.5 flex flex-wrap items-center gap-x-1.5 gap-y-7 text-xs text-gray-600">
+      {/* kpi-rank-line (tooltip.css) grows the rank and percentile hit areas
+          upwards, over the value, so they stay clear of the region link when
+          it wraps under them and of the bar's marker, and the line needs no
+          extra gap or padding. Checked by e2e/kpi-rank-hit-areas.smoke.ts. */}
+      <div className="kpi-rank-line mt-2 flex flex-wrap items-center gap-1.5 text-xs text-gray-600">
         <Tooltip content={worldRankTooltip} label={worldRankName}>
           <span data-testid="world-rank">{worldRankLabel}</span>
         </Tooltip>

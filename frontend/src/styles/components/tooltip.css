@@ -98,4 +98,16 @@
     height: max(100%, 44px);
     translate: -50% -50%;
   }
+
+  /* #3281 — in a KPI card's rank line the hit area grows upwards from the
+     trigger's bottom edge instead of from its centre. Below the line are the
+     region link (when it wraps) and the bar's marker; above it is the value,
+     which isn't interactive. So the line keeps its 6px gap and no padding,
+     and the 44px areas still touch nothing they shouldn't. Checked by
+     e2e/kpi-rank-hit-areas.smoke.ts. */
+  .kpi-rank-line .info-tooltip__trigger.info-tooltip__trigger--fit::after {
+    top: auto;
+    bottom: 0;
+    translate: -50% 0;
+  }
 }
