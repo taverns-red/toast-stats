@@ -79,13 +79,18 @@ export function describeSeason(e: SeasonFields): string | null {
     return `${name(runs[0]![0])} only`
   // A run of two months reads as two names: "June and July", not "June to July".
   const runLength = ([a, b]: [number, number]) => ((b - a + 12) % 12) + 1
-  return joinWords(
-    runs.flatMap(r =>
-      runLength(r) <= 2
-        ? [...new Set([name(r[0]), name(r[1])])]
-        : [`${name(r[0])} to ${name(r[1])}`]
-    )
-  )
+  const phrase = (r: [number, number]) =>
+    r[0] === r[1]
+      ? name(r[0])
+      : runLength(r) === 2
+        ? `${name(r[0])} and ${name(r[1])}`
+        : `${name(r[0])} to ${name(r[1])}`
+  const phrases = runs.map(phrase)
+  // #3397 — a two-month run's own "and" would blur into the list's, so
+  // "June and July, and November to February", never "June, July and …".
+  if (runs.length > 1 && runs.some(r => runLength(r) === 2))
+    return `${phrases.slice(0, -1).join(', ')}, and ${phrases[phrases.length - 1]}`
+  return joinWords(phrases)
 }
 
 /**
