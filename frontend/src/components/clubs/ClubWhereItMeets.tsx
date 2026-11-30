@@ -14,10 +14,17 @@ export function ClubWhereItMeets({ info }: { info: ClubMeetingInfo | null }) {
 
   const external = { target: '_blank', rel: 'noopener noreferrer' } as const
 
-  // The phone hero has a 200px height budget (club-page-mobile.smoke.ts):
-  // the season fits, "Not on holidays" stays in the full schedule.
+  // #3397 — the hero is the club page's only schedule, so the holiday note
+  // goes here too, in the map summary's order (season, then the note).
   const season = info.season ?? null
-  const hasFacts = !!(info.schedule || season || info.mode || info.place)
+  const holidayNote = info.holidayNote ?? null
+  const hasFacts = !!(
+    info.schedule ||
+    season ||
+    holidayNote ||
+    info.mode ||
+    info.place
+  )
   const hasLinks = !!(
     info.websiteUrl ||
     info.contactUrl ||
@@ -53,6 +60,11 @@ export function ClubWhereItMeets({ info }: { info: ClubMeetingInfo | null }) {
           {season && (
             <li className="club-meets__item">
               <span>{season}</span>
+            </li>
+          )}
+          {holidayNote && (
+            <li className="club-meets__item">
+              <span>{holidayNote}</span>
             </li>
           )}
           {info.mode && (
