@@ -197,4 +197,27 @@ describe('"Print pack" is the shared secondary button (#3316)', () => {
       )
     }
   })
+
+  // The area workbook button sits beside Print pack, so the row has one
+  // secondary style, not a blue button next to a grey one (#2754).
+  it('AreaPage gives the area workbook button the tm-btn-secondary class', () => {
+    const m = /<button\b([^>]*)>\s*Download area workbook\s*<\/button>/.exec(
+      page('AreaPage.tsx')
+    )
+    expect(m, 'area workbook button').not.toBeNull()
+    expect(m![1]).toMatch(/className="[^"]*\btm-btn-secondary\b[^"]*"/)
+  })
+
+  it('no unlayered council-pack rule restyles the area workbook button', () => {
+    const rules = [
+      ...css('council-pack.css').matchAll(
+        /([^{}]*\.area-workbook-button[^{}]*)\{([^{}]*)\}/g
+      ),
+    ]
+    for (const [, , body] of rules) {
+      expect(body).not.toMatch(
+        /\b(border(-color)?|background(-color)?|color|padding|min-height|font-size|font-weight|opacity)\s*:/
+      )
+    }
+  })
 })
