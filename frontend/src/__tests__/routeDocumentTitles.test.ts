@@ -13,6 +13,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import appSource from '../App.tsx?raw'
+import { DISTRICT_SECTIONS } from '../config/districtSections'
 
 const sources = import.meta.glob(
   ['../pages/*.tsx', '../components/ErrorPage.tsx', '!../pages/*.test.tsx'],
@@ -78,6 +79,43 @@ describe('every route sets a specific document title (#2640)', () => {
   ])('%s title is its h1: %s', (name, expected) => {
     expect(sourceOf(name)).toContain(expected)
   })
+
+  // Each district tab's title is its h1 (#3425), built by the same
+  // districtSectionHeading that DistrictDetailHeader and DistrictSectionIntro
+  // use (#3277), so the two can't drift apart again. heading-order.smoke.ts
+  // checks the rendered h1 and title match.
+  const DISTRICT_TAB_PAGES: Readonly<Record<string, string>> = {
+    '': 'DistrictDetailPage',
+    changes: 'DistrictChangesPage',
+    clubs: 'DistrictClubsPage',
+    divisions: 'DistrictDivisionsPage',
+    grid: 'DistrictGridPage',
+    map: 'DistrictMapPage',
+    growth: 'DistrictGrowthPage',
+    education: 'DistrictEducationPage',
+    meetings: 'DistrictMeetingsPage',
+    training: 'DistrictTrainingPage',
+    trends: 'DistrictTrendsPage',
+    rankings: 'DistrictRankingsPage',
+    'action-list': 'DistrictActionListPage',
+    council: 'DistrictCouncilPage',
+  }
+
+  it('maps every district tab to its page', () => {
+    expect(Object.keys(DISTRICT_TAB_PAGES).sort()).toEqual(
+      DISTRICT_SECTIONS.map(s => s.segment).sort()
+    )
+  })
+
+  it.each(Object.entries(DISTRICT_TAB_PAGES))(
+    "the '%s' tab (%s) titles itself with its h1",
+    (segment, name) => {
+      const call = new RegExp(
+        String.raw`useDocumentTitle\(\s*districtName\s*\?\s*districtSectionHeading\(\s*districtName,\s*'${segment}'\s*\)\s*:\s*null\s*\)`
+      )
+      expect(sourceOf(name)).toMatch(call)
+    }
+  )
 
   it('lists no exemption that has since been titled', () => {
     for (const name of Object.keys(KEEPS_DEFAULT_TITLE)) {

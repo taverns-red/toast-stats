@@ -69,8 +69,8 @@ for (const [route, name] of PAGE_NAMES) {
   })
 }
 
-/* Each district tab names itself in the h1, in sentence case (#3277). The
- * Overview is the district itself. The accessible name leaves out the
+/* Each district tab names itself in the h1, in sentence case (#3277), and
+ * the tab title is the same text (#3425). The Overview is the district itself. The accessible name leaves out the
  * phone-only "· PY" suffix, which is aria-hidden. */
 const DISTRICT_TAB_H1S: Readonly<Record<string, string>> = {
   '': 'District 61',
@@ -103,6 +103,8 @@ for (const [segment, name] of Object.entries(DISTRICT_TAB_H1S)) {
     const h1 = page.locator('h1:visible')
     await expect(h1).toHaveCount(1, { timeout: 15_000 })
     await expect(h1).toHaveAccessibleName(name, { timeout: 15_000 })
+    // The tab title is the same text (#3425).
+    await expect(page).toHaveTitle(`${name} — Toast Stats`)
   })
 }
 
