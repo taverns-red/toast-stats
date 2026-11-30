@@ -63,6 +63,21 @@ describe('parseMeetingTimes', () => {
     expect(v.districts).toHaveLength(9)
     expect(v.unreadable).toEqual(['53'])
   })
+
+  it('reads the month seasonal clubs were counted by (#3389)', () => {
+    expect(
+      parseMeetingTimes({ ...recorded, seasonMonth: 7 })?.seasonMonth
+    ).toBe(7)
+  })
+
+  it.each([undefined, 0, 13, 7.5, '7'])(
+    'a file without a usable seasonMonth (%j) counts all year',
+    seasonMonth => {
+      expect(parseMeetingTimes({ ...recorded, seasonMonth })?.seasonMonth).toBe(
+        null
+      )
+    }
+  )
 })
 
 describe('scopeMeetingTimes', () => {

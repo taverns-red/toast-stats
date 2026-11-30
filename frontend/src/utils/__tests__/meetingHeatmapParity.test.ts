@@ -31,3 +31,58 @@ describe('district heatmap = the pipeline rule (countMeetingSlots)', () => {
     })
   }
 })
+
+/* #3389 — with seasonal clubs, the page's month (#3377) and the pipeline's
+   month must leave out the same clubs, so a region's grid for a month is
+   the sum of its district pages for that month. */
+const SCHOOL_YEAR = [1, 2, 3, 4, 5, 9, 10, 11, 12]
+const seasonal: MeetingClub[] = [
+  ...clubs,
+  {
+    clubId: 'S1',
+    clubName: 'School Year',
+    meetingSchedule: [
+      {
+        day: 'Wednesday',
+        startTime: '19:00',
+        mode: 'online',
+        months: SCHOOL_YEAR,
+      },
+    ],
+  },
+  {
+    clubId: 'S2',
+    clubName: 'No Mode',
+    meetingSchedule: [{ day: 'Tuesday', months: SCHOOL_YEAR }],
+  },
+  {
+    clubId: 'S3',
+    clubName: 'Summer',
+    meetingSchedule: [
+      {
+        day: 'Saturday',
+        startTime: '09:00',
+        mode: 'hybrid',
+        months: [6, 7, 8],
+      },
+    ],
+  },
+]
+
+describe('seasonal clubs: district heatmap = the pipeline rule (#3389)', () => {
+  for (const month of [1, 7, 10]) {
+    for (const mode of MEETING_MODES) {
+      it(`month ${month}, ${mode}: same cells, no-time cells and KPIs`, () => {
+        const page = buildMeetingHeatmap(seasonal, mode, month)
+        const pipeline = countMeetingSlots(seasonal, mode, month)
+        expect(pipeline.counts).toEqual(page.counts)
+        expect(pipeline.noTime).toEqual(page.noTime)
+        expect(pipeline.scheduled).toBe(page.scheduled)
+        expect(pipeline.inPerson).toBe(page.inPerson)
+        expect(pipeline.onlineCapable).toBe(page.onlineCapable)
+        expect(pipeline.modeNotStated).toBe(page.modeNotStated.length)
+        expect(pipeline.outOfSeason).toBe(page.outOfSeason.length)
+      })
+    }
+  }
+})

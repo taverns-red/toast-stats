@@ -7,7 +7,11 @@
  * year, so a snapshot from before the fields existed reads as before.
  * Tested in meetingHeatmap.test.ts ("reads months it cannot use as all year").
  */
-import type { MeetingScheduleEntry } from '@taverns-red/shared-contracts'
+import {
+  meetingEntryMeetsIn,
+  meetingEntryMonths,
+  type MeetingScheduleEntry,
+} from '@taverns-red/shared-contracts'
 
 const MONTH_NAMES = [
   'January',
@@ -29,21 +33,15 @@ export const HOLIDAY_NOTE = 'Not on holidays'
 
 type SeasonFields = Pick<MeetingScheduleEntry, 'months'>
 
+// One rule with the pipeline's countMeetingSlots, so a region's grid stays
+// the sum of its district pages (#3389).
 /** The usable months of an entry, ascending, or null for all year. */
-export function entryMonths(e: SeasonFields): number[] | null {
-  if (!Array.isArray(e.months)) return null
-  const months = [...new Set(e.months)]
-    .filter(m => Number.isInteger(m) && m >= 1 && m <= 12)
-    .sort((a, b) => a - b)
-  return months.length === 0 || months.length === 12 ? null : months
-}
+export const entryMonths: (e: SeasonFields) => number[] | null =
+  meetingEntryMonths
 
 /** Does the entry meet in `month` (1-12)? No month given: always. */
-export function entryMeetsIn(e: SeasonFields, month?: number | null): boolean {
-  if (month === undefined || month === null) return true
-  const months = entryMonths(e)
-  return months === null || months.includes(month)
-}
+export const entryMeetsIn: (e: SeasonFields, month?: number | null) => boolean =
+  meetingEntryMeetsIn
 
 /** Runs of consecutive months, joining December to January. */
 function monthRuns(months: readonly number[]): [number, number][] {

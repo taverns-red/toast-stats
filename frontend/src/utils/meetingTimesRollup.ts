@@ -47,6 +47,9 @@ export interface MeetingTimesView {
   /** The file places districts in regions (a usable history). */
   hasRegions: boolean
   regionMembershipNote: string | null
+  /** The month (1-12) seasonal clubs were counted by (#3389); null = a file
+   *  from before, counted all year. */
+  seasonMonth: number | null
   /** In id order: numeric ids ascending, then the rest. */
   districts: MeetingTimesDistrictView[]
   /** Districts whose block could not be read, left out of every sum. */
@@ -174,11 +177,18 @@ export function parseMeetingTimes(value: unknown): MeetingTimesView | null {
     else unreadable.push(id)
   }
   const note = v['regionMembershipNote']
+  const month = v['seasonMonth']
   return {
     snapshotDate,
     programYear,
     hasRegions: asRecord(v['regionMembership']) !== null,
     regionMembershipNote: typeof note === 'string' ? note : null,
+    seasonMonth:
+      Number.isInteger(month) &&
+      (month as number) >= 1 &&
+      (month as number) <= 12
+        ? (month as number)
+        : null,
     districts: read,
     unreadable,
   }

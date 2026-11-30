@@ -240,3 +240,74 @@ describe('buildMeetingTimes — scope and edge cases (#1814)', () => {
     expect(r.meetingTimes.districts['49']!.modes.all.counts[MON]![7]).toBe(1)
   })
 })
+
+describe('buildMeetingTimes — seasonal clubs (#3389)', () => {
+  // Club 2 meets September to May; club 3 meets in June only.
+  const districts = (): MeetingTimesDistrictInput[] => [
+    {
+      districtId: '17',
+      clubs: [
+        {
+          clubId: '1',
+          meetingSchedule: [{ day: 'Monday', startTime: '07:00' }],
+        },
+        {
+          clubId: '2',
+          meetingSchedule: [
+            {
+              day: 'Monday',
+              startTime: '07:00',
+              months: [1, 2, 3, 4, 5, 9, 10, 11, 12],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      districtId: '49',
+      clubs: [
+        {
+          clubId: '3',
+          meetingSchedule: [{ day: 'Monday', startTime: '07:00', months: [6] }],
+        },
+      ],
+    },
+    { districtId: '61', clubs: [] },
+    { districtId: 'U', clubs: [] },
+  ]
+  const regionCell = (snapshotDate: string) => {
+    const { meetingTimes: m } = build({ snapshotDate, districts: districts() })
+    return Object.values(m.districts).reduce(
+      (n, d) => n + d.modes.all.counts[MON]![7]!,
+      0
+    )
+  }
+
+  it('leaves a club out of the rollup in a month it does not meet', () => {
+    expect(regionCell('2026-07-31')).toBe(1)
+    expect(regionCell('2026-10-19')).toBe(2)
+  })
+
+  it('keeps the club in the district totals', () => {
+    const { meetingTimes: m } = build({
+      snapshotDate: '2026-07-31',
+      districts: districts(),
+    })
+    expect(m.districts['17']).toMatchObject({ clubs: 2, scheduled: 2 })
+    expect(m.totals).toMatchObject({ clubs: 3, scheduled: 3 })
+  })
+
+  it('takes the month from the logical date, not the collection date', () => {
+    // A June close is collected in July (#1284): club 3 still counts.
+    expect(regionCell('2026-06-30')).toBe(2)
+  })
+
+  it('says which month it counted by', () => {
+    const { meetingTimes: m } = build({
+      snapshotDate: '2026-07-31',
+      districts: districts(),
+    })
+    expect(MeetingTimesSchema.parse(m)).toEqual(m)
+    expect(m.seasonMonth).toBe(7)
+  })
+})

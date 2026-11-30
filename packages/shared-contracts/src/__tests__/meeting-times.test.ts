@@ -110,6 +110,70 @@ describe('countMeetingSlots (#1814)', () => {
   })
 })
 
+describe('countMeetingSlots — seasonal clubs (#3389)', () => {
+  // September to May, like "de septembre à mai" (#2627).
+  const SCHOOL_YEAR = [1, 2, 3, 4, 5, 9, 10, 11, 12]
+  const clubs = [
+    club('1', [{ day: 'Wednesday', startTime: '19:00' }]),
+    club('2', [
+      {
+        day: 'Wednesday',
+        startTime: '19:00',
+        mode: 'online',
+        months: SCHOOL_YEAR,
+      },
+    ]),
+    club('3', [{ day: 'Tuesday', months: SCHOOL_YEAR }]),
+    club('4', [{ day: 'Friday', startTime: '12:00', months: SCHOOL_YEAR }]),
+  ]
+
+  it('leaves a club out of the grid in the months it does not meet', () => {
+    const july = countMeetingSlots(clubs, 'all', 7)
+    expect(july.counts[WED]![19]).toBe(1)
+    expect(july.noTime[1]).toBe(0)
+    expect(july.counts[4]![12]).toBe(0)
+    expect(countMeetingSlots(clubs, 'online', 7).counts[WED]![19]).toBe(0)
+  })
+
+  it('counts it in the months it meets', () => {
+    const october = countMeetingSlots(clubs, 'all', 10)
+    expect(october.counts[WED]![19]).toBe(2)
+    expect(october.noTime[1]).toBe(1)
+    expect(october.counts[4]![12]).toBe(1)
+    expect(october.outOfSeason).toBe(0)
+  })
+
+  it('keeps it in the club totals and counts it as out of season', () => {
+    const july = countMeetingSlots(clubs, 'all', 7)
+    expect(july.clubs).toBe(4)
+    expect(july.scheduled).toBe(4)
+    expect(july.onlineCapable).toBe(1)
+    expect(july.outOfSeason).toBe(3)
+  })
+
+  it('does not count an out-of-season club as mode not stated', () => {
+    expect(countMeetingSlots(clubs, 'online', 7).modeNotStated).toBe(1)
+    expect(countMeetingSlots(clubs, 'online', 10).modeNotStated).toBe(3)
+  })
+
+  it('with no month, counts every club all year as before', () => {
+    expect(countMeetingSlots(clubs, 'all').counts[WED]![19]).toBe(2)
+    expect(countMeetingSlots(clubs, 'all', null).outOfSeason).toBe(0)
+  })
+
+  it.each([[[]], [[0, 13]], [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]]])(
+    'reads months %j as all year',
+    months => {
+      const c = countMeetingSlots(
+        [club('1', [{ day: 'Monday', startTime: '07:00', months }])],
+        'all',
+        7
+      )
+      expect(c.counts[0]![7]).toBe(1)
+    }
+  )
+})
+
 describe('MeetingTimesSchema (#1814)', () => {
   const grid = () => ({
     counts: Array.from({ length: 7 }, () => Array<number>(24).fill(0)),

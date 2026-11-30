@@ -38,6 +38,7 @@ function renderBody(
       <RollupMeetingHeatmap
         scoped={scoped}
         unreadable={(opts.v ?? view).unreadable}
+        seasonMonth={(opts.v ?? view).seasonMonth}
         mode={opts.mode ?? 'all'}
         selection={opts.selection ?? null}
       />
@@ -83,6 +84,13 @@ describe('RollupMeetingHeatmap', () => {
     renderBody()
     expect(screen.getByTestId('meetings-seasonal-basis')).toHaveTextContent(
       'Region and world counts include seasonal clubs in every month.'
+    )
+  })
+
+  it('a file counted by month says which seasonal clubs are left out (#3389)', () => {
+    renderBody({ v: parseMeetingTimes({ ...recorded, seasonMonth: 7 })! })
+    expect(screen.getByTestId('meetings-seasonal-basis')).toHaveTextContent(
+      'Seasonal clubs that don’t meet in July are left out of the grid.'
     )
   })
 
