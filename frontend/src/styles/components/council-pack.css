@@ -14,8 +14,9 @@
   min-height: calc(100vh - 56px);
 }
 
-/* "Print pack" is a secondary button (a bordered 44px box, like the area
-   workbook button beside it), then the one-line hint (#2754, #2676 M8). */
+/* "Print pack" (the shared .tm-btn-secondary), then the one-line hint
+   (#3316, #2754). This file is unlayered, so it must not restyle the link:
+   any box rule here would beat the layered shared class. */
 .council-pack-link {
   display: flex;
   flex-wrap: wrap;
@@ -24,29 +25,6 @@
   margin: 0 0 1.5rem;
   font-size: 0.9375rem;
   color: var(--ink-2);
-}
-
-.council-pack-link a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0.4rem 0.9rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--ink);
-  text-decoration: none;
-  background-color: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
-}
-
-.council-pack-link a:hover {
-  border-color: var(--ink-3);
-}
-
-.council-pack-link a:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 /* Area page (#2428): the print-pack link and the area workbook download. */

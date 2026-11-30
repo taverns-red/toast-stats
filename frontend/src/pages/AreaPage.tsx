@@ -412,6 +412,7 @@ const AreaPage: React.FC = () => {
         <div className="area-council-tools">
           <p className="council-pack-link">
             <Link
+              className="tm-btn-secondary"
               to={`/district/${districtId}/division/${divId}/area/${areaId}/print${search}`}
             >
               Print pack
