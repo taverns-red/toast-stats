@@ -13,6 +13,7 @@ import {
   viewClubIn,
   clubNotInDistrict,
   unitNotInDistrict,
+  areaNotInDivision,
   currentDistrictTitle,
   lastRecordTitle,
   districtMoveTitle,
@@ -326,14 +327,20 @@ describe('district sentence helpers: U never reads as a place', () => {
     {
       helper: 'clubNotInDistrict',
       run: id => clubNotInDistrict('Club 123', id, name(id)),
-      u: "Club 123 isn't undistricted",
+      u: "Club 123 isn't among the undistricted clubs",
       d61: "Club 123 isn't in District 61",
     },
     {
       helper: 'unitNotInDistrict',
       run: id => unitNotInDistrict('Division A', id),
-      u: "Division A isn't among the undistricted clubs",
+      u: 'No undistricted club is in Division A',
       d61: "Division A isn't in District 61",
+    },
+    {
+      helper: 'areaNotInDivision',
+      run: id => areaNotInDivision('99', 'Z', id),
+      u: 'No undistricted club is in Area 99 of Division Z',
+      d61: "Area 99 isn't in Division Z of District 61",
     },
     {
       helper: 'currentDistrictTitle',
