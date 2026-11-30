@@ -30,7 +30,11 @@ const SEASONS: Record<string, number[]> = {
   'one run': [9, 10, 11, 12, 1, 2, 3, 4, 5],
 }
 
-async function giveLongFacts(page: Page, months: number[]): Promise<void> {
+async function giveLongFacts(
+  page: Page,
+  months: number[],
+  day = 'Tuesday'
+): Promise<void> {
   await page.route('**/analytics/district_61_analytics.json', async route => {
     const res = await fixtureFetch(route)
     const body = (await res.json()) as {
@@ -43,7 +47,7 @@ async function giveLongFacts(page: Page, months: number[]): Promise<void> {
       throw new Error(`${route.request().url()} has no club ${CLUB_ID}`)
     }
     club['address'] = { street: STREET, city: CITY, region: REGION }
-    club['meetingDay'] = 'Tuesday'
+    club['meetingDay'] = day
     club['meetingTime'] = '7:00 pm'
     club['allowsVirtualAttendance'] = true
     club['meetingSchedule'] = [
@@ -128,4 +132,62 @@ for (const width of [375, 390]) {
       expect(m.docOverflow).toBe(0)
     })
   }
+}
+
+/* A schedule longer than the line can't stay whole, so it wraps like the
+ * address. Kept as one box, it took the full width and pushed the "·" and
+ * everything after it to a new line: club 977's hero grew a fourth meeting
+ * line on the Linux runner (PR #3415). TI's day is free text, so a club can
+ * list several meetings in it. */
+const LONG_DAY = '1st Thursday (online) | 3rd Thursday (in-person)'
+
+for (const width of [375, 390]) {
+  test(`a schedule longer than the line wraps in the flow at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 812 })
+    await giveLongFacts(page, SEASONS['one run']!, LONG_DAY)
+    await page.goto(CLUB, { waitUntil: 'networkidle', timeout: 60_000 })
+    const facts = page.locator('.club-meets__facts')
+    await expect(facts).toContainText(LONG_DAY, { timeout: 30_000 })
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+
+    const m = await facts.evaluate(list => {
+      const lineH = parseFloat(getComputedStyle(list).lineHeight)
+      const textTops = (el: Element) => {
+        const tops: number[] = []
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const range = document.createRange()
+          range.selectNodeContents(n)
+          for (const r of range.getClientRects()) {
+            if (r.width > 0) tops.push(r.top)
+          }
+        }
+        return tops.sort((a, b) => a - b)
+      }
+      // The schedule, then the season.
+      const [schedule, next] = [...list.querySelectorAll('li')]
+      const tops = textTops(schedule!)
+      return {
+        lineH,
+        scheduleLines: tops.filter(
+          (t, i) => i === 0 || t - tops[i - 1]! >= lineH / 2
+        ).length,
+        scheduleLastTop: tops[tops.length - 1]!,
+        nextFirstTop: textTops(next!)[0]!,
+      }
+    })
+
+    test.info().annotations.push({
+      type: 'long-schedule',
+      description: `${JSON.stringify(m)} at ${width}`,
+    })
+    expect(m.scheduleLines, 'the schedule is longer than a line').toBe(2)
+    // The season starts on the schedule's last line, not on a new one.
+    expect(
+      Math.abs(m.nextFirstTop - m.scheduleLastTop),
+      'gap between the end of the schedule and the next fact'
+    ).toBeLessThan(m.lineH / 2)
+  })
 }
