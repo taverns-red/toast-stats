@@ -433,7 +433,9 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
       clearAllFiltersInternal()
       if (keepName) setFilterInternal('name', keepName)
       setPresetActive(false)
-      const keep = keepName ? { name: keepName } : {}
+      const keep: import('./filters/types').FilterState = keepName
+        ? { name: keepName }
+        : {}
       if (onClearNarrowing) {
         onClearNarrowing(keep)
         return
