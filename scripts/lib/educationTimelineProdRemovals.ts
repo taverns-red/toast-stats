@@ -59,6 +59,38 @@ export interface TimelineRemovalPlan {
   refused: string | null
 }
 
+/**
+ * Why removing `paths` in one run is refused, or null: more than
+ * TIMELINE_REMOVAL_MAX in all, or more than TIMELINE_REMOVAL_MAX_PERCENT of
+ * one year's files in `holds`. Staging (build-education-rollup.ts) and prod
+ * share it, so the two ceilings cannot drift apart (#3387).
+ */
+export function timelineRemovalRefusal(
+  paths: readonly string[],
+  holds: ReadonlySet<string>,
+  what = 'timeline files'
+): string | null {
+  const n = paths.length
+  if (n > TIMELINE_REMOVAL_MAX) {
+    return `${n} timeline files to remove, more than the ${TIMELINE_REMOVAL_MAX} one run may remove`
+  }
+  const years = new Set(
+    paths.map(removableTimelineYear).filter((y): y is string => y !== null)
+  )
+  // Each year against its own files, so a small year cannot hide behind a
+  // big one (the per-year ceiling test).
+  for (const year of [...years].sort()) {
+    const inYear = (p: string) =>
+      p.startsWith(`${EDUCATION_TIMELINE_PREFIX}/${year}/`)
+    const k = paths.filter(inYear).length
+    const base = [...holds].filter(inYear).length
+    if (k * 100 > base * TIMELINE_REMOVAL_MAX_PERCENT) {
+      return `${k} of the ${base} ${what} of ${year}, more than ${TIMELINE_REMOVAL_MAX_PERCENT}%`
+    }
+  }
+  return null
+}
+
 export function planTimelineProdRemovals(inputs: {
   /** From stagedTimelineRemovals. */
   staged: readonly string[]
@@ -70,34 +102,19 @@ export function planTimelineProdRemovals(inputs: {
   prodHolds: ReadonlySet<string>
 }): TimelineRemovalPlan {
   const promoted = new Set(inputs.promoted)
-  const years = new Set<string>()
   const candidates = inputs.staged.filter(p => {
     const year = removableTimelineYear(p)
     if (year === null) return false
     if (!promoted.has(`${EDUCATION_TIMELINE_PREFIX}/${year}/world.json`)) {
       return false
     }
-    if (inputs.stagingHolds.has(p) || !inputs.prodHolds.has(p)) return false
-    years.add(year)
-    return true
+    return !inputs.stagingHolds.has(p) && inputs.prodHolds.has(p)
   })
-  const n = candidates.length
-  let refused: string | null = null
-  if (n > TIMELINE_REMOVAL_MAX) {
-    refused = `${n} timeline files to remove, more than the ${TIMELINE_REMOVAL_MAX} one run may remove`
-  }
-  // Each year against its own prod files, so a small year cannot hide
-  // behind a big one (the per-year ceiling test).
-  for (const year of [...years].sort()) {
-    if (refused !== null) break
-    const inYear = (p: string) =>
-      p.startsWith(`${EDUCATION_TIMELINE_PREFIX}/${year}/`)
-    const k = candidates.filter(inYear).length
-    const base = [...inputs.prodHolds].filter(inYear).length
-    if (k * 100 > base * TIMELINE_REMOVAL_MAX_PERCENT) {
-      refused = `${k} of the ${base} prod timeline files of ${year}, more than ${TIMELINE_REMOVAL_MAX_PERCENT}%`
-    }
-  }
+  const refused = timelineRemovalRefusal(
+    candidates,
+    inputs.prodHolds,
+    'prod timeline files'
+  )
   const sorted = [...candidates].sort()
   return refused === null
     ? { remove: sorted, held: [], refused: null }

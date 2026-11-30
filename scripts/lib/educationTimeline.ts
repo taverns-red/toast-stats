@@ -546,6 +546,21 @@ function timelineGhost(
     : null
 }
 
+/**
+ * Whether the rollup still names an entity, available or not: a district it
+ * lists, a region one of those districts is in, the world.
+ */
+function rollupNames(
+  r: EducationRollupProgramYear,
+  entity: EducationTimelineEntity['entity']
+): boolean {
+  if (entity.kind === 'world') return true
+  const ds = Object.entries(r.districts)
+  return entity.kind === 'district'
+    ? ds.some(([id]) => id === entity.id)
+    : ds.some(([, d]) => d.region === entity.id)
+}
+
 /** An entity's total in the rollup's fold of `date`; null with no point. */
 function rollupTotalOf(
   entity: EducationTimelineEntity['entity'],
@@ -702,6 +717,14 @@ export function planTimelineUpdates(
       const files = splitTimeline(next)
       // Its history is not in `bundle`, so the fold's copy would drop it.
       for (const name of unread(py)) files.delete(name)
+      // Review of #3427: an entity the rollup still names (a district the
+      // rankings list, even with no reports file that date, or its region)
+      // was not dropped, only missed by a partial re-collection. Its stored
+      // file stays, so it is neither removed nor read as gone for a ghost.
+      for (const [name, file] of stored) {
+        if (!files.has(name) && rollupNames(r, file.entity))
+          files.set(name, file)
+      }
       const changed = new Map<string, EducationTimelineEntity>()
       for (const [name, file] of files) {
         if (!isDeepStrictEqual(stored.get(name), file)) changed.set(name, file)
@@ -711,8 +734,8 @@ export function planTimelineUpdates(
         written.push({ programYear: py, files: changed })
         refolded.set(py, files)
       }
-      // #3387: a dropped district's only point was this date. Left in
-      // place, the next full read brings its stale point back.
+      // #3387: a district the rankings no longer name, whose only point was
+      // this date. Left in place, the next full read brings it back.
       const emptied = [...stored.keys()]
         .filter(name => !files.has(name) && !unread(py).has(name))
         .sort(byString)

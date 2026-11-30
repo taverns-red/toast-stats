@@ -53,6 +53,7 @@ import {
   AllDistrictsRankingsDataSchema,
   DistrictRegionHistorySchema,
   DistrictReportsDatasetSchema,
+  EDUCATION_TIMELINE_PREFIX,
   EducationLedgerHistoryFileSchema,
   EducationRollupIndexSchema,
   EducationRollupProgramYearSchema,
@@ -74,6 +75,7 @@ import {
   type OmittedProgramYear,
 } from './lib/educationRollup.js'
 import { planTimelineUpdates } from './lib/educationTimeline.js'
+import { timelineRemovalRefusal } from './lib/educationTimelineProdRemovals.js'
 import { summarizeZodIssues } from './lib/zodIssueSummary.js'
 
 const PROGRAM_YEAR = /^\d{4}-\d{4}$/
@@ -274,6 +276,26 @@ function foldTimelines(rollups: readonly EducationRollupProgramYear[]) {
   }
   for (const b of plan.blockedRefresh) {
     log(`::error::education timeline ${b.programYear}: ${b.reason}`)
+  }
+  // #3387: staging gets the ceiling prod has (#3350), counted against the
+  // files this run read of each year it removes from (all of them, since
+  // only a year read in full is folded). Over it, nothing is uploaded.
+  const removing = plan.removed.flatMap(r =>
+    r.files.map(n => `${EDUCATION_TIMELINE_PREFIX}/${r.programYear}/${n}`)
+  )
+  const holds = new Set(
+    plan.removed.flatMap(r =>
+      [
+        ...(existing.get(r.programYear)?.keys() ?? []),
+        ...(unreadable.get(r.programYear) ?? []),
+      ].map(n => `${EDUCATION_TIMELINE_PREFIX}/${r.programYear}/${n}`)
+    )
+  )
+  const refusal = timelineRemovalRefusal(removing, holds)
+  if (refusal !== null) {
+    fail(
+      `refusing to remove education timeline files from staging: ${refusal}; nothing uploaded`
+    )
   }
   for (const w of plan.written) {
     for (const [name, file] of w.files) {
