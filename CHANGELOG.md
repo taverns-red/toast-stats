@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.104.3](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.104.2...toast-stats-v2.104.3) (2026-11-30)
+
+
+### Bug Fixes
+
+* **a11y:** dark secondary button hover keeps a readable label ([#3432](https://github.com/taverns-red/toast-stats/issues/3432)) ([#3437](https://github.com/taverns-red/toast-stats/issues/3437)) ([f39e71a](https://github.com/taverns-red/toast-stats/commit/f39e71a3e762eba46b7dceb164294e9bf34ad51e))
+* **a11y:** each district tab's title is its h1 ([#3425](https://github.com/taverns-red/toast-stats/issues/3425)) ([#3436](https://github.com/taverns-red/toast-stats/issues/3436)) ([94de9ca](https://github.com/taverns-red/toast-stats/commit/94de9ca1bc5c210588067a03e1c0b1d25c3997d6))
+* **district:** phone hub disclosure rows show a chevron ([#3285](https://github.com/taverns-red/toast-stats/issues/3285)) ([#3442](https://github.com/taverns-red/toast-stats/issues/3442)) ([d332f58](https://github.com/taverns-red/toast-stats/commit/d332f583cec030cac5f84fdb9c890597bb4dc907))
+* **pipeline:** keep current-year timeline files the rankings still name ([#3431](https://github.com/taverns-red/toast-stats/issues/3431)) ([#3434](https://github.com/taverns-red/toast-stats/issues/3434)) ([4330cbb](https://github.com/taverns-red/toast-stats/commit/4330cbbc65f6406568e65f93cc16f3903c621d3a))
+* **pipeline:** plan held-back timeline removals as kept files ([#3433](https://github.com/taverns-red/toast-stats/issues/3433)) ([#3438](https://github.com/taverns-red/toast-stats/issues/3438)) ([4995f8e](https://github.com/taverns-red/toast-stats/commit/4995f8e3cd462a0d29db780ca8aac4ce7e8e93f8))
+* **regions:** the date control names the date on screen ([#3299](https://github.com/taverns-red/toast-stats/issues/3299)) ([#3439](https://github.com/taverns-red/toast-stats/issues/3439)) ([ca0957c](https://github.com/taverns-red/toast-stats/commit/ca0957c3f9443c6940027e1cac3c395ad82a54ae))
+* **rollups:** phone ladder cards say "Stage" once ([#3310](https://github.com/taverns-red/toast-stats/issues/3310)) ([#3441](https://github.com/taverns-red/toast-stats/issues/3441)) ([76eb05e](https://github.com/taverns-red/toast-stats/commit/76eb05ea68590b78313507096c5611083a421d40))
+
 ## [2.104.2](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.104.1...toast-stats-v2.104.2) (2026-11-30)
 
 
