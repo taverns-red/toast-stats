@@ -508,6 +508,57 @@ function ghostOfEntityFile(
   }
 }
 
+type EntityPrior = NonNullable<EducationTimelineEntity['prior']>
+
+/** The ghost a file copied from `priorYear`'s own timeline, if it has one. */
+function timelineGhost(
+  file: EducationTimelineEntity,
+  priorYear: string
+): EntityPrior | null {
+  return file.prior?.source === 'timeline' &&
+    file.prior.programYear === priorYear
+    ? file.prior
+    : null
+}
+
+/** An entity's total in the rollup's fold of `date`; null with no point. */
+function rollupTotalOf(
+  entity: EducationTimelineEntity['entity'],
+  r: EducationRollupProgramYear,
+  date: string
+): number | null {
+  if (entity.kind === 'district') {
+    const d = r.districts[entity.id]
+    return d?.status === 'available' ? awardsOf(pointOf(date, d.awards)) : null
+  }
+  const agg = entity.kind === 'world' ? r.world : r.regions?.[entity.id]
+  const p = agg ? aggregatePoint(date, agg) : null
+  return p ? awardsOf(p) : null
+}
+
+/**
+ * The new-year files whose ghost disagrees with the prior year's rollup at
+ * `date` (#3399). The new-year ghosts hold every entity's prior-year totals,
+ * so this sees a district change the world total hides, and a file a partial
+ * upload left behind, with no extra read. Only an entity the rollup has a
+ * point for counts: a dropped one would be named on every run, because the
+ * fold removes no prior-year file.
+ */
+function ghostsBehind(
+  files: TimelineFiles | undefined,
+  r: EducationRollupProgramYear,
+  date: string
+): string[] {
+  const out: string[] = []
+  for (const [name, file] of files ?? []) {
+    const ghost = timelineGhost(file, r.programYear)
+    const want = ghost && rollupTotalOf(file.entity, r, date)
+    if (want == null) continue
+    if (ghost?.points.find(g => g.at === date)?.total !== want) out.push(name)
+  }
+  return out.sort(byString)
+}
+
 /**
  * The daily step (and the rollup rebuild): fold the CURRENT program year's
  * reports date into its per-entity files.
@@ -528,6 +579,10 @@ function ghostOfEntityFile(
  * - `blocked`: PYs whose stored files could not be read: left as they are.
  *   Their row in `previousRows` (the last published index) is carried
  *   forward; with none, they are not named.
+ * - `unreadable`: the names of those files, per PY. An earlier PY read in
+ *   full is folded over the files that could be read and never writes the
+ *   others; a new-year ghost whose prior-year file is one of them takes the
+ *   rollup's total for the refolded date (#3399).
  */
 export function planTimelineUpdates(
   rollups: readonly EducationRollupProgramYear[],
@@ -538,10 +593,18 @@ export function planTimelineUpdates(
   full: ReadonlySet<string> = new Set(),
   unreadable: ReadonlyMap<string, ReadonlySet<string>> = new Map()
 ): TimelineUpdatePlan {
-  void unreadable
+  // #3399: one bad file must not block a whole earlier PY read in full, or
+  // the refresh never lands and the PY is read in full on every run. The
+  // files named unreadable are never written. A blocked PY without names is
+  // left alone, as before.
+  const partial = (py: string): boolean => full.has(py) && unreadable.has(py)
+  const usable = (py: string): boolean => !blocked.has(py) || partial(py)
+  const unread = (py: string): ReadonlySet<string> =>
+    unreadable.get(py) ?? new Set()
+  const priorYear = previousProgramYear(current)
   const bundles = new Map<string, EducationTimeline>()
   for (const [py, files] of existing) {
-    if (blocked.has(py)) continue
+    if (!usable(py)) continue
     const b = joinTimeline(files)
     if (b) bundles.set(py, b)
   }
@@ -558,6 +621,11 @@ export function planTimelineUpdates(
   // "#3367" tests in educationTimeline.test.ts.
   const needsFull: string[] = []
   const refolded = new Map<string, Map<string, EducationTimelineEntity>>()
+  // The new-year files whose ghost disagrees with the prior year's rollup,
+  // and that rollup's date, once it is refolded (#3399).
+  let behind: string[] = []
+  let priorClose: { rollup: EducationRollupProgramYear; date: string } | null =
+    null
   for (const r of rollups) {
     const py = r.programYear
     if (!(py < current) || r.source !== 'reports' || r.sourceDate === null) {
@@ -565,13 +633,26 @@ export function planTimelineUpdates(
     }
     const stored = existing.get(py)
     const bundle = bundles.get(py)
-    if (blocked.has(py) || !stored || !bundle) continue
+    if (!usable(py) || !stored || !bundle) continue
     const point = aggregatePoint(r.sourceDate, r.world)
+    const sameDate = r.sourceDate === bundle.asOf
     const recollected =
-      r.sourceDate === bundle.asOf &&
+      sameDate &&
       point !== null &&
       !isDeepStrictEqual(point, bundle.world.at(-1))
-    if (!(r.sourceDate > bundle.asOf) && !recollected) continue
+    // #3399: the world point misses awards that move between districts, and
+    // a new-year file a partial upload left with the old ghost. Enforced by
+    // the "#3399" tests in educationTimeline.test.ts.
+    const disagree =
+      py === priorYear && sameDate
+        ? ghostsBehind(existing.get(current), r, r.sourceDate)
+        : []
+    if (!(r.sourceDate > bundle.asOf) && !recollected && disagree.length === 0)
+      continue
+    if (py === priorYear) {
+      behind = disagree
+      priorClose = { rollup: r, date: r.sourceDate }
+    }
     if (!full.has(py)) {
       needsFull.push(py)
       continue
@@ -579,6 +660,8 @@ export function planTimelineUpdates(
     try {
       const next = upsertTimelineDate(bundle, py, r.sourceDate, r)
       const files = splitTimeline(next)
+      // Its history is not in `bundle`, so the fold's copy would drop it.
+      for (const name of unread(py)) files.delete(name)
       const changed = new Map<string, EducationTimelineEntity>()
       for (const [name, file] of files) {
         if (!isDeepStrictEqual(stored.get(name), file)) changed.set(name, file)
@@ -614,12 +697,13 @@ export function planTimelineUpdates(
           rollup.sourceDate as string,
           rollup
         )
-        const priorYear = previousProgramYear(current)
         // State, not this run's events: a run that refolded the prior year
         // but skipped this fold, or stopped between the two uploads, leaves
         // a ghost that no later refold would fix (#3367). The ghost must end
-        // where the prior year's world.json ends; if not, copy it again over
-        // a full read. Enforced by the "#3367" tests in both test files.
+        // where the prior year's world.json ends, and every file's ghost
+        // must match the prior year's rollup (#3399); if not, copy them
+        // again over a full read. Enforced by the "#3367" and "#3399" tests
+        // in both test files.
         const ghostLast =
           next.prior?.source === 'timeline' &&
           next.prior.programYear === priorYear
@@ -627,10 +711,11 @@ export function planTimelineUpdates(
             : undefined
         const priorLast = bundles.get(priorYear)?.world.at(-1)
         const stale =
-          ghostLast !== undefined &&
-          priorLast !== undefined &&
-          (ghostLast.at !== priorLast.date ||
-            ghostLast.total !== awardsOf(priorLast))
+          (ghostLast !== undefined &&
+            priorLast !== undefined &&
+            (ghostLast.at !== priorLast.date ||
+              ghostLast.total !== awardsOf(priorLast))) ||
+          behind.length > 0
         const refreshed = !stale
           ? undefined
           : (refolded.get(priorYear) ??
@@ -640,19 +725,34 @@ export function planTimelineUpdates(
         const priorFiles =
           refreshed ??
           refolded.get(priorYear) ??
-          (blocked.has(priorYear) ? undefined : existing.get(priorYear))
+          (usable(priorYear) ? existing.get(priorYear) : undefined)
         const changed = new Map<string, EducationTimelineEntity>()
         const finalFiles = new Map<string, EducationTimelineEntity>()
         for (const [name, file] of splitTimeline(next)) {
           let out = file
           // A ledger ghost stays as it is.
-          if (
-            refreshed &&
-            out.prior?.source === 'timeline' &&
-            out.prior.programYear === priorYear
-          ) {
-            const ghost = ghostOfEntityFile(refreshed.get(name))
+          const old = refreshed ? timelineGhost(out, priorYear) : null
+          if (old) {
+            const ghost = ghostOfEntityFile(refreshed?.get(name))
+            const total =
+              !ghost && priorClose && unread(priorYear).has(name)
+                ? rollupTotalOf(out.entity, priorClose.rollup, priorClose.date)
+                : null
             if (ghost) out = { ...out, prior: ghost } as EducationTimelineEntity
+            // #3399: its prior-year file could not be read, so only the
+            // refolded date is known: take it from the rollup, or the next
+            // run finds the ghost behind again and reads in full.
+            else if (total !== null && priorClose) {
+              const date = priorClose.date
+              const points = [
+                ...old.points.filter(g => g.at !== date),
+                { at: date, total },
+              ].sort((a, b) => byString(a.at, b.at))
+              out = {
+                ...out,
+                prior: { ...old, points },
+              } as EducationTimelineEntity
+            }
           }
           // An entity with no ghost (it first reported after the year was
           // seeded, or the prior year's file appeared later) takes the one
@@ -695,7 +795,13 @@ export function planTimelineUpdates(
     needsPrior: needsPrior.sort(byString),
     removed,
     needsFull: needsFull.sort(byString),
-    blockedRefresh: [],
+    blockedRefresh: [...unreadable]
+      .filter(([py, names]) => partial(py) && names.size > 0)
+      .sort(([a], [b]) => byString(a, b))
+      .map(([py, names]) => ({
+        programYear: py,
+        reason: `could not read ${[...names].sort(byString).join(', ')}, so the refresh is blocked for them. They stay as they are; the rest of ${py} is folded and refreshed without them.`,
+      })),
   }
 }
 
