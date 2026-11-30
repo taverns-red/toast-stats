@@ -273,7 +273,7 @@ describe('DistrictDivisionsPage (#571 — Phase 3)', () => {
   it('self-titles the document per route (#780)', async () => {
     renderAt('/district/61/divisions')
     await waitFor(() =>
-      expect(document.title).toBe('District 61 Divisions — Toast Stats')
+      expect(document.title).toBe('District 61 divisions — Toast Stats')
     )
   })
 

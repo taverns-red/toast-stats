@@ -37,7 +37,10 @@ import type {
   DiffEvent,
   DiffEventCategory,
 } from '@taverns-red/shared-contracts'
-import { DISTRICT_SECTIONS } from '../config/districtSections'
+import {
+  DISTRICT_SECTIONS,
+  districtSectionHeading,
+} from '../config/districtSections'
 import { clubNameInDiff, narrowDiffToClub } from '../utils/changesClubFilter'
 
 // One description per section, from the section config (#2161).
@@ -278,7 +281,9 @@ const DistrictChangesPage: React.FC = () => {
   )
   const rawName = selectedDistrict?.name || districtId || ''
   const districtName = districtDisplayName(rawName)
-  useDocumentTitle(districtName ? `${districtName} — What Changed` : null)
+  useDocumentTitle(
+    districtName ? districtSectionHeading(districtName, 'changes') : null
+  )
 
   const { data: cachedDates, isLoading: datesLoading } = useDistrictCachedDates(
     districtId || ''

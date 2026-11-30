@@ -153,7 +153,7 @@ describe('DistrictMeetingsPage (#1796)', () => {
   it('self-titles the document', async () => {
     renderAt('/district/61/meetings')
     await waitFor(() =>
-      expect(document.title).toBe('District 61 Meeting Times — Toast Stats')
+      expect(document.title).toBe('District 61 meeting times — Toast Stats')
     )
   })
 

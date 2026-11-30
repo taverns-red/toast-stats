@@ -247,7 +247,7 @@ describe('DistrictEducationPage (#1793)', () => {
   it('self-titles the document', async () => {
     renderAt('/district/61/education')
     await waitFor(() =>
-      expect(document.title).toBe('District 61 Education — Toast Stats')
+      expect(document.title).toBe('District 61 education — Toast Stats')
     )
   })
 

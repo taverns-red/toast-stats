@@ -14,7 +14,10 @@ import { ExportButton } from '../components/ExportButton'
 import { RedVotePromo } from '../components/RedVotePromo'
 import ErrorBoundary from '../components/ErrorBoundary'
 import { ErrorDisplay } from '../components/ErrorDisplay'
-import { DISTRICT_SECTIONS } from '../config/districtSections'
+import {
+  DISTRICT_SECTIONS,
+  districtSectionHeading,
+} from '../config/districtSections'
 import { exportCouncilStanding } from '../utils/csvExport'
 import { HowToVideosLink } from '../components/WatchHowLink'
 import {
@@ -134,7 +137,7 @@ const DistrictCouncilPage: React.FC = () => {
   const rawName = selectedDistrict?.name || districtId || ''
   const districtName = districtDisplayName(rawName)
   useDocumentTitle(
-    districtName ? `${districtName} — Council credentials` : null
+    districtName ? districtSectionHeading(districtName, 'council') : null
   )
 
   const { data: cachedDates, isLoading: datesLoading } = useDistrictCachedDates(
