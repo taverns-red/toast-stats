@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.104.0](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.103.0...toast-stats-v2.104.0) (2026-11-30)
+
+
+### Features
+
+* **meetings:** show and count seasonal clubs by the months they meet ([#3377](https://github.com/taverns-red/toast-stats/issues/3377)) ([#3388](https://github.com/taverns-red/toast-stats/issues/3388)) ([7d008b4](https://github.com/taverns-red/toast-stats/commit/7d008b496b76bef380512508d703351882847e7e))
+
+
+### Bug Fixes
+
+* **a11y:** tooltips open by keyboard and tap on any child ([#3281](https://github.com/taverns-red/toast-stats/issues/3281)) ([#3353](https://github.com/taverns-red/toast-stats/issues/3353)) ([106b180](https://github.com/taverns-red/toast-stats/commit/106b18036eeb89eaaeaadbf3e029b91e44744c62))
+* **action-list:** first action above the fold on phones ([#3290](https://github.com/taverns-red/toast-stats/issues/3290)) ([#3382](https://github.com/taverns-red/toast-stats/issues/3382)) ([474a693](https://github.com/taverns-red/toast-stats/commit/474a69376919302a78bf2840cc0c9ceedda72d89))
+* **district:** name the date on every tab, state freshness once on Rankings ([#3288](https://github.com/taverns-red/toast-stats/issues/3288)) ([#3380](https://github.com/taverns-red/toast-stats/issues/3380)) ([5f91297](https://github.com/taverns-red/toast-stats/commit/5f91297025aafcbbde32daadd558bdbe7153fa08))
+* **pipeline:** refresh the timeline ghost and refold a same-date close ([#3367](https://github.com/taverns-red/toast-stats/issues/3367)) ([#3386](https://github.com/taverns-red/toast-stats/issues/3386)) ([6d7768f](https://github.com/taverns-red/toast-stats/commit/6d7768feb05f9b89e940321cf2c2c12cc929ec8c))
+
+
+### Dependencies
+
+* **deps:** Bump firebase-tools ([#3191](https://github.com/taverns-red/toast-stats/issues/3191)) ([098f593](https://github.com/taverns-red/toast-stats/commit/098f593686eded6213f065ced3d673fdf835eb40))
+
 ## [2.103.0](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.102.6...toast-stats-v2.103.0) (2026-11-29)
 
 
