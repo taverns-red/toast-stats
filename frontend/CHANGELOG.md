@@ -1,5 +1,27 @@
 # Changelog
 
+## [3.80.1](https://github.com/taverns-red/toast-stats/compare/frontend-v3.80.0...frontend-v3.80.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **a11y:** Action List Show all buttons name their section ([#3385](https://github.com/taverns-red/toast-stats/issues/3385)) ([#3416](https://github.com/taverns-red/toast-stats/issues/3416)) ([04388c1](https://github.com/taverns-red/toast-stats/commit/04388c1ad741924add49b6532fbea79118448458))
+* **a11y:** Clear all in the clubs filter bar reads in dark mode ([#3403](https://github.com/taverns-red/toast-stats/issues/3403)) ([#3410](https://github.com/taverns-red/toast-stats/issues/3410)) ([bc6e496](https://github.com/taverns-red/toast-stats/commit/bc6e496e8a6aba44bbd10defbd6eaaf7174629a7))
+* **build:** keep the district page's chunk split stable ([#3393](https://github.com/taverns-red/toast-stats/issues/3393)) ([#3412](https://github.com/taverns-red/toast-stats/issues/3412)) ([100b8e8](https://github.com/taverns-red/toast-stats/commit/100b8e800847ee1924fa5356b2bd5e9b85271953))
+* **club:** keep short hero facts on one line on phones ([#3409](https://github.com/taverns-red/toast-stats/issues/3409)) ([#3415](https://github.com/taverns-red/toast-stats/issues/3415)) ([cbb17f1](https://github.com/taverns-red/toast-stats/commit/cbb17f1c7e98f4ae7cf5dbf009f3917c54bf66ed))
+* **clubs:** active filters text at 14px, no phone inset ([#3379](https://github.com/taverns-red/toast-stats/issues/3379)) ([#3402](https://github.com/taverns-red/toast-stats/issues/3402)) ([2ede9c0](https://github.com/taverns-red/toast-stats/commit/2ede9c096cf9f8ebba70f8794355685283e28080))
+* **clubs:** clear filters, preset and since in one URL write ([#3383](https://github.com/taverns-red/toast-stats/issues/3383)) ([#3414](https://github.com/taverns-red/toast-stats/issues/3414)) ([9824777](https://github.com/taverns-red/toast-stats/commit/98247776849c2aeda562d91a6da680ac76950cc1))
+* **club:** show the holiday note on the club page ([#3397](https://github.com/taverns-red/toast-stats/issues/3397)) ([#3408](https://github.com/taverns-red/toast-stats/issues/3408)) ([b425d80](https://github.com/taverns-red/toast-stats/commit/b425d80f7a89f98d5bba0d3a98a02ba8acbc383f))
+* **context-bar:** phone sheet says "Data as of" on past dates ([#3381](https://github.com/taverns-red/toast-stats/issues/3381)) ([#3413](https://github.com/taverns-red/toast-stats/issues/3413)) ([723f62c](https://github.com/taverns-red/toast-stats/commit/723f62c4d57971b196d7937009dfea2c5d004130))
+* **district:** hold the freshness pill's place on every subpage ([#3400](https://github.com/taverns-red/toast-stats/issues/3400)) ([#3406](https://github.com/taverns-red/toast-stats/issues/3406)) ([51d4ca6](https://github.com/taverns-red/toast-stats/commit/51d4ca6baef1a45a8f845b4aecdc14a73ece56f4))
+* **pipeline:** count seasonal clubs only in their months in region and world heatmaps ([#3389](https://github.com/taverns-red/toast-stats/issues/3389)) ([#3418](https://github.com/taverns-red/toast-stats/issues/3418)) ([f8cef5d](https://github.com/taverns-red/toast-stats/commit/f8cef5de76942884b55b4d6aef73d8f5c14413fb))
+* **visits:** one club visit reader, and visits in club Recent changes ([#3394](https://github.com/taverns-red/toast-stats/issues/3394)) ([#3401](https://github.com/taverns-red/toast-stats/issues/3401)) ([bdcc70f](https://github.com/taverns-red/toast-stats/commit/bdcc70f162eccbff58def04344a9005c8eefc986))
+
+
+### Tests
+
+* **a11y:** check KPI rank tap areas in the phone sheet and at 980px ([#3398](https://github.com/taverns-red/toast-stats/issues/3398)) ([#3407](https://github.com/taverns-red/toast-stats/issues/3407)) ([487ab17](https://github.com/taverns-red/toast-stats/commit/487ab17a97b5628b50ef4c611625dee40a4512e0))
+
 ## [3.80.0](https://github.com/taverns-red/toast-stats/compare/frontend-v3.79.0...frontend-v3.80.0) (2026-11-30)
 
 
