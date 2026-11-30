@@ -96,4 +96,23 @@ describe('RollupGrowthFunnelView — prospective progress (#2388)', () => {
       /steps complete.*not available for this date/i
     )
   })
+
+  // #3310: a phone card prints each cell's label before its value, so a
+  // "Stage 3" cell under a printed "Stage" label read "Stage Stage 3".
+  it('a phone ladder card says "Stage" once', () => {
+    renderFunnel(funnel)
+    const table = screen.getByTestId('rollup-growth-ladder-table')
+    const stageCells = Array.from(
+      table.querySelectorAll('tbody td[data-label="Stage"]')
+    )
+    expect(stageCells.length).toBeGreaterThan(0)
+    for (const cell of stageCells) {
+      expect(cell.textContent).toMatch(/^Stage \d+$/)
+      expect(cell).toHaveAttribute('data-label-in-value')
+    }
+    // The Clubs count does not name its column, so it keeps its label.
+    for (const cell of table.querySelectorAll('tbody td[data-label="Clubs"]')) {
+      expect(cell).not.toHaveAttribute('data-label-in-value')
+    }
+  })
 })
