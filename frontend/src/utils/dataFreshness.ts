@@ -61,3 +61,16 @@ export function computeFreshness(params: {
   }
   return { displayDate, reconciling: false }
 }
+
+/**
+ * Whether the viewed date earns "Data fresh" (#2635). The desktop pill and
+ * the phone sheet both ask this, so they can't disagree (#3381).
+ * `isNewestSnapshot` (the newest date for the viewed scope) wins when given;
+ * otherwise only an explicit `isLatest: false` turns freshness off.
+ */
+export function isFreshnessCurrent(params: {
+  isLatest?: boolean | undefined
+  isNewestSnapshot?: boolean | undefined
+}): boolean {
+  return params.isNewestSnapshot ?? params.isLatest !== false
+}

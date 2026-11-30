@@ -7,7 +7,7 @@ import type {
 } from '../hooks/useUrlProgramYear'
 import { USER_PICK } from '../hooks/useUrlProgramYear'
 import { formatDisplayDate } from '../utils/dateFormatting'
-import { computeFreshness } from '../utils/dataFreshness'
+import { computeFreshness, isFreshnessCurrent } from '../utils/dataFreshness'
 import {
   latestDateLabel,
   LATEST_DATE_LABEL_SIZER,
@@ -255,7 +255,7 @@ export const DataControlsBar: React.FC<DataControlsBarProps> = ({
         <FreshnessPill
           date={pillDate}
           reconcilingMonthLabel={reconcilingMonthLabel}
-          isCurrent={isNewestSnapshot ?? isLatest !== false}
+          isCurrent={isFreshnessCurrent({ isLatest, isNewestSnapshot })}
         />
       ) : (
         freshnessPending && <FreshnessPillSkeleton />
