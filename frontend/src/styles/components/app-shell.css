@@ -2544,6 +2544,15 @@
       overflow-wrap: normal;
     }
 
+    /* #3409 — "Not on holidays", the time and the mode move to the next
+       line whole rather than split ("Not on / holidays"). An inline-block,
+       not nowrap: one longer than the line still wraps inside, never off
+       the screen. The "·" stays outside, at the end of the line before. */
+    .club-meets__facts .club-meets__item--short > span {
+      display: inline-block;
+      max-width: 100%;
+    }
+
     .club-meets__facts .club-meets__item + .club-meets__item::before {
       content: '·';
       margin: 0 6px;

@@ -39,8 +39,10 @@ export function ClubWhereItMeets({ info }: { info: ClubMeetingInfo | null }) {
     <div className="club-meets">
       {hasFacts && (
         <ul className="club-meets__facts" aria-label="Where the club meets">
+          {/* #3409 — `--short` items never break inside on phones; the
+              season and the place can be longer than a line, so they wrap. */}
           {info.schedule && (
-            <li className="club-meets__item">
+            <li className="club-meets__item club-meets__item--short">
               <svg
                 className="club-meets__ico"
                 width="14"
@@ -63,12 +65,12 @@ export function ClubWhereItMeets({ info }: { info: ClubMeetingInfo | null }) {
             </li>
           )}
           {holidayNote && (
-            <li className="club-meets__item">
+            <li className="club-meets__item club-meets__item--short">
               <span>{holidayNote}</span>
             </li>
           )}
           {info.mode && (
-            <li className="club-meets__item">
+            <li className="club-meets__item club-meets__item--short">
               <span>{info.mode}</span>
             </li>
           )}
