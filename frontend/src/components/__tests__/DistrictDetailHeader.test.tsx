@@ -516,6 +516,42 @@ describe('DistrictDetailHeader per-section lede (#2161)', () => {
   })
 })
 
+/* #3277: the h1 names the tab, so a screen-reader user hears a different
+   heading on each one. The hub is the district itself. */
+describe('DistrictDetailHeader h1 names the tab (#3277)', () => {
+  const renderAt = (path: string) =>
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <DistrictDetailHeader {...baseProps} />
+      </MemoryRouter>
+    )
+
+  it.each([
+    ['/district/61', 'District 61'],
+    ['/district/61/clubs', 'District 61 clubs'],
+    ['/district/61/divisions', 'District 61 divisions'],
+    ['/district/61/grid', 'District 61 club grid'],
+    ['/district/61/map', 'District 61 club map'],
+    ['/district/61/growth', 'District 61 club growth'],
+    ['/district/61/education', 'District 61 education'],
+    ['/district/61/meetings', 'District 61 meeting times'],
+    ['/district/61/training', 'District 61 officer training'],
+    ['/district/61/trends', 'District 61 trends'],
+    ['/district/61/rankings', 'District 61 rankings'],
+    ['/district/61/action-list', 'District 61 action list'],
+  ])('%s: the h1 reads "%s"', (path, name) => {
+    renderAt(path)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(name)
+  })
+
+  it('keeps the district name on a route that is not a tab', () => {
+    renderAt('/district/61/growth/survival')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(
+      'District 61'
+    )
+  })
+})
+
 describe('DistrictDetailHeader link to the section video (#2658)', () => {
   const renderAt = (path: string) =>
     render(
