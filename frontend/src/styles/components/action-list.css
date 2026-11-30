@@ -458,6 +458,12 @@
   .action-table tbody td.action-table__subject::before {
     content: none;
   }
+
+  /* "Stage 3" already says Stage; printing the label too read "Stage Stage
+     3" (#3310). ActionTable marks such cells. */
+  .action-table tbody td[data-label-in-value]::before {
+    content: none;
+  }
 }
 
 /* Print: rows are compact, without the on-screen touch minimums. */
