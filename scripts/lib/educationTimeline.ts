@@ -118,6 +118,16 @@ function pointOf(
   }
 }
 
+/** An aggregate's point for `date`; null when no district is available. */
+function aggregatePoint(
+  date: string,
+  a: EducationRollupProgramYear['world']
+): EducationTimelineAggregatePoint | null {
+  return a.districtsAvailable.length === 0
+    ? null
+    : { ...pointOf(date, a), districts: a.districtsAvailable.length }
+}
+
 const awardsOf = (p: EducationTimelinePoint): number =>
   p.levels.reduce((a, b) => a + b, 0) + p.dtm + p.legacy + p.other
 
@@ -167,18 +177,12 @@ export function upsertTimelineDate(
   for (const [id, d] of Object.entries(rollup.districts)) {
     if (d.status === 'available') districts[id] = pointOf(date, d.awards)
   }
-  const aggregate = (
-    a: EducationRollupProgramYear['world']
-  ): EducationTimelineAggregatePoint | null =>
-    a.districtsAvailable.length === 0
-      ? null
-      : { ...pointOf(date, a), districts: a.districtsAvailable.length }
   const regionAdd: Record<string, EducationTimelineAggregatePoint> = {}
   for (const [region, agg] of Object.entries(rollup.regions ?? {})) {
-    const p = aggregate(agg)
+    const p = aggregatePoint(date, agg)
     if (p) regionAdd[region] = p
   }
-  const worldPoint = aggregate(rollup.world)
+  const worldPoint = aggregatePoint(date, rollup.world)
 
   const world = (existing?.world ?? []).filter(p => p.date !== date)
   if (worldPoint) world.push(worldPoint)
@@ -474,9 +478,10 @@ export interface TimelineUpdatePlan {
   removed: { programYear: string; files: string[] }[]
   /**
    * Earlier program years whose rollup is newer than their stored timeline
-   * (a late re-collection of a June 30 close, #3321) but which were not read
-   * in full. The caller reads each one's whole prefix and plans again.
-   * Enforced by the "#3321" tests in educationTimeline.test.ts.
+   * (a late re-collection of a June 30 close, #3321), or at its asOf with
+   * other world totals (#3367), but which were not read in full. The caller
+   * reads each one's whole prefix and plans again. Enforced by the "#3321"
+   * and "#3367" tests in educationTimeline.test.ts.
    */
   needsFull: string[]
 }
@@ -506,7 +511,11 @@ function ghostOfEntityFile(
  *   it); a PY the caller did not consult is never seeded, because seeding
  *   over unread history would drop it. Other PYs may be present as a lone
  *   `world.json`, only to be named in the index.
- * - Only the current PY is ever written; older ones come from the backfill.
+ * - Only the current PY is written, and an earlier PY whose close was
+ *   collected again (#3321, #3367); older ones come from the backfill.
+ * - When the current PY's ghost no longer ends at the previous PY's last
+ *   world point, its ghosts are copied again from the previous PY, read in
+ *   full (#3367).
  * - Only files whose content changed are returned (the reporting districts,
  *   their regions, the world), so an unchanged entity is not rewritten.
  * - A new timeline takes its ghost from the previous year's files, if read.
@@ -533,6 +542,49 @@ export function planTimelineUpdates(
   const needsPrior: string[] = []
   const removed: TimelineUpdatePlan['removed'] = []
 
+  // #3321: an earlier year's close collected after the new year began (a
+  // June 30 close is collected in July) is folded into that year: a date
+  // newer than its stored asOf, or the same date with other world totals
+  // (#3367). Only over files read in full, since a partial read would
+  // overwrite the unread entities' history. Enforced by the "#3321" and
+  // "#3367" tests in educationTimeline.test.ts.
+  const needsFull: string[] = []
+  const refolded = new Map<string, Map<string, EducationTimelineEntity>>()
+  for (const r of rollups) {
+    const py = r.programYear
+    if (!(py < current) || r.source !== 'reports' || r.sourceDate === null) {
+      continue
+    }
+    const stored = existing.get(py)
+    const bundle = bundles.get(py)
+    if (blocked.has(py) || !stored || !bundle) continue
+    const point = aggregatePoint(r.sourceDate, r.world)
+    const recollected =
+      r.sourceDate === bundle.asOf &&
+      point !== null &&
+      !isDeepStrictEqual(point, bundle.world.at(-1))
+    if (!(r.sourceDate > bundle.asOf) && !recollected) continue
+    if (!full.has(py)) {
+      needsFull.push(py)
+      continue
+    }
+    try {
+      const next = upsertTimelineDate(bundle, py, r.sourceDate, r)
+      const files = splitTimeline(next)
+      const changed = new Map<string, EducationTimelineEntity>()
+      for (const [name, file] of files) {
+        if (!isDeepStrictEqual(stored.get(name), file)) changed.set(name, file)
+      }
+      bundles.set(py, next)
+      if (changed.size > 0) {
+        written.push({ programYear: py, files: changed })
+        refolded.set(py, files)
+      }
+    } catch (err) {
+      skipped.push({ programYear: py, reason: (err as Error).message })
+    }
+  }
+
   const rollup = rollups.find(
     r =>
       r.programYear === current &&
@@ -555,16 +607,48 @@ export function planTimelineUpdates(
           rollup
         )
         const priorYear = previousProgramYear(current)
-        const priorFiles = blocked.has(priorYear)
+        // State, not this run's events: a run that refolded the prior year
+        // but skipped this fold, or stopped between the two uploads, leaves
+        // a ghost that no later refold would fix (#3367). The ghost must end
+        // where the prior year's world.json ends; if not, copy it again over
+        // a full read. Enforced by the "#3367" tests in both test files.
+        const ghostLast =
+          next.prior?.source === 'timeline' &&
+          next.prior.programYear === priorYear
+            ? next.prior.world.at(-1)
+            : undefined
+        const priorLast = bundles.get(priorYear)?.world.at(-1)
+        const stale =
+          ghostLast !== undefined &&
+          priorLast !== undefined &&
+          (ghostLast.at !== priorLast.date ||
+            ghostLast.total !== awardsOf(priorLast))
+        const refreshed = !stale
           ? undefined
-          : existing.get(priorYear)
+          : (refolded.get(priorYear) ??
+            (full.has(priorYear) ? existing.get(priorYear) : undefined))
+        if (stale && !refreshed && !needsFull.includes(priorYear))
+          needsFull.push(priorYear)
+        const priorFiles =
+          refreshed ??
+          refolded.get(priorYear) ??
+          (blocked.has(priorYear) ? undefined : existing.get(priorYear))
         const changed = new Map<string, EducationTimelineEntity>()
         const finalFiles = new Map<string, EducationTimelineEntity>()
         for (const [name, file] of splitTimeline(next)) {
+          let out = file
+          // A ledger ghost stays as it is.
+          if (
+            refreshed &&
+            out.prior?.source === 'timeline' &&
+            out.prior.programYear === priorYear
+          ) {
+            const ghost = ghostOfEntityFile(refreshed.get(name))
+            if (ghost) out = { ...out, prior: ghost } as EducationTimelineEntity
+          }
           // An entity with no ghost (it first reported after the year was
           // seeded, or the prior year's file appeared later) takes the one
           // prior-year file of the same name, if it was read.
-          let out = file
           if (out.prior === null) {
             const ghost = ghostOfEntityFile(priorFiles?.get(name))
             if (ghost) out = { ...out, prior: ghost } as EducationTimelineEntity
@@ -586,39 +670,6 @@ export function planTimelineUpdates(
       } catch (err) {
         skipped.push({ programYear: current, reason: (err as Error).message })
       }
-    }
-  }
-
-  // #3321: an earlier year's close collected after the new year began (a
-  // June 30 close is collected in July) is folded into that year. Only a date
-  // newer than its stored asOf, and only over files read in full, since a
-  // partial read would overwrite the unread entities' history. It runs after
-  // the current PY, whose ghosts come from the stored files, so the new year
-  // is unchanged. Enforced by the "#3321" tests in educationTimeline.test.ts.
-  const needsFull: string[] = []
-  for (const r of rollups) {
-    const py = r.programYear
-    if (!(py < current) || r.source !== 'reports' || r.sourceDate === null) {
-      continue
-    }
-    const stored = existing.get(py)
-    const bundle = bundles.get(py)
-    if (blocked.has(py) || !stored || !bundle || !(r.sourceDate > bundle.asOf))
-      continue
-    if (!full.has(py)) {
-      needsFull.push(py)
-      continue
-    }
-    try {
-      const next = upsertTimelineDate(bundle, py, r.sourceDate, r)
-      const changed = new Map<string, EducationTimelineEntity>()
-      for (const [name, file] of splitTimeline(next)) {
-        if (!isDeepStrictEqual(stored.get(name), file)) changed.set(name, file)
-      }
-      bundles.set(py, next)
-      if (changed.size > 0) written.push({ programYear: py, files: changed })
-    } catch (err) {
-      skipped.push({ programYear: py, reason: (err as Error).message })
     }
   }
 

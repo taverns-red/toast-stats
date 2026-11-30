@@ -926,6 +926,19 @@ describe('planTimelineUpdates (the daily, incremental step)', () => {
         [],
         full
       )
+    /** The new year's files, minus their ghost, once the plan's writes land. */
+    const minusGhostAfter = (
+      r: ReturnType<typeof planTimelineUpdates>,
+      stored: TimelineFiles
+    ) => {
+      const out = new Map(stored)
+      for (const [name, f] of r.written.find(x => x.programYear === PY)
+        ?.files ?? [])
+        out.set(name, f)
+      return new Map(
+        [...out].map(([name, f]) => [name, { ...f, prior: undefined }])
+      )
+    }
 
     it('upserts the close into the prior year, read in full, when it is newer than its asOf', () => {
       const r = plan(priorStored(), new Set([PRIOR]))
@@ -947,7 +960,9 @@ describe('planTimelineUpdates (the daily, incremental step)', () => {
       expect(r.needsFull).toEqual([])
     })
 
-    it('leaves the new year exactly as it would be without the late close', () => {
+    // #3367 changed this: the new year's ghosts now follow the refolded
+    // prior year, so only its points must match a run without the close.
+    it('leaves the new year points as they would be without the late close', () => {
       const without = planTimelineUpdates(
         [today()],
         new Map<string, TimelineFiles>([
@@ -957,8 +972,8 @@ describe('planTimelineUpdates (the daily, incremental step)', () => {
         PY
       )
       const r = plan(priorStored(), new Set([PRIOR]))
-      expect(r.written.find(x => x.programYear === PY)).toEqual(
-        without.written.find(x => x.programYear === PY)
+      expect(minusGhostAfter(r, filesOf([D1, D2]))).toEqual(
+        minusGhostAfter(without, filesOf([D1, D2]))
       )
       expect(r.needsPrior).toEqual(without.needsPrior)
       expect(r.removed).toEqual(without.removed)
@@ -971,11 +986,32 @@ describe('planTimelineUpdates (the daily, incremental step)', () => {
       expect(r.rows.find(x => x.programYear === PRIOR)?.asOf).toBe(LAST)
     })
 
-    it('a close no newer than the stored asOf writes nothing and asks for nothing', () => {
+    // #3367 changed this: a same-date close with new totals is refolded, so
+    // "nothing" now needs the same totals (or an older date).
+    it('a close at the stored asOf with the same totals writes nothing and asks for nothing', () => {
+      const stored = splitTimeline(
+        upsertTimelineDate(null, PRIOR, CLOSE, rollupAt(PRIOR, CLOSE, 81))
+      )
+      const r = plan(stored, new Set())
+      expect(r.written.map(x => x.programYear)).toEqual([PY])
+      expect(r.needsFull).toEqual([])
+    })
+
+    it('a rollup older than the stored asOf writes nothing and asks for nothing', () => {
       const stored = splitTimeline(
         upsertTimelineDate(null, PRIOR, CLOSE, rollupAt(PRIOR, CLOSE, 30))
       )
-      const r = plan(stored, new Set())
+      const r = planTimelineUpdates(
+        [rollupAt(PRIOR, LAST, 81), today()],
+        new Map<string, TimelineFiles>([
+          [PY, filesOf([D1, D2])],
+          [PRIOR, stored],
+        ]),
+        PY,
+        new Set(),
+        [],
+        new Set([PRIOR])
+      )
       expect(r.written.map(x => x.programYear)).toEqual([PY])
       expect(r.needsFull).toEqual([])
     })
@@ -1009,6 +1045,184 @@ describe('planTimelineUpdates (the daily, incremental step)', () => {
     it('names no prior-year file for removal', () => {
       const r = plan(priorStored(), new Set([PRIOR]))
       expect(r.removed.every(x => x.programYear === PY)).toBe(true)
+    })
+
+    describe('the ghost copy and a same-date re-collection (#3367)', () => {
+      /** The new year as an earlier run left it: ghosts from LAST. */
+      const ghosted = (): TimelineFiles =>
+        splitTimeline(
+          withPrior(
+            build([D1, D2]) as EducationTimeline,
+            ghostFromTimeline(joinTimeline(priorStored()) as EducationTimeline)
+          )
+        )
+      const newYear = (r: ReturnType<typeof planTimelineUpdates>) =>
+        r.written.find(x => x.programYear === PY)?.files
+
+      it('refreshes the new year ghost from the refolded prior year in the same run', () => {
+        const r = planTimelineUpdates(
+          [late(), today()],
+          new Map<string, TimelineFiles>([
+            [PY, ghosted()],
+            [PRIOR, priorStored()],
+          ]),
+          PY,
+          new Set(),
+          [],
+          new Set([PRIOR])
+        )
+        for (const name of ['world.json', 'district-49.json']) {
+          const ghost = newYear(r)?.get(name)?.prior
+          expect(
+            ghost?.points.map(p => p.at),
+            name
+          ).toEqual([LAST, CLOSE])
+          expect(ghost?.points.at(-1)?.total, name).toBe(rawTotal(81))
+        }
+      })
+
+      it('refreshes a ghost even on a file whose points did not change', () => {
+        // D61 reports in the prior year but not today, so its new-year
+        // points stay as they are while its ghost must still move.
+        const both = (date: string, n: number) =>
+          foldReportsDate({
+            programYear: PRIOR,
+            date,
+            reports: [
+              { ...dataset('49', n), programYear: PRIOR },
+              { ...dataset('61', n), programYear: PRIOR },
+            ],
+            regionHistory,
+          })
+        const prior = splitTimeline(
+          upsertTimelineDate(null, PRIOR, LAST, both(LAST, 30))
+        )
+        const current = splitTimeline(
+          withPrior(
+            build([D1, D2]) as EducationTimeline,
+            ghostFromTimeline(joinTimeline(prior) as EducationTimeline)
+          )
+        )
+        const r = planTimelineUpdates(
+          [both(CLOSE, 81), today()],
+          new Map<string, TimelineFiles>([
+            [PY, current],
+            [PRIOR, prior],
+          ]),
+          PY,
+          new Set(),
+          [],
+          new Set([PRIOR])
+        )
+        const d61 = newYear(r)?.get('district-61.json')
+        expect(d61?.points).toEqual(current.get('district-61.json')?.points)
+        expect(d61?.prior?.points.map(p => p.at)).toEqual([LAST, CLOSE])
+      })
+
+      it('a new year entity with no ghost takes the refolded prior file', () => {
+        const r = plan(priorStored(), new Set([PRIOR]))
+        expect(
+          newYear(r)
+            ?.get('world.json')
+            ?.prior?.points.map(p => p.at)
+        ).toEqual([LAST, CLOSE])
+      })
+
+      it('a run whose current fold was skipped leaves a stale ghost that the next run refreshes', () => {
+        // Run 1: the prior year is refolded, but no current-year rollup
+        // came, so the new year's files keep the LAST ghost.
+        const run1 = planTimelineUpdates(
+          [late()],
+          new Map<string, TimelineFiles>([
+            [PY, ghosted()],
+            [PRIOR, priorStored()],
+          ]),
+          PY,
+          new Set(),
+          [],
+          new Set([PRIOR])
+        )
+        expect(newYear(run1)).toBeUndefined()
+        const prior = new Map(priorStored())
+        for (const [name, f] of run1.written.find(x => x.programYear === PRIOR)
+          ?.files ?? [])
+          prior.set(name, f)
+        // Run 2: the prior year already matches its rollup.
+        const world = new Map([
+          ['world.json', prior.get('world.json') as EducationTimelineEntity],
+        ])
+        const run2 = (files: TimelineFiles, full: ReadonlySet<string>) =>
+          planTimelineUpdates(
+            [late(), today()],
+            new Map<string, TimelineFiles>([
+              [PY, ghosted()],
+              [PRIOR, files],
+            ]),
+            PY,
+            new Set(),
+            [],
+            full
+          )
+        expect(run2(world, new Set()).needsFull).toEqual([PRIOR])
+        const r = run2(prior, new Set([PRIOR]))
+        expect(r.written.map(x => x.programYear)).toEqual([PY])
+        for (const name of ['world.json', 'district-49.json']) {
+          expect(
+            newYear(r)
+              ?.get(name)
+              ?.prior?.points.map(p => p.at),
+            name
+          ).toEqual([LAST, CLOSE])
+        }
+        expect(r.needsFull).toEqual([])
+      })
+
+      it('leaves the ghost alone when the prior year is not refolded', () => {
+        const r = planTimelineUpdates(
+          [today()],
+          new Map<string, TimelineFiles>([
+            [PY, ghosted()],
+            [PRIOR, priorStored()],
+          ]),
+          PY
+        )
+        expect(
+          newYear(r)
+            ?.get('world.json')
+            ?.prior?.points.map(p => p.at)
+        ).toEqual([LAST])
+      })
+
+      const sameDate = () =>
+        splitTimeline(
+          upsertTimelineDate(null, PRIOR, CLOSE, rollupAt(PRIOR, CLOSE, 30))
+        )
+
+      it('a close at the stored asOf with new totals is named for a full read', () => {
+        const r = plan(sameDate(), new Set())
+        expect(r.written.map(x => x.programYear)).toEqual([PY])
+        expect(r.needsFull).toEqual([PRIOR])
+      })
+
+      it('a close at the stored asOf with new totals is refolded over a full read', () => {
+        const r = plan(sameDate(), new Set([PRIOR]))
+        const w = r.written.find(x => x.programYear === PRIOR)?.files
+        const world = w?.get('world.json')?.points
+        expect(world?.map(p => p.date)).toEqual([CLOSE])
+        expect(awardsAt(world?.at(-1) as never)).toBe(rawTotal(81))
+        expect(r.rows.find(x => x.programYear === PRIOR)).toMatchObject({
+          asOf: CLOSE,
+          dates: 1,
+        })
+        expect(r.needsFull).toEqual([])
+      })
+
+      it('the same-date refold refreshes the new year ghost too', () => {
+        const r = plan(sameDate(), new Set([PRIOR]))
+        expect(newYear(r)?.get('world.json')?.prior?.points).toEqual([
+          { at: CLOSE, total: rawTotal(81) },
+        ])
+      })
     })
   })
 })

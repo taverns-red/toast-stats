@@ -32,7 +32,10 @@
 #     An entity file with no prior-year ghost takes the ONE prior-year file of
 #     the same name (fetched by name, a second build). An earlier PY whose
 #     rollup date is newer than its timeline's asOf (a late June 30 close,
-#     #3321) is read in full and that date folded into it. Every PY contributes
+#     #3321), or at its asOf with other world totals (#3367), is read in full
+#     and that date folded into it. The previous PY is also read in full when
+#     the current PY's ghost no longer ends at its last point (#3367), and
+#     the ghosts are copied again. Every PY contributes
 #     just its world.json, to be named in the index, and the last published
 #     index is read so a PY with an unreadable file keeps its row. No history
 #     scan.
@@ -361,7 +364,8 @@ run_builder() {
 run_builder
 
 # 5a. An earlier PY whose rollup date is newer than its timeline (its June 30
-#     close collected after the new year began, #3321) is folded only over
+#     close collected after the new year began, #3321), or at its asOf with
+#     other world totals (#3367), is folded only over
 #     its whole prefix: a partial read would overwrite the unread entities'
 #     history. The builder names those PYs; read each in full and build
 #     again. The "#3321" tests in educationRollupPipeline.test.ts.
