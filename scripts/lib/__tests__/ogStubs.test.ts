@@ -66,6 +66,12 @@ describe('buildDistrictStubHtml', () => {
     expect(tag(padded, 'og:url')).toBe('https://ts.taverns.red/district/09')
   })
 
+  it('calls district U "Undistricted", keeping the URL id (#3335)', () => {
+    const u = buildDistrictStubHtml(INDEX, { ...opts, districtId: 'U' })
+    expect(tag(u, 'og:title')).toBe('Undistricted — Toast Stats')
+    expect(tag(u, 'og:url')).toBe('https://ts.taverns.red/district/U')
+  })
+
   it('keeps the large-image card and the 1200x630 size hints', () => {
     expect(tag(stub, 'twitter:card')).toBe('summary_large_image')
     expect(tag(stub, 'og:image:width')).toBe('1200')

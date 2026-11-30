@@ -13,9 +13,16 @@ describe('districtDisplayName', () => {
     expect(districtDisplayName('9')).toBe('District 9')
   })
 
-  it('keeps letter districts, including U', () => {
+  it('keeps letter districts', () => {
     expect(districtDisplayName('F')).toBe('District F')
-    expect(districtDisplayName('U')).toBe('District U')
+  })
+
+  // #3335: U is TI's bucket for clubs in no district, so it isn't "District U".
+  it('calls the undistricted bucket "Undistricted", from any spelling', () => {
+    expect(districtDisplayName('U')).toBe('Undistricted')
+    expect(districtDisplayName(' U ')).toBe('Undistricted')
+    expect(districtDisplayName('District U')).toBe('Undistricted')
+    expect(districtDisplayName('Undistricted')).toBe('Undistricted')
   })
 
   it('names any other one-word id the way the old template did', () => {
