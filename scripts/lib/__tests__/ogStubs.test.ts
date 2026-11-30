@@ -70,6 +70,17 @@ describe('buildDistrictStubHtml', () => {
     const u = buildDistrictStubHtml(INDEX, { ...opts, districtId: 'U' })
     expect(tag(u, 'og:title')).toBe('Undistricted — Toast Stats')
     expect(tag(u, 'og:url')).toBe('https://ts.taverns.red/district/U')
+    // U isn't scored for Distinguished District, so its card doesn't offer it.
+    expect(tag(u, 'og:description')).toBe(
+      'Toastmasters clubs in no district: club health, membership and payments. Updated daily.'
+    )
+    expect(tag(u, 'twitter:description')).toBe(tag(u, 'og:description'))
+  })
+
+  it('keeps the Distinguished District description for numbered districts', () => {
+    expect(tag(stub, 'og:description')).toBe(
+      'Toastmasters District 61: Distinguished District status and the gap to the next tier, with club health, membership and payments. Updated daily.'
+    )
   })
 
   it('keeps the large-image card and the 1200x630 size hints', () => {

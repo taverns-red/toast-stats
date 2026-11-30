@@ -489,6 +489,16 @@ describe('closed clubs from the club-district history (#1806)', () => {
     })
   })
 
+  it('says "last undistricted" for a club that closed in U (#3335)', () => {
+    const inU = closedClubEntity('377', {
+      name: 'Traveling Toastmasters Club',
+      lastDistrictId: 'U',
+      lastSeen: '2024-03-31',
+      closedYear: 2024,
+    })
+    expect(inU.context).toBe('closed 2024 · last undistricted')
+  })
+
   it('a numeric query that no indexed club carries is a club-index miss', () => {
     expect(clubIdIndexMiss('377', index)).toBe('377')
     expect(clubIdIndexMiss(' 000377 ', index)).toBe('377')
@@ -732,7 +742,13 @@ describe('zero-padded district ids match their unpadded number (#2481)', () => {
     const dU = index.entities.find(e => e.type === 'district' && e.id === 'U')
     expect(d61?.terms).toEqual(['61'])
     expect(d61?.exactTerms).toBeUndefined()
-    expect(dU?.terms).toEqual(['u'])
+    // "undistricted" is the name U is shown under (#3335).
+    expect(dU?.terms).toEqual(['u', 'undistricted'])
     expect(dU?.exactTerms).toBeUndefined()
+  })
+
+  it('"undistricted" finds the U entry (#3335)', () => {
+    expect(districts('undistricted')[0]?.id).toBe('U')
+    expect(districts('Undistricted')[0]?.id).toBe('U')
   })
 })

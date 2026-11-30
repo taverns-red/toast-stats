@@ -5,6 +5,10 @@ import {
   formatPY,
   formatDistrict,
   districtAriaLabel,
+  inDistrict,
+  allClubsIn,
+  districtPagesQuestion,
+  myDistrictToggleLabel,
 } from '../displayFormat'
 import { formatDateText } from '../dateFormatting'
 
@@ -150,5 +154,42 @@ describe('formatDistrict / districtAriaLabel', () => {
   it('a lettered district keeps its letter', () => {
     expect(formatDistrict('F')).toBe('DF')
     expect(districtAriaLabel('F')).toBe('District F')
+  })
+})
+
+// #3335: "Undistricted" is not a place, so sentences built around a district's
+// name need other words for U. Every other district reads as before.
+describe('sentences built around a district name', () => {
+  it('"in District 9", but plain "undistricted" for U', () => {
+    expect(inDistrict('09')).toBe('in District 9')
+    expect(inDistrict('61', 'District 61')).toBe('in District 61')
+    expect(inDistrict('U')).toBe('undistricted')
+    expect(inDistrict('U', 'Undistricted')).toBe('undistricted')
+  })
+
+  it('"All clubs in District 9", but "All undistricted clubs" for U', () => {
+    expect(allClubsIn('09')).toBe('All clubs in District 9')
+    expect(allClubsIn('U')).toBe('All undistricted clubs')
+  })
+
+  it('asks about "the Undistricted pages" for U', () => {
+    expect(districtPagesQuestion('61')).toBe(
+      "Did you mean one of District 61's pages?"
+    )
+    expect(districtPagesQuestion('U')).toBe(
+      'Did you mean one of the Undistricted pages?'
+    )
+  })
+
+  it('the star reads "Make Undistricted my district" for U', () => {
+    expect(myDistrictToggleLabel('61', false)).toBe(
+      'Set District 61 as my district'
+    )
+    expect(myDistrictToggleLabel('61', true)).toBe(
+      'Unset District 61 as my district'
+    )
+    expect(myDistrictToggleLabel('U', false)).toBe(
+      'Make Undistricted my district'
+    )
   })
 })

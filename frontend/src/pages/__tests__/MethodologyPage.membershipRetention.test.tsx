@@ -48,7 +48,7 @@ describe('MethodologyPage — membership retention estimate (#1614)', () => {
 
   it('leaves out U and ranks F', () => {
     const txt = section()
-    expect(txt).toMatch(/District U[^.]*left out/)
+    expect(txt).toMatch(/Undistricted clubs \(TI.s district U\) are left out\./)
     expect(txt).toMatch(/District F is ranked/)
   })
 
