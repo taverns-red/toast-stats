@@ -371,7 +371,7 @@ jobs:
     # runner. The tag must equal @playwright/test in package-lock.json
     # (prPreviewPlaywrightInstall.test.ts), so a Playwright bump changes both.
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-resolute
+      image: mcr.microsoft.com/playwright:v1.65.1-resolute
       options: --ipc=host --init
     # A container job's default shell is sh (dash); the steps use bash.
     defaults:
@@ -913,7 +913,7 @@ jobs:
     timeout-minutes: 15
     # Same pinned Playwright image as the smoke shards (#2615).
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-resolute
+      image: mcr.microsoft.com/playwright:v1.65.1-resolute
       options: --ipc=host --init
     # A container job's default shell is sh (dash); the steps use bash.
     defaults:
