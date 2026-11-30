@@ -122,7 +122,7 @@ export const RollupMeetingHeatmap: React.FC<RollupMeetingHeatmapProps> = ({
       <p className="meetings-note" data-testid="meetings-seasonal-basis">
         {seasonMonth === null
           ? 'Region and world counts include seasonal clubs in every month.'
-          : `Seasonal clubs that don’t meet in ${monthName(seasonMonth)} are left out of these counts.`}
+          : `Seasonal clubs that don’t meet in ${monthName(seasonMonth)} are left out of the grid.`}
       </p>
 
       <div className="meetings-filter">
