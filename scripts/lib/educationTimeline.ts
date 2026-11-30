@@ -623,6 +623,9 @@ function ghostsBehind(
  *   full is folded over the files that could be read and never writes the
  *   others; a new-year ghost whose prior-year file is one of them takes the
  *   rollup's total for the refolded date (#3399).
+ * - `held`: per PY, files whose removal the caller held back over the
+ *   ceiling (#3433). Each is kept as it is stored, with its ghosts, and is
+ *   never named in `removed`.
  */
 export function planTimelineUpdates(
   rollups: readonly EducationRollupProgramYear[],
@@ -631,7 +634,8 @@ export function planTimelineUpdates(
   blocked: ReadonlySet<string> = new Set(),
   previousRows: NonNullable<EducationRollupIndex['timelines']> = [],
   full: ReadonlySet<string> = new Set(),
-  unreadable: ReadonlyMap<string, ReadonlySet<string>> = new Map()
+  unreadable: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
+  held: ReadonlyMap<string, ReadonlySet<string>> = new Map()
 ): TimelineUpdatePlan {
   // #3399: one bad file must not block a whole earlier PY read in full, or
   // the refresh never lands and the PY is read in full on every run. The
@@ -641,6 +645,17 @@ export function planTimelineUpdates(
   const usable = (py: string): boolean => !blocked.has(py) || partial(py)
   const unread = (py: string): ReadonlySet<string> =>
     unreadable.get(py) ?? new Set()
+  // #3433: a stored file the fold no longer names stays when the rankings
+  // still name its entity, or when its removal was held back over the
+  // ceiling. Kept here, before any ghost or world decision, it is neither
+  // removed nor read as gone.
+  const kept = (
+    py: string,
+    r: EducationRollupProgramYear,
+    name: string,
+    file: EducationTimelineEntity
+  ): boolean =>
+    rollupNames(r, file.entity) || (held.get(py)?.has(name) ?? false)
   const priorYear = previousProgramYear(current)
   const bundles = new Map<string, EducationTimeline>()
   for (const [py, files] of existing) {
@@ -722,8 +737,7 @@ export function planTimelineUpdates(
       // was not dropped, only missed by a partial re-collection. Its stored
       // file stays, so it is neither removed nor read as gone for a ghost.
       for (const [name, file] of stored) {
-        if (!files.has(name) && rollupNames(r, file.entity))
-          files.set(name, file)
+        if (!files.has(name) && kept(py, r, name, file)) files.set(name, file)
       }
       const changed = new Map<string, EducationTimelineEntity>()
       for (const [name, file] of files) {
@@ -854,7 +868,7 @@ export function planTimelineUpdates(
         // name was only missed by a partial collection, not dropped. Its
         // stored file stays, so it is not removed.
         for (const [name, file] of stored) {
-          if (!folded.has(name) && rollupNames(rollup, file.entity))
+          if (!folded.has(name) && kept(current, rollup, name, file))
             folded.set(name, file)
         }
         const changed = new Map<string, EducationTimelineEntity>()

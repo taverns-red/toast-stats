@@ -1164,15 +1164,15 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
     })
 
     // Review of #3427: staging gets the ceiling prod has (#3350), and acts
-    // as prod does: over it, the removals are held back with a warning and
-    // the run goes on, so one small year cannot stop the daily data.
-    // 1 of a handful of files is over 5%.
-    it('holds back removals over 5% of a year with a warning, and still uploads (#3387)', () => {
+    // as prod does: over it, the removals are held back and the run goes
+    // on, so one small year cannot stop the daily data. #3433: as an
+    // ::error::, so it is seen. 1 of a handful of files is over 5%.
+    it('holds back removals over 5% of a year with an error, and still uploads (#3387, #3433)', () => {
       const gone = seedDropped('99')
       const r = runScript(removalEnv())
       expect(r.status, r.stderr).toBe(0)
       expect(r.stderr).toMatch(
-        /::warning::.*held back.*1 of the \d+ timeline files of 2025-2026, more than 5%/
+        /::error::.*held back.*1 of the \d+ timeline files of 2025-2026, more than 5%/
       )
       expect(lines(shimLog).filter(l => l.startsWith('storage rm '))).toEqual(
         []
@@ -1180,6 +1180,61 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
       expect(rollupObjects()).toContain(`${PREFIX}index.json`)
       expect(timelineObjects()).toContain(gone)
       expect(readEntity(PRIOR_WORLD).points.at(-1)?.date).toBe('2026-06-30')
+    })
+
+    // #3433: the hold is decided before the ghosts are, so the new-year
+    // file of a held-back district keeps the ghost it copied from it.
+    it('a held-back removal keeps its district ghost in the new year (#3433)', () => {
+      const gone = seedDropped('99')
+      // The new year as an earlier run left it: every file, district 99's
+      // too, with the ghost it copied from the prior year before the close.
+      const priorFiles = new Map(filesAt(PRIOR_PY, '2026-06-30'))
+      priorFiles.set('district-99.json', readEntity(gone))
+      const before = joinTimeline(priorFiles) as EducationTimeline
+      const now = joinTimeline(
+        filesAt('2026-2027', '2026-10-11')
+      ) as EducationTimeline
+      const d49Points = now.districts['49']
+      if (!d49Points) throw new Error('district-49 points')
+      const ghosted = splitTimeline(
+        withPrior(
+          { ...now, districts: { ...now.districts, '99': d49Points } },
+          ghostFromTimeline(before)
+        )
+      )
+      putFiles('2026-2027', ghosted)
+      const current = `${TLP}/2026-2027/district-99.json`
+      const ghost = ghosted.get('district-99.json')?.prior
+      expect(ghost).not.toBeNull()
+      const r = runScript(removalEnv())
+      expect(r.status, r.stderr).toBe(0)
+      expect(r.stderr).toMatch(/held back/)
+      expect(timelineObjects()).toContain(gone)
+      expect(readEntity(current).prior).toEqual(ghost)
+    })
+
+    // #3433: held back in the builder, a removal no longer reaches the
+    // shell's #3350 refusal. Without region history, a held one must still
+    // stop the run. The current year here has region files and no
+    // world.json, so the fold empties its region file.
+    it('without a region history, a run that holds back a removal refuses, with nothing uploaded (#3350, #3433)', () => {
+      seedAll()
+      putFiles('2026-2027', filesAt('2026-2027', '2026-10-12'), [
+        'region-01.json',
+        'district-49.json',
+      ])
+      fs.rmSync(path.join(root, BUCKET, 'config/district-region-history.json'))
+      const r = runScript(removalEnv())
+      expect(r.stderr).toMatch(/held back/)
+      expect(r.status).toBe(1)
+      expect(r.stderr).toMatch(
+        /::error::build-education-rollup: no config\/district-region-history\.json/
+      )
+      expect(rollupObjects()).toEqual([])
+      expect(lines(shimLog).filter(l => l.startsWith('storage rm '))).toEqual(
+        []
+      )
+      expect(timelineObjects()).toContain(REGION)
     })
 
     const stageLate = (): void => {

@@ -455,9 +455,14 @@ if [ -n "${CURRENT}" ] && [ -s "${WORK}/out/timeline-removed.txt" ]; then
 fi
 # #3350: without region history every region rollup is null, so a region
 # file looks emptied when it is not. Fail closed: nothing removed, nothing
-# uploaded, the previous copy stands. The "#3350" region history test.
-if [ "${REGION_HISTORY}" -eq 0 ] && [ "${#REMOVE[@]}" -gt 0 ]; then
-  echo "::error::build-education-rollup: no config/district-region-history.json, and the fold would remove ${#REMOVE[@]} timeline file(s); refusing, nothing uploaded" >&2
+# uploaded, the previous copy stands. A removal the builder held back over
+# the ceiling counts too (#3433). The "#3350" region history tests.
+HELD=0
+if [ -s "${WORK}/out/timeline-held.txt" ]; then
+  HELD="$(wc -l <"${WORK}/out/timeline-held.txt" | tr -d ' ')"
+fi
+if [ "${REGION_HISTORY}" -eq 0 ] && { [ "${#REMOVE[@]}" -gt 0 ] || [ "${HELD}" -gt 0 ]; }; then
+  echo "::error::build-education-rollup: no config/district-region-history.json, and the fold would remove ${#REMOVE[@]} timeline file(s) and held back ${HELD}; refusing, nothing uploaded" >&2
   exit 1
 fi
 
