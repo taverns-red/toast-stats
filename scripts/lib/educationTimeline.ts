@@ -484,6 +484,12 @@ export interface TimelineUpdatePlan {
    * and "#3367" tests in educationTimeline.test.ts.
    */
   needsFull: string[]
+  /**
+   * Earlier program years read in full where some files could not be read
+   * (#3399): those files are left as they are, and the reason says so. The
+   * caller logs each one as an error.
+   */
+  blockedRefresh: { programYear: string; reason: string }[]
 }
 
 /** One entity's prior-year series, from that entity's own prior-year file. */
@@ -529,8 +535,10 @@ export function planTimelineUpdates(
   current: string,
   blocked: ReadonlySet<string> = new Set(),
   previousRows: NonNullable<EducationRollupIndex['timelines']> = [],
-  full: ReadonlySet<string> = new Set()
+  full: ReadonlySet<string> = new Set(),
+  unreadable: ReadonlyMap<string, ReadonlySet<string>> = new Map()
 ): TimelineUpdatePlan {
+  void unreadable
   const bundles = new Map<string, EducationTimeline>()
   for (const [py, files] of existing) {
     if (blocked.has(py)) continue
@@ -687,6 +695,7 @@ export function planTimelineUpdates(
     needsPrior: needsPrior.sort(byString),
     removed,
     needsFull: needsFull.sort(byString),
+    blockedRefresh: [],
   }
 }
 

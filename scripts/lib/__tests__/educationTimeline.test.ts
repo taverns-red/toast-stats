@@ -1224,5 +1224,178 @@ describe('planTimelineUpdates (the daily, incremental step)', () => {
         ])
       })
     })
+
+    describe('a ghost that disagrees with the prior year rollup (#3399)', () => {
+      type Plan = ReturnType<typeof planTimelineUpdates>
+      /** The prior year's rollup for one date, with D49 and D61. */
+      const pair = (date: string, n49: number, n61: number) =>
+        foldReportsDate({
+          programYear: PRIOR,
+          date,
+          reports: [
+            { ...dataset('49', n49), programYear: PRIOR },
+            { ...dataset('61', n61), programYear: PRIOR },
+          ],
+          regionHistory,
+        })
+      const priorAt = (date: string, n49: number, n61: number): TimelineFiles =>
+        splitTimeline(
+          upsertTimelineDate(null, PRIOR, date, pair(date, n49, n61))
+        )
+      /** The new year as an earlier run left it: ghosts copied from `prior`. */
+      const ghostedFrom = (prior: TimelineFiles): TimelineFiles =>
+        splitTimeline(
+          withPrior(
+            build([D1, D2]) as EducationTimeline,
+            ghostFromTimeline(joinTimeline(prior) as EducationTimeline)
+          )
+        )
+      const worldOf = (files: TimelineFiles): TimelineFiles =>
+        new Map([
+          ['world.json', files.get('world.json') as EducationTimelineEntity],
+        ])
+      /** `stored` once the plan's writes for `py` land (only `only`, if set). */
+      const landed = (
+        stored: TimelineFiles,
+        r: Plan,
+        py: string,
+        only?: string[]
+      ): TimelineFiles => {
+        const out = new Map(stored)
+        for (const [name, f] of r.written.find(x => x.programYear === py)
+          ?.files ?? []) {
+          if (!only || only.includes(name)) out.set(name, f)
+        }
+        return out
+      }
+      const run = (
+        rollups: ReturnType<typeof pair>[],
+        current: TimelineFiles,
+        prior: TimelineFiles,
+        full: ReadonlySet<string> = new Set(),
+        blocked: ReadonlySet<string> = new Set(),
+        unreadable: ReadonlyMap<string, ReadonlySet<string>> = new Map()
+      ): Plan =>
+        planTimelineUpdates(
+          rollups,
+          new Map<string, TimelineFiles>([
+            [PY, current],
+            [PRIOR, prior],
+          ]),
+          PY,
+          blocked,
+          [],
+          full,
+          unreadable
+        )
+      const ghostOf = (r: Plan, name: string) =>
+        r.written.find(x => x.programYear === PY)?.files.get(name)?.prior
+          ?.points
+
+      it('case 1: new-year files a partial upload left with the old ghost are read for and refreshed', () => {
+        const prior = priorAt(LAST, 30, 30)
+        const current = ghostedFrom(prior)
+        const close = pair(CLOSE, 81, 40)
+        const run1 = run([close, today()], current, prior, new Set([PRIOR]))
+        // Every prior-year file lands; of the new year's, only world.json.
+        const prior2 = landed(prior, run1, PRIOR)
+        const current2 = landed(current, run1, PY, ['world.json'])
+        expect(
+          current2.get('district-61.json')?.prior?.points.map(p => p.at)
+        ).toEqual([LAST])
+        expect(
+          run([close, today()], current2, worldOf(prior2)).needsFull
+        ).toEqual([PRIOR])
+        const r = run([close, today()], current2, prior2, new Set([PRIOR]))
+        expect(ghostOf(r, 'district-61.json')).toEqual([
+          { at: LAST, total: rawTotal(30) },
+          { at: CLOSE, total: rawTotal(40) },
+        ])
+        expect(r.needsFull).toEqual([])
+      })
+
+      it('once every file has landed, the next run asks for no full read', () => {
+        const prior = priorAt(LAST, 30, 30)
+        const current = ghostedFrom(prior)
+        const close = pair(CLOSE, 81, 40)
+        const run1 = run([close, today()], current, prior, new Set([PRIOR]))
+        const r = run(
+          [close, today()],
+          landed(current, run1, PY),
+          worldOf(landed(prior, run1, PRIOR))
+        )
+        expect(r.needsFull).toEqual([])
+      })
+
+      it('case 2: awards that move between districts, the world unchanged, are read for and refolded', () => {
+        const prior = priorAt(CLOSE, 30, 81)
+        const current = ghostedFrom(prior)
+        const moved = pair(CLOSE, 81, 30)
+        // The world point is the same: only the districts differ.
+        expect(
+          splitTimeline(upsertTimelineDate(null, PRIOR, CLOSE, moved)).get(
+            'world.json'
+          )?.points
+        ).toEqual(prior.get('world.json')?.points)
+        expect(
+          run([moved, today()], current, worldOf(prior)).needsFull
+        ).toEqual([PRIOR])
+        const r = run([moved, today()], current, prior, new Set([PRIOR]))
+        const w = r.written.find(x => x.programYear === PRIOR)?.files
+        expect(
+          awardsAt(w?.get('district-49.json')?.points.at(-1) as never)
+        ).toBe(rawTotal(81))
+        expect(
+          awardsAt(w?.get('district-61.json')?.points.at(-1) as never)
+        ).toBe(rawTotal(30))
+        expect(ghostOf(r, 'district-49.json')).toEqual([
+          { at: CLOSE, total: rawTotal(81) },
+        ])
+        expect(ghostOf(r, 'district-61.json')).toEqual([
+          { at: CLOSE, total: rawTotal(30) },
+        ])
+        expect(r.needsFull).toEqual([])
+      })
+
+      it('case 3: an unreadable prior-year file is left alone, the rest is refreshed, and the next run asks for no full read', () => {
+        const prior = priorAt(LAST, 30, 30)
+        const current = ghostedFrom(prior)
+        const close = pair(CLOSE, 81, 40)
+        const bad = 'district-61.json'
+        const readable = new Map([...prior].filter(([name]) => name !== bad))
+        const r = run(
+          [close, today()],
+          current,
+          readable,
+          new Set([PRIOR]),
+          new Set([PRIOR]),
+          new Map([[PRIOR, new Set([bad])]])
+        )
+        const w = r.written.find(x => x.programYear === PRIOR)?.files
+        expect(w?.get('world.json')?.points.map(p => p.date)).toEqual([
+          LAST,
+          CLOSE,
+        ])
+        expect(w?.has(bad)).toBe(false)
+        expect(ghostOf(r, 'world.json')?.at(-1)).toEqual({
+          at: CLOSE,
+          total: rawTotal(81) + rawTotal(40),
+        })
+        // Its new-year ghost takes the rollup's total for the close.
+        expect(ghostOf(r, bad)).toEqual([
+          { at: LAST, total: rawTotal(30) },
+          { at: CLOSE, total: rawTotal(40) },
+        ])
+        expect(r.blockedRefresh).toEqual([
+          { programYear: PRIOR, reason: expect.stringContaining(bad) },
+        ])
+        const next = run(
+          [close, today()],
+          landed(current, r, PY),
+          worldOf(landed(readable, r, PRIOR))
+        )
+        expect(next.needsFull).toEqual([])
+      })
+    })
   })
 })
