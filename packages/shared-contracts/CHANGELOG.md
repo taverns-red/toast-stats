@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.33.1](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.33.0...shared-contracts-v1.33.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **pipeline:** count seasonal clubs only in their months in region and world heatmaps ([#3389](https://github.com/taverns-red/toast-stats/issues/3389)) ([#3418](https://github.com/taverns-red/toast-stats/issues/3418)) ([f8cef5d](https://github.com/taverns-red/toast-stats/commit/f8cef5de76942884b55b4d6aef73d8f5c14413fb))
+* **visits:** one club visit reader, and visits in club Recent changes ([#3394](https://github.com/taverns-red/toast-stats/issues/3394)) ([#3401](https://github.com/taverns-red/toast-stats/issues/3401)) ([bdcc70f](https://github.com/taverns-red/toast-stats/commit/bdcc70f162eccbff58def04344a9005c8eefc986))
+
 ## [1.33.0](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.32.0...shared-contracts-v1.33.0) (2026-11-29)
 
 

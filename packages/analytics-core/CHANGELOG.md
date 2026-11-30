@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.29.1](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.29.0...analytics-core-v1.29.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **pipeline:** count seasonal clubs only in their months in region and world heatmaps ([#3389](https://github.com/taverns-red/toast-stats/issues/3389)) ([#3418](https://github.com/taverns-red/toast-stats/issues/3418)) ([f8cef5d](https://github.com/taverns-red/toast-stats/commit/f8cef5de76942884b55b4d6aef73d8f5c14413fb))
+
 ## [1.29.0](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.28.1...analytics-core-v1.29.0) (2026-11-29)
 
 
