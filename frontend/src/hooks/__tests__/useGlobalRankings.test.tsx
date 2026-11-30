@@ -307,6 +307,72 @@ describe('useGlobalRankings', () => {
         expect(rankings?.asOfDate).toBe(pointDate)
       }
     )
+
+    // #3390: an ended year's June 30 close carries a July CSV date. It
+    // belongs to that year by its snapshot date, so "Jun 30 · year end"
+    // shows the close, not a mid-June rank.
+    it("places an ended year's June close by its snapshot date", async () => {
+      const districtId = '57'
+      const snapshotDates = [
+        '2025-06-15',
+        '2025-06-30',
+        '2025-07-15',
+        '2025-08-15',
+      ]
+      const rank = (date: string, snapshotDate: string, clubsRank: number) => ({
+        date,
+        snapshotDate,
+        aggregateScore: 300,
+        clubsRank,
+        paymentsRank: clubsRank,
+        distinguishedRank: clubsRank,
+        overallRank: clubsRank,
+        totalDistricts: 126,
+      })
+
+      mockedFetchCdnDates.mockResolvedValue({
+        dates: snapshotDates,
+        count: snapshotDates.length,
+        generatedAt: '2025-08-15T00:00:00Z',
+      })
+      mockedFetchCdnRankHistory.mockResolvedValue({
+        districtId,
+        districtName: `District ${districtId}`,
+        history: [
+          rank('2025-06-15', '2025-06-15', 20),
+          rank('2025-07-04', '2025-06-30', 7),
+          rank('2025-07-15', '2025-07-15', 3),
+          rank('2025-08-15', '2025-08-15', 2),
+        ],
+      })
+
+      const { result } = renderHook(
+        () =>
+          useGlobalRankings({
+            districtId,
+            selectedProgramYear: {
+              year: 2024,
+              startDate: '2024-07-01',
+              endDate: '2025-06-30',
+              label: '2024-2025',
+            },
+            asOfDate: '2025-06-30',
+            snapshotDates,
+          }),
+        { wrapper: createWrapper() }
+      )
+
+      await waitFor(() => {
+        expect(result.current.endOfYearRankings).not.toBeNull()
+      })
+
+      expect(result.current.endOfYearRankings?.paidClubs.rank).toBe(7)
+      expect(result.current.endOfYearRankings?.asOfDate).toBe('2025-06-30')
+      expect(
+        result.current.yearlyRankings.find(y => y.programYear === '2024-2025')
+          ?.clubsRank
+      ).toBe(7)
+    })
   })
 
   describe('Loading State', () => {

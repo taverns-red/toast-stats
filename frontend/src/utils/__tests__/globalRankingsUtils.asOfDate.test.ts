@@ -87,3 +87,38 @@ describe('extractEndOfYearRankings at a date (#3288)', () => {
     expect(r).toBeNull()
   })
 })
+
+/* #3390: a rebuilt point carries its snapshot date as well, so two closes
+   whose CSV dates both fall after the second snapshot still land on their
+   own snapshots. */
+describe('extractEndOfYearRankings with snapshot-dated points (#3390)', () => {
+  const at = (
+    snapshotDate: string,
+    date: string,
+    clubsRank: number
+  ): HistoricalRankPoint => ({ ...point(date, clubsRank), snapshotDate })
+  const snapshots = ['2026-10-30', '2026-10-31', '2026-11-02']
+  // Both orders, so a tie on the CSV date can't decide the answer.
+  const closes = [
+    at('2026-10-30', '2026-10-30', 30),
+    at('2026-10-31', '2026-11-04', 31),
+    at('2026-11-02', '2026-11-04', 32),
+  ]
+  const reversed = [closes[0]!, closes[2]!, closes[1]!]
+
+  it.each([
+    ['2026-10-31', closes, 31],
+    ['2026-10-31', reversed, 31],
+    ['2026-11-02', closes, 32],
+    ['2026-11-02', reversed, 32],
+  ])('picks the point for %s', (asOfDate, points, rank) => {
+    const r = extractEndOfYearRankings(
+      history(...points),
+      programYear,
+      asOfDate,
+      snapshots
+    )
+    expect(r?.paidClubs.rank).toBe(rank)
+    expect(r?.asOfDate).toBe(asOfDate)
+  })
+})

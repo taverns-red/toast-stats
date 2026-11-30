@@ -187,6 +187,53 @@ describe('RebuildService', () => {
       expect(d49.history[0].overallRank).toBe(0)
     })
 
+    // #3390: a month-end close's CSV date runs days past its snapshot, so
+    // the point carries both and two closes sharing a CSV date both survive.
+    it('dates a month-end close by its snapshot and keeps its CSV date (#3390)', async () => {
+      const writeClose = async (snapshot: string, rank: number) => {
+        const dir = path.join(testDir, 'snapshots', snapshot)
+        await fs.mkdir(dir, { recursive: true })
+        await fs.writeFile(
+          path.join(dir, 'all-districts-rankings.json'),
+          JSON.stringify({
+            rankings: [
+              {
+                districtId: '61',
+                districtName: 'District 61',
+                aggregateScore: 100,
+                clubsRank: rank,
+                paymentsRank: rank,
+                distinguishedRank: rank,
+                overallRank: rank,
+              },
+            ],
+            metadata: { sourceCsvDate: '2026-11-04', totalDistricts: 130 },
+          })
+        )
+      }
+      await writeClose('2026-11-02', 32)
+      await writeClose('2026-10-31', 31)
+
+      const service = new RebuildService({ cacheDir: testDir })
+      const outDir = await service.generateRankHistory()
+
+      const d61 = JSON.parse(
+        await fs.readFile(path.join(outDir, '61.json'), 'utf-8')
+      )
+      expect(d61.history).toEqual([
+        expect.objectContaining({
+          date: '2026-11-04',
+          snapshotDate: '2026-10-31',
+          clubsRank: 31,
+        }),
+        expect.objectContaining({
+          date: '2026-11-04',
+          snapshotDate: '2026-11-02',
+          clubsRank: 32,
+        }),
+      ])
+    })
+
     it('flags a category every district is tied in (#2797)', async () => {
       const d1 = path.join(testDir, 'snapshots', '2026-07-31')
       await fs.mkdir(d1, { recursive: true })

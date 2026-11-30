@@ -1117,6 +1117,7 @@ export interface CdnRankHistoryData {
   districtName: string
   history: Array<{
     date: string
+    snapshotDate?: string
     aggregateScore: number
     clubsRank: number
     paymentsRank: number

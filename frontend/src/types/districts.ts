@@ -175,7 +175,12 @@ export type DailyReportDetailResponse = DailyReport
 // Historical Rank Types
 
 export interface HistoricalRankPoint {
+  /** The snapshot date in the daily manifest; the CSV date after a rebuild. */
   date: string
+  /** The snapshot this point belongs to (#3390). A rebuild writes it beside
+   *  the CSV `date`, which runs days later at a month-end close. Older files
+   *  lack it (ADR 0019); readers then fall back to `date`. */
+  snapshotDate?: string
   aggregateScore: number
   clubsRank: number
   paymentsRank: number
