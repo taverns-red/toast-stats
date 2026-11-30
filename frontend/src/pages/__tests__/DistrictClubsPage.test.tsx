@@ -1174,3 +1174,80 @@ describe('DistrictClubsPage Clear all with a hidden sort (#3272)', () => {
     expect(params.get('membersNeeded')).toBeNull()
   })
 })
+
+// #3383: "Clear all filters" under an empty table clears the filters, the
+// Close to Distinguished preset and since-last-year. Three writes in one click
+// race (lesson 070): each is built from the render-time params, so the last
+// one puts back what the others cleared.
+describe('DistrictClubsPage Clear all filters on an empty table (#3383)', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('leaves no filter, preset or since in the URL', async () => {
+    const user = userEvent.setup()
+    const { router } = renderAt(
+      '/district/61/clubs?search=zzz-no-club&preset=close-to-distinguished&since=climbed&sort=membership&dir=desc'
+    )
+    await user.click(
+      await screen.findByRole('button', { name: 'Clear all filters' })
+    )
+    await waitFor(() => {
+      const params = new URLSearchParams(router.state.location.search)
+      expect(params.get('since')).toBeNull()
+    })
+    const params = new URLSearchParams(router.state.location.search)
+    expect(params.get('search')).toBeNull()
+    expect(params.get('preset')).toBeNull()
+    // Clearing the narrowing leaves the sort alone.
+    expect(params.get('sort')).toBe('membership')
+    expect(params.get('dir')).toBe('desc')
+    // Every club is back.
+    expect(await screen.findByText(/alpha toastmasters/i)).toBeInTheDocument()
+  })
+
+  // The phone Filter & sort sheet's Clear all has the same three writes, and
+  // keeps the search.
+  describe('on a phone', () => {
+    beforeEach(() => {
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn().mockImplementation((query: string) => ({
+          matches: true,
+          media: query,
+          onchange: null,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }))
+      )
+    })
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it('the sheet Clear all leaves only the search in the URL', async () => {
+      const user = userEvent.setup()
+      const { router } = renderAt(
+        '/district/61/clubs?search=alpha&status=thriving&preset=close-to-distinguished&since=climbed'
+      )
+      await user.click(
+        await screen.findByRole('button', { name: /filter & sort/i })
+      )
+      const sheet = await screen.findByRole('dialog', {
+        name: 'Filter & sort',
+      })
+      await user.click(within(sheet).getByRole('button', { name: 'Clear all' }))
+      await waitFor(() => {
+        const params = new URLSearchParams(router.state.location.search)
+        expect(params.get('since')).toBeNull()
+      })
+      const params = new URLSearchParams(router.state.location.search)
+      expect(params.get('status')).toBeNull()
+      expect(params.get('preset')).toBeNull()
+      expect(params.get('search')).toBe('alpha')
+    })
+  })
+})
