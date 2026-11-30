@@ -90,7 +90,7 @@ export function clubMovedMessage(m: {
   const left = `${m.club} is no longer ${inDistrict(m.fromId, m.fromName)}`
   return m.after
     ? `${left} — it moved to ${m.toName} after ${m.after}.`
-    : `${left} — it is now in ${m.toName}.`
+    : `${left} — it is now ${inDistrict(m.toId, m.toName)}.`
 }
 
 /** The error page's lead above a district's subpage links. */
@@ -103,8 +103,8 @@ export function districtPagesQuestion(id: string | undefined): string {
 /** The accessible name of the "my district" star. */
 export function myDistrictToggleLabel(id: string, isMine: boolean): string {
   const name = districtDisplayName(id)
-  if (isMine) return `Unset ${name} as my district`
-  return isUndistrictedId(id)
-    ? `Make ${name} my district`
-    : `Set ${name} as my district`
+  if (isUndistrictedId(id)) {
+    return isMine ? `Remove ${name} as my district` : `Make ${name} my district`
+  }
+  return isMine ? `Unset ${name} as my district` : `Set ${name} as my district`
 }
