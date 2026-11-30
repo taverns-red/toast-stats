@@ -1,7 +1,7 @@
 import {
   classifyDuesRenewal,
   clubIdsMatch,
-  clubVisitAwardFields,
+  readClubVisitAward,
   usDateToIso,
   type DistrictReportsDataset,
 } from '@taverns-red/shared-contracts'
@@ -210,13 +210,10 @@ function visitRow(input: ComplianceInput, round: 1 | 2): ComplianceRow {
   const label = `Round ${round} club visit`
   const rec = input.divisionRecord
   if (!rec) return unavailable(key, label)
-  const fields = clubVisitAwardFields(round)
-  const raw = fields.map(f => rec[f]).find(v => v !== undefined && v !== null)
+  const visited = readClubVisitAward(rec, round)
   const src = `Dashboard · ${formatDisplayDate(input.snapshotDate)}`
-  if (raw === undefined) {
-    return { ...unavailable(key, label) }
-  }
-  return Number(raw) >= 1
+  if (visited === undefined) return unavailable(key, label)
+  return visited
     ? { key, label, state: 'ok', value: 'Completed', source: src }
     : { key, label, state: 'neutral', value: 'Not yet recorded', source: src }
 }

@@ -618,6 +618,7 @@ export {
 // Club-visit award flags in a raw divisionPerformance row (#3391).
 export {
   clubVisitAwardFields,
+  parseClubVisitAward,
   readClubVisitAward,
   type VisitRound,
 } from './reports/clubVisitAward.js'
