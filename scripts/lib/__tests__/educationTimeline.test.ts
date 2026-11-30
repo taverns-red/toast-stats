@@ -572,6 +572,60 @@ describe('planTimelineUpdates (the daily, incremental step)', () => {
       ])
     })
 
+    // #3431: a partial collection. The rankings still name D61, but its
+    // reports file is missing on D3. That is not a dropped district, so its
+    // file and ghost stay. D85, which the rankings no longer name, goes.
+    it('keeps the file and ghost of a district the rankings still name but whose file is missing (#3431)', () => {
+      const PRIOR = '2025-2026'
+      const prior = splitTimeline(
+        upsertTimelineDate(
+          null,
+          PRIOR,
+          '2025-10-12',
+          foldReportsDate({
+            programYear: PRIOR,
+            date: '2025-10-12',
+            reports: [
+              { ...dataset('49', 10), programYear: PRIOR },
+              { ...dataset('61', 10), programYear: PRIOR },
+              { ...dataset('85', 10), programYear: PRIOR },
+            ],
+            regionHistory,
+          })
+        )
+      )
+      const stored = splitTimeline(
+        withPrior(
+          build([D3]) as EducationTimeline,
+          ghostFromTimeline(joinTimeline(prior) as EducationTimeline)
+        )
+      )
+      const partial = rollUpEducationProgramYear({
+        programYear: PY,
+        source: 'reports',
+        sourceDate: D3,
+        ledgerFiles: [],
+        reports: [{ ...dataset('49', 81), programYear: PY }],
+        districtIds: ['49', '61'],
+        regionHistory,
+      })
+      expect(partial.districts['61']).toMatchObject({
+        status: 'not-available',
+        reason: 'no-file',
+      })
+      const r = planTimelineUpdates([partial], new Map([[PY, stored]]), PY)
+      expect(r.removed).toEqual([
+        { programYear: PY, files: ['district-85.json', 'region-14.json'] },
+      ])
+      const d61 =
+        r.written
+          .find(x => x.programYear === PY)
+          ?.files.get('district-61.json') ?? stored.get('district-61.json')
+      expect(d61?.points).toEqual(stored.get('district-61.json')?.points)
+      expect(d61?.prior).not.toBeNull()
+      expect(d61?.prior).toEqual(stored.get('district-61.json')?.prior)
+    })
+
     it('never names a file of a PY it does not write, nor of a blocked PY', () => {
       const other = '2025-2026'
       // The prior year has a district (61) that nobody reports this year.

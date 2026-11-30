@@ -1332,6 +1332,24 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
       ])
     })
 
+    // #3431: the 2026-10-12 rankings name D61, but it has no reports file
+    // that date. A partial collection is not a drop, so its file stays.
+    it('keeps the file of a district the rankings still name but whose reports file is missing (#3431)', () => {
+      seedAll()
+      const today = filesAt('2026-2027', '2026-10-12')
+      putFiles('2026-2027', today)
+      padYear('2026-2027', '2026-10-11')
+      const kept = `${TLP}/2026-2027/district-61.json`
+      putJson(kept, {
+        ...today.get('district-49.json'),
+        entity: { kind: 'district', id: '61' },
+      })
+      const r = runScript(removeEnv())
+      expect(r.status, r.stderr).toBe(0)
+      expect(rms()).toEqual([])
+      expect(timelineObjects()).toContain(kept)
+    })
+
     it('on its own runner (daily), adds its removals to the run record the pipeline job published', () => {
       seedStale()
       const RUN = '777'
