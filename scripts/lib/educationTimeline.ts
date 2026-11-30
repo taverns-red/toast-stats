@@ -849,9 +849,17 @@ export function planTimelineUpdates(
           refreshed ??
           refolded.get(priorYear) ??
           (usable(priorYear) ? existing.get(priorYear) : undefined)
+        const folded = splitTimeline(next)
+        // #3431: as for an earlier year (#3387), an entity the rankings still
+        // name was only missed by a partial collection, not dropped. Its
+        // stored file stays, so it is not removed.
+        for (const [name, file] of stored) {
+          if (!folded.has(name) && rollupNames(rollup, file.entity))
+            folded.set(name, file)
+        }
         const changed = new Map<string, EducationTimelineEntity>()
         const finalFiles = new Map<string, EducationTimelineEntity>()
-        for (const [name, file] of splitTimeline(next)) {
+        for (const [name, file] of folded) {
           let out = file
           // A ledger ghost stays as it is.
           const old = refreshed ? timelineGhost(out, priorYear) : null
