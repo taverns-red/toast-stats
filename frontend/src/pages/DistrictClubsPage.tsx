@@ -186,6 +186,26 @@ const DistrictClubsPage: React.FC = () => {
     [setSearchParams]
   )
 
+  // Clear everything that narrows the list (filters, preset, since) except
+  // the filters in `keep`, in one updater for the same reason (#3383).
+  const handleClearNarrowing = useCallback(
+    (keep: FilterState) => {
+      setSearchParams(
+        prev => {
+          const next = new URLSearchParams(prev)
+          for (const key of FILTER_PARAM_KEYS) next.delete(key)
+          for (const [key, value] of filterStateToParams(keep))
+            next.set(key, value)
+          next.delete(PRESET_PARAM)
+          next.delete(SINCE_PARAM)
+          return next
+        },
+        { replace: true }
+      )
+    },
+    [setSearchParams]
+  )
+
   // Program-year + date wiring (matches DistrictDetailPage so the header
   // controls behave the same way across the two routes).
   // Validated against this district's snapshots once, in the shared hook
@@ -407,6 +427,7 @@ const DistrictClubsPage: React.FC = () => {
                   initialFilterState={initialFilterState}
                   onFilterChange={handleFilterChange}
                   onClearFiltersAndSort={handleClearFiltersAndSort}
+                  onClearNarrowing={handleClearNarrowing}
                   initialPresetActive={initialPresetActive}
                   onPresetChange={handlePresetChange}
                   snapshotDiff={snapshotDiff}

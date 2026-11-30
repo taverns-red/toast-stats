@@ -117,6 +117,10 @@ interface ClubsTableProps {
    *  Two writes in one click race (lesson 070) and bring the filters back
    *  (DistrictClubsPage.test.tsx, #3272). */
   onClearFiltersAndSort?: ((resetSort: boolean) => void) | undefined
+  /** Clear the filters (all but `keep`), the preset and since-last-year in
+   *  ONE URL write, for the same reason (#3383). */
+  onClearNarrowing?:
+    ((keep: import('./filters/types').FilterState) => void) | undefined
   /** Initial "Close to Distinguished" preset state from URL params (#979) */
   initialPresetActive?: boolean | undefined
   /** Callback when the preset toggles — for URL param sync (#979). */
@@ -235,6 +239,7 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
   initialFilterState,
   onFilterChange,
   onClearFiltersAndSort,
+  onClearNarrowing,
   initialPresetActive,
   onPresetChange,
   referenceDate,
@@ -420,22 +425,38 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
     (nameFilter ? 1 : 0) +
     (presetActive ? 1 : 0) +
     (sinceMode ? 1 : 0)
-  const clearSheetFilters = useCallback(() => {
-    clearAllFiltersInternal()
-    if (nameFilter) setFilterInternal('name', nameFilter)
-    onFilterChange?.(nameFilter ? { name: nameFilter } : {})
-    if (presetActive) handlePresetToggle()
-    if (sinceMode) sinceOnModeChange?.(null)
-  }, [
-    clearAllFiltersInternal,
-    setFilterInternal,
-    nameFilter,
-    onFilterChange,
-    presetActive,
-    handlePresetToggle,
-    sinceMode,
-    sinceOnModeChange,
-  ])
+  // Clear the filters, the preset and since-last-year, keeping the search
+  // when asked. The page gets one write: three separate ones race and the
+  // last brings back what the others cleared (#3383).
+  const clearNarrowingKeeping = useCallback(
+    (keepName: import('./filters/types').ColumnFilter | null) => {
+      clearAllFiltersInternal()
+      if (keepName) setFilterInternal('name', keepName)
+      setPresetActive(false)
+      const keep = keepName ? { name: keepName } : {}
+      if (onClearNarrowing) {
+        onClearNarrowing(keep)
+        return
+      }
+      onFilterChange?.(keep)
+      if (presetActive) onPresetChange?.(false)
+      if (sinceMode) sinceOnModeChange?.(null)
+    },
+    [
+      clearAllFiltersInternal,
+      setFilterInternal,
+      onClearNarrowing,
+      onFilterChange,
+      presetActive,
+      onPresetChange,
+      sinceMode,
+      sinceOnModeChange,
+    ]
+  )
+  const clearSheetFilters = useCallback(
+    () => clearNarrowingKeeping(nameFilter),
+    [clearNarrowingKeeping, nameFilter]
+  )
 
   const sheetFacets = useMemo((): FilterSheetFacet[] => {
     const selectedOf = (field: SortField): string[] => {
@@ -1019,17 +1040,10 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
 
   // Clear everything that narrows the list: the filters and the preset (the
   // since-last-year preset too). The way out of a table that shows no clubs.
-  const clearNarrowing = useCallback(() => {
-    clearAllFilters()
-    if (presetActive) handlePresetToggle()
-    if (sinceMode) sinceOnModeChange?.(null)
-  }, [
-    clearAllFilters,
-    presetActive,
-    handlePresetToggle,
-    sinceMode,
-    sinceOnModeChange,
-  ])
+  const clearNarrowing = useCallback(
+    () => clearNarrowingKeeping(null),
+    [clearNarrowingKeeping]
+  )
   const isNarrowed = hasActiveFilters || presetActive || sinceMode !== null
   // The table reveals a sorted or filtered column (ClubsTable.layout.test.tsx),
   // so only the phone rows can hide one: below 768, and in short landscape,
