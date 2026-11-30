@@ -34,8 +34,12 @@
 #     rollup date is newer than its timeline's asOf (a late June 30 close,
 #     #3321), or at its asOf with other world totals (#3367), is read in full
 #     and that date folded into it. The previous PY is also read in full when
-#     the current PY's ghost no longer ends at its last point (#3367), and
-#     the ghosts are copied again. Every PY contributes
+#     the current PY's ghost no longer ends at its last point (#3367), or any
+#     current-PY file's ghost disagrees with the previous PY's rollup (a
+#     partial upload, or awards moved between districts, #3399), and the
+#     ghosts are copied again. A file of that PY that cannot be read is left
+#     as it is and named in an ::error::; the rest is folded without it, so
+#     the next run does not read the PY in full again. Every PY contributes
 #     just its world.json, to be named in the index, and the last published
 #     index is read so a PY with an unreadable file keeps its row. No history
 #     scan.
@@ -365,7 +369,8 @@ run_builder
 
 # 5a. An earlier PY whose rollup date is newer than its timeline (its June 30
 #     close collected after the new year began, #3321), or at its asOf with
-#     other world totals (#3367), is folded only over
+#     other world totals (#3367), or whose ghosts in the current PY's files
+#     disagree with its rollup (#3399), is folded only over
 #     its whole prefix: a partial read would overwrite the unread entities'
 #     history. The builder names those PYs; read each in full and build
 #     again. The "#3321" tests in educationRollupPipeline.test.ts.

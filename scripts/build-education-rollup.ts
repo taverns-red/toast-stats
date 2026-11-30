@@ -37,8 +37,10 @@
  *     its stored asOf, or at that asOf with other world totals (#3367), is
  *     folded only if listed here. So is the refresh of the current PY's
  *     ghosts when they no longer end at the previous PY's last point
- *     (#3367). Otherwise that PY is named in <out>/needs-full.txt for the
- *     caller to read and build again.
+ *     (#3367), or any of them disagrees with the previous PY's rollup
+ *     (#3399). Otherwise that PY is named in <out>/needs-full.txt for the
+ *     caller to read and build again. A listed PY with files that fail
+ *     their contract is folded without them; they are named in an ::error::.
  *
  * Logs go to stderr; stdout is ONE JSON line (R4).
  * Exit codes: 0 written · 1 a missing or invalid input, or a fold error
@@ -157,17 +159,24 @@ function plan(): void {
   }
 }
 
-/** The timeline files already published, per PY; PYs that cannot be read. */
-function readExistingTimelines(): {
+/**
+ * The timeline files already published, per PY; PYs with a file that cannot
+ * be read, and those files' names. Every file is read, so a PY read in full
+ * can be folded without its bad files (#3399).
+ */
+function readExistingTimelines(full: ReadonlySet<string>): {
   existing: Map<string, Map<string, EducationTimelineEntity>>
   blocked: Set<string>
+  unreadable: Map<string, Set<string>>
 } {
   const existing = new Map<string, Map<string, EducationTimelineEntity>>()
   const blocked = new Set<string>()
+  const unreadable = new Map<string, Set<string>>()
   const dir = optArg('timeline-in')
-  if (!dir) return { existing, blocked }
+  if (!dir) return { existing, blocked, unreadable }
   for (const py of programYearDirs(dir)) {
     const files = new Map<string, EducationTimelineEntity>()
+    const bad = new Set<string>()
     for (const f of jsonFiles(
       path.join(dir, py),
       /^(world|region-[A-Za-z0-9]+|district-[A-Za-z0-9]+)\.json$/
@@ -187,15 +196,18 @@ function readExistingTimelines(): {
       if (parsed.success && why === null) files.set(name, parsed.data)
       else {
         blocked.add(py)
+        bad.add(name)
         log(
-          `::error::education timeline ${py}/${name} is unreadable (${why}): ${py} is left as it is, not updated; its row in the previous index is kept`
+          full.has(py)
+            ? `::error::education timeline ${py}/${name} is unreadable (${why}): it is left as it is`
+            : `::error::education timeline ${py}/${name} is unreadable (${why}): ${py} is left as it is, not updated; its row in the previous index is kept`
         )
-        break
       }
     }
     existing.set(py, files)
+    if (bad.size > 0) unreadable.set(py, bad)
   }
-  return { existing, blocked }
+  return { existing, blocked, unreadable }
 }
 
 function readJsonOrNull(file: string): unknown {
@@ -237,26 +249,31 @@ function foldTimelines(rollups: readonly EducationRollupProgramYear[]) {
       needsPrior: [],
       removed: [],
       needsFull: [],
+      blockedRefresh: [],
     } as ReturnType<typeof planTimelineUpdates>
   }
-  const { existing, blocked } = readExistingTimelines()
   const full = new Set(
     (optArg('timeline-full') ?? '')
       .split(',')
       .filter(py => PROGRAM_YEAR.test(py))
   )
+  const { existing, blocked, unreadable } = readExistingTimelines(full)
   const plan = planTimelineUpdates(
     rollups,
     existing,
     current,
     blocked,
     previousTimelineRows(),
-    full
+    full,
+    unreadable
   )
   for (const s of plan.skipped) {
     log(
       `::warning::education timeline ${s.programYear} not updated: ${s.reason}`
     )
+  }
+  for (const b of plan.blockedRefresh) {
+    log(`::error::education timeline ${b.programYear}: ${b.reason}`)
   }
   for (const w of plan.written) {
     for (const [name, file] of w.files) {

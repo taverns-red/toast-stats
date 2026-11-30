@@ -1038,6 +1038,28 @@ describe('build-education-rollup.sh: the education timeline (#2591)', () => {
         const ghost = readEntity(WORLD).prior?.points
         expect(ghost?.map(p => p.at)).toEqual(['2026-06-30'])
       })
+
+      it('an unreadable prior-year file is named as blocked, and the next run does not read the prior year in full (#3399)', () => {
+        seedAll()
+        putGhosted()
+        putFiles(PRIOR_PY, filesAt(PRIOR_PY, '2026-06-29'))
+        putJson(PRIOR_DISTRICT, { not: 'a timeline' })
+        stageClose()
+        const r = runScript()
+        expect(r.status, r.stderr).toBe(0)
+        expect(r.stderr).toMatch(
+          /::error::education timeline 2025-2026: .*district-49\.json.*blocked/
+        )
+        expect(readObject(PRIOR_DISTRICT)).toEqual({ not: 'a timeline' })
+        expect(readEntity(PRIOR_WORLD).points.at(-1)?.date).toBe('2026-06-30')
+        for (const o of [WORLD, DISTRICT]) {
+          expect(readEntity(o).prior?.points.at(-1)?.at, o).toBe('2026-06-30')
+        }
+        fs.writeFileSync(shimLog, '')
+        const again = runScript()
+        expect(again.status, again.stderr).toBe(0)
+        expect(timelineReads().join('\n')).not.toContain(`/${PRIOR_PY}/*.json`)
+      })
     })
 
     const stageLate = (): void => {
