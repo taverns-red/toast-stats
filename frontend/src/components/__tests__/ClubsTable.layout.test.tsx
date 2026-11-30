@@ -361,12 +361,18 @@ describe('legend placement (#2676, PR1 review)', () => {
 })
 
 describe('panel inset (#2676, spec §5.4, HUB-37)', () => {
-  it('insets title, toolbar and filter bar by the panel padding alone from 768', () => {
+  it('insets title and toolbar by the panel padding alone from 768', () => {
     renderTable()
     const header = document.querySelector('.clubs-panel-header') as HTMLElement
     expect(header.className).toContain('md:p-0')
+  })
+
+  // On a phone the bar lines up with the search box under it. An extra 24px
+  // inset each side pushed 14px chips onto another row at 375 (#3379).
+  it('insets the filter bar by the panel padding alone at every width', () => {
+    renderTable()
     const bar = document.querySelector('.clubs-active-filters-wrap')
     expect(bar).not.toBeNull()
-    expect(bar!.className).toContain('md:px-0')
+    expect(bar!.className).not.toMatch(/(?:^|\s)px-/)
   })
 })
