@@ -9,6 +9,7 @@ import {
   convertToProgramYear,
   extractEndOfYearRankings,
   buildYearlyRankingSummaries,
+  rankPointDate,
 } from '../utils/globalRankingsUtils'
 import type {
   UseGlobalRankingsParams,
@@ -139,8 +140,8 @@ export function useGlobalRankings({
     // Filter history points to the selected year's date range
     const filteredHistory = fullHistory.history.filter(
       point =>
-        point.date >= effectiveSelectedYear.startDate &&
-        point.date <= effectiveSelectedYear.endDate
+        rankPointDate(point) >= effectiveSelectedYear.startDate &&
+        rankPointDate(point) <= effectiveSelectedYear.endDate
     )
 
     return {
@@ -191,9 +192,8 @@ export function useGlobalRankings({
 
     for (const yearData of filteredProgramYears) {
       const yearHistory = allHistory.history.filter(point => {
-        return (
-          point.date >= yearData.startDate && point.date <= yearData.endDate
-        )
+        const date = rankPointDate(point)
+        return date >= yearData.startDate && date <= yearData.endDate
       })
 
       if (yearHistory.length > 0) {

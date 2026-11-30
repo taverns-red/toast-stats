@@ -4,6 +4,7 @@ import { fetchCdnRankHistory } from '../services/cdn'
 import { CdnFetchError } from '../services/cdnFetchError'
 import type { RankHistoryResponse } from '../types/districts'
 import { getProgramYearForDate } from '../utils/programYear'
+import { rankPointDate } from '../utils/globalRankingsUtils'
 
 interface UseRankHistoryParams {
   districtIds: string[]
@@ -34,8 +35,9 @@ export const useRankHistory = ({
             let history = data.history
             if (startDate || endDate) {
               history = history.filter(point => {
-                if (startDate && point.date < startDate) return false
-                if (endDate && point.date > endDate) return false
+                const date = rankPointDate(point)
+                if (startDate && date < startDate) return false
+                if (endDate && date > endDate) return false
                 return true
               })
             }

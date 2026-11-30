@@ -386,6 +386,7 @@ export class RebuildService {
         history: Array<
           {
             date: string
+            snapshotDate: string
             aggregateScore: number
             clubsRank: number
             paymentsRank: number
@@ -453,6 +454,9 @@ export class RebuildService {
             }
             entry.history.push({
               date,
+              // At a month-end close `date` (the CSV date) runs days past
+              // the snapshot; readers match on this when present (#3390).
+              snapshotDate: dateDir.name,
               aggregateScore: r.aggregateScore,
               clubsRank: r.clubsRank,
               paymentsRank: r.paymentsRank,
@@ -474,11 +478,12 @@ export class RebuildService {
     // Sort, deduplicate, and write each district
     let totalPoints = 0
     for (const [id, entry] of index) {
-      entry.history.sort((a, b) => a.date.localeCompare(b.date))
+      // One point per snapshot: two closes can share a CSV date (#3390).
+      entry.history.sort((a, b) => a.snapshotDate.localeCompare(b.snapshotDate))
       const seen = new Set<string>()
       entry.history = entry.history.filter(p => {
-        if (seen.has(p.date)) return false
-        seen.add(p.date)
+        if (seen.has(p.snapshotDate)) return false
+        seen.add(p.snapshotDate)
         return true
       })
       totalPoints += entry.history.length

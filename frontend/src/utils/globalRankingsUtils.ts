@@ -147,6 +147,15 @@ export interface UseGlobalRankingsResult {
 const calculator = new MetricRankingsCalculator()
 
 /**
+ * The snapshot a rank point belongs to: its snapshotDate when the pipeline
+ * wrote one (#3390), else its date. Use it for program-year windows, so an
+ * ended year's June 30 close with a July CSV date stays in that year.
+ */
+export function rankPointDate(point: HistoricalRankPoint): string {
+  return point.snapshotDate ?? point.date
+}
+
+/**
  * Convert ProgramYearWithData to ProgramYear format
  */
 export function convertToProgramYear(
@@ -184,19 +193,20 @@ export function extractEndOfYearRankings(
     return null
   }
 
-  // A rank point is dated by its snapshot in the daily manifest but by its
-  // CSV date after a rebuild, and a month-end close's CSV date runs days
-  // past its snapshot. So the point for a snapshot is the newest one before
-  // the NEXT snapshot date (globalRankingsUtils.asOfDate.test.ts).
-  const belongsByDate = (date: string): boolean => {
+  // A point with a snapshotDate matches on it (#3390). An older rebuilt
+  // point has only its CSV date, which runs days past its snapshot at a
+  // month-end close, so it belongs to the newest snapshot before the NEXT
+  // snapshot date (globalRankingsUtils.asOfDate.test.ts).
+  const belongs = (point: HistoricalRankPoint): boolean => {
     if (!asOfDate) return true
-    if (snapshotDates.length === 0) return date <= asOfDate
+    if (point.snapshotDate) return point.snapshotDate <= asOfDate
+    if (snapshotDates.length === 0) return point.date <= asOfDate
     const next = [...snapshotDates].sort().find(d => d > asOfDate)
-    return next === undefined || date < next
+    return next === undefined || point.date < next
   }
   const sortedHistory = [...history.history]
-    .filter(point => belongsByDate(point.date))
-    .sort((a, b) => a.date.localeCompare(b.date))
+    .filter(belongs)
+    .sort((a, b) => rankPointDate(a).localeCompare(rankPointDate(b)))
   const latestPoint = sortedHistory[sortedHistory.length - 1]
 
   if (!latestPoint) {
@@ -246,7 +256,7 @@ export function extractEndOfYearRankings(
       percentile: calculatePercentile(latestPoint.distinguishedRank),
       ...(latestPoint.distinguishedTied === true && { tied: true }),
     },
-    asOfDate: latestPoint.date,
+    asOfDate: rankPointDate(latestPoint),
     isPartialYear: programYearData ? !programYearData.hasCompleteData : true,
   }
 }
@@ -291,7 +301,9 @@ export function getLatestRankPoint(
 ): HistoricalRankPoint | null {
   if (history.length === 0) return null
 
-  const sorted = [...history].sort((a, b) => a.date.localeCompare(b.date))
+  const sorted = [...history].sort((a, b) =>
+    rankPointDate(a).localeCompare(rankPointDate(b))
+  )
   return sorted[sorted.length - 1] ?? null
 }
 
