@@ -9,6 +9,7 @@ import {
   allClubsIn,
   districtPagesQuestion,
   myDistrictToggleLabel,
+  clubMovedMessage,
 } from '../displayFormat'
 import { formatDateText } from '../dateFormatting'
 
@@ -191,5 +192,27 @@ describe('sentences built around a district name', () => {
     expect(myDistrictToggleLabel('U', false)).toBe(
       'Make Undistricted my district'
     )
+    expect(myDistrictToggleLabel('U', true)).toBe(
+      'Remove Undistricted as my district'
+    )
+  })
+
+  const moved = {
+    club: 'Speakeasy',
+    fromId: '61',
+    fromName: 'District 61',
+    after: null,
+  }
+
+  it('a club that moved to a district "is now in District 9"', () => {
+    expect(
+      clubMovedMessage({ ...moved, toId: '09', toName: 'District 9' })
+    ).toBe('Speakeasy is no longer in District 61 — it is now in District 9.')
+  })
+
+  it('a club that moved into U "is now undistricted"', () => {
+    expect(
+      clubMovedMessage({ ...moved, toId: 'U', toName: 'Undistricted' })
+    ).toBe('Speakeasy is no longer in District 61 — it is now undistricted.')
   })
 })
