@@ -340,6 +340,58 @@ describe('the post-close window is anchored to the close (#3445)', () => {
     expect(mockedExact).not.toHaveBeenCalledWith('2026-10-10')
   })
 
+  it('answers from the checkpoint’s own file when the post-close file is gone', async () => {
+    mockedExact.mockImplementation(async date =>
+      date === '2026-10-08' ? null : (FILES[date] ?? null)
+    )
+    const sep = await readCheckpoint(ARCHIVE, 'september')
+    expect(sep.resolvedFromDate).toBe('2026-09-30')
+    expect(sep.asOfDate).toBe('2026-10-07')
+    expect(sep.recipients.map(r => r.districtId)).not.toContain('109')
+  })
+
+  it('answers from the checkpoint’s own file when the post-close file has no charter counts', async () => {
+    const { newCharteredClubs: _omit, ...bare } = row('109', 0)
+    void _omit
+    mockedExact.mockImplementation(async date =>
+      date === '2026-10-08'
+        ? { ...OCT_08, rankings: [bare] }
+        : (FILES[date] ?? null)
+    )
+    const sep = await readCheckpoint(ARCHIVE, 'september')
+    expect(sep.resolvedFromDate).toBe('2026-09-30')
+    expect(sep.recipients.map(r => r.districtId)).toContain('129')
+  })
+
+  it('answers from the checkpoint’s own file when the post-close counts were never collected', async () => {
+    // A census-sized file with every count at zero: rebuilt without raw CSVs.
+    const zeroed = {
+      ...OCT_08,
+      rankings: Array.from({ length: 60 }, (_, i) => row(String(i + 1), 0)),
+    }
+    mockedExact.mockImplementation(async date =>
+      date === '2026-10-08' ? zeroed : (FILES[date] ?? null)
+    )
+    const sep = await readCheckpoint(ARCHIVE, 'september')
+    expect(sep.resolvedFromDate).toBe('2026-09-30')
+    expect(sep.recipients.map(r => r.districtId)).toContain('129')
+  })
+
+  it("gives the district card the checkpoint's own count when the post-close file is gone", async () => {
+    mockedExact.mockImplementation(async date =>
+      date === '2026-10-08' ? null : (FILES[date] ?? null)
+    )
+    const { result } = renderHook(
+      () => useClubGrowthMilestones('129', PY_2026),
+      { wrapper }
+    )
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    const sep = result.current.checkpoints.find(c => c.id === 'september')
+    expect(sep?.status).toBe('resolved')
+    expect(sep?.newCharteredClubs).toBe(4)
+    expect(sep?.resolvedFromDate).toBe('2026-09-30')
+  })
+
   it('reads March 31 from the first file after the March close', async () => {
     const mar = await readCheckpoint(
       ['2026-09-30', '2026-10-08', '2027-03-31', '2027-04-08', '2027-04-30'],
