@@ -24,6 +24,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useClubGrowthRecipients } from '../useClubGrowthRecipients'
 import {
   resolveCheckpointPlan,
+  resolvePostCloseDate,
   useClubGrowthMilestones,
 } from '../useClubGrowthMilestones'
 import {
@@ -215,22 +216,28 @@ afterEach(() => {
 })
 
 describe('resolveCheckpointPlan — the post-close file (#3445)', () => {
-  it('reads the first file after the checkpoint when it falls in the post-close window', () => {
-    const plan = resolveCheckpointPlan(
-      '2026-09-30',
-      snapshotDatesFrom({ dates: ARCHIVE })
+  it('names the first file after the close as the post-close file', () => {
+    // The plan finds the checkpoint's own file; its as-of (2026-10-07) is
+    // the day TI's September close ended.
+    const dates = snapshotDatesFrom({ dates: ARCHIVE })
+    expect(resolveCheckpointPlan('2026-09-30', dates)).toEqual({
+      settled: true,
+      snapshotDate: '2026-09-30',
+    })
+    expect(resolvePostCloseDate('2026-09-30', '2026-10-07', dates)).toBe(
+      '2026-10-08'
     )
-    expect(plan).toEqual({ settled: true, snapshotDate: '2026-10-08' })
   })
 
   it("falls back to the checkpoint's own file when the only later file is the next month end", () => {
     // A completed program year is pruned to month ends, so 2026-10-08 can
     // disappear. October's month end must never stand in for September.
-    const plan = resolveCheckpointPlan(
-      '2026-09-30',
-      snapshotDatesFrom({ dates: ['2026-09-30', '2026-10-31'] })
-    )
-    expect(plan).toEqual({ settled: true, snapshotDate: '2026-09-30' })
+    const dates = snapshotDatesFrom({ dates: ['2026-09-30', '2026-10-31'] })
+    expect(resolveCheckpointPlan('2026-09-30', dates)).toEqual({
+      settled: true,
+      snapshotDate: '2026-09-30',
+    })
+    expect(resolvePostCloseDate('2026-09-30', '2026-10-07', dates)).toBeNull()
   })
 })
 

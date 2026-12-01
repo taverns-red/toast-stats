@@ -7,7 +7,7 @@
  * `newCharteredClubs` on the district's rankings row — cumulative from July 1,
  * so March includes what September already counted.
  *
- * ## Why this hook exists at all: the checkpoint must read the checkpoint's file
+ * ## Why this hook exists at all: a checkpoint is read at the checkpoint
  *
  * A district's `newCharteredClubs` **can decrease** mid-program-year — 9
  * occurrences in PY 2025-26 — with no charter revoked. Clubs chartered this
@@ -16,9 +16,15 @@
  * relocates. A club chartered in September under district A that moves to
  * district B in April must not retroactively erase A's September 30
  * achievement, and today's number is not even a safe upper bound for a past
- * date. So the verdict is read from the checkpoint's OWN
- * `snapshots/{date}/all-districts-rankings.json`, never recomputed from current
- * rankings.
+ * date. So the verdict is never recomputed from current rankings.
+ *
+ * It is read from the first file after TI closed the checkpoint's month
+ * (#3445), found from the checkpoint's own
+ * `snapshots/{date}/all-districts-rankings.json`: that file's as-of date is
+ * the day the close ended, and TI posts some charters dated on or before the
+ * deadline only when the dashboard rolls over. A file within
+ * `POST_CLOSE_GRACE_DAYS` of the close answers the checkpoint; without one,
+ * the checkpoint's own file does. See `resolvePostCloseDate`.
  *
  * That makes `fetchCdnRankingsForDate`'s silent latest-date fallback the
  * primary hazard on this path: it answers a 404 with `v1/rankings.json`, which
@@ -85,7 +91,10 @@ export interface ClubGrowthCheckpoint {
   resolvedFromDate: SnapshotDate | null
   /** That file's as-of (`sourceCsvDate`) date — provenance/display only. */
   asOfDate: string | null
-  /** True when no run landed on the checkpoint and a prior one was used. */
+  /**
+   * True when the file read is not dated on the checkpoint: the post-close
+   * file (#3445), or a prior file when no run landed on the checkpoint.
+   */
   isFallbackDate: boolean
   unavailableReason: ClubGrowthUnavailableReason | null
 }
@@ -118,23 +127,46 @@ export function clubGrowthCheckpointDates(
 export interface CheckpointPlan {
   /** True once the archive proves the pipeline advanced past the checkpoint. */
   settled: boolean
-  /**
-   * The first date after the checkpoint inside the post-close window, else
-   * the nearest available date at or before it, if any.
-   */
+  /** Nearest available date at or before the checkpoint, if any. */
   snapshotDate: SnapshotDate | null
 }
 
 /**
- * How many days after a checkpoint its post-close file may be dated (#3445).
+ * Decide which snapshot is the checkpoint's own file, from the availability
+ * set alone.
  *
- * TI's month-end close runs about 7 to 10 days (2025-09-30 closed on
- * 2025-10-10, 2026-03-31 on 2026-04-07, 2026-09-30 on 2026-10-07), and the
- * first file after it is dated the next day. 14 days allows for that plus a
- * missed run, and stays well short of the next month end, which carries a
- * month of the next checkpoint's charters.
+ * **Settledness** is "any date ≥ the checkpoint exists" — proof the pipeline
+ * ran past it. Without that, an earlier file is a mid-race number, not a
+ * verdict.
+ *
+ * **The own file** is the nearest available date ≤ the checkpoint. Sep 30 and
+ * Mar 31 are month-ends and survive pruning, so this normally resolves exactly;
+ * the fallback covers a missed run (precedent: `useClubGoalTimeline`, #621).
+ * Its as-of date then anchors the post-close read (`resolvePostCloseDate`).
  */
-export const POST_CLOSE_WINDOW_DAYS = 14
+export function resolveCheckpointPlan(
+  checkpointDate: string,
+  availableDates: readonly SnapshotDate[]
+): CheckpointPlan {
+  let settled = false
+  let nearestPrior: SnapshotDate | null = null
+  for (const date of availableDates) {
+    if (date >= checkpointDate) settled = true
+    if (date <= checkpointDate && (!nearestPrior || date > nearestPrior)) {
+      nearestPrior = date
+    }
+  }
+  return { settled, snapshotDate: settled ? nearestPrior : null }
+}
+
+/**
+ * How many days after TI's month-end close a post-close file may be dated
+ * (#3445). The first file after the close is normally dated the next day; two
+ * days allows for one missed run. A wider window lets the next month's
+ * charters in: TI closed September 2026 on 2026-10-07, and by 2026-10-13
+ * district 47 had an October charter TI did not credit to September.
+ */
+export const POST_CLOSE_GRACE_DAYS = 2
 
 /** `date` + `days`, as YYYY-MM-DD, computed in UTC. */
 function addDays(date: string, days: number): string {
@@ -144,39 +176,32 @@ function addDays(date: string, days: number): string {
 }
 
 /**
- * Decide which snapshot answers a checkpoint, from the availability set alone.
+ * The file that answers a checkpoint once its month has closed (#3445), or
+ * null when the checkpoint's own file must answer.
  *
- * **Settledness** is "any date ≥ the checkpoint exists" — proof the pipeline
- * ran past it. Without that, an earlier file is a mid-race number, not a
- * verdict.
+ * `closeDate` is the as-of date (`sourceCsvDate`) of the checkpoint's own
+ * file: during TI's close the pipeline keeps writing to the month-end date, so
+ * that file's as-of is the day the close ended (2026-09-30 → 2026-10-07,
+ * 2026-03-31 → 2026-04-07, 2025-09-30 → 2025-10-10). TI posts some charters
+ * dated on or before the deadline only when the dashboard rolls over:
+ * `snapshots/2026-09-30` had districts 109 and 201 at 2 charters,
+ * `snapshots/2026-10-08` had TI's 3.
  *
- * **The read** prefers the first file after TI closed the checkpoint's month
- * (#3445). The checkpoint's own file is the last day of the close, and TI
- * posts some charters dated on or before the checkpoint only when the
- * dashboard rolls over: `snapshots/2026-09-30` (as of 2026-10-07) had
- * districts 109 and 201 at 2 charters, `snapshots/2026-10-08` had TI's 3. So
- * the earliest date after the checkpoint and within `POST_CLOSE_WINDOW_DAYS`
- * answers it. Nothing later ever does: by the next month end, charters dated
- * after the checkpoint have landed and clubs may have moved districts (#1475).
- *
- * Without a post-close file (the close is still running, or a completed
- * program year was pruned to month ends) the read is the nearest available
- * date ≤ the checkpoint, as before; that also covers a missed run on the
- * checkpoint itself (precedent: `useClubGoalTimeline`, #621).
+ * The answer is the earliest date after the checkpoint and no later than
+ * `POST_CLOSE_GRACE_DAYS` after the close. Anything later carries the next
+ * month's charters and lets clubs that moved district take their credit with
+ * them (#1475), so it never answers. With no such file (the close is still
+ * running, the run was missed, or a completed program year was pruned to month
+ * ends) this returns null.
  */
-export function resolveCheckpointPlan(
+export function resolvePostCloseDate(
   checkpointDate: string,
+  closeDate: string,
   availableDates: readonly SnapshotDate[]
-): CheckpointPlan {
-  const windowEnd = addDays(checkpointDate, POST_CLOSE_WINDOW_DAYS)
-  let settled = false
-  let nearestPrior: SnapshotDate | null = null
+): SnapshotDate | null {
+  const windowEnd = addDays(closeDate.slice(0, 10), POST_CLOSE_GRACE_DAYS)
   let postClose: SnapshotDate | null = null
   for (const date of availableDates) {
-    if (date >= checkpointDate) settled = true
-    if (date <= checkpointDate && (!nearestPrior || date > nearestPrior)) {
-      nearestPrior = date
-    }
     if (
       date > checkpointDate &&
       date <= windowEnd &&
@@ -185,7 +210,90 @@ export function resolveCheckpointPlan(
       postClose = date
     }
   }
-  return { settled, snapshotDate: settled ? (postClose ?? nearestPrior) : null }
+  return postClose
+}
+
+/** What the shared two-step checkpoint read produced for one checkpoint. */
+export type CheckpointFileRead =
+  | { state: 'loading' }
+  | { state: 'missing'; snapshotDate: SnapshotDate }
+  | { state: 'read'; snapshotDate: SnapshotDate; data: CdnRankingsData }
+
+/** A query slot that never runs, keeping results index-aligned. */
+const idleSlot = (key: string, id: string) => ({
+  queryKey: ['rankings-checkpoint', key, id],
+  queryFn: async (): Promise<CdnRankingsData | null> => null,
+  enabled: false,
+})
+
+/**
+ * Read each settled checkpoint's file, shared by the district card and the
+ * worldwide list so both always read the same file (#1537).
+ *
+ * Step 1 reads the checkpoint's own file (`plan.snapshotDate`). Step 2, once
+ * its as-of date is known, reads the post-close file if
+ * `resolvePostCloseDate` names one. Both reads are exact, keyed on the PINNED
+ * date (#1315): a 404 is `missing`, never a substitute.
+ *
+ * Callers handle a null plan, an unsettled one and a missing `snapshotDate`
+ * before looking at the read for that checkpoint.
+ */
+export function useCheckpointFileReads(
+  checkpoints: readonly {
+    id: ClubGrowthCheckpointId
+    date: string
+    plan: CheckpointPlan | null
+  }[],
+  availableDates: readonly SnapshotDate[] | null,
+  enabled: boolean
+): CheckpointFileRead[] {
+  const own = useQueries({
+    queries: checkpoints.map(({ id, plan }) => {
+      const date = plan?.snapshotDate
+      if (!date) return idleSlot('unresolved', id)
+      return { ...exactRankingsQueryOptions(date), enabled }
+    }),
+  })
+
+  const postCloseDates = checkpoints.map(({ date }, i) => {
+    const data = own[i]?.data
+    if (!data || !availableDates) return null
+    return resolvePostCloseDate(date, data.asOfDate, availableDates)
+  })
+
+  const post = useQueries({
+    queries: checkpoints.map(({ id }, i) => {
+      const date = postCloseDates[i]
+      if (!date) return idleSlot('post-close-unresolved', id)
+      return { ...exactRankingsQueryOptions(date), enabled }
+    }),
+  })
+
+  return checkpoints.map(({ plan }, i): CheckpointFileRead => {
+    const ownDate = plan?.snapshotDate
+    if (!ownDate) return { state: 'loading' }
+    const ownQuery = own[i]
+    // A query that just became `enabled` is idle, not fetching — gate on the
+    // absence of a settled result, never on isFetching/isLoading.
+    if (ownQuery?.data === undefined && !ownQuery?.isError) {
+      return { state: 'loading' }
+    }
+    if (ownQuery?.isError || ownQuery?.data == null) {
+      return { state: 'missing', snapshotDate: ownDate }
+    }
+    const postDate = postCloseDates[i]
+    if (!postDate) {
+      return { state: 'read', snapshotDate: ownDate, data: ownQuery.data }
+    }
+    const postQuery = post[i]
+    if (postQuery?.data === undefined && !postQuery?.isError) {
+      return { state: 'loading' }
+    }
+    if (postQuery?.isError || postQuery?.data == null) {
+      return { state: 'missing', snapshotDate: postDate }
+    }
+    return { state: 'read', snapshotDate: postDate, data: postQuery.data }
+  })
 }
 
 /** A checkpoint carrying no answer yet — the shape every branch starts from. */
@@ -319,30 +427,15 @@ export function useClubGrowthMilestones(
     [checkpoints, availableDates]
   )
 
-  // One query per checkpoint, keyed on the PINNED snapshot date so two
-  // checkpoints (or two districts) share the file they read, and so no key ever
-  // carries an as-of date. `enabled` keeps the unscoped-first window shut: no
-  // fetch is issued until the availability set has named a date.
-  const results = useQueries({
-    queries: plans.map(({ id, plan }) => {
-      const date = plan?.snapshotDate
-      if (!date) {
-        // A placeholder slot so the results array stays index-aligned with the
-        // checkpoints; it can never run. Its key is per-checkpoint so two
-        // unresolved checkpoints never collide into one observer entry.
-        return {
-          queryKey: ['rankings-checkpoint', 'unresolved', id],
-          queryFn: async (): Promise<CdnRankingsData | null> => null,
-          enabled: false,
-        }
-      }
-      return {
-        // Shared with the page's own dated rankings read (#2027).
-        ...exactRankingsQueryOptions(date),
-        enabled: Boolean(districtId) && enabled,
-      }
-    }),
-  })
+  // Keyed on PINNED snapshot dates, so two checkpoints (or two districts, or
+  // the page's own dated rankings read, #2027) share the files they read.
+  // `enabled` keeps the unscoped-first window shut: nothing is fetched until
+  // the availability set has named a date and a district is known.
+  const reads = useCheckpointFileReads(
+    plans,
+    availableDates,
+    Boolean(districtId) && enabled
+  )
 
   const resolved = plans.map(({ id, date, plan }, i): ClubGrowthCheckpoint => {
     // Nothing may be claimed before the availability set lands, and a district
@@ -356,41 +449,40 @@ export function useClubGrowthMilestones(
       }
     }
 
-    const query = results[i]
-    // A query that just became `enabled` is idle, not fetching — gate on the
-    // absence of a settled result, never on isFetching/isLoading.
-    const unresolved = query?.data === undefined && !query?.isError
-    if (unresolved) return baseCheckpoint(id, date, 'loading')
+    const read = reads[i]
+    if (!read || read.state === 'loading') {
+      return baseCheckpoint(id, date, 'loading')
+    }
 
-    const isFallbackDate = plan.snapshotDate !== date
-    // `null` here is a 404 from the exact fetch: the file is gone. The falling
+    const isFallbackDate = read.snapshotDate !== date
+    // `missing` is a 404 from the exact fetch: the file is gone. The falling
     // back fetcher would have handed back today's rankings instead — that
     // substitution is the whole reason this path uses the exact variant.
-    if (query?.isError || query?.data == null) {
+    if (read.state === 'missing') {
       return {
         ...baseCheckpoint(id, date, 'unavailable'),
-        resolvedFromDate: plan.snapshotDate,
+        resolvedFromDate: read.snapshotDate,
         isFallbackDate,
         unavailableReason: 'snapshot-missing',
       }
     }
 
-    const read = readCount(query.data, districtId)
-    if (read.reason) {
+    const count = readCount(read.data, districtId)
+    if (count.reason) {
       return {
         ...baseCheckpoint(id, date, 'unavailable'),
-        resolvedFromDate: plan.snapshotDate,
-        asOfDate: query.data.asOfDate,
+        resolvedFromDate: read.snapshotDate,
+        asOfDate: read.data.asOfDate,
         isFallbackDate,
-        unavailableReason: read.reason,
+        unavailableReason: count.reason,
       }
     }
 
     return {
       ...baseCheckpoint(id, date, 'resolved'),
-      newCharteredClubs: read.count,
-      resolvedFromDate: plan.snapshotDate,
-      asOfDate: query.data.asOfDate,
+      newCharteredClubs: count.count,
+      resolvedFromDate: read.snapshotDate,
+      asOfDate: read.data.asOfDate,
       isFallbackDate,
     }
   })

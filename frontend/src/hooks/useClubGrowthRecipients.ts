@@ -19,14 +19,14 @@
  * R3: program year and the page's pinned as-of date come from the parent.
  */
 import { useMemo } from 'react'
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { fetchCdnDates, type CdnRankingsData } from '../services/cdn'
-import { exactRankingsQueryOptions } from './districtRankingsQuery'
 import { snapshotDatesFrom } from '../types/snapshotDate'
 import {
   clubGrowthCheckpointDates,
   isUncollectedCharterCount,
   resolveCheckpointPlan,
+  useCheckpointFileReads,
   type ClubGrowthCheckpointId,
 } from './useClubGrowthMilestones'
 import {
@@ -237,22 +237,9 @@ export function useClubGrowthRecipients(
     [checkpoints, availableDates, asOfDate]
   )
 
-  const results = useQueries({
-    queries: plans.map(({ id, plan }) => {
-      const date = plan?.snapshotDate
-      if (!applicable || !date) {
-        return {
-          queryKey: ['rankings-checkpoint', 'unresolved', id],
-          queryFn: async (): Promise<CdnRankingsData | null> => null,
-          enabled: false,
-        }
-      }
-      return {
-        // Shared with useClubGrowthMilestones: one file, one cache entry.
-        ...exactRankingsQueryOptions(date),
-      }
-    }),
-  })
+  // Shared with useClubGrowthMilestones: the same two-step read, the same
+  // files, one cache entry each.
+  const reads = useCheckpointFileReads(plans, availableDates, applicable)
 
   if (!applicable) return { applicable: false }
 
@@ -271,14 +258,14 @@ export function useClubGrowthRecipients(
       if (!plan.snapshotDate) {
         return { ...base, status: 'unavailable', reason: 'snapshot-missing' }
       }
-      const query = results[i]
-      if (query?.data === undefined && !query?.isError) {
+      const read = reads[i]
+      if (!read || read.state === 'loading') {
         return { ...base, status: 'loading' }
       }
-      if (query?.isError || query?.data == null) {
+      if (read.state === 'missing') {
         return { ...base, status: 'unavailable', reason: 'snapshot-missing' }
       }
-      const data = query.data
+      const data = read.data
       if (!data.rankings.some(r => typeof r.newCharteredClubs === 'number')) {
         return { ...base, status: 'unavailable', reason: 'count-absent' }
       }
@@ -292,7 +279,7 @@ export function useClubGrowthRecipients(
           id,
           date,
         }),
-        resolvedFromDate: plan.snapshotDate,
+        resolvedFromDate: read.snapshotDate,
         asOfDate: data.asOfDate,
       }
     }
