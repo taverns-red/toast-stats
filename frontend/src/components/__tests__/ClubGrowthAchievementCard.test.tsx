@@ -277,6 +277,31 @@ describe('ClubGrowthAchievementCard', () => {
       ).toHaveTextContent(/2026-10-10/)
     })
 
+    it('names a post-close snapshot once when its as-of is its own date (#3445)', () => {
+      render(
+        <ClubGrowthAchievementCard
+          programYear={PY}
+          asOfDate="2026-10-31"
+          checkpointReads={[
+            read('september', {
+              status: 'resolved',
+              newCharteredClubs: 5,
+              resolvedFromDate:
+                '2026-10-08' as ClubGrowthCheckpointRead['resolvedFromDate'],
+              asOfDate: '2026-10-08',
+              isFallbackDate: true,
+            }),
+            read('march'),
+          ]}
+          toDateCount={5}
+        />
+      )
+
+      expect(
+        screen.getByTestId('club-growth-checkpoint-september30-provenance')
+      ).toHaveTextContent(/^Read from the 2026-10-08 snapshot\.$/)
+    })
+
     it('surfaces a later dashboard as-of date even when the pinned snapshot matched', () => {
       render(
         <ClubGrowthAchievementCard
