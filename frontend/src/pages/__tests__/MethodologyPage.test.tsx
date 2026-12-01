@@ -77,7 +77,15 @@ describe('MethodologyPage — Club health classifications (#440)', () => {
     expect(txt).toMatch(
       /Toast Stats. own rule, not a Toastmasters International/i
     )
-    expect(txt).toMatch(/November 30, 2026,\s*#3446/)
+    expect(txt).toMatch(/decided November 30, 2026,\s*#3446/)
+    expect(txt).not.toMatch(/Ron.s decision/)
+    expect(screen.getByRole('link', { name: '#3446' })).toHaveAttribute(
+      'href',
+      'https://github.com/taverns-red/toast-stats/issues/3446'
+    )
+    expect(txt).toMatch(
+      /applies from November 30, 2026; earlier snapshots keep the status they had/
+    )
   })
 })
 

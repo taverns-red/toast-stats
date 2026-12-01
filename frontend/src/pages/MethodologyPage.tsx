@@ -661,7 +661,19 @@ const MethodologyPage: React.FC = () => {
               program-year base. Net growth cannot lift a club with fewer than 8
               members out of this status. This rule overrides all other
               criteria. It is Toast Stats&apos; own rule, not a Toastmasters
-              International one (Ron&apos;s decision, November 30, 2026, #3446).
+              International one (decided November 30, 2026,{' '}
+              <a
+                href="https://github.com/taverns-red/toast-stats/issues/3446"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="methodology-link"
+              >
+                #3446
+              </a>
+              ). The number 8 comes from TI&apos;s District Recognition Program,
+              where a club needs dues from at least 8 members to count as paid.
+              The floor applies from November 30, 2026; earlier snapshots keep
+              the status they had when they were published.
             </li>
           </ul>
           <p>
