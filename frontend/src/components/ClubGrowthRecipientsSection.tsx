@@ -212,8 +212,7 @@ export const ClubGrowthRecipientsSection: React.FC<
         <p className="awards-page-card__description">
           {recognition.description} A threshold, not a race: every district that
           reaches a milestone earns it, and holds the highest tier it reached.
-          Each checkpoint is judged on the first snapshot after Toastmasters
-          closes that month.
+          Each checkpoint is judged just after Toastmasters closes that month.
         </p>
         <div className="awards-page-card__meta">
           <span className="club-growth-recipients__py">{programYearLabel}</span>

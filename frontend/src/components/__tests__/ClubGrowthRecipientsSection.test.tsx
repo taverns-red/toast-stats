@@ -123,7 +123,7 @@ describe('ClubGrowthRecipientsSection', () => {
     renderSection([resolvedSep, { ...marBase, status: 'pending' }])
     expect(
       screen.getByText(
-        /Each checkpoint is judged on the first snapshot after Toastmasters closes that month\./
+        /Each checkpoint is judged just after Toastmasters closes that month\./
       )
     ).toBeInTheDocument()
     expect(screen.queryByText(/that date’s own snapshot/)).toBeNull()

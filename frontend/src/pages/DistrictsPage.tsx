@@ -322,7 +322,8 @@ const DistrictsPage: React.FC = () => {
   // District Club Growth Achievement holdings (#1537) for the rankings-table
   // badge. Program year + pinned date are the page's own (R3); each settled
   // checkpoint is judged inside the hook on the first rankings file after TI
-  // closed its month (#3445), never on the rankings this page shows. Before PY 2026-27 nothing is held.
+  // closed its month (#3445), never on the rankings this page shows. Before
+  // PY 2026-27 nothing is held.
   const clubGrowth = useClubGrowthRecipients(
     selectedProgramYear,
     effectiveRankingsDate

@@ -312,10 +312,11 @@ const DistrictDetailPageInner: React.FC = () => {
   }, [districtRanking])
 
   // District Club Growth Achievement (#1476, epic #1473). Yet another
-  // separately-resolving query — it reads each checkpoint from a dated rankings
-  // file (the first after TI closed that month, #3445), because a district's charter count can fall mid-year without any
-  // charter being revoked (clubs chartered this year move districts and take
-  // the credit with them), so recomputing a September verdict from today's
+  // separately-resolving query — it reads each checkpoint from a dated
+  // rankings file (the first after TI closed that month, #3445), because a
+  // district's charter count can fall mid-year without any charter being
+  // revoked (clubs chartered this year move districts and take the credit
+  // with them), so recomputing a September verdict from today's
   // numbers would silently rewrite history. Program year and as-of date are
   // passed down as props (R3); the card owns the PY-2026-2027 gate.
   // The checkpoint rankings files (~7 KB each) feed a card below the first

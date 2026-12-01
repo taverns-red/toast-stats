@@ -86,8 +86,8 @@ const AwardsPage: React.FC = () => {
   // District Club Growth Achievement recipients (#1537). Program year and the
   // pinned date are the page's own (R3); each checkpoint is judged inside the
   // hook on the first rankings file after TI closed its month (#3445). Before
-  // PY 2026-27 the
-  // achievement did not exist, so the section is absent (forward-only).
+  // PY 2026-27 the achievement did not exist, so the section is absent
+  // (forward-only).
   const clubGrowth = useClubGrowthRecipients(selectedProgramYear, effectiveDate)
 
   // Awards standings carry no `sourceCsvDate`, so source the as-of date from the

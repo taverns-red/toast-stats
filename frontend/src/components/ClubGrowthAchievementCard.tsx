@@ -32,8 +32,9 @@
  * It does not fetch, and it does not decide which snapshot a checkpoint is
  * read from — `useClubGrowthMilestones` (#1475) owns that, including the rule
  * that a settled checkpoint is read from the first file after TI closed its
- * month (#3445) rather than recomputed from today's rankings. And it does not re-derive the milestone
- * thresholds, the checkpoint dates, or the countdown: all three come out of
+ * month (#3445) rather than recomputed from today's rankings. And it does
+ * not re-derive the milestone thresholds, the checkpoint dates, or the
+ * countdown: all three come out of
  * `resolveClubGrowthAchievement` (#1474), so the "N more" gap and the tier
  * that decides "earned" can never drift apart (Lesson 103).
  *
@@ -535,9 +536,9 @@ export const ClubGrowthAchievementCard: React.FC<
     checkpointReads.find(r => r.id === id)
 
   // A settled checkpoint's count comes ONLY from a `resolved` read of that
-  // checkpoint's post-close file (#3445). `undefined` (unavailable, or still loading)
-  // stays undefined all the way to the predicate, which turns it into
-  // `unknown` — never into 0.
+  // checkpoint's post-close file, or its own file when that can't answer
+  // (#3445). `undefined` (unavailable, or still loading) stays undefined all
+  // the way to the predicate, which turns it into `unknown` — never into 0.
   const settledCount = (
     read: ClubGrowthCheckpointRead | undefined
   ): number | undefined =>
