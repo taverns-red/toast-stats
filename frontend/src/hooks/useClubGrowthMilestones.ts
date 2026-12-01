@@ -213,6 +213,18 @@ export function resolvePostCloseDate(
   return postClose
 }
 
+/**
+ * True when a rankings file can answer a checkpoint: some row carries
+ * `newCharteredClubs`, and the counts are not the never-collected all-zero
+ * pattern (#1501).
+ */
+function carriesCharterCounts(data: CdnRankingsData): boolean {
+  return (
+    data.rankings.some(r => typeof r.newCharteredClubs === 'number') &&
+    !isUncollectedCharterCount(data)
+  )
+}
+
 /** What the shared two-step checkpoint read produced for one checkpoint. */
 export type CheckpointFileRead =
   | { state: 'loading' }
@@ -233,7 +245,9 @@ const idleSlot = (key: string, id: string) => ({
  * Step 1 reads the checkpoint's own file (`plan.snapshotDate`). Step 2, once
  * its as-of date is known, reads the post-close file if
  * `resolvePostCloseDate` names one. Both reads are exact, keyed on the PINNED
- * date (#1315): a 404 is `missing`, never a substitute.
+ * date (#1315), never a substitute. If the post-close file is gone or carries
+ * no usable charter counts, the checkpoint's own file answers; if the own file
+ * is gone, the read is `missing`.
  *
  * Callers handle a null plan, an unsettled one and a missing `snapshotDate`
  * before looking at the read for that checkpoint.
@@ -281,18 +295,23 @@ export function useCheckpointFileReads(
     if (ownQuery?.isError || ownQuery?.data == null) {
       return { state: 'missing', snapshotDate: ownDate }
     }
-    const postDate = postCloseDates[i]
-    if (!postDate) {
-      return { state: 'read', snapshotDate: ownDate, data: ownQuery.data }
+    const ownRead: CheckpointFileRead = {
+      state: 'read',
+      snapshotDate: ownDate,
+      data: ownQuery.data,
     }
+    const postDate = postCloseDates[i]
+    if (!postDate) return ownRead
     const postQuery = post[i]
     if (postQuery?.data === undefined && !postQuery?.isError) {
       return { state: 'loading' }
     }
-    if (postQuery?.isError || postQuery?.data == null) {
-      return { state: 'missing', snapshotDate: postDate }
-    }
-    return { state: 'read', snapshotDate: postDate, data: postQuery.data }
+    // A post-close file that cannot answer (gone, no charter counts, or
+    // counts never collected) hands the question back to the checkpoint's
+    // own file, which is already loaded. Never to a later file (#1475).
+    const postData = postQuery?.isError ? null : postQuery?.data
+    if (!postData || !carriesCharterCounts(postData)) return ownRead
+    return { state: 'read', snapshotDate: postDate, data: postData }
   })
 }
 
