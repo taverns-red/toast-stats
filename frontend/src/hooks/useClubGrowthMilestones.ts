@@ -118,8 +118,29 @@ export function clubGrowthCheckpointDates(
 export interface CheckpointPlan {
   /** True once the archive proves the pipeline advanced past the checkpoint. */
   settled: boolean
-  /** Nearest available date at or before the checkpoint, if any. */
+  /**
+   * The first date after the checkpoint inside the post-close window, else
+   * the nearest available date at or before it, if any.
+   */
   snapshotDate: SnapshotDate | null
+}
+
+/**
+ * How many days after a checkpoint its post-close file may be dated (#3445).
+ *
+ * TI's month-end close runs about 7 to 10 days (2025-09-30 closed on
+ * 2025-10-10, 2026-03-31 on 2026-04-07, 2026-09-30 on 2026-10-07), and the
+ * first file after it is dated the next day. 14 days allows for that plus a
+ * missed run, and stays well short of the next month end, which carries a
+ * month of the next checkpoint's charters.
+ */
+export const POST_CLOSE_WINDOW_DAYS = 14
+
+/** `date` + `days`, as YYYY-MM-DD, computed in UTC. */
+function addDays(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
 }
 
 /**
@@ -129,23 +150,42 @@ export interface CheckpointPlan {
  * ran past it. Without that, an earlier file is a mid-race number, not a
  * verdict.
  *
- * **The read** is the nearest available date ≤ the checkpoint. Sep 30 and
- * Mar 31 are month-ends and survive pruning, so this normally resolves exactly;
- * the fallback covers a missed run (precedent: `useClubGoalTimeline`, #621).
+ * **The read** prefers the first file after TI closed the checkpoint's month
+ * (#3445). The checkpoint's own file is the last day of the close, and TI
+ * posts some charters dated on or before the checkpoint only when the
+ * dashboard rolls over: `snapshots/2026-09-30` (as of 2026-10-07) had
+ * districts 109 and 201 at 2 charters, `snapshots/2026-10-08` had TI's 3. So
+ * the earliest date after the checkpoint and within `POST_CLOSE_WINDOW_DAYS`
+ * answers it. Nothing later ever does: by the next month end, charters dated
+ * after the checkpoint have landed and clubs may have moved districts (#1475).
+ *
+ * Without a post-close file (the close is still running, or a completed
+ * program year was pruned to month ends) the read is the nearest available
+ * date ≤ the checkpoint, as before; that also covers a missed run on the
+ * checkpoint itself (precedent: `useClubGoalTimeline`, #621).
  */
 export function resolveCheckpointPlan(
   checkpointDate: string,
   availableDates: readonly SnapshotDate[]
 ): CheckpointPlan {
+  const windowEnd = addDays(checkpointDate, POST_CLOSE_WINDOW_DAYS)
   let settled = false
   let nearestPrior: SnapshotDate | null = null
+  let postClose: SnapshotDate | null = null
   for (const date of availableDates) {
     if (date >= checkpointDate) settled = true
     if (date <= checkpointDate && (!nearestPrior || date > nearestPrior)) {
       nearestPrior = date
     }
+    if (
+      date > checkpointDate &&
+      date <= windowEnd &&
+      (!postClose || date < postClose)
+    ) {
+      postClose = date
+    }
   }
-  return { settled, snapshotDate: settled ? nearestPrior : null }
+  return { settled, snapshotDate: settled ? (postClose ?? nearestPrior) : null }
 }
 
 /** A checkpoint carrying no answer yet — the shape every branch starts from. */
