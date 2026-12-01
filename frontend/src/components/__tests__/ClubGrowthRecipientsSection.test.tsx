@@ -102,6 +102,24 @@ describe('ClubGrowthRecipientsSection', () => {
     ).toBeInTheDocument()
   })
 
+  it('names the snapshot the count was read from, not the deadline (#3445)', () => {
+    // September 30 is judged on the first file after TI's close.
+    renderSection([
+      {
+        ...resolvedSep,
+        resolvedFromDate: snap('2026-10-08'),
+        asOfDate: '2026-10-08',
+      },
+      { ...marBase, status: 'pending' },
+    ])
+    const sep = screen.getByTestId('club-growth-recipients-september')
+    expect(
+      within(sep).getByText(
+        'Counted from the October 8, 2026 snapshot (data as of October 8, 2026).'
+      )
+    ).toBeInTheDocument()
+  })
+
   it('states a pending checkpoint honestly — no recipients, no empty table', () => {
     renderSection([
       { ...sepBase, status: 'pending' },
