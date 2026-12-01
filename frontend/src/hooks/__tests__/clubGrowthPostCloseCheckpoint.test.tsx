@@ -136,10 +136,61 @@ const OCT_31 = file('2026-10-31', '2026-11-04', {
   '47': 3,
 })
 
+/** Two days after the close (2026-10-07): the last day the window takes. */
+const OCT_09 = file('2026-10-09', '2026-10-09', {
+  '109': 3,
+  '201': 3,
+  '129': 5,
+  '130': 8,
+  '41': 4,
+  '67': 4,
+  '214': 4,
+  '213': 2,
+  '21': 4,
+  '47': 2,
+})
+
+/** Three days after the close: outside the window. */
+const OCT_10 = file('2026-10-10', '2026-10-10', {
+  '109': 3,
+  '201': 3,
+  '129': 5,
+  '130': 8,
+  '41': 4,
+  '67': 4,
+  '214': 4,
+  '213': 2,
+  '21': 4,
+  '47': 2,
+})
+
+/** Six days after the close: 47 has an October charter TI didn't credit. */
+const OCT_13 = file('2026-10-13', '2026-10-13', {
+  '109': 3,
+  '201': 4,
+  '129': 5,
+  '130': 8,
+  '41': 4,
+  '67': 4,
+  '214': 4,
+  '213': 2,
+  '21': 4,
+  '47': 3,
+})
+
+/** March 2027 (synthetic): the close ran to 2027-04-07. */
+const MAR_31 = file('2027-03-31', '2027-04-07', { '61': 4, '42': 9 })
+const APR_08 = file('2027-04-08', '2027-04-08', { '61': 5, '42': 10 })
+
 const FILES: Record<string, CdnRankingsData> = {
   '2026-09-30': SEP_30,
   '2026-10-08': OCT_08,
+  '2026-10-09': OCT_09,
+  '2026-10-10': OCT_10,
+  '2026-10-13': OCT_13,
   '2026-10-31': OCT_31,
+  '2027-03-31': MAR_31,
+  '2027-04-08': APR_08,
 }
 
 const ARCHIVE = ['2026-09-29', '2026-09-30', '2026-10-08', '2026-10-31']
@@ -226,5 +277,73 @@ describe('September 30, 2026 recipients match TI (#3445)', () => {
     expect(sep?.status).toBe('resolved')
     expect(sep?.newCharteredClubs).toBe(5)
     expect(sep?.resolvedFromDate).toBe('2026-10-08')
+  })
+})
+
+/** Resolve one checkpoint of the recipients hook against a dates list. */
+async function readCheckpoint(
+  dates: string[],
+  id: 'september' | 'march',
+  pinnedAsOf = '2027-05-31'
+) {
+  mockedDates.mockResolvedValue({ dates } as never)
+  const { result } = renderHook(
+    () => useClubGrowthRecipients(PY_2026, pinnedAsOf),
+    { wrapper }
+  )
+  await waitFor(() => {
+    if (!result.current.applicable) throw new Error('not applicable')
+    expect(result.current.isLoading).toBe(false)
+  })
+  if (!result.current.applicable) throw new Error('not applicable')
+  const checkpoint = result.current.checkpoints.find(c => c.id === id)
+  if (checkpoint?.status !== 'resolved') {
+    throw new Error(`status ${checkpoint?.status}`)
+  }
+  return checkpoint
+}
+
+describe('the post-close window is anchored to the close (#3445)', () => {
+  it('does not read 2026-10-13 when the runs from 10-08 to 10-12 are missing', async () => {
+    // TI closed September on 2026-10-07. By 10-13, district 47 has an October
+    // charter TI did not credit to September.
+    const sep = await readCheckpoint(
+      ['2026-09-30', '2026-10-13', '2026-10-31'],
+      'september'
+    )
+    expect(sep.resolvedFromDate).toBe('2026-09-30')
+    expect(sep.recipients.map(r => r.districtId)).not.toContain('47')
+    expect(mockedExact).not.toHaveBeenCalledWith('2026-10-13')
+  })
+
+  it('takes a file dated two days after the close', async () => {
+    const sep = await readCheckpoint(
+      ['2026-09-30', '2026-10-09', '2026-10-31'],
+      'september'
+    )
+    expect(sep.resolvedFromDate).toBe('2026-10-09')
+  })
+
+  it('does not take a file dated three days after the close', async () => {
+    const sep = await readCheckpoint(
+      ['2026-09-30', '2026-10-10', '2026-10-31'],
+      'september'
+    )
+    expect(sep.resolvedFromDate).toBe('2026-09-30')
+    expect(mockedExact).not.toHaveBeenCalledWith('2026-10-10')
+  })
+
+  it('reads March 31 from the first file after the March close', async () => {
+    const mar = await readCheckpoint(
+      ['2026-09-30', '2026-10-08', '2027-03-31', '2027-04-08', '2027-04-30'],
+      'march'
+    )
+    expect(mar.resolvedFromDate).toBe('2027-04-08')
+    expect(
+      mar.recipients.map(r => [r.districtId, r.count, r.milestone])
+    ).toEqual([
+      ['42', 10, 10],
+      ['61', 5, 5],
+    ])
   })
 })
