@@ -84,8 +84,12 @@ describe('MethodologyPage — Club health classifications (#440)', () => {
       'https://github.com/taverns-red/toast-stats/issues/3446'
     )
     expect(txt).toMatch(
-      /applies from November 30, 2026\. Snapshots published before then show the status they had at the time, unless they have since been recomputed\./
+      /applies to snapshots published from November 30, 2026\. Earlier snapshots show the status they had at the time, unless they have since been recomputed\./
     )
+    expect(txt).toMatch(
+      /matches TI.s minimum of 8 paid members for a club to count as paid \(District Recognition Program\)/
+    )
+    expect(txt).not.toMatch(/The number 8 comes from/)
   })
 })
 
