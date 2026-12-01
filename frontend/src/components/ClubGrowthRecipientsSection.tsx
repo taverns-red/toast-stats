@@ -240,8 +240,8 @@ export const ClubGrowthRecipientsSection: React.FC<
               <CheckpointBody checkpoint={checkpoint} />
               {checkpoint.status === 'resolved' && (
                 <p className="club-growth-recipients__provenance">
-                  From the {formatFullDate(checkpoint.checkpointDate)} snapshot
-                  (data as of {formatFullDate(checkpoint.asOfDate)}).
+                  Counted from the {formatFullDate(checkpoint.resolvedFromDate)}{' '}
+                  snapshot (data as of {formatFullDate(checkpoint.asOfDate)}).
                 </p>
               )}
             </section>
