@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.29.2](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.29.1...analytics-core-v1.29.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **health:** clubs under 8 members are Intervention ([#3446](https://github.com/taverns-red/toast-stats/issues/3446)) ([#3453](https://github.com/taverns-red/toast-stats/issues/3453)) ([e4ff372](https://github.com/taverns-red/toast-stats/commit/e4ff3721cd5479bcd9745f6b2c07657583582639))
+
 ## [1.29.1](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.29.0...analytics-core-v1.29.1) (2026-11-30)
 
 
