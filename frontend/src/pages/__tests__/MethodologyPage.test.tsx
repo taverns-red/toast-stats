@@ -67,11 +67,17 @@ describe('MethodologyPage — Club health classifications (#440)', () => {
     expect(txt).toMatch(/20\+ paid members.*net growth ≥ 3/i)
   })
 
-  it('Intervention Required uses < 12 (not under 8) AND net growth < 3', () => {
+  // #3446 (Ron, 2026-11-30): an 8-member floor joins the 12-member rule.
+  it('Intervention Required: fewer than 8, or fewer than 12 and net growth under 3', () => {
     renderPage()
     const txt = document.body.textContent || ''
-    expect(txt).toMatch(/paid members\s*&?lt;?\s*12|paid members\s*<\s*12/i)
-    expect(txt).toMatch(/net growth\s*&?lt;?\s*3|net growth\s*<\s*3/i)
+    expect(txt).toMatch(
+      /fewer than 8 paid members,\s*or fewer than 12 paid members and net growth under 3/i
+    )
+    expect(txt).toMatch(
+      /Toast Stats. own rule, not a Toastmasters International/i
+    )
+    expect(txt).toMatch(/November 30, 2026,\s*#3446/)
   })
 })
 

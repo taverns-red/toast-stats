@@ -656,9 +656,12 @@ const MethodologyPage: React.FC = () => {
             </li>
             <li>
               <strong>Intervention required</strong> (
-              <code>intervention-required</code>) — paid members &lt; 12 AND net
-              growth &lt; 3 since program-year base. This rule overrides all
-              other criteria.
+              <code>intervention-required</code>) — fewer than 8 paid members,
+              or fewer than 12 paid members and net growth under 3 since the
+              program-year base. Net growth cannot lift a club with fewer than 8
+              members out of this status. This rule overrides all other
+              criteria. It is Toast Stats&apos; own rule, not a Toastmasters
+              International one (Ron&apos;s decision, November 30, 2026, #3446).
             </li>
           </ul>
           <p>
@@ -692,7 +695,12 @@ const MethodologyPage: React.FC = () => {
             <code>
               packages/analytics-core/src/analytics/ClubHealthAnalyticsModule.ts
             </code>{' '}
-            (lines 316–360); type definition in{' '}
+            (lines 322–405), which applies the shared rule{' '}
+            <code>classifyClubHealth</code> in{' '}
+            <code>
+              packages/analytics-core/src/analytics/ClubEligibilityUtils.ts
+            </code>{' '}
+            (lines 68–105); type definition in{' '}
             <code>
               packages/shared-contracts/src/types/club-health-status.ts
             </code>
