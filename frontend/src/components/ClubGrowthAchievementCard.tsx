@@ -173,11 +173,13 @@ const unavailableDetail = (
 /**
  * Provenance for a read whose date is not the checkpoint's own date.
  *
- * Two independent ways that happens, and both are legitimate: no run landed on
- * the checkpoint so a nearest-prior snapshot answered it (`isFallbackDate`),
- * and/or the checkpoint file's dashboard `sourceCsvDate` is later than the
- * pinned date because of month-end reconciliation. Say which, rather than
- * quietly presenting the number as if it were stamped on the deadline.
+ * Two independent ways that happens, and both are legitimate: the file read
+ * is not dated on the checkpoint (`isFallbackDate`: the post-close file,
+ * #3445, or a prior one when no run landed on the deadline), and/or that
+ * file's dashboard `sourceCsvDate` is later than its pinned date because of
+ * month-end reconciliation. Say which, rather than quietly presenting the
+ * number as if it were stamped on the deadline. A date is said once: an
+ * as-of equal to the file's own date adds nothing.
  */
 const provenanceText = (
   read: ClubGrowthCheckpointRead | undefined,
@@ -185,11 +187,15 @@ const provenanceText = (
 ): string | null => {
   if (!read) return null
   const parts: string[] = []
-  if (read.isFallbackDate && read.resolvedFromDate) {
-    parts.push(`read from the ${read.resolvedFromDate} snapshot`)
+  const readDate =
+    read.isFallbackDate && read.resolvedFromDate
+      ? read.resolvedFromDate
+      : checkpointDate
+  if (readDate !== checkpointDate) {
+    parts.push(`read from the ${readDate} snapshot`)
   }
   const asOf = read.asOfDate?.slice(0, 10)
-  if (asOf && asOf !== checkpointDate) {
+  if (asOf && asOf !== readDate) {
     parts.push(`dashboard as of ${asOf}`)
   }
   if (parts.length === 0) return null
