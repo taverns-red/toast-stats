@@ -15,6 +15,7 @@ import {
   cleanup,
   within,
   screen,
+  fireEvent,
 } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
@@ -141,6 +142,35 @@ describe('ClubsTable health and tier cells (#2676)', () => {
     renderClubs([createMockClub({ clubName: 'Alpha' })])
     const row = rowFor('Alpha')
     expect(within(row).getByText('Not distinguished')).toBeInTheDocument()
+  })
+
+  // #3446: the reason behind a club's Health status is reachable from the
+  // table, not only on the club page. The published risk factor is shown in
+  // its plain form, behind an info button named for the club.
+  it('explains why a club is Intervention from its Health cell (#3446)', () => {
+    renderClubs([
+      createMockClub({
+        clubName: 'Alpha',
+        currentStatus: 'intervention-required',
+        riskFactors: ['Fewer than 8 members'],
+      }),
+    ])
+    const row = rowFor('Alpha')
+    const button = within(row).getByRole('button', {
+      name: 'About the health of Alpha',
+    })
+    fireEvent.click(button)
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      'Fewer than 8 members.'
+    )
+  })
+
+  it('gives a club with no risk factors no reason button (#3446)', () => {
+    renderClubs([createMockClub({ clubName: 'Alpha' })])
+    const row = rowFor('Alpha')
+    expect(
+      within(row).queryByRole('button', { name: /About the health of/ })
+    ).toBeNull()
   })
 
   it('shows one always-visible legend that explains the markers and "provisional"', () => {

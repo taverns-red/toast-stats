@@ -12,6 +12,8 @@ import { RISK_FACTOR_MESSAGES as M } from '@taverns-red/analytics-core'
 describe('plainRiskFactor (#2655)', () => {
   it.each([
     ['Membership below 12 (critical)', 'Fewer than 12 members.'],
+    // #3446: the 8-member floor, which net growth cannot lift.
+    ['Fewer than 8 members', 'Fewer than 8 members.'],
     [
       'Net growth since July: -5 (need 3+ to override)',
       'Net membership change since July is -5. It needs to reach +3 to lift the club out of this status.',
