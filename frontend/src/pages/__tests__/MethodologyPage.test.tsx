@@ -84,7 +84,7 @@ describe('MethodologyPage — Club health classifications (#440)', () => {
       'https://github.com/taverns-red/toast-stats/issues/3446'
     )
     expect(txt).toMatch(
-      /applies from November 30, 2026; earlier snapshots keep the status they had/
+      /applies from November 30, 2026\. Snapshots published before then show the status they had at the time, unless they have since been recomputed\./
     )
   })
 })

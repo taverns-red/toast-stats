@@ -672,8 +672,9 @@ const MethodologyPage: React.FC = () => {
               </a>
               ). The number 8 comes from TI&apos;s District Recognition Program,
               where a club needs dues from at least 8 members to count as paid.
-              The floor applies from November 30, 2026; earlier snapshots keep
-              the status they had when they were published.
+              The floor applies from November 30, 2026. Snapshots published
+              before then show the status they had at the time, unless they have
+              since been recomputed.
             </li>
           </ul>
           <p>
