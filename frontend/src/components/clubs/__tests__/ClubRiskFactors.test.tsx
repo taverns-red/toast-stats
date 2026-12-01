@@ -39,6 +39,7 @@ describe('plainRiskFactor (#2655)', () => {
   // ClubHealthAnalyticsModule uses (analytics-core riskFactorMessages): a
   // wording change there fails here instead of falling through as raw text.
   it.each([
+    ['membershipFloor', M.membershipFloor()],
     ['membershipCritical', M.membershipCritical()],
     ['netGrowthOverride (negative)', M.netGrowthOverride(-5)],
     ['netGrowthOverride (zero)', M.netGrowthOverride(0)],

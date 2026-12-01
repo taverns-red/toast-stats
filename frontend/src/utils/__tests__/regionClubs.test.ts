@@ -100,8 +100,9 @@ describe('toRegionClubs', () => {
       if (k === 'vulnerable') counts.v++
       if (k === 'intervention-required') counts.i++
     }
-    // = world.json shards["05"].health
-    expect(counts).toEqual({ t: 31, v: 48, i: 82 })
+    // = world.json shards["05"].health (FSA-Universite Laval, 7 members,
+    // is Intervention under the 8-member floor, #3446)
+    expect(counts).toEqual({ t: 31, v: 47, i: 83 })
   })
 })
 
@@ -110,7 +111,7 @@ describe('regionSummary', () => {
     expect(regionSummary(clubs)).toEqual({
       clubs: 161,
       members: 2229,
-      interventionRequired: 82,
+      interventionRequired: 83,
     })
   })
 })
@@ -190,7 +191,7 @@ describe('applyRegionFilters', () => {
     ).toHaveLength(66)
     expect(
       applyRegionFilters(clubs, new URLSearchParams('status=intervention'))
-    ).toHaveLength(82)
+    ).toHaveLength(83)
     const big = applyRegionFilters(
       clubs,
       new URLSearchParams('size=30plus'),

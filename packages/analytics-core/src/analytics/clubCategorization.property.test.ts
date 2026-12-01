@@ -79,7 +79,8 @@ const clubStatusArb: fc.Arbitrary<string | undefined> = fc.oneof(
  * payment counts, and DCP goals to exercise all categorization paths:
  * - Thriving: membership >= 20 AND DCP checkpoint met
  * - Vulnerable: some requirements not met
- * - Intervention Required: membership < 12 AND net growth < 3
+ * - Intervention Required: membership < 8 (#3446), or membership < 12 AND
+ *   net growth < 3
  */
 const clubStatisticsArb: fc.Arbitrary<ClubStatistics> = fc.record({
   clubId: clubIdArb,

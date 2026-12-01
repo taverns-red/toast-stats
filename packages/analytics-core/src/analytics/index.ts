@@ -32,6 +32,7 @@ export {
   cspDueDate,
   isCspOverdue,
   CSP_REQUIRED_FROM_PROGRAM_YEAR,
+  INTERVENTION_MEMBERSHIP_FLOOR,
   isDistinguishedProvisional,
 } from './ClubEligibilityUtils.js'
 export type {

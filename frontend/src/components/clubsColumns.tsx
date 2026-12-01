@@ -154,7 +154,13 @@ export const clubsColumns = colHelper.columns([
     id: 'status',
     header: 'Health',
     sortFn: 'basic',
-    cell: info => <HealthStatusCell status={info.row.original.currentStatus} />,
+    cell: info => (
+      <HealthStatusCell
+        status={info.row.original.currentStatus}
+        reasons={info.row.original.riskFactors}
+        clubName={info.row.original.clubName}
+      />
+    ),
   }),
   colHelper.accessor(c => c.latestMembership, {
     id: 'membership',

@@ -135,7 +135,7 @@ describe('RegionMapPage', () => {
     const summary = await screen.findByTestId('region-map-summary')
     expect(within(summary).getByText('161')).toBeInTheDocument()
     expect(within(summary).getByText('2,229')).toBeInTheDocument()
-    expect(within(summary).getByText('82')).toBeInTheDocument()
+    expect(within(summary).getByText('83')).toBeInTheDocument()
     const rows = await rowsOf()
     expect(rows).toHaveLength(50)
     expect(rows[0]).toHaveTextContent('Club Toastmasters de Sainte-Foy')
@@ -182,7 +182,7 @@ describe('RegionMapPage', () => {
     fetchShard.mockResolvedValue(shard05)
     renderAt('/region/05/map?status=intervention&sort=dcpGoals')
     expect(
-      await screen.findByText('Showing 82 of 161 clubs')
+      await screen.findByText('Showing 83 of 161 clubs')
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'DCP goals' })).toHaveAttribute(
       'aria-pressed',

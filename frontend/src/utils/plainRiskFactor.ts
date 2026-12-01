@@ -5,6 +5,7 @@
    message this does not recognise is shown as it came. */
 
 const PATTERNS: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
+  [/^Fewer than 8 members$/, () => 'Fewer than 8 members.'],
   [/^Membership below 12 \(critical\)$/, () => 'Fewer than 12 members.'],
   [
     /^Net growth since July: (-?\d+) \(need 3\+ to override\)$/,

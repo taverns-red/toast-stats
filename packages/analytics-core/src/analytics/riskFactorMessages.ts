@@ -5,6 +5,8 @@
  * here fails that test instead of silently falling through to raw text.
  */
 export const RISK_FACTOR_MESSAGES = {
+  // #3446: under the 8-member floor, which net growth cannot lift.
+  membershipFloor: (): string => 'Fewer than 8 members',
   membershipCritical: (): string => 'Membership below 12 (critical)',
   netGrowthOverride: (netGrowth: number): string =>
     `Net growth since July: ${netGrowth} (need 3+ to override)`,

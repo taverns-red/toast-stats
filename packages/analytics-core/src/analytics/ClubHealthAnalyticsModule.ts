@@ -304,7 +304,8 @@ export class ClubHealthAnalyticsModule {
    * Assess club health using monthly DCP checkpoint system
    *
    * Classification Rules (Requirements 1.1, 1.2, 1.3, 1.4, 1.5, 3.1):
-   * 1. Intervention Required: membership < 12 AND net growth < 3
+   * 1. Intervention Required: membership < 8 (#3446), or membership < 12
+   *    AND net growth < 3
    * 2. Thriving: membership requirement met AND DCP checkpoint met AND CSP submitted
    * 3. Vulnerable: any requirement not met (but not intervention)
    *
@@ -349,6 +350,7 @@ export class ClubHealthAnalyticsModule {
       membershipRequirementMet,
       dcpCheckpointMet,
       cspRequirementMet,
+      belowMembershipFloor,
     } = classifyClubHealth(
       {
         membership: currentMembership,
@@ -360,7 +362,11 @@ export class ClubHealthAnalyticsModule {
     )
 
     // Build risk-factor messages from the classification breakdown
-    if (status === 'intervention-required') {
+    if (belowMembershipFloor) {
+      // Growth cannot lift a club under the floor, so the 12-member and
+      // net-growth messages would misstate what it needs (#3446).
+      riskFactors.push(RISK_FACTOR_MESSAGES.membershipFloor())
+    } else if (status === 'intervention-required') {
       riskFactors.push(RISK_FACTOR_MESSAGES.membershipCritical())
       riskFactors.push(RISK_FACTOR_MESSAGES.netGrowthOverride(netGrowth))
     } else if (status === 'vulnerable') {
@@ -437,8 +443,8 @@ export class ClubHealthAnalyticsModule {
   /**
    * Count intervention-required clubs
    *
-   * Requirement 3.2: Intervention Required if membership < 12 AND net
-   * growth < 3. Delegates to the same shared classification rule as
+   * Requirement 3.2: Intervention Required if membership < 8 (#3446), or
+   * membership < 12 AND net growth < 3. Delegates to the same shared classification rule as
    * assessClubHealth().
    *
    * @param snapshot - District statistics snapshot

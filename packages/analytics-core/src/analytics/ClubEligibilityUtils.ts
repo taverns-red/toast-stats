@@ -42,7 +42,17 @@ export interface ClubHealthClassification {
   membershipRequirementMet: boolean
   dcpCheckpointMet: boolean
   cspRequirementMet: boolean
+  /** True when membership is under INTERVENTION_MEMBERSHIP_FLOOR (#3446) */
+  belowMembershipFloor: boolean
 }
+
+/**
+ * Toast Stats' own overlay, not a TI rule (Ron's decision, 2026-11-30, #3446):
+ * a club with fewer than this many members is Intervention required, whatever
+ * its net growth. Above the floor, the older rule still applies: fewer than 12
+ * members AND net growth under 3.
+ */
+export const INTERVENTION_MEMBERSHIP_FLOOR = 8
 
 /**
  * Classify a club's health per the §5 monthly-checkpoint system.
@@ -68,9 +78,11 @@ export function classifyClubHealth(
   const dcpCheckpointMet = dcpGoals >= requiredDcpCheckpoint
   const cspRequirementMet = cspSubmitted
 
-  // Intervention override: membership < 12 AND net growth < 3
+  // Intervention override: under the 8-member floor (#3446), or
+  // membership < 12 AND net growth < 3
+  const belowMembershipFloor = membership < INTERVENTION_MEMBERSHIP_FLOOR
   let status: ClubHealthStatus
-  if (membership < 12 && netGrowth < 3) {
+  if (belowMembershipFloor || (membership < 12 && netGrowth < 3)) {
     status = 'intervention-required'
   } else if (
     membershipRequirementMet &&
@@ -88,6 +100,7 @@ export function classifyClubHealth(
     membershipRequirementMet,
     dcpCheckpointMet,
     cspRequirementMet,
+    belowMembershipFloor,
   }
 }
 
