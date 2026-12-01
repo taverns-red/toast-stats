@@ -55,6 +55,18 @@ const formatFullDate = (iso: string): string => {
   return `${month} ${Number.parseInt(iso.slice(8, 10), 10)}, ${iso.slice(0, 4)}`
 }
 
+/**
+ * Which snapshot a settled list was counted from (#3445). The as-of date is
+ * added only when it differs from the snapshot's own date.
+ */
+const provenanceLine = (snapshotDate: string, asOfDate: string): string => {
+  const asOf = asOfDate.slice(0, 10)
+  const from = `Counted from the ${formatFullDate(snapshotDate)} snapshot`
+  return asOf === snapshotDate
+    ? `${from}.`
+    : `${from} (data as of ${formatFullDate(asOf)}).`
+}
+
 const UNAVAILABLE_COPY: Record<ClubGrowthRecipientsUnavailableReason, string> =
   {
     'snapshot-missing': 'no snapshot was archived for this checkpoint.',
@@ -200,7 +212,7 @@ export const ClubGrowthRecipientsSection: React.FC<
         <p className="awards-page-card__description">
           {recognition.description} A threshold, not a race: every district that
           reaches a milestone earns it, and holds the highest tier it reached.
-          Each checkpoint is judged on that date’s own snapshot.
+          Each checkpoint is judged just after Toastmasters closes that month.
         </p>
         <div className="awards-page-card__meta">
           <span className="club-growth-recipients__py">{programYearLabel}</span>
@@ -240,8 +252,10 @@ export const ClubGrowthRecipientsSection: React.FC<
               <CheckpointBody checkpoint={checkpoint} />
               {checkpoint.status === 'resolved' && (
                 <p className="club-growth-recipients__provenance">
-                  From the {formatFullDate(checkpoint.checkpointDate)} snapshot
-                  (data as of {formatFullDate(checkpoint.asOfDate)}).
+                  {provenanceLine(
+                    checkpoint.resolvedFromDate,
+                    checkpoint.asOfDate
+                  )}
                 </p>
               )}
             </section>

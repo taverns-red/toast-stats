@@ -98,6 +98,10 @@
       "optional": true
     },
     {
+      "path": "snapshots/2026-10-08/all-districts-rankings.json",
+      "optional": true
+    },
+    {
       "path": "snapshots/2026-08-15/competitive-awards.json"
     },
     {

@@ -112,7 +112,10 @@ const FULL_DATES = [
   '2026-07-31',
   '2026-08-31',
   '2026-09-28', // no 09-30 run — the nearest-prior fallback must fire
-  '2026-10-05',
+  // The later date only proves the checkpoint settled. It sits outside the
+  // post-close window, so it never answers September itself (#3445, covered
+  // in clubGrowthPostCloseCheckpoint.test.tsx).
+  '2026-10-31',
   '2027-03-31',
   '2027-04-30',
 ]
@@ -300,7 +303,7 @@ describe('useClubGrowthMilestones — settledness (#1475)', () => {
   })
 
   it('settles a checkpoint as soon as any later date exists, even without an exact run', async () => {
-    mockedIndex.mockResolvedValue(indexWith(['2026-09-28', '2026-10-05']))
+    mockedIndex.mockResolvedValue(indexWith(['2026-09-28', '2026-10-31']))
 
     const { result } = renderMilestones()
     await waitFor(() => expect(result.current.isLoading).toBe(false))
@@ -313,7 +316,7 @@ describe('useClubGrowthMilestones — settledness (#1475)', () => {
 
   it('reports a settled checkpoint with no at-or-before snapshot as unavailable', async () => {
     // The archive starts after the checkpoint — settled, but nothing to read.
-    mockedIndex.mockResolvedValue(indexWith(['2026-10-05', '2027-03-31']))
+    mockedIndex.mockResolvedValue(indexWith(['2026-10-31', '2027-03-31']))
 
     const { result } = renderMilestones()
     await waitFor(() => expect(result.current.isLoading).toBe(false))
@@ -321,7 +324,7 @@ describe('useClubGrowthMilestones — settledness (#1475)', () => {
     const sep = septemberOf(result.current)
     expect(sep.status).toBe('unavailable')
     expect(sep.unavailableReason).toBe('snapshot-missing')
-    expect(mockedExact).not.toHaveBeenCalledWith('2026-10-05')
+    expect(mockedExact).not.toHaveBeenCalledWith('2026-10-31')
   })
 })
 

@@ -4,14 +4,16 @@
  * worldwide recipients view on `/awards`.
  *
  * It is the all-districts sibling of `useClubGrowthMilestones` (#1475) and
- * keeps that hook's load-bearing invariant: a checkpoint is judged on THAT
- * DATE'S OWN `snapshots/{date}/all-districts-rankings.json`, read with
+ * keeps that hook's load-bearing invariant: a checkpoint is judged on the
+ * first `snapshots/{date}/all-districts-rankings.json` after TI closed the
+ * checkpoint's month (#3445; else the checkpoint's own file), read with
  * `fetchCdnRankingsForDateExact` (null on 404), never on current rankings.
  * A district's charter count can fall mid-year without any charter being
  * revoked — clubs chartered this year move districts and take the credit
  * with them — so today's file would rewrite a September verdict. The two
- * hooks share the plan, the query key and the uncollected-count tell, so the
- * district card and this list read one file and can never disagree.
+ * hooks share the plan, the two-step read (`useCheckpointFileReads`), the
+ * query keys and the uncollected-count tell, so the district card and this
+ * list read one file and can never disagree.
  *
  * The tier a district reached is decided by the #1474 predicate
  * (`resolveClubGrowthAchievement`), never by a second copy of 3 / 5 / 10.
@@ -19,14 +21,14 @@
  * R3: program year and the page's pinned as-of date come from the parent.
  */
 import { useMemo } from 'react'
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { fetchCdnDates, type CdnRankingsData } from '../services/cdn'
-import { exactRankingsQueryOptions } from './districtRankingsQuery'
 import { snapshotDatesFrom } from '../types/snapshotDate'
 import {
   clubGrowthCheckpointDates,
   isUncollectedCharterCount,
   resolveCheckpointPlan,
+  useCheckpointFileReads,
   type ClubGrowthCheckpointId,
 } from './useClubGrowthMilestones'
 import {
@@ -40,7 +42,7 @@ export interface ClubGrowthRecipient {
   districtId: string
   districtName: string
   region: string
-  /** Charters as of the checkpoint, from that date's own file. */
+  /** Charters as of the checkpoint, from the post-close file (#3445). */
   count: number
   /** Highest milestone reached (A3). */
   milestone: number
@@ -237,22 +239,9 @@ export function useClubGrowthRecipients(
     [checkpoints, availableDates, asOfDate]
   )
 
-  const results = useQueries({
-    queries: plans.map(({ id, plan }) => {
-      const date = plan?.snapshotDate
-      if (!applicable || !date) {
-        return {
-          queryKey: ['rankings-checkpoint', 'unresolved', id],
-          queryFn: async (): Promise<CdnRankingsData | null> => null,
-          enabled: false,
-        }
-      }
-      return {
-        // Shared with useClubGrowthMilestones: one file, one cache entry.
-        ...exactRankingsQueryOptions(date),
-      }
-    }),
-  })
+  // Shared with useClubGrowthMilestones: the same two-step read, the same
+  // files, one cache entry each.
+  const reads = useCheckpointFileReads(plans, availableDates, applicable)
 
   if (!applicable) return { applicable: false }
 
@@ -271,14 +260,14 @@ export function useClubGrowthRecipients(
       if (!plan.snapshotDate) {
         return { ...base, status: 'unavailable', reason: 'snapshot-missing' }
       }
-      const query = results[i]
-      if (query?.data === undefined && !query?.isError) {
+      const read = reads[i]
+      if (!read || read.state === 'loading') {
         return { ...base, status: 'loading' }
       }
-      if (query?.isError || query?.data == null) {
+      if (read.state === 'missing') {
         return { ...base, status: 'unavailable', reason: 'snapshot-missing' }
       }
-      const data = query.data
+      const data = read.data
       if (!data.rankings.some(r => typeof r.newCharteredClubs === 'number')) {
         return { ...base, status: 'unavailable', reason: 'count-absent' }
       }
@@ -292,7 +281,7 @@ export function useClubGrowthRecipients(
           id,
           date,
         }),
-        resolvedFromDate: plan.snapshotDate,
+        resolvedFromDate: read.snapshotDate,
         asOfDate: data.asOfDate,
       }
     }
