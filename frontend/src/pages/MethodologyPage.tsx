@@ -656,9 +656,25 @@ const MethodologyPage: React.FC = () => {
             </li>
             <li>
               <strong>Intervention required</strong> (
-              <code>intervention-required</code>) — paid members &lt; 12 AND net
-              growth &lt; 3 since program-year base. This rule overrides all
-              other criteria.
+              <code>intervention-required</code>) — fewer than 8 paid members,
+              or fewer than 12 paid members and net growth under 3 since the
+              program-year base. Net growth cannot lift a club with fewer than 8
+              members out of this status. This rule overrides all other
+              criteria. It is Toast Stats&apos; own rule, not a Toastmasters
+              International one (decided November 30, 2026,{' '}
+              <a
+                href="https://github.com/taverns-red/toast-stats/issues/3446"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="methodology-link"
+              >
+                #3446
+              </a>
+              ). It matches TI&apos;s minimum of 8 paid members for a club to
+              count as paid (District Recognition Program). The floor applies to
+              snapshots published from November 30, 2026. Earlier snapshots show
+              the status they had at the time, unless they have since been
+              recomputed.
             </li>
           </ul>
           <p>
@@ -692,7 +708,12 @@ const MethodologyPage: React.FC = () => {
             <code>
               packages/analytics-core/src/analytics/ClubHealthAnalyticsModule.ts
             </code>{' '}
-            (lines 316–360); type definition in{' '}
+            (lines 322–405), which applies the shared rule{' '}
+            <code>classifyClubHealth</code> in{' '}
+            <code>
+              packages/analytics-core/src/analytics/ClubEligibilityUtils.ts
+            </code>{' '}
+            (lines 68–105); type definition in{' '}
             <code>
               packages/shared-contracts/src/types/club-health-status.ts
             </code>

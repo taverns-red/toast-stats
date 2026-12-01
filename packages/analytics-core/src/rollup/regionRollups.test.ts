@@ -345,7 +345,9 @@ describe('buildRegionRollups — the daily feed (#1799)', () => {
       clubs: 161,
       membership: 2183,
       payments: 3391,
-      health: { thriving: 30, vulnerable: 46, interventionRequired: 85 },
+      // One 7-member club at +3 moves to Intervention under the 8-member
+      // floor (#3446).
+      health: { thriving: 30, vulnerable: 45, interventionRequired: 86 },
       clubStatus: {
         active: 137,
         low: 17,

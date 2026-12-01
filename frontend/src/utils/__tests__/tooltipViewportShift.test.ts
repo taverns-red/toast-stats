@@ -2,9 +2,50 @@ import { describe, it, expect } from 'vitest'
 import {
   computeArrowShift,
   computeTooltipShift,
+  shouldPlaceBelow,
   TOOLTIP_ARROW_EDGE_INSET_PX,
   TOOLTIP_VIEWPORT_MARGIN_PX,
 } from '../tooltipViewportShift'
+
+// #3446: first clubs-table row on the PR preview. The panel needed ~104 px
+// above the trigger and the scroller gave it ~51.
+describe('shouldPlaceBelow (#3446)', () => {
+  const base = { triggerBottom: 0, panelHeight: 96, clipBottom: 600 }
+
+  it('flips when the panel does not fit above and there is more room below', () => {
+    expect(
+      shouldPlaceBelow({
+        ...base,
+        triggerTop: 151,
+        triggerBottom: 165,
+        clipTop: 100,
+      })
+    ).toBe(true)
+  })
+
+  it('stays above when it fits above', () => {
+    expect(
+      shouldPlaceBelow({
+        ...base,
+        triggerTop: 300,
+        triggerBottom: 314,
+        clipTop: 100,
+      })
+    ).toBe(false)
+  })
+
+  it('stays above when below is even tighter', () => {
+    expect(
+      shouldPlaceBelow({
+        triggerTop: 150,
+        triggerBottom: 164,
+        panelHeight: 96,
+        clipTop: 100,
+        clipBottom: 190,
+      })
+    ).toBe(false)
+  })
+})
 
 /* Viewport-collision arithmetic for the shared tooltip panels (#1405).
  *

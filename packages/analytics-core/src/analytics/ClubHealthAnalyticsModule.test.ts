@@ -356,6 +356,42 @@ describe('ClubHealthAnalyticsModule', () => {
       ).toBe(true)
     })
 
+    it('names the 8-member floor as the only reason when it applies (#3446)', () => {
+      const module = new ClubHealthAnalyticsModule()
+      // 7 members, +3 since the base: growth no longer lifts it out.
+      const club = createMockClub({
+        clubId: '1',
+        membershipCount: 7,
+        membershipBase: 4,
+        dcpGoals: 9,
+      })
+      const snapshot = createMockSnapshot('2026-01-15', [club])
+
+      const result = module.generateClubHealthData([snapshot])
+
+      expect(result.allClubs[0]?.currentStatus).toBe('intervention-required')
+      expect(result.allClubs[0]?.riskFactors).toEqual(['Fewer than 8 members'])
+    })
+
+    it('keeps the 12-member reasons for 8 to 11 members (#3446)', () => {
+      const module = new ClubHealthAnalyticsModule()
+      const club = createMockClub({
+        clubId: '1',
+        membershipCount: 11,
+        membershipBase: 9,
+        dcpGoals: 9,
+      })
+      const snapshot = createMockSnapshot('2026-01-15', [club])
+
+      const result = module.generateClubHealthData([snapshot])
+
+      expect(result.allClubs[0]?.currentStatus).toBe('intervention-required')
+      expect(result.allClubs[0]?.riskFactors).toEqual([
+        'Membership below 12 (critical)',
+        'Net growth since July: 2 (need 3+ to override)',
+      ])
+    })
+
     it('should include multiple risk factors when applicable', () => {
       const module = new ClubHealthAnalyticsModule()
       // Club with membership below threshold and no DCP goals

@@ -9,6 +9,10 @@
  * ("Intervention"); the rest of the full label ("required") is screen-reader
  * only, so assistive tech hears the whole phrase. Labels come from
  * `utils/clubHealthStatus.ts`, the single source of truth (lesson 052).
+ *
+ * When `reasons` (the club's published risk factors) and `clubName` are
+ * given, an InfoTooltip after the label shows them in plain words (#3446), so
+ * the table says why a club has its status, not only the club page.
  */
 
 import React from 'react'
@@ -17,14 +21,22 @@ import {
   getClubHealthStatusLabel,
   getClubHealthStatusShortLabel,
 } from '../../../utils/clubHealthStatus'
+import { plainRiskFactor } from '../../../utils/plainRiskFactor'
+import InfoTooltip from '../../InfoTooltip'
 import { StatusMarker } from './StatusMarker'
 
 interface HealthStatusCellProps {
   status: ClubHealthStatus
+  /** Published risk factors; shown behind an info button when non-empty. */
+  reasons?: readonly string[]
+  /** Names the info button ("About the health of <club>"). */
+  clubName?: string
 }
 
 export const HealthStatusCell: React.FC<HealthStatusCellProps> = ({
   status,
+  reasons,
+  clubName,
 }) => {
   const short = getClubHealthStatusShortLabel(status)
   const rest = getClubHealthStatusLabel(status).slice(short.length)
@@ -35,6 +47,12 @@ export const HealthStatusCell: React.FC<HealthStatusCellProps> = ({
         {short}
         {rest && <span className="sr-only">{rest}</span>}
       </span>
+      {clubName && reasons && reasons.length > 0 && (
+        <InfoTooltip
+          label={`the health of ${clubName}`}
+          text={reasons.map(plainRiskFactor).join(' ')}
+        />
+      )}
     </span>
   )
 }

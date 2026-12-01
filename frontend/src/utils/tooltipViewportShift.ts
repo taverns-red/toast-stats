@@ -60,3 +60,53 @@ export function computeArrowShift(shift: number, panelWidth: number): number {
   // `Math.max(-0, -50)` is -0, which reads as a negative offset downstream.
   return clamped === 0 ? 0 : clamped
 }
+
+/** The vertical room around a trigger, in viewport coordinates (#3446). */
+export interface VerticalRoom {
+  /** Trigger's top and bottom edges. */
+  triggerTop: number
+  triggerBottom: number
+  /** Height of the open panel. */
+  panelHeight: number
+  /** Top and bottom edges of the area the panel must stay inside. */
+  clipTop: number
+  clipBottom: number
+}
+
+/** Gap between the trigger and the panel (Tailwind `mb-2` / `mt-2`), in px. */
+export const TOOLTIP_TRIGGER_GAP_PX = 8
+
+/**
+ * Should a panel that normally opens above its trigger open below instead?
+ * Only when it doesn't fit above and there is more room below, so a panel
+ * that fits above never moves.
+ */
+export function shouldPlaceBelow(room: VerticalRoom): boolean {
+  const needed = room.panelHeight + TOOLTIP_TRIGGER_GAP_PX
+  const above = room.triggerTop - room.clipTop
+  const below = room.clipBottom - room.triggerBottom
+  return above < needed && below > above
+}
+
+const CLIPPING_OVERFLOW = /(auto|scroll|hidden|clip)/
+
+/**
+ * The top and bottom edges of the visible area a panel must stay inside: the
+ * nearest ancestor that clips overflow, cut to the viewport. `overflow-x:
+ * auto` forces `overflow-y` to auto as well, so either axis counts.
+ */
+export function clipEdges(el: HTMLElement): { top: number; bottom: number } {
+  const viewportBottom =
+    document.documentElement.clientHeight || window.innerHeight
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const style = window.getComputedStyle(node)
+    if (CLIPPING_OVERFLOW.test(`${style.overflowX} ${style.overflowY}`)) {
+      const box = node.getBoundingClientRect()
+      return {
+        top: Math.max(box.top, 0),
+        bottom: Math.min(box.bottom, viewportBottom),
+      }
+    }
+  }
+  return { top: 0, bottom: viewportBottom }
+}

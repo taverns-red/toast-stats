@@ -196,7 +196,8 @@ export class TimeSeriesDataPointBuilder {
    * Delegates per-club classification to the shared classifyClubHealth
    * (#1120) so these counts cannot drift from the dashboard's
    * ClubHealthAnalyticsModule.assessClubHealth:
-   * - Intervention Required: membership < 12 AND net growth < 3
+   * - Intervention Required: membership < 8 (#3446), or membership < 12
+   *   AND net growth < 3
    * - Thriving: (membership >= 20 OR net growth >= 3) AND the §5.3
    *   monthly DCP checkpoint is met AND CSP is submitted
    * - Vulnerable: All other clubs

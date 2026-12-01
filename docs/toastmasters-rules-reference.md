@@ -188,15 +188,15 @@ A club is NOT considered paid when status is:
 
 ### 4.3 Membership Thresholds
 
-| Threshold              | Count                         | Purpose                             |
-| ---------------------- | ----------------------------- | ----------------------------------- |
-| Minimum for Charter    | 20 members                    | New club formation                  |
-| Distinguished Minimum  | 20 members                    | Base distinguished qualification    |
-| Smedley Minimum        | 25 members                    | Smedley distinguished qualification |
-| Low Membership Warning | < 12 members                  | Club health concern                 |
-| Intervention Required  | < 12 members + net growth < 3 | Critical club health                |
+| Threshold              | Count                                         | Purpose                             |
+| ---------------------- | --------------------------------------------- | ----------------------------------- |
+| Minimum for Charter    | 20 members                                    | New club formation                  |
+| Distinguished Minimum  | 20 members                                    | Base distinguished qualification    |
+| Smedley Minimum        | 25 members                                    | Smedley distinguished qualification |
+| Low Membership Warning | < 12 members                                  | Club health concern                 |
+| Intervention Required  | < 8 members, or < 12 members + net growth < 3 | Critical club health                |
 
-Sources: charter, DLH p. 58, Rev. 03/2026: "a minimum of 20 members" is established before the club applies for a charter. Distinguished and Smedley minimums: DRP p. 9 (§3.2 above); "Smedley" here is Smedley Distinguished, the DCP level (§3.5), not the Smedley Award. The two "< 12" rows: **source not found** (see §5).
+Sources: charter, DLH p. 58, Rev. 03/2026: "a minimum of 20 members" is established before the club applies for a charter. Distinguished and Smedley minimums: DRP p. 9 (§3.2 above); "Smedley" here is Smedley Distinguished, the DCP level (§3.5), not the Smedley Award. The two "< 12" rows: **source not found** (see §5). The 8-member floor in the Intervention row is Toast Stats' own rule (Ron, 2026-11-30, #3446), not a TI one; it echoes the TI minimum of eight members for a paid club (DRP p. 6, §4.2).
 
 ### 4.4 Net Growth Calculation
 
@@ -215,11 +215,11 @@ netGrowth = currentActiveMembers - membershipBase
 
 Clubs are classified into exactly one of three categories:
 
-| Status                    | Criteria                                                            |
-| ------------------------- | ------------------------------------------------------------------- |
-| **Intervention Required** | Membership < 12 AND net growth < 3                                  |
-| **Thriving**              | Membership requirement met AND DCP checkpoint met AND CSP submitted |
-| **Vulnerable**            | Any requirement not met (but not intervention required)             |
+| Status                    | Criteria                                                                                       |
+| ------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Intervention Required** | Membership < 8, OR membership < 12 AND net growth < 3 (8-member floor: #3446, from 2026-11-30) |
+| **Thriving**              | Membership requirement met AND DCP checkpoint met AND CSP submitted                            |
+| **Vulnerable**            | Any requirement not met (but not intervention required)                                        |
 
 ### 5.2 Membership Requirement for Thriving
 
@@ -596,6 +596,7 @@ The District Club Growth Achievement is **not in Item 1490 Rev. 07/2026** (text 
 | 1.6     | June 2026     | Aligned §11 (Calculation Precedence), §12 (Implementation Requirements), and §15 (Final Rules) with the v1.3 #799 correction — DAP/DDP recognition counts distinguished **clubs** against the **club base**, not "paid units"; clarified that the separate district-ranking % Distinguished metric still uses the paid club base (§9, Lesson 60). Removes the self-contradiction the 2026-06-09 audit flagged (#1108)                                                                                                                                                                                                                                                                                                |
 | 1.7     | August 2026   | Added §13.7 District Club Growth Achievement — TI's new Sep 30 / Mar 31 club-charter milestones, effective PY 2026-27 (announcement quoted verbatim; assumptions A1–A4 labelled as operator rulings, #1473/#1474); records that a district's charter count can fall mid-year through inter-district club moves, so each checkpoint is judged on that date's own snapshot                                                                                                                                                                                                                                                                                                                                             |
 | 1.8     | November 2026 | Re-checked against Item 1490 Rev. 07/2026 and the District Leadership Handbook Rev. 03/2026 (#2869): added §0 sources and citation convention; cited document, revision, page and quote for each TI rule; marked gaps "source not found"; §3.4 keeps the 1 April rule as TI practice (marked from April 1, final at June 30; dashboard guide, DLH p. 18, DRP p. 9, Ron 2026-11-15); added §3.5 (Smedley Distinguished vs Smedley Award); §13 renamed the officer awards to District Program Quality Award and District Club Growth Award, added the President's Membership Retention Award, and flagged the District Club Strength Award as not listed in Rev. 07/2026. No UI copy changed; follow-ups are on #2869. |
+| 1.9     | November 2026 | §4.3 and §5.1: Intervention Required adds an 8-member floor, whatever the net growth (Ron, 2026-11-30, #3446). Toast Stats' own rule, not a TI one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ---
 

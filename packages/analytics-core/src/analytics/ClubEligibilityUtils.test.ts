@@ -641,6 +641,45 @@ describe('classifyClubHealth', () => {
     expect(result.dcpCheckpointMet).toBe(true)
   })
 
+  // #3446 (Ron, 2026-11-30): fewer than 8 members is Intervention required,
+  // whatever the net growth. Fixtures meet every other requirement, so only
+  // the membership rules decide the status.
+  describe('8-member floor (#3446)', () => {
+    const allElseMet = { dcpGoals: 9, cspSubmitted: true }
+
+    it('7 members at +3 is intervention-required (FSA-Université Laval shape)', () => {
+      const result = classifyClubHealth(
+        { membership: 7, netGrowth: 3, ...allElseMet },
+        6
+      )
+      expect(result.status).toBe('intervention-required')
+    })
+
+    it('8 members at +3 is not intervention-required (current rule)', () => {
+      const result = classifyClubHealth(
+        { membership: 8, netGrowth: 3, ...allElseMet },
+        6
+      )
+      expect(result.status).not.toBe('intervention-required')
+    })
+
+    it('7 members at +0 is intervention-required', () => {
+      const result = classifyClubHealth(
+        { membership: 7, netGrowth: 0, ...allElseMet },
+        6
+      )
+      expect(result.status).toBe('intervention-required')
+    })
+
+    it('11 members at +2 is intervention-required (existing rule)', () => {
+      const result = classifyClubHealth(
+        { membership: 11, netGrowth: 2, ...allElseMet },
+        6
+      )
+      expect(result.status).toBe('intervention-required')
+    })
+  })
+
   it('fails the membership requirement below 20 members with growth < 3', () => {
     // membership 15 (>= 12, no intervention), growth 2 → requirement not met
     const result = classifyClubHealth(

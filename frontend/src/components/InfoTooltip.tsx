@@ -1,5 +1,12 @@
-import React, { useEffect, useId, useRef, useState } from 'react'
+import React, {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { useViewportClampedTooltip } from '../hooks/useViewportClampedTooltip'
+import { clipEdges, shouldPlaceBelow } from '../utils/tooltipViewportShift'
 
 interface InfoTooltipProps {
   /** What the tooltip is about, e.g. "paid clubs". The trigger is named
@@ -35,6 +42,39 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, text }) => {
   // (#1405) — the rightmost table-header tooltip overflowed at every width.
   const { panelRef, style: clampStyle } =
     useViewportClampedTooltip<HTMLSpanElement>(isVisible)
+  // Opens above the trigger unless a scrolling ancestor (or the viewport)
+  // would cut it off there, as on a table's first row (#3446). Measured
+  // before paint, so a flipped panel never shows above first.
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const [below, setBelow] = useState(false)
+  // The decision reads only the trigger, the panel's height and the clip
+  // area, none of which depend on the current placement, so a re-open needs
+  // no reset.
+  useLayoutEffect(() => {
+    if (!isVisible) return
+    const place = () => {
+      const trigger = triggerRef.current
+      const panel = panelRef.current
+      if (!trigger || !panel) return
+      const t = trigger.getBoundingClientRect()
+      const p = panel.getBoundingClientRect()
+      // A layout-less environment (jsdom without stubs) reports a zero box.
+      if (p.height === 0) return
+      const clip = clipEdges(trigger)
+      setBelow(
+        shouldPlaceBelow({
+          triggerTop: t.top,
+          triggerBottom: t.bottom,
+          panelHeight: p.height,
+          clipTop: clip.top,
+          clipBottom: clip.bottom,
+        })
+      )
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [isVisible, panelRef])
 
   useEffect(() => {
     if (!isVisible) return
@@ -73,6 +113,7 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, text }) => {
   return (
     <span ref={rootRef} className="relative inline-flex items-center ml-1">
       <button
+        ref={triggerRef}
         type="button"
         aria-label={`About ${label}`}
         aria-expanded={isVisible}
@@ -112,10 +153,13 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, text }) => {
           id={panelId}
           ref={panelRef}
           style={clampStyle}
-          className="absolute bottom-full tooltip-panel tooltip-panel--centered tooltip-panel--bordered mb-2 px-3 py-2 text-sm font-normal normal-case tracking-normal text-white bg-gray-900 rounded-lg shadow-lg whitespace-normal w-56 z-(--z-tooltip) leading-relaxed"
+          data-placement={below ? 'below' : 'above'}
+          className={`absolute ${below ? 'top-full mt-2' : 'bottom-full mb-2'} tooltip-panel tooltip-panel--centered tooltip-panel--bordered px-3 py-2 text-sm font-normal normal-case tracking-normal text-white bg-gray-900 rounded-lg shadow-lg whitespace-normal w-56 z-(--z-tooltip) leading-relaxed`}
         >
           {text}
-          <span className="absolute top-full tooltip-arrow--centered border-4 border-transparent border-t-gray-900" />
+          <span
+            className={`absolute tooltip-arrow--centered border-4 border-transparent ${below ? 'bottom-full border-b-gray-900' : 'top-full border-t-gray-900'}`}
+          />
         </span>
       )}
     </span>

@@ -141,7 +141,9 @@ function refCalculateClubHealthCounts(district: DistrictStatisticsInput) {
     const dcpGoals = refParseIntSafe(club['Goals Met'])
     const memBase = refParseIntSafe(club['Mem. Base'])
     const netGrowth = membership - memBase
-    if (membership < 12 && netGrowth < 3) interventionRequired++
+    // 8-member floor (#3446), then the older 12-member rule
+    if (membership < 8 || (membership < 12 && netGrowth < 3))
+      interventionRequired++
     else if (
       (membership >= 20 || netGrowth >= 3) &&
       dcpGoals >= requiredCheckpoint &&
