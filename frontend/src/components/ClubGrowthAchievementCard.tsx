@@ -31,8 +31,8 @@
  *
  * It does not fetch, and it does not decide which snapshot a checkpoint is
  * read from — `useClubGrowthMilestones` (#1475) owns that, including the rule
- * that a settled checkpoint is read from its OWN dated file rather than
- * recomputed from today's rankings. And it does not re-derive the milestone
+ * that a settled checkpoint is read from the first file after TI closed its
+ * month (#3445) rather than recomputed from today's rankings. And it does not re-derive the milestone
  * thresholds, the checkpoint dates, or the countdown: all three come out of
  * `resolveClubGrowthAchievement` (#1474), so the "N more" gap and the tier
  * that decides "earned" can never drift apart (Lesson 103).
@@ -69,7 +69,7 @@ export interface ClubGrowthAchievementCardProps {
   /**
    * The running charter total at `asOfDate`, from the rankings row the page
    * already holds (`newCharteredClubs`). Decides PENDING checkpoints only —
-   * a settled one is read from its own dated file, never from today's number.
+   * a settled one is read from its post-close file, never from today's number.
    * `null`/`undefined` means "not available", never "chartered nothing".
    */
   toDateCount?: number | null
@@ -535,7 +535,7 @@ export const ClubGrowthAchievementCard: React.FC<
     checkpointReads.find(r => r.id === id)
 
   // A settled checkpoint's count comes ONLY from a `resolved` read of that
-  // checkpoint's own dated file. `undefined` (unavailable, or still loading)
+  // checkpoint's post-close file (#3445). `undefined` (unavailable, or still loading)
   // stays undefined all the way to the predicate, which turns it into
   // `unknown` — never into 0.
   const settledCount = (

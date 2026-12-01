@@ -218,7 +218,8 @@ export interface CdnRankingsData {
      * **Not monotonic per district.** Clubs chartered this program year MOVE
      * between districts, and the count follows them (9 decreases in PY
      * 2025-26; the global sum is strictly monotonic). So a checkpoint verdict
-     * must be read from that checkpoint's own file — see
+     * must be read from a dated file at the checkpoint (the first one after
+     * TI's month-end close, #3445), never today's — see
      * `fetchCdnRankingsForDateExact` and `useClubGrowthMilestones`.
      *
      * Other fields the wire carries and this type still omits (R7 inventory,

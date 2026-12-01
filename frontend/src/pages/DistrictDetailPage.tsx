@@ -312,8 +312,8 @@ const DistrictDetailPageInner: React.FC = () => {
   }, [districtRanking])
 
   // District Club Growth Achievement (#1476, epic #1473). Yet another
-  // separately-resolving query — it reads each checkpoint's OWN dated rankings
-  // file, because a district's charter count can fall mid-year without any
+  // separately-resolving query — it reads each checkpoint from a dated rankings
+  // file (the first after TI closed that month, #3445), because a district's charter count can fall mid-year without any
   // charter being revoked (clubs chartered this year move districts and take
   // the credit with them), so recomputing a September verdict from today's
   // numbers would silently rewrite history. Program year and as-of date are
@@ -949,8 +949,8 @@ const DistrictDetailPageInner: React.FC = () => {
                     source of truth — so an out-of-scope year renders nothing
                     here rather than an empty or zeroed shell. The live running
                     total comes from the rankings row already fetched above;
-                    each settled checkpoint comes from its own dated snapshot
-                    via the hook. */}
+                    each settled checkpoint comes from the first snapshot
+                    after TI closed its month, via the hook (#3445). */}
                 <div ref={setGrowthSlot} data-testid="growth-slot">
                   <ClubGrowthAchievementCard
                     held={!growthWanted}

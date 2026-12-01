@@ -25,8 +25,9 @@
  *   A5  Forward-only. No "would have earned" backfill for past years.
  *
  * ── The load-bearing constraint on the CALLER ───────────────────────────────
- * A settled checkpoint's count must be read from THAT DATE'S OWN rankings
- * snapshot, never recomputed from current rankings. A district's charter
+ * A settled checkpoint's count must be read from a dated rankings snapshot at
+ * the checkpoint (the first one after TI closes that month, #3445), never
+ * recomputed from current rankings. A district's charter
  * count can go DOWN mid-year without any charter being revoked: the global
  * sum across districts is strictly monotonic (81 → 638 over PY 2025-26), but
  * clubs chartered this year move between districts and the per-district count
@@ -123,9 +124,9 @@ export interface ClubGrowthAchievementInput {
    * A checkpoint on or before this date is settled; one after it is pending.
    */
   asOfDate: string
-  /** Charters as of September 30, read from that date's own snapshot. */
+  /** Charters as of September 30, from the post-close snapshot (#3445). */
   sep30Count?: number
-  /** Charters as of March 31, read from that date's own snapshot (A2). */
+  /** Charters as of March 31, from the post-close snapshot (A2, #3445). */
   mar31Count?: number
   /** The running total at `asOfDate` — decides pending checkpoints only. */
   toDateCount?: number

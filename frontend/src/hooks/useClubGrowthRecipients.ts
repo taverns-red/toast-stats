@@ -4,14 +4,16 @@
  * worldwide recipients view on `/awards`.
  *
  * It is the all-districts sibling of `useClubGrowthMilestones` (#1475) and
- * keeps that hook's load-bearing invariant: a checkpoint is judged on THAT
- * DATE'S OWN `snapshots/{date}/all-districts-rankings.json`, read with
+ * keeps that hook's load-bearing invariant: a checkpoint is judged on the
+ * first `snapshots/{date}/all-districts-rankings.json` after TI closed the
+ * checkpoint's month (#3445; else the checkpoint's own file), read with
  * `fetchCdnRankingsForDateExact` (null on 404), never on current rankings.
  * A district's charter count can fall mid-year without any charter being
  * revoked — clubs chartered this year move districts and take the credit
  * with them — so today's file would rewrite a September verdict. The two
- * hooks share the plan, the query key and the uncollected-count tell, so the
- * district card and this list read one file and can never disagree.
+ * hooks share the plan, the two-step read (`useCheckpointFileReads`), the
+ * query keys and the uncollected-count tell, so the district card and this
+ * list read one file and can never disagree.
  *
  * The tier a district reached is decided by the #1474 predicate
  * (`resolveClubGrowthAchievement`), never by a second copy of 3 / 5 / 10.
@@ -40,7 +42,7 @@ export interface ClubGrowthRecipient {
   districtId: string
   districtName: string
   region: string
-  /** Charters as of the checkpoint, from that date's own file. */
+  /** Charters as of the checkpoint, from the post-close file (#3445). */
   count: number
   /** Highest milestone reached (A3). */
   milestone: number
