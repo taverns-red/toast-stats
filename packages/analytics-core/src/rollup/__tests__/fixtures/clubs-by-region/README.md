@@ -25,3 +25,15 @@ aprilRenewals, dcpGoals, status, clubStatus, cspSubmitted, coordinates`
 
 Do not regenerate from the live bucket; the expected counts in the tests were
 computed from these bytes.
+
+## Hand edits
+
+- #3446 (2026-11-30): the 8-member Intervention floor moved club 1269833
+  (FSA-Universite Laval, 7 members, +3) from Vulnerable to Intervention. Two
+  files were edited by hand to match, so they are no longer verbatim pipeline
+  output:
+  - `snapshots/2026-10-16/region-rollups.districts.json`: District 61 health
+    `vulnerable` 48 → 47, `interventionRequired` 82 → 83.
+  - `packages/shared-contracts/src/__tests__/__fixtures__/recorded-clubs-by-region.json`:
+    the club's `h` from `v` to `i` (two shard rows and its world point), and
+    Region 05's health counts as above.
