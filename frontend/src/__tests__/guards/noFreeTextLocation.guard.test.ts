@@ -11,7 +11,8 @@ import { describe, expect, it } from 'vitest'
  * `window.location` and the router's `useLocation()` value.
  *
  * A read that never reaches the screen (for example, deriving meeting mode
- * from the text, #3458) goes in ALLOWED with the reason. Anything shown to
+ * from the text, #3458) goes in ALLOWED with the reason, as does a prop
+ * that carries the router's location (none exists today). Anything shown to
  * readers comes from the structured `address` and parsed `meetingSchedule`.
  */
 const ALLOWED: Record<string, string> = {}
@@ -20,11 +21,17 @@ const frontend = join(dirname(fileURLToPath(import.meta.url)), '../../..')
 
 /** `.location` / `?.location` on anything but the browser globals. */
 const PROPERTY_READ =
-  /(?<!\b(?:window|globalThis|document|self))\??\.location\b/
+  /(?<!\b(?:window|globalThis|document|self))\??\.location\b/g
 /** `['location']`, a `'location'` key in a Pick<> or a column list. */
-const KEY_LITERAL = /(['"`])location\1/
-/** `const { location } = club` and `({ location }) =>`. */
-const DESTRUCTURE = /\{[^{}]*\blocation\b[^{}]*\}\s*(?:=(?![=>])|\)\s*=>)/
+const KEY_LITERAL = /(['"`])location\1/g
+/**
+ * A destructuring pattern naming `location`, on one line or several:
+ * `const { location } = club`, `({ location }) =>`, `({ location }: Props)`
+ * and `function Pin({ location }) {`. Matched on the whole file, since
+ * Prettier breaks a long pattern across lines.
+ */
+const DESTRUCTURE =
+  /\{[^{}]*(?<![.\w$])location\b[^{}]*\}\s*(?:=(?![=>])|:\s*[\w<{[]|\)\s*(?:=>|\{|:))/g
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory).flatMap(name => {
@@ -38,15 +45,14 @@ function sourceFiles(directory: string): string[] {
 
 /** The 1-based line numbers of every `location` read in `source`. */
 function readLines(source: string): number[] {
-  return withoutComments(source)
-    .split('\n')
-    .flatMap((line, index) =>
-      PROPERTY_READ.test(line) ||
-      KEY_LITERAL.test(line) ||
-      DESTRUCTURE.test(line)
-        ? [index + 1]
-        : []
+  const text = withoutComments(source)
+  const lineOf = (offset: number) => text.slice(0, offset).split('\n').length
+  const lines = [PROPERTY_READ, KEY_LITERAL, DESTRUCTURE].flatMap(pattern =>
+    [...text.matchAll(pattern)].map(m =>
+      lineOf(m.index + m[0].search(/location/))
     )
+  )
+  return [...new Set(lines)].sort((a, b) => a - b)
 }
 
 function locationReads(path: string): string[] {
@@ -90,6 +96,8 @@ describe('free-text location is never read for display (#3460)', () => {
       'const location = useLocation()',
       'navigate(canonicalRegionPath(location, id))',
       'const loc = location.get(clubKey)',
+      // An object literal that passes the browser URL on (BasemapMap).
+      'labels\n  ? f(style, {\n      origin: window.location.origin,\n    })\n  : style',
     ]
     const matches = (source: string) => readLines(source).length > 0
     expect(reads.filter(line => !matches(line))).toEqual([])
