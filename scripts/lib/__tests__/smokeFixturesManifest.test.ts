@@ -34,8 +34,6 @@ const NOT_READ_BY_ANY_SMOKE: Record<string, string> = {
   'config/club-index.json': 'header search only; no smoke types in it',
   'config/closed-club-names.json': 'closed-club lookups; no smoke reaches one',
   'config/divisions-areas-index.json': 'not requested by any smoke',
-  'snapshots/*/revisions/*/district_*.json':
-    'earlier month-end revisions (#2475); the newest revision is the plain month end, which the smokes read',
 }
 
 /** `a/${x}/b.json` and `a/{x}/b.json` both become `a/*\/b.json`. */
@@ -136,6 +134,33 @@ describe('per-date files named by a shared-contracts constant are in the manifes
     expect(manifest.paths.map(e => e.path)).toContain(
       `snapshots/{date}/${value as string}`
     )
+  })
+})
+
+describe('month-end revision files follow the revisions index (#3459)', () => {
+  // /district/61/changes reads one revisions/<asOf>/district_61.json per
+  // date the month end's index lists. The dates come from the index at
+  // refresh time; a literal date would break at the next revision.
+  const revisionEntries = manifest.paths.filter(e =>
+    e.path.includes('/revisions/{asOf}/')
+  )
+
+  it('has an optional entry for the Changes page district', () => {
+    const entry = revisionEntries.find(
+      e =>
+        e.path ===
+        'snapshots/{monthEnd}/revisions/{asOf}/district_{district}.json'
+    )
+    expect(entry?.optional).toBe(true)
+    expect(entry?.districts ?? manifest.districts).toContain('61')
+  })
+
+  it('pins no revision date', () => {
+    expect(
+      manifest.paths.filter(e =>
+        /\/revisions\/\d{4}-\d{2}-\d{2}\//.test(e.path)
+      )
+    ).toEqual([])
   })
 })
 
