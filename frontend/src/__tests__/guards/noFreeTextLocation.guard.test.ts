@@ -36,18 +36,25 @@ function sourceFiles(directory: string): string[] {
   })
 }
 
-function locationReads(path: string): string[] {
-  const file = relative(frontend, path)
-  if (file in ALLOWED) return []
-  return withoutComments(readFileSync(path, 'utf8'))
+/** The 1-based line numbers of every `location` read in `source`. */
+function readLines(source: string): number[] {
+  return withoutComments(source)
     .split('\n')
     .flatMap((line, index) =>
       PROPERTY_READ.test(line) ||
       KEY_LITERAL.test(line) ||
       DESTRUCTURE.test(line)
-        ? [`${file}:${index + 1}: ${line.trim()}`]
+        ? [index + 1]
         : []
     )
+}
+
+function locationReads(path: string): string[] {
+  const file = relative(frontend, path)
+  if (file in ALLOWED) return []
+  const source = readFileSync(path, 'utf8')
+  const lines = source.split('\n')
+  return readLines(source).map(n => `${file}:${n}: ${lines[n - 1]!.trim()}`)
 }
 
 /** Blank out comments, keeping line numbers, so prose about the field
@@ -79,15 +86,10 @@ describe('free-text location is never read for display (#3460)', () => {
       'navigate(canonicalRegionPath(location, id))',
       'const loc = location.get(clubKey)',
     ]
-    const matches = (line: string) =>
-      PROPERTY_READ.test(line) ||
-      KEY_LITERAL.test(line) ||
-      DESTRUCTURE.test(line)
+    const matches = (source: string) => readLines(source).length > 0
     expect(reads.filter(line => !matches(line))).toEqual([])
     expect(notReads.filter(matches)).toEqual([])
-    expect(
-      matches(withoutComments("/* the report's free-text `location` */"))
-    ).toBe(false)
-    expect(matches(withoutComments('club.location // shown'))).toBe(true)
+    expect(matches("/* the report's free-text `location` */")).toBe(false)
+    expect(matches('club.location // shown')).toBe(true)
   })
 })
