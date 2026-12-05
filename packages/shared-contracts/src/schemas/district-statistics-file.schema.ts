@@ -229,10 +229,11 @@ export const ClubStatisticsFileSchema = z.object({
   meetsOnline: z.literal(true).optional(),
   isProspective: z.boolean().optional(),
   /**
-   * FAC `Location` — the published meeting place, with emails, phone
-   * numbers, URLs and meeting credentials removed by the collector (#1789).
-   * Lines are separated by "\n". The only signal that a club meets online
-   * or hybrid beyond the coarse allowsVirtualAttendance flag.
+   * FAC `Location`, free text. No longer written (#3460): clubs type a
+   * contact person there. Files published before then may still carry it
+   * (#1789: scrubbed of emails, phones, URLs and meeting credentials only).
+   * Kept optional for ADR 0019 expand/contract; removing it is the later
+   * contract step. Read `meetingSchedule` for the meeting mode.
    */
   location: z.string().optional(),
   /**
