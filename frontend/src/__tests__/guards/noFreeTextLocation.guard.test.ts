@@ -1,0 +1,93 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+/**
+ * #3460 — the free-text `location` on published club and report records
+ * (Find-a-Club Location, reports-sidecar `location`) can hold a person's
+ * name, so the site never shows it. This guard fails on any read of a
+ * `location` property in frontend source, except the browser's own
+ * `window.location` and the router's `useLocation()` value.
+ *
+ * A read that never reaches the screen (for example, deriving meeting mode
+ * from the text, #3458) goes in ALLOWED with the reason. Anything shown to
+ * readers comes from the structured `address` and parsed `meetingSchedule`.
+ */
+const ALLOWED: Record<string, string> = {}
+
+const frontend = join(dirname(fileURLToPath(import.meta.url)), '../../..')
+
+/** `.location` / `?.location` on anything but the browser globals. */
+const PROPERTY_READ =
+  /(?<!\b(?:window|globalThis|document|self))\??\.location\b/
+/** `['location']`, a `'location'` key in a Pick<> or a column list. */
+const KEY_LITERAL = /(['"`])location\1/
+/** `const { location } = club` and `({ location }) =>`. */
+const DESTRUCTURE = /\{[^{}]*\blocation\b[^{}]*\}\s*(?:=(?![=>])|\)\s*=>)/
+
+function sourceFiles(directory: string): string[] {
+  return readdirSync(directory).flatMap(name => {
+    if (name === '__tests__') return []
+    const path = join(directory, name)
+    if (statSync(path).isDirectory()) return sourceFiles(path)
+    if (!/\.tsx?$/.test(name) || /\.(?:test|stories)\./.test(name)) return []
+    return [path]
+  })
+}
+
+function locationReads(path: string): string[] {
+  const file = relative(frontend, path)
+  if (file in ALLOWED) return []
+  return withoutComments(readFileSync(path, 'utf8'))
+    .split('\n')
+    .flatMap((line, index) =>
+      PROPERTY_READ.test(line) ||
+      KEY_LITERAL.test(line) ||
+      DESTRUCTURE.test(line)
+        ? [`${file}:${index + 1}: ${line.trim()}`]
+        : []
+    )
+}
+
+/** Blank out comments, keeping line numbers, so prose about the field
+ *  ("the report's free-text `location`") is not a read. */
+function withoutComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, block => block.replace(/[^\n]/g, ' '))
+    .replace(/(^|\s)\/\/.*$/gm, '$1')
+}
+
+describe('free-text location is never read for display (#3460)', () => {
+  it('has no `location` property read outside the allow list', () => {
+    const hits = sourceFiles(join(frontend, 'src')).flatMap(locationReads)
+    expect(hits).toEqual([])
+  })
+
+  it('catches each way a record’s location could be read', () => {
+    const reads = [
+      'const where = club.location',
+      'const where = record?.location ?? ""',
+      "const where = club['location']",
+      "type Row = Pick<ClubTrend, 'clubId' | 'location'>",
+      'const { clubId, location } = club',
+      '({ location }) => <span>{location}</span>',
+    ]
+    const notReads = [
+      'const back = window.location.href',
+      'const location = useLocation()',
+      'navigate(canonicalRegionPath(location, id))',
+      'const loc = location.get(clubKey)',
+    ]
+    const matches = (line: string) =>
+      PROPERTY_READ.test(line) ||
+      KEY_LITERAL.test(line) ||
+      DESTRUCTURE.test(line)
+    expect(reads.filter(line => !matches(line))).toEqual([])
+    expect(notReads.filter(matches)).toEqual([])
+    expect(
+      matches(withoutComments("/* the report's free-text `location` */"))
+    ).toBe(false)
+    expect(matches(withoutComments('club.location // shown'))).toBe(true)
+  })
+})
