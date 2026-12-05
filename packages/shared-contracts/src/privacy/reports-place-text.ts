@@ -16,6 +16,11 @@
  * The sections that carry a place field are read from the schema, so a new
  * section with a `location` is covered without a list to keep in sync.
  *
+ * Since #3460 the collector publishes no place text at all
+ * (`blankReportsPlaceText`): clubs type a contact person there. The link
+ * scrub stays for the promotion gate and the contact-strip tool, which read
+ * files already published.
+ *
  * One implementation for the collector (the source) and the contact-strip
  * tool (files already published). Pure; the input is never mutated.
  */
@@ -34,6 +39,12 @@ export interface ReportsPlaceTextRepair {
   scrubbed: number
   restored: number
 }
+
+/**
+ * How one place value is rewritten: `scrub` drops only a link, email or
+ * credential (#2097); `blank` drops the whole text (#3460).
+ */
+type PlaceRewrite = 'scrub' | 'blank'
 
 interface PlaceSection {
   /** The record schema's keys, in order. */
@@ -89,6 +100,13 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
  * Anything that is not a reports-shaped object comes back as it was.
  */
 export function repairReportsPlaceText(value: unknown): ReportsPlaceTextRepair {
+  return rewriteReportsPlaceText(value, 'scrub')
+}
+
+function rewriteReportsPlaceText(
+  value: unknown,
+  mode: PlaceRewrite
+): ReportsPlaceTextRepair {
   let scrubbed = 0
   let restored = 0
   if (!isRecord(value) || !isRecord(value['sections'])) {
@@ -105,6 +123,12 @@ export function repairReportsPlaceText(value: unknown): ReportsPlaceTextRepair {
         if (spec.required.includes(f)) {
           fixed[f] = ''
           restored++
+          changed = true
+        }
+      } else if (mode === 'blank') {
+        if (v !== '') {
+          fixed[f] = ''
+          scrubbed++
           changed = true
         }
       } else if (typeof v === 'string' && containsPlaceSecret(v)) {
@@ -171,4 +195,17 @@ export function scrubReportsPlaceText(
   dataset: DistrictReportsDataset
 ): DistrictReportsDataset {
   return repairReportsPlaceText(dataset).value as DistrictReportsDataset
+}
+
+/**
+ * The dataset with every place text published as `''` (#3460). Clubs type a
+ * contact person in TI's Location, so none of it is published. The key
+ * stays because the reports contract requires it (ADR 0019: the previous
+ * release still validates it).
+ */
+export function blankReportsPlaceText(
+  dataset: DistrictReportsDataset
+): DistrictReportsDataset {
+  return rewriteReportsPlaceText(dataset, 'blank')
+    .value as DistrictReportsDataset
 }

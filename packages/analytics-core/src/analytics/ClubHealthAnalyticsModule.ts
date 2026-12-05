@@ -255,7 +255,7 @@ export class ClubHealthAnalyticsModule {
         // #2160 — fully online: the page shows "Meets online", the map no pin.
         ...(club.meetsOnline === true && { meetsOnline: true as const }),
         // #1789 — read by the meeting-time heatmap and map pin modes.
-        ...(club.location && { location: club.location }),
+        // Never the free-text location (#3460): clubs type names there.
         ...(club.meetingSchedule && { meetingSchedule: club.meetingSchedule }),
       })
     }

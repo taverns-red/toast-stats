@@ -735,9 +735,11 @@ export {
   containsPlaceSecret,
 } from './privacy/place-text.js'
 
-// No link or email in a reports file's place text, no place key lost (#2097)
+// No link or email in a reports file's place text, no place key lost (#2097);
+// no place text at all in what the collector publishes (#3460)
 export {
   REPORTS_PLACE_TEXT_FIELDS,
+  blankReportsPlaceText,
   repairReportsPlaceText,
   scrubReportsPlaceText,
   type ReportsPlaceTextRepair,

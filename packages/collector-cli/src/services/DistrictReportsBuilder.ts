@@ -16,15 +16,15 @@
  *
  *   - **Sponsors/Mentors counts** (#1795) — the person `Name` is dropped at
  *     parse; rows collapse to one count per (club, code, status).
- *   - **No link in place text** (#2097) — every section's `location` loses
- *     any link or email (`scrubReportsPlaceText`); one that was only a link
- *     becomes `''`, so the required key stays.
+ *   - **No place text** (#3460, was link-only #2097) — every section's
+ *     `location` is published as `''` (`blankReportsPlaceText`): clubs type
+ *     a contact person there. The contract requires the key, so it stays.
  *
  * No I/O, no pipeline wiring (that is the writer / orchestrator step).
  */
 
 import {
-  scrubReportsPlaceText,
+  blankReportsPlaceText,
   type CoachRecord,
   type DistrictReportsDataset,
   type DistrictReportsSections,
@@ -328,7 +328,7 @@ export function buildDistrictReports(
     }
   }
 
-  return scrubReportsPlaceText({
+  return blankReportsPlaceText({
     districtId: input.districtId,
     programYear: input.programYear,
     generatedAt: input.generatedAt,

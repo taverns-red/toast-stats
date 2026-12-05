@@ -18,10 +18,10 @@
  *     `normalizeClubId` (#1440), the FAC fields the prior row holds are
  *     copied over. A club the prior snapshot did not match gets nothing.
  *   - Carried free text goes through the same scrubs a fresh FAC parse
- *     applies (normaliseTiClub: scrubFacStreet, scrubFacText,
- *     scrubFacLocation; #2069, #2157, #2167), so a staging copy written under
- *     older rules is never re-published unscrubbed. Contact fields never
- *     come along (#2026).
+ *     applies (normaliseTiClub: scrubFacStreet, scrubFacText; #2069,
+ *     #2157, #2167), so a staging copy written under older rules is never
+ *     re-published unscrubbed. Contact fields never come along (#2026), and
+ *     neither does the free-text Location (#3460).
  *   - `data.prospectiveClubs` (the FAC-only clubs, #489) is carried, less any
  *     club the rebuild now lists (the merger's own rule: prospective means
  *     "in FAC, not in the snapshot", joined by canonical id), with its free
@@ -41,11 +41,7 @@ import {
   TI_CLUB_NUMBER_KEY,
   type DistrictSnapshot,
 } from '../types/findAClub.js'
-import {
-  scrubFacLocation,
-  scrubFacStreet,
-  scrubFacText,
-} from './FacMeetingSchedule.js'
+import { scrubFacStreet, scrubFacText } from './FacMeetingSchedule.js'
 import { onlyRanked, readRankedDistricts } from './rankedDistricts.js'
 
 /**
@@ -66,11 +62,11 @@ export const FAC_ROW_FIELDS: readonly string[] = [
   'isProspective',
 ]
 
-/** The fields the merger writes onto `clubs[]` rows only (#1789). */
-export const FAC_PARSED_ONLY_FIELDS: readonly string[] = [
-  'location',
-  'meetingSchedule',
-]
+/**
+ * The fields the merger writes onto `clubs[]` rows only (#1789). Never
+ * `location` (#3460): a prior snapshot's Location is not carried forward.
+ */
+export const FAC_PARSED_ONLY_FIELDS: readonly string[] = ['meetingSchedule']
 
 type Row = Record<string, unknown>
 
@@ -123,15 +119,6 @@ function scrubKey(
   else row[key] = clean
 }
 
-/** A carried location is already lines joined by "\n": scrub each line. */
-function scrubCarriedLocation(raw: string): string | undefined {
-  const lines = raw
-    .split('\n')
-    .map(line => scrubFacLocation(line))
-    .filter((line): line is string => line !== undefined)
-  return lines.length > 0 ? lines.join('\n') : undefined
-}
-
 /** The carried FAC fields of one row, scrubbed as normaliseTiClub would. */
 function scrubCarried(picked: Row): Row {
   const out: Row = { ...picked }
@@ -146,7 +133,6 @@ function scrubCarried(picked: Row): Row {
   }
   scrubKey(out, 'meetingDay', scrubFacText)
   scrubKey(out, 'meetingTime', scrubFacText)
-  scrubKey(out, 'location', scrubCarriedLocation)
   return out
 }
 
