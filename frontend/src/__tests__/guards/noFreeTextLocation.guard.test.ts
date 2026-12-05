@@ -79,6 +79,11 @@ describe('free-text location is never read for display (#3460)', () => {
       "type Row = Pick<ClubTrend, 'clubId' | 'location'>",
       'const { clubId, location } = club',
       '({ location }) => <span>{location}</span>',
+      // Prettier's multi-line form, and typed or parameter destructuring.
+      'const {\n  clubId,\n  location,\n} = club',
+      'function Pin({ location }: Props) {',
+      '({ location }: Props) => <span>{location}</span>',
+      'function Pin({ location }) {',
     ]
     const notReads = [
       'const back = window.location.href',
