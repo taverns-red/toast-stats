@@ -38,6 +38,11 @@
       "optional": true
     },
     {
+      "path": "snapshots/{monthEnd}/revisions/{asOf}/district_{district}.json",
+      "districts": ["61"],
+      "optional": true
+    },
+    {
       "path": "snapshots/{monthEnd}/metadata.json",
       "optional": true
     },
