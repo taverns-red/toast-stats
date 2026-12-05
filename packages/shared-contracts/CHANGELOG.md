@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.3](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.33.2...shared-contracts-v1.33.3) (2026-12-05)
+
+
+### Bug Fixes
+
+* **health:** clubs under 8 members are Intervention ([#3446](https://github.com/taverns-red/toast-stats/issues/3446)) ([#3453](https://github.com/taverns-red/toast-stats/issues/3453)) ([e4ff372](https://github.com/taverns-red/toast-stats/commit/e4ff3721cd5479bcd9745f6b2c07657583582639))
+
 ## [1.33.2](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.33.1...shared-contracts-v1.33.2) (2026-11-30)
 
 
