@@ -245,7 +245,6 @@ describe('carryForwardFac — carried text is scrubbed like fresh FAC (#2157, #2
       address['street'],
       address['city'],
       club['meetingTime'],
-      club['location'],
       rows(out, 'clubPerformance')[0]!['meetingDay'],
       ((out.data as Row)['prospectiveClubs'] as Row[])[0]!['city'],
     ]
@@ -257,7 +256,8 @@ describe('carryForwardFac — carried text is scrubbed like fresh FAC (#2157, #2
     // The public part stays.
     expect(address['street']).toContain('790 Edgar Street')
     expect(address['city']).toContain('Kingston')
-    expect(club['location']).toContain('Library')
+    // #3460 — a Location is not carried at all, scrubbed or not.
+    expect(club).not.toHaveProperty('location')
   })
 
   it('changes clean text only as a fresh parse would (the trim)', () => {

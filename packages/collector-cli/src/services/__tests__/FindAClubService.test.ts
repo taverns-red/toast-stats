@@ -122,7 +122,6 @@ describe('normaliseTiClub', () => {
       meetingTime: '7:00 am',
       allowsVirtualAttendance: false,
       isProspective: false,
-      location: 'TOAST Fine Food and Coffee',
       meetingSchedule: [
         {
           day: 'Thursday',
@@ -134,9 +133,10 @@ describe('normaliseTiClub', () => {
     })
   })
 
-  // #1789 — Location is kept, scrubbed of contact details and meeting
-  // access, and meetingSchedule[] is parsed from the day/time/location.
-  it('keeps a scrubbed Location and parses per-week modes (#1789)', () => {
+  // #1789 — meetingSchedule[] is parsed from the day/time/location.
+  // #3460 — the Location itself is never kept: clubs type a contact person
+  // there, so no free text from it is published.
+  it('parses per-week modes from the Location but keeps no Location (#1789, #3460)', () => {
     const result = normaliseTiClub({
       ...realClub,
       MeetingDay: 'Wed.1st and 3rd in person  (2nd online) ',
@@ -144,7 +144,7 @@ describe('normaliseTiClub', () => {
       Location:
         'Trillium Centre<br>Zoom: https://us02web.zoom.us/j/00000000000?pwd=PLACEHOLDER (TEL: 555-0100)',
     })
-    expect(result?.location).toBe('Trillium Centre\nZoom')
+    expect(result).not.toHaveProperty('location')
     expect(result?.meetingSchedule).toEqual([
       {
         day: 'Wednesday',

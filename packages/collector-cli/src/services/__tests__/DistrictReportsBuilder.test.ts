@@ -439,14 +439,16 @@ describe('buildDistrictReports — place text (#2097)', () => {
     expect(DistrictReportsDatasetSchema.safeParse(ds).success).toBe(true)
   })
 
-  it('keeps the words of a place and drops only its link', () => {
+  // #3460 — no place text is published at all, not even the words around
+  // a link: clubs type a contact person there.
+  it('publishes no words of a place either', () => {
     const ds = build(linked())
     expect(
       ds.sections.newClubs!.records.find(r => r.club === '28678571')!.location
-    ).toBe('Drummondville')
+    ).toBe('')
   })
 
-  it('leaves a place with no link exactly as the report printed it', () => {
+  it("a link in one club's place changes no other club's record", () => {
     const other = (d: ReturnType<typeof build>) =>
       d.sections.aprilDuesRenewal!.records.filter(r => r.club !== '1009147')
     expect(other(build(linked()))).toEqual(other(build()))
