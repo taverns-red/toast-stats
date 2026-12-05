@@ -149,7 +149,10 @@
 
 .mobile-row__action-layer {
   position: absolute;
-  left: 0;
+  /* Above the next row: the button's 44 px tap area reaches about 4 px past
+     this row, and a later positioned row would otherwise take those taps. */
+  z-index: 1;
+  inset-inline-start: 0;
   bottom: 8px;
   display: flex;
   align-items: center;
@@ -157,6 +160,13 @@
   height: 20px;
   padding-inline: 12px;
   pointer-events: none;
+}
+
+/* The z-index above makes each layer its own stacking context, so an open
+   panel's own z-index stops at its layer. Raise the layer while its panel
+   is open, or a panel opening below sits under the next row's button. */
+.mobile-row__action-layer:has([role='tooltip']) {
+  z-index: 2;
 }
 
 .mobile-row__action-layer > :not(.mobile-row__chip--ghost) {
