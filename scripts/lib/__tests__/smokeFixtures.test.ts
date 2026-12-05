@@ -634,6 +634,92 @@ describe('refreshFixtures', () => {
     )
   })
 
+  describe('month-end revisions follow the revisions index (#3459)', () => {
+    // The Changes page reads snapshots/<monthEnd>/revisions/index.json, then
+    // one revisions/<asOf>/district_<id>.json per date it lists. A static
+    // date in the manifest breaks at the next revision, so the refresh reads
+    // the index and expands {asOf} from it.
+    const monthEnd = '2026-10-31'
+    const revisionWorld: typeof world = {
+      ...world,
+      'v1/dates.json': json({ dates: [monthEnd, '2026-11-06', '2026-11-07'] }),
+      [`snapshots/${monthEnd}/revisions/index.json`]: json({
+        schemaVersion: 1,
+        monthEnd,
+        dataMonth: '2026-10',
+        revisions: [{ asOf: '2026-11-03' }, { asOf: '2026-11-04' }],
+        final: null,
+      }),
+      [`snapshots/${monthEnd}/revisions/2026-11-03/district_61.json`]: json({
+        n: 1,
+      }),
+      [`snapshots/${monthEnd}/revisions/2026-11-04/district_61.json`]: json({
+        n: 2,
+      }),
+    }
+    const revisionEntry = {
+      path: 'snapshots/{monthEnd}/revisions/{asOf}/district_{district}.json',
+      optional: true,
+    }
+
+    it('fetches the revision file of every date the index lists', async () => {
+      const report = await refreshFixtures({
+        manifest: manifest([
+          { path: 'snapshots/{monthEnd}/revisions/index.json', optional: true },
+          revisionEntry,
+        ]),
+        outDir: out,
+        fetchFn: fetchFrom(revisionWorld),
+        rules,
+      })
+      expect(report.failures).toEqual([])
+      const index = JSON.parse(readFileSync(join(out, '_index.json'), 'utf8'))
+      expect(
+        index[`snapshots/${monthEnd}/revisions/2026-11-03/district_61.json`]
+          ?.status
+      ).toBe(200)
+      expect(
+        index[`snapshots/${monthEnd}/revisions/2026-11-04/district_61.json`]
+          ?.status
+      ).toBe(200)
+    })
+
+    it('records a listed revision file the CDN lacks as a 404, without failing', async () => {
+      const missing = { ...revisionWorld }
+      delete missing[
+        `snapshots/${monthEnd}/revisions/2026-11-04/district_61.json`
+      ]
+      const report = await refreshFixtures({
+        manifest: manifest([revisionEntry]),
+        outDir: out,
+        fetchFn: fetchFrom(missing),
+        rules,
+      })
+      expect(report.ok).toBe(true)
+      const index = JSON.parse(readFileSync(join(out, '_index.json'), 'utf8'))
+      expect(
+        index[`snapshots/${monthEnd}/revisions/2026-11-04/district_61.json`]
+          ?.status
+      ).toBe(404)
+    })
+
+    it('adds nothing, and does not fail, for a month end with no index', async () => {
+      const noIndex = { ...revisionWorld }
+      delete noIndex[`snapshots/${monthEnd}/revisions/index.json`]
+      const report = await refreshFixtures({
+        manifest: manifest([revisionEntry]),
+        outDir: out,
+        fetchFn: fetchFrom(noIndex),
+        rules,
+      })
+      expect(report.ok).toBe(true)
+      const index = JSON.parse(readFileSync(join(out, '_index.json'), 'utf8'))
+      expect(Object.keys(index).some(p => p.includes('/revisions/20'))).toBe(
+        false
+      )
+    })
+  })
+
   it('lists a path with no schema as unvalidated, not as a failure', async () => {
     const report = await refreshFixtures({
       manifest: manifest([]),
