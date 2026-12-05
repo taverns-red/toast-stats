@@ -393,6 +393,19 @@
     font-size: 14px;
   }
 
+  /* #3466: the month-end revised link, under the freshness line. */
+  .district-revised-note.context-sheet__revised {
+    flex: none;
+    margin-top: 4px;
+    text-align: left;
+  }
+
+  /* A 44px touch target: 20px line + 12px above and below. */
+  .context-sheet__revised a {
+    display: inline-block;
+    padding: 12px 0;
+  }
+
   .context-sheet__actions {
     display: flex;
     flex-wrap: wrap;

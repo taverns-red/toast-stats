@@ -163,17 +163,26 @@ export const DistrictDetailHeader: React.FC<DistrictDetailHeaderProps> = ({
         programYear={selectedProgramYear}
         date={viewedDate}
         controls={
-          <ContextSheetControls
-            availableProgramYears={availableProgramYears}
-            selectedProgramYear={selectedProgramYear}
-            onProgramYearChange={setSelectedProgramYear}
-            availableDates={availableDates}
-            selectedDate={selectedDate}
-            onDateChange={onDateChange}
-            resolvedDate={effectiveDate}
-            resolvedYearEnded={resolvedYearEnded}
-            freshness={freshnessLine}
-          />
+          <>
+            <ContextSheetControls
+              availableProgramYears={availableProgramYears}
+              selectedProgramYear={selectedProgramYear}
+              onProgramYearChange={setSelectedProgramYear}
+              availableDates={availableDates}
+              selectedDate={selectedDate}
+              onDateChange={onDateChange}
+              resolvedDate={effectiveDate}
+              resolvedYearEnded={resolvedYearEnded}
+              freshness={freshnessLine}
+            />
+            {/* Phones hide the action row, so the sheet carries the link. */}
+            <DistrictRevisedNote
+              districtId={districtId}
+              viewedDate={viewedDate}
+              latestSnapshotDate={latestSnapshotDate}
+              placement="sheet"
+            />
+          </>
         }
         actions={<DistrictSheetActions districtId={districtId} />}
         about={aboutWithVideo}
@@ -210,11 +219,6 @@ export const DistrictDetailHeader: React.FC<DistrictDetailHeaderProps> = ({
               {lede}
             </p>
           )}
-          <DistrictRevisedNote
-            districtId={districtId}
-            viewedDate={viewedDate}
-            latestSnapshotDate={latestSnapshotDate}
-          />
         </div>
 
         <div className="district-detail-page-header__actions">
@@ -235,6 +239,12 @@ export const DistrictDetailHeader: React.FC<DistrictDetailHeaderProps> = ({
             freshnessPending={freshnessPending}
           />
           <HeaderActionsMenu districtId={districtId} />
+          {/* #3466: beside the freshness pill, not on a line of its own. */}
+          <DistrictRevisedNote
+            districtId={districtId}
+            viewedDate={viewedDate}
+            latestSnapshotDate={latestSnapshotDate}
+          />
         </div>
       </div>
     </>
