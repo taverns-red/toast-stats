@@ -46,15 +46,30 @@ describe('DistrictRevisedNote (#2475)', () => {
     expect(note).toBeEmptyDOMElement()
   })
 
-  it('the stylesheet gives the reserved line a fixed minimum height', () => {
-    // jsdom has no layout engine, so this pins the CSS contract (Lesson 66).
-    const css = readFileSync(
+  // #3466: jsdom has no layout engine, so these pin the CSS contract. The
+  // note used to reserve a 13px line of its own under the lede, which pushed
+  // first content past the phone budgets and failed the 14px type floor.
+  const appShellCss = () =>
+    readFileSync(
       join(__dirname, '../../styles/components/app-shell.css'),
       'utf-8'
     )
-    const rule =
-      css.match(/\n\s*\.district-revised-note\s*\{([^}]*)\}/)?.[1] ?? ''
-    expect(rule).toMatch(/min-height:\s*\S+/)
+  const noteRules = (css: string) =>
+    [...css.matchAll(/\.district-revised-note(?:\s+a)?\s*\{([^}]*)\}/g)].map(
+      m => m[1] ?? ''
+    )
+
+  it('the stylesheet sets the note at 14px or more (type floor)', () => {
+    const sizes = noteRules(appShellCss())
+      .flatMap(r => [...r.matchAll(/font-size:\s*(\d+)px/g)])
+      .map(m => Number(m[1]))
+    expect(sizes.length).toBeGreaterThan(0)
+    for (const px of sizes) expect(px).toBeGreaterThanOrEqual(14)
+  })
+
+  it('the stylesheet reserves no line of its own for the note', () => {
+    for (const rule of noteRules(appShellCss()))
+      expect(rule).not.toMatch(/min-height/)
   })
 
   it('renders nothing on a date that is not a month end', () => {
@@ -88,18 +103,6 @@ describe('DistrictRevisedNote (#2475)', () => {
         name: 'Month-end figures revised Nov 3. See what changed.',
       })
     ).toBeInTheDocument()
-  })
-
-  it('the stylesheet reserves two lines on the narrowest phones, where the sentence wraps', () => {
-    const css = readFileSync(
-      join(__dirname, '../../styles/components/app-shell.css'),
-      'utf-8'
-    )
-    const narrowRule =
-      css.match(
-        /@media \(max-width: 359px\)\s*\{\s*\.district-revised-note\s*\{([^}]*)\}/
-      )?.[1] ?? ''
-    expect(narrowRule).toMatch(/min-height:\s*36px/)
   })
 
   it("opens What Changed on the month end's newest revision", () => {

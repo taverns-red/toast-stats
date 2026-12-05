@@ -144,6 +144,33 @@ describe('DistrictDetailHeader revised note (#2475)', () => {
     const bar = screen.getByRole('toolbar', { name: /data controls/i })
     expect(within(bar).queryByText(/revised/i)).toBeNull()
   })
+
+  // #3466: a line of its own under the lede pushed first content past the
+  // phone budgets during every month-end close. The note now rides in the
+  // header's action row, beside the freshness pill, which is hidden on phones.
+  it('sits in the action row beside the freshness pill, not on a line under the lede', () => {
+    mockRevised.mockReturnValue(REVISION)
+    const { container } = renderHeader(monthEnd)
+    const note = screen.getByTestId('district-revised-note')
+    const actions = container.querySelector(
+      '.district-detail-page-header__actions'
+    )
+    const intro = container.querySelector('.district-detail-page-header__intro')
+    expect(actions).toContainElement(note)
+    expect(intro).not.toContainElement(note)
+  })
+
+  // #3466: phones hide the action row, so the context sheet carries the link.
+  it('the phone context sheet carries the link to What Changed', async () => {
+    mockRevised.mockReturnValue(REVISION)
+    renderHeader(monthEnd)
+    await userEvent.click(screen.getByTestId('context-bar-chip'))
+    const sheetNote = screen.getByTestId('context-sheet-revised-note')
+    expect(within(sheetNote).getByRole('link')).toHaveAttribute(
+      'href',
+      '/district/61/changes?from=2026-03-31%402026-04-02&to=2026-03-31'
+    )
+  })
 })
 
 describe('DistrictDetailHeader action cluster consolidation (#676)', () => {
