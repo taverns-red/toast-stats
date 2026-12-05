@@ -29,4 +29,15 @@ describe('mobile-row-list.css chip action (#3454)', () => {
     expect(layer).toMatch(/position:\s*absolute/)
     expect(Number(layer.match(/z-index:\s*(\d+)/)?.[1] ?? 0)).toBeGreaterThan(0)
   })
+
+  it('a layer with an open panel stacks above the other layers', () => {
+    // The z-index makes each layer its own stacking context, so the panel's
+    // own z-index no longer reaches past it. A panel that opens below its
+    // button would sit under the next row's button unless its layer is
+    // raised while the panel is open.
+    const z = (block: string) =>
+      Number(block.match(/z-index:\s*(\d+)/)?.[1] ?? 0)
+    const open = rule(".mobile-row__action-layer:has([role='tooltip'])")
+    expect(z(open)).toBeGreaterThan(z(rule('.mobile-row__action-layer')))
+  })
 })
