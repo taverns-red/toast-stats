@@ -5131,23 +5131,35 @@
     color: var(--tier-chart-smedley);
   }
 
-  /* #2475: "Revised <date>" link under the lede. Legacy link token, which
-     already remaps under [data-theme='dark']; no new colour. The line is
-     rendered empty on a month-end view while the revision index loads, so
-     its height is reserved: filling it must not push the page down. */
+  /* #2475, #3466: "Month-end figures revised <date>" link. It takes no line
+     of its own: it fills the end of the header's action row (44px tall), and
+     wraps inside it to at most two 20px lines (768–979px leaves it 228px or
+     more), so filling it when the revision index loads moves nothing. Phones
+     hide the row; the context sheet carries the link there. Legacy link
+     token, which already remaps under [data-theme='dark']; no new colour. */
   .district-revised-note {
-    margin: 6px 0 0;
+    margin: 0;
     font-family: var(--sans);
-    font-size: 13px;
-    line-height: 18px;
-    min-height: 18px;
+    font-size: 14px;
+    line-height: 20px;
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: right;
   }
 
-  /* The sentence is about 50 characters: one line from 360px, two below. */
-  @media (max-width: 359px) {
+  /* Side by side (980px+), the action column is shorter than the intro, so
+     the note gets its own row under the controls at no cost to the page.
+     `contain: inline-size` keeps the sentence out of the column's width, so
+     the column stays as wide as its controls and the intro keeps its room. */
+  @media (min-width: 980px) {
     .district-revised-note {
-      min-height: 36px;
+      flex-basis: 100%;
+      contain: inline-size;
     }
+  }
+
+  .district-revised-note__cta {
+    white-space: nowrap;
   }
 
   .district-revised-note a {
