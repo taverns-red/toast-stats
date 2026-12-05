@@ -128,6 +128,52 @@
   line-height: 20px;
 }
 
+/* Chip action (#3454): a control after the chip, such as the club health
+   info button. It can't sit inside the row link, so it sits in a layer over
+   line 2, beside the link in the same <li>. Line 2 is the bottom line of a
+   meta-chip row, 20 px tall and 8 px (the row padding) above the row's
+   bottom edge. A hidden copy of the chip places the control where the chip
+   ends; the row keeps the same room after its own chip (6 px gap, the
+   InfoTooltip's 4 px margin and its 14 px icon), so the numbers after it
+   don't move under the button. Only the control takes taps; the rest of the
+   layer passes them to the link. */
+.mobile-row-item--action {
+  position: relative;
+}
+
+.mobile-row__action-space {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 24px;
+}
+
+.mobile-row__action-layer {
+  position: absolute;
+  left: 0;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  padding-inline: 12px;
+  pointer-events: none;
+}
+
+.mobile-row__action-layer > :not(.mobile-row__chip--ghost) {
+  pointer-events: auto;
+}
+
+.mobile-row__chip--ghost {
+  display: flex;
+  visibility: hidden;
+}
+
+/* A flush list has square corners, so it needn't clip: an open info panel
+   can then reach past the list's first and last rows. */
+.mobile-row-list--flush .mobile-row-list__rows:has(.mobile-row__action-layer) {
+  overflow: visible;
+}
+
 .mobile-row__meta {
   min-width: 0;
   overflow: hidden;
@@ -345,8 +391,14 @@
      shows its marker only, the shape the legend above explains (#3343); the
      word stays in the row's accessible name. Line 2 stays one 20 px line,
      so the row heights hold (e2e/clubs-mobile-dcp-figure.smoke.ts). */
-  .clubs-mobile-rows .mobile-row__line2 .dt-health__label {
+  .clubs-mobile-rows .mobile-row__line2 .dt-health__label,
+  .clubs-mobile-rows .mobile-row__action-layer .dt-health__label {
     display: none;
+  }
+
+  /* The info button's layer follows the row's tighter padding (#3454). */
+  .clubs-mobile-rows .mobile-row__action-layer {
+    padding-inline: 8px;
   }
 }
 

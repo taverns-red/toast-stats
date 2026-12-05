@@ -33,6 +33,28 @@ interface HealthStatusCellProps {
   clubName?: string
 }
 
+interface HealthReasonInfoProps {
+  /** Published risk factors, as raw analytics-core messages. */
+  reasons: readonly string[]
+  clubName: string
+}
+
+/**
+ * The info button that says why a club has its health status, in plain
+ * words. The table cell and the phone row (#3454) both use it, so the reason
+ * is worded one way. Renders nothing for a club with no reasons.
+ */
+export const HealthReasonInfo: React.FC<HealthReasonInfoProps> = ({
+  reasons,
+  clubName,
+}) =>
+  reasons.length > 0 ? (
+    <InfoTooltip
+      label={`the health of ${clubName}`}
+      text={reasons.map(plainRiskFactor).join(' ')}
+    />
+  ) : null
+
 export const HealthStatusCell: React.FC<HealthStatusCellProps> = ({
   status,
   reasons,
@@ -47,11 +69,8 @@ export const HealthStatusCell: React.FC<HealthStatusCellProps> = ({
         {short}
         {rest && <span className="sr-only">{rest}</span>}
       </span>
-      {clubName && reasons && reasons.length > 0 && (
-        <InfoTooltip
-          label={`the health of ${clubName}`}
-          text={reasons.map(plainRiskFactor).join(' ')}
-        />
+      {clubName && reasons && (
+        <HealthReasonInfo reasons={reasons} clubName={clubName} />
       )}
     </span>
   )

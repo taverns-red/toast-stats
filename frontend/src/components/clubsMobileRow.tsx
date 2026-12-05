@@ -1,6 +1,9 @@
 import type { MobileRow } from './MobileRowList'
 import type { ColumnFilter, ProcessedClubTrend } from './filters/types'
-import { HealthStatusCell } from './dataTable/cells/HealthStatusCell'
+import {
+  HealthReasonInfo,
+  HealthStatusCell,
+} from './dataTable/cells/HealthStatusCell'
 import { ClubTrendSparkline, formatSignedNet } from './ClubTrendSparkline'
 import { getClubHealthStatusLabel } from '../utils/clubHealthStatus'
 import {
@@ -74,6 +77,12 @@ export function toClubMobileRow(
     // HealthLegend sits above this list, so health uses the table's own
     // cell and its shapes (#3343, ClubsTable.legendMarks.test.tsx).
     chip: <HealthStatusCell status={club.currentStatus} />,
+    // Why the club has its status, as on the desktop Health cell (#3454).
+    // Thriving clubs have no risk factors, so no button.
+    chipAction:
+      club.riskFactors.length > 0 ? (
+        <HealthReasonInfo reasons={club.riskFactors} clubName={club.clubName} />
+      ) : undefined,
     // Line 2 keeps the chip and DCP; the member count rides under the
     // trend sparkline with its net (#1792) — measured at 375, the count
     // beside a 60 px trend ellipsized every row by up to 60 px.
