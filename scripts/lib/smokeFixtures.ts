@@ -80,6 +80,11 @@ export interface ExpandVars extends DateRoles {
   shard?: string[]
   /** Every clubs-by-region file name (from region-rollups.json). */
   region?: string[]
+  /**
+   * Per month end, the `asOf` dates its revisions index lists (#3459). An
+   * `{asOf}` path takes them from the `{monthEnd}` it is expanded with.
+   */
+  revisions?: Record<string, string[]>
 }
 
 export interface ResolvedEntry {
@@ -244,10 +249,10 @@ export function expandManifest(
 ): ResolvedEntry[] {
   const out = new Map<string, ResolvedEntry>()
   for (const entry of manifest.paths) {
-    let paths = [entry.path]
-    let skipped = false
+    let paths = expandRevisions(entry.path, vars)
+    let skipped = paths.length === 0
     for (const name of new Set(
-      [...entry.path.matchAll(/\{(\w+)\}/g)].map(m => m[1] as string)
+      [...(paths[0] ?? '').matchAll(/\{(\w+)\}/g)].map(m => m[1] as string)
     )) {
       let values: string[]
       switch (name) {
@@ -304,6 +309,32 @@ export function expandManifest(
     }
   }
   return [...out.values()]
+}
+
+/**
+ * Fill `{monthEnd}` and `{asOf}` together: each month end with the dates its
+ * own revisions index lists (#3459). A path without `{asOf}` is returned as
+ * is; one whose month ends list no revision expands to nothing.
+ */
+function expandRevisions(path: string, vars: ExpandVars): string[] {
+  if (!path.includes('{asOf}')) return [path]
+  if (!path.includes('{monthEnd}')) {
+    throw new Error(`manifest path ${path}: {asOf} needs {monthEnd}`)
+  }
+  return vars.monthEnds.flatMap(monthEnd =>
+    (vars.revisions?.[monthEnd] ?? []).map(asOf =>
+      path.split('{monthEnd}').join(monthEnd).split('{asOf}').join(asOf)
+    )
+  )
+}
+
+/** The `asOf` dates a revisions index lists; anything else lists none. */
+export function revisionDatesFrom(index: unknown): string[] {
+  const revisions = (index as { revisions?: unknown } | null)?.revisions
+  if (!Array.isArray(revisions)) return []
+  return revisions
+    .map(r => (r as { asOf?: unknown } | null)?.asOf)
+    .filter((d): d is string => typeof d === 'string' && calendarMs(d) !== null)
 }
 
 /** Recorded paths (a record run) the manifest does not produce. */
@@ -487,6 +518,21 @@ export async function loadExpandVars(
       regions?: Record<string, unknown>
     }
     vars.region = [...Object.keys(r.regions ?? {}), 'unassigned']
+  }
+  if (used('asOf')) {
+    // Most month ends were never reconciled live and have no index: a 404
+    // or an unreadable index lists no revision, it does not fail the run.
+    vars.revisions = {}
+    for (const monthEnd of vars.monthEnds) {
+      try {
+        const index = await getJson(
+          `snapshots/${monthEnd}/revisions/index.json`
+        )
+        vars.revisions[monthEnd] = revisionDatesFrom(index)
+      } catch {
+        vars.revisions[monthEnd] = []
+      }
+    }
   }
   return vars
 }
