@@ -3068,7 +3068,22 @@ describe('process-dates.sh daily: the raw goes up before enrich, compute and val
       )
       expect(lines(stubLog).some(l => l.startsWith('identity '))).toBe(false)
     })
+
+    it(`a failed ${name}: the warning says the raw is stored, reused on a re-run, and how to re-fetch it`, () => {
+      const r = daily({ ...failure })
+      expect(r.stderr).toMatch(
+        new RegExp(
+          `::warning::.*raw-csv/${DATE}/ is stored in staging and offsite.*re-run reuses it.*If the raw itself is suspect, re-run this date with force=true\\.`
+        )
+      )
+    })
   }
+
+  it('prints no stored-raw hint for a date that published or was refused', () => {
+    const hint = /If the raw itself is suspect/
+    expect(daily().stderr).not.toMatch(hint)
+    expect(daily({ STUB_GUARD_REFUSE: `^${DATE}$` }).stderr).not.toMatch(hint)
+  })
 
   it('uploads the raw after the guard and before the FAC fetch and compute', () => {
     const r = daily({ SHIM_LOG: stubLog })
