@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.32.1](https://github.com/taverns-red/toast-stats/compare/collector-cli-v1.32.0...collector-cli-v1.32.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **privacy:** stop publishing Find a Club Location text ([#3460](https://github.com/taverns-red/toast-stats/issues/3460)) ([#3471](https://github.com/taverns-red/toast-stats/issues/3471)) ([147752e](https://github.com/taverns-red/toast-stats/commit/147752ec0309b16a7e994989539a58a7dbafd8f1))
+
 ## [1.32.0](https://github.com/taverns-red/toast-stats/compare/collector-cli-v1.31.2...collector-cli-v1.32.0) (2026-11-29)
 
 

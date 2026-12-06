@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.15](https://github.com/taverns-red/toast-stats/compare/toast-stats-mcp-v0.1.14...toast-stats-mcp-v0.1.15) (2026-12-06)
+
+
+### Bug Fixes
+
+* **privacy:** stop publishing Find a Club Location text ([#3460](https://github.com/taverns-red/toast-stats/issues/3460)) ([#3471](https://github.com/taverns-red/toast-stats/issues/3471)) ([147752e](https://github.com/taverns-red/toast-stats/commit/147752ec0309b16a7e994989539a58a7dbafd8f1))
+
 ## [0.1.14](https://github.com/taverns-red/toast-stats/compare/toast-stats-mcp-v0.1.13...toast-stats-mcp-v0.1.14) (2026-11-29)
 
 
