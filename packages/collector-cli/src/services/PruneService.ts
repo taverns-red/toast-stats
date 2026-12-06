@@ -227,24 +227,47 @@ export function applyInProgressMonthExemption(
  * applyInProgressMonthExemption so a live-month daily that is also its month's
  * earliest retains the in-progress reason.
  *
+ * A raw date is not always a published date (#3484): since #3480 a daily
+ * that fails compute still uploads its raw, so `raw-csv/<date>/` can exist
+ * with no `snapshots/<date>/`. When `publishedSnapshotDates` (the staging
+ * snapshots/ listing) is given, the month's earliest PUBLISHED date is the
+ * first-of-month keeper. An earlier raw-only date is kept as well, never
+ * instead of it. Without the listing, only the earliest raw date is kept.
+ *
  * Mutates and returns the same array (classifyAll's single consumer).
  */
 export function applyFirstOfMonthKeep(
-  classifications: DateClassification[]
+  classifications: DateClassification[],
+  publishedSnapshotDates?: ReadonlySet<string>
 ): DateClassification[] {
   const earliestByMonth = new Map<string, DateClassification>()
+  const earliestPublishedByMonth = new Map<string, DateClassification>()
   for (const c of classifications) {
     const month = c.snapshotDate.slice(0, 7)
     const existing = earliestByMonth.get(month)
     if (!existing || c.snapshotDate < existing.snapshotDate) {
       earliestByMonth.set(month, c)
     }
+    if (publishedSnapshotDates?.has(c.snapshotDate)) {
+      const published = earliestPublishedByMonth.get(month)
+      if (!published || c.snapshotDate < published.snapshotDate) {
+        earliestPublishedByMonth.set(month, c)
+      }
+    }
   }
 
-  for (const c of earliestByMonth.values()) {
+  for (const c of earliestPublishedByMonth.values()) {
     if (c.keep) continue
     c.keep = true
-    c.reason = `First-of-month snapshot (${c.snapshotDate}) — first available of ${c.snapshotDate.slice(0, 7)} (#1280)`
+    c.reason = `First-of-month snapshot (${c.snapshotDate}) — first published of ${c.snapshotDate.slice(0, 7)} (#1280, #3484)`
+  }
+
+  for (const [month, c] of earliestByMonth) {
+    if (c.keep) continue
+    c.keep = true
+    c.reason = earliestPublishedByMonth.has(month)
+      ? `Raw-only first date of ${c.snapshotDate.slice(0, 7)} (${c.snapshotDate}, no published snapshot) — kept alongside the first published date, never instead of it (#3484)`
+      : `First-of-month snapshot (${c.snapshotDate}) — first available of ${c.snapshotDate.slice(0, 7)} (#1280)`
   }
 
   return classifications
@@ -430,9 +453,37 @@ export class PruneService {
 
     // Order matters: in-progress exemption (#1178) first so a live-month
     // daily keeps its in-progress reason; then the first-of-month keep
-    // (#1280) adds each completed month's earliest snapshot as the second
-    // anchor alongside its month-end. Both passes are additive-keep only.
-    return applyFirstOfMonthKeep(applyInProgressMonthExemption(classifications))
+    // (#1280) adds each completed month's earliest published snapshot as
+    // the second anchor alongside its month-end (#3484). Both passes are
+    // additive-keep only.
+    return applyFirstOfMonthKeep(
+      applyInProgressMonthExemption(classifications),
+      await this.listSnapshotDates()
+    )
+  }
+
+  /**
+   * The snapshot dates present in the cache (#3484). In the workflow the
+   * skeleton sync materializes one dir per staging snapshots/ date (#1175),
+   * so this is the staging published set. A missing snapshots/ dir yields
+   * an empty set: no date counts as published, and the first-of-month keep
+   * falls back to the earliest raw date.
+   */
+  private async listSnapshotDates(): Promise<Set<string>> {
+    try {
+      const entries = await fs.readdir(path.join(this.cacheDir, 'snapshots'), {
+        withFileTypes: true,
+      })
+      return new Set(
+        entries
+          .filter(e => e.isDirectory() && /^\d{4}-\d{2}-\d{2}$/.test(e.name))
+          .map(e => e.name)
+      )
+    } catch (error) {
+      const err = error as { code?: string }
+      if (err.code === 'ENOENT') return new Set()
+      throw error
+    }
   }
 
   /**

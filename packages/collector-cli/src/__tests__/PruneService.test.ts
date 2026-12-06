@@ -345,6 +345,7 @@ describe('PruneService', () => {
       // 01-20 is the genuine interior non-keeper.
       await createRawCsvDate('2026-01-31')
       await createRawCsvDate('2026-01-05')
+      await createSnapshotDate('2026-01-05') // published first (#3484)
       await createRawCsvDate('2026-01-20')
       await createSnapshotDate('2026-01-20')
 
@@ -385,6 +386,7 @@ describe('PruneService', () => {
       // interior 01-15 is thinnable (#1178/#1280)
       await createRawCsvDate('2026-01-31')
       await createRawCsvDate('2026-01-05')
+      await createSnapshotDate('2026-01-05') // published first (#3484)
       await createRawCsvDate('2026-01-15')
       await createSnapshotDate('2026-01-15')
 
@@ -510,6 +512,7 @@ describe('PruneService', () => {
       it('lets a dry-run proceed during a closing window but surfaces the refused verdict', async () => {
         await createRawCsvDate('2026-01-31') // closes January (#1178)
         await createRawCsvDate('2026-01-05') // first-of-month keeper (#1280)
+        await createSnapshotDate('2026-01-05') // published (#3484)
         await createRawCsvDate('2026-01-15') // interior non-keeper
         await createSnapshotDate('2026-01-15')
 
@@ -529,6 +532,7 @@ describe('PruneService', () => {
       it('allows a destructive prune once today is past the closing window', async () => {
         await createRawCsvDate('2026-01-31') // closes January (#1178)
         await createRawCsvDate('2026-01-05') // first-of-month keeper (#1280)
+        await createSnapshotDate('2026-01-05') // published (#3484)
         await createRawCsvDate('2026-01-15') // interior non-keeper
         await createSnapshotDate('2026-01-15')
 
