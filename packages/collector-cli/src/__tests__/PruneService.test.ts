@@ -733,6 +733,94 @@ describe('PruneService', () => {
     })
   })
 
+  describe('a month-end counts only when its snapshot is published (#3486)', () => {
+    // An operator-dispatched prune on 2026-12-22 (#1148): November's closing
+    // window ended on 12-02, so the guard allows a destructive run.
+    const PRUNE_DAY = {
+      today: '2026-12-22',
+      closingDateRegistry: [
+        { dataMonth: '2026-11', closingDate: '2026-12-02' },
+      ] as ClosingDateEntry[],
+    }
+
+    async function createPublished(dates: string[]): Promise<void> {
+      for (const date of dates) {
+        await createRawCsvDate(date)
+        await createSnapshotDate(date)
+      }
+    }
+
+    it("keeps November's latest published date when its only closing daily failed compute", async () => {
+      // November is published on 11-03, 11-15 and 11-28. The only closing
+      // daily, 12-02, failed compute: its raw maps to 2026-11-30, but
+      // snapshots/2026-11-30/ was never written. December is published on
+      // 12-05 and 12-20.
+      await createPublished(['2026-11-03', '2026-11-15', '2026-11-28'])
+      await createRawCsvDate('2026-12-02', {
+        isClosingPeriod: true,
+        dataMonth: '2026-11',
+      })
+      await createPublished(['2026-12-05', '2026-12-20'])
+
+      const service = new PruneService({ cacheDir: testDir, ...PRUNE_DAY })
+      const result = await service.prune(false)
+
+      expect(result.blocked).toBe(false)
+      expect(result.success).toBe(true)
+      const byDate = new Map(result.classifications.map(c => [c.rawCsvDate, c]))
+      expect(byDate.get('2026-12-02')?.snapshotDate).toBe('2026-11-30')
+
+      // November's latest published state survives: its snapshot and raw
+      // stay in the cache, and the classification output (what
+      // prune-gcs-deletions and the prod reconcile follow) keeps it.
+      expect(byDate.get('2026-11-28')?.keep).toBe(true)
+      expect(result.deletedSnapshots).not.toContain('2026-11-28')
+      expect(result.deletedRawCsv).not.toContain('2026-11-28')
+      const snapshotEntries = await fs.readdir(path.join(testDir, 'snapshots'))
+      expect(snapshotEntries).toContain('2026-11-28')
+
+      // The raw-only closing daily is what 11-30 would be rebuilt from.
+      expect(byDate.get('2026-12-02')?.keep).toBe(true)
+      expect(result.deletedRawCsv).not.toContain('2026-12-02')
+      const rawCsvEntries = await fs.readdir(path.join(testDir, 'raw-csv'))
+      expect(rawCsvEntries).toContain('2026-11-28')
+      expect(rawCsvEntries).toContain('2026-12-02')
+    })
+
+    it('keeps the latest published date of an older month whose month-end was never published', async () => {
+      // October's closing daily (11-02) failed compute, so there is no
+      // snapshots/2026-10-31/. November closed normally, so the completed
+      // boundary is 2026-11-30 and October sits before it.
+      await createPublished(['2026-10-04', '2026-10-18', '2026-10-29'])
+      await createRawCsvDate('2026-11-02', {
+        isClosingPeriod: true,
+        dataMonth: '2026-10',
+      })
+      await createPublished([
+        '2026-11-03',
+        '2026-11-15',
+        '2026-11-30',
+        '2026-12-05',
+      ])
+
+      const service = new PruneService({ cacheDir: testDir, ...PRUNE_DAY })
+      const result = await service.prune(false)
+
+      expect(result.success).toBe(true)
+      const byDate = new Map(result.classifications.map(c => [c.rawCsvDate, c]))
+      // October keeps its first, its latest published and the closing raw…
+      expect(byDate.get('2026-10-04')?.keep).toBe(true)
+      expect(byDate.get('2026-10-29')?.keep).toBe(true)
+      expect(byDate.get('2026-10-29')?.reason).toMatch(/latest published/i)
+      expect(byDate.get('2026-11-02')?.keep).toBe(true)
+      // …and only the interior dailies are thinned.
+      expect(result.deletedSnapshots.sort()).toEqual([
+        '2026-10-18',
+        '2026-11-15',
+      ])
+    })
+  })
+
   describe('in-progress month exemption (#1178)', () => {
     // The dry-run v3 failure class: June dailies with no June month-end yet
     // were classified deletable, which would regress staging's latest
