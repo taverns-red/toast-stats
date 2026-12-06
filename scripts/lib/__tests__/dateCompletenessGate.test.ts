@@ -219,6 +219,48 @@ describe('retired club contact keys (#2026)', () => {
   })
 })
 
+describe('retired clubs[].location (#3460, #3490)', () => {
+  /** prod's district file as written before #3471: every club has Location text. */
+  const withLocation = (value: unknown): unknown => {
+    const copy = JSON.parse(JSON.stringify(value)) as {
+      data: { clubs: Array<Record<string, unknown>> }
+    }
+    for (const club of copy.data.clubs) club.location = 'Room 4, ask Pat'
+    return copy
+  }
+
+  it('does not hold a re-derived date for dropping location', async () => {
+    const prod = fakeBucket(dateTree({ district: withLocation(prodDistrict) }))
+    const staging = fakeBucket(dateTree({ district: prodDistrict }))
+    const r = await runCompletenessGate(staging, prod, [DATE], {
+      allowValueChanges: false,
+    })
+    expect(r.failures).toEqual([])
+    expect(r.promote).toBe(true)
+  })
+
+  it('still holds when another club key drops alongside it', async () => {
+    const prod = fakeBucket(dateTree({ district: withLocation(prodDistrict) }))
+    const noWebsite = JSON.parse(JSON.stringify(prodDistrict), (k, v) =>
+      k === 'website' ? undefined : v
+    )
+    const staging = fakeBucket(dateTree({ district: noWebsite }))
+    const r = await runCompletenessGate(staging, prod, [DATE], {
+      allowValueChanges: false,
+    })
+    expect(r.promote).toBe(false)
+    const reasons = r.failures.map(f => f.reason).join('\n')
+    expect(reasons).toMatch(/clubs\[\] record dropped 1 key\(s\): website/)
+    expect(reasons).not.toContain('location')
+  })
+
+  it('leaves location out of the compared clubs[] key set only', () => {
+    const shape = districtShape(withLocation(prodDistrict))!
+    expect(shape.clubKeys).not.toContain('location')
+    expect(shape.clubKeys).toContain('website')
+  })
+})
+
 describe('a #1671 source gap recorded in staging (#2038)', () => {
   const junkU = load('prod-district_U-gap-junk.json')
   const meta = metadata as {
