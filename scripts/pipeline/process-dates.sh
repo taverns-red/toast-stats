@@ -62,6 +62,14 @@
 #   6. guard     never publish over a remote close (#1621,
 #                scripts/guard-snapshot-upload.ts). Exit 3 is the guard
 #                working: REFUSED. Any other non-zero (unreadable GCS): FAILED.
+#   6b. raw      daily only (#3480): once the guard passes, raw-csv/<date>/
+#                is uploaded (raw-csv/ is keyed by the collection date, not
+#                the snapshot date) and copied offsite (10c), BEFORE enrich,
+#                compute and validate. Toastmasters keeps no past daily
+#                dashboards, so a date failed by a later stage keeps its raw;
+#                it still fails and uploads no snapshot object. A refused,
+#                guard-failed or snapshot-less date uploads no raw. An upload
+#                error aborts the loop (exit 1), as at stage 10.
 #   7. enrich    daily: fetch Find-A-Club live and persist it to raw-fac/
 #                <actual>/ (scripts/pipeline/daily-fac-fetch.sh, both
 #                non-blocking), then merge it, filling a district the fetch
@@ -107,8 +115,8 @@
 #                compute-analytics. A failure is counted, but
 #                the snapshots still upload (#1708); its JSON feeds the store
 #                counters either way. daily: computes the $DISTRICTS list,
-#                and a failed compute FAILS the date, nothing uploaded, as
-#                the daily always has (its step failed before the upload).
+#                and a failed compute FAILS the date, no snapshot uploaded, as
+#                the daily always has (its raw went up at 6b, #3480).
 #   9. validate  scripts/validate-snapshots.ts on the date's directory
 #                (#1125, D-9): the merge rewrites snapshots in place, so the
 #                final files are checked against shared-contracts. A
@@ -137,10 +145,9 @@
 #                (R15), and the local revisions/ is removed. An upload error aborts the loop (exit 1), as the
 #                inline loop's `set -e` did: the step fails before any store
 #                push. rescrape then rsyncs the re-collected raw-csv/<date>/
-#                up, replacing the old copy, and so does daily (raw-csv/
-#                <date>/ is keyed by the collection date, not the snapshot
-#                date). Every object uploaded is
-#                recorded in the run manifest (gcs-upload.sh, #1762).
+#                up, replacing the old copy (daily did so at 6b). Every
+#                object uploaded is recorded in the run manifest
+#                (gcs-upload.sh, #1762).
 #  10b. remove   rebuild only (#2232): each #1671 gap district the date's
 #                metadata.json records loses its earlier transform objects
 #                in staging (district_<id>.json, analytics/district_<id>_*;
@@ -149,7 +156,8 @@
 #                Logged in the removals file (gcs-remove.sh); scoped
 #                promotion converges prod from the same state. See
 #                remove_gap_districts.
-#  10c. offsite  daily only (#3478): after its staging upload, the date's
+#  10c. offsite  daily only (#3478), run at 6b (#3480): after its staging
+#                raw upload, the date's
 #                raw-csv/<date>/ is copied to OFFSITE_RAW_CSV_BUCKET under
 #                the same key (scripts/pipeline/offsite-raw-csv.sh), never
 #                overwriting or deleting there. A failed copy is a warning
@@ -1243,6 +1251,17 @@ process_one() {
     return 0
   fi
 
+  # 6b. raw — daily only (#3480): the date's raw goes up, then offsite,
+  # before enrich, compute and validate can fail the date. Toastmasters
+  # keeps no past daily dashboards, so a raw that never reached staging is
+  # gone. raw-csv/ is never promoted and names no snapshot date, so a date
+  # that fails after this still publishes nothing. R17: rescrape uploads
+  # its raw at stage 10; rebuild and rescrape-historical upload none here.
+  case "${MODE}" in
+    daily) upload_raw "${date}" ;;
+    rebuild | rescrape | rescrape-historical) ;;
+  esac
+
   # 7. enrich
   case "${MODE}" in
     daily) enrich_daily "${actual}" ;;
@@ -1329,27 +1348,11 @@ process_one() {
   else
     echo "::warning::No snapshot directory found for ${date} (expected ${actual})"
   fi
+  # The re-collected raw of a rescrape replaces the old copy. daily
+  # uploaded its raw at 6b (#3480).
   case "${MODE}" in
-    rescrape | daily)
-      if [ -d "${RAW}/${date}" ]; then
-        echo "Uploading raw-csv/${date}/..."
-        "${UPLOAD[@]}" rsync -r "${RAW}/${date}/" "gs://${BUCKET}/raw-csv/${date}/"
-        # 10c. offsite — daily only (#3478): the date's raw, now in
-        # staging, is copied to the offsite bucket. Never fails the date.
-        # R17: rescrape re-collects a date the offsite bucket already
-        # keeps (append-only); rebuild and rescrape-historical are caught
-        # up by backfill-raw-csv-offsite.sh.
-        case "${MODE}" in
-          daily)
-            if ! "${OFFSITE_COPY[@]}" "${BUCKET}" "${date}"; then
-              echo "::warning::The offsite raw-csv copy of ${date} exited non-zero; the daily goes on (#3478)"
-            fi
-            ;;
-          rescrape | rebuild | rescrape-historical) ;;
-        esac
-      fi
-      ;;
-    rebuild | rescrape-historical) ;;
+    rescrape) upload_raw "${date}" ;;
+    daily | rebuild | rescrape-historical) ;;
   esac
 
   # 11. cleanup. daily keeps the raw and snapshot it published: the
@@ -1360,6 +1363,29 @@ process_one() {
       cleanup_date "${source}" "${actual}" "${prev}"
       ;;
   esac
+}
+
+# Upload raw-csv/$1/ to staging (rescrape, daily). An upload error aborts
+# the loop (exit 1) under `set -e`. daily then copies it offsite.
+upload_raw() {
+  local date="$1"
+  if [ ! -d "${RAW}/${date}" ]; then return 0; fi
+  echo "Uploading raw-csv/${date}/..."
+  "${UPLOAD[@]}" rsync -r "${RAW}/${date}/" "gs://${BUCKET}/raw-csv/${date}/"
+  # 10c. offsite — daily only (#3478): the date's raw, now in staging, is
+  # copied to the offsite bucket. Never fails the date. R17: rescrape
+  # re-collects a date the offsite bucket already keeps (append-only);
+  # rebuild and rescrape-historical are caught up by
+  # backfill-raw-csv-offsite.sh.
+  case "${MODE}" in
+    daily)
+      if ! "${OFFSITE_COPY[@]}" "${BUCKET}" "${date}"; then
+        echo "::warning::The offsite raw-csv copy of ${date} exited non-zero; the daily goes on (#3478)"
+      fi
+      ;;
+    rescrape | rebuild | rescrape-historical) ;;
+  esac
+  return 0
 }
 
 cleanup_date() {
