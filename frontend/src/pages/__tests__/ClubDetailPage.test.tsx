@@ -635,6 +635,80 @@ describe('ClubDetailPage (#208)', () => {
     expect(html).not.toMatch(/passcode|mtgid/i)
   })
 
+  // #3460 — Find-a-Club's free-text Location and the reports' `location`
+  // can name a contact person. The hero shows the structured address only.
+  it('never renders the free-text Location or a report location (#3460)', () => {
+    const mockedHook = vi.mocked(useDistrictAnalytics)
+    mockedHook.mockReturnValueOnce({
+      data: {
+        districtId: '61',
+        allClubs: [
+          {
+            ...baseMockClub,
+            address: { street: '790 Edgar Street', city: 'Kingston' },
+            meetingDay: 'Tuesday',
+            meetingTime: '7:30 pm',
+            allowsVirtualAttendance: true,
+            location: 'Room 4 (ask Jane Example)',
+          },
+        ],
+        districtReports: {
+          districtId: '61',
+          programYear: '2025-2026',
+          generatedAt: '2025-10-16T09:00:00.000Z',
+          sections: {
+            educationAchievements: {
+              sources: [
+                {
+                  reportType: 'education-achievements',
+                  tableId: 'y',
+                  asOf: 'October 15, 2025',
+                },
+              ],
+              records: [
+                {
+                  club: '606',
+                  division: 'A',
+                  area: 'A1',
+                  name: 'St Lawrence Toastmasters',
+                  location: 'see Jane Example',
+                  award: 'PM1Presentation Mastery Level 1',
+                  achievementCount: 4,
+                },
+              ],
+            },
+            octoberDuesRenewal: {
+              sources: [
+                {
+                  reportType: 'dues-renewal-october',
+                  tableId: 'z',
+                  asOf: 'October 15, 2025',
+                },
+              ],
+              records: [
+                {
+                  club: '606',
+                  division: 'A',
+                  area: 'A1',
+                  renewalStatus: 'Paid',
+                  name: 'St Lawrence Toastmasters',
+                  location: 'president Jane Example',
+                },
+              ],
+            },
+          },
+        },
+      },
+      isLoading: false,
+      error: null,
+    } as unknown as ReturnType<typeof useDistrictAnalytics>)
+
+    const { container } = renderWithRoute()
+
+    expect(container.innerHTML).not.toContain('Jane Example')
+    expect(screen.getByText('790 Edgar Street, Kingston')).toBeInTheDocument()
+  })
+
   it('omits the where-it-meets line when the snapshot has no FAC data (#1783)', () => {
     const { container } = renderWithRoute()
     expect(container.querySelector('.club-meets')).toBeNull()
