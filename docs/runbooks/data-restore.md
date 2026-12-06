@@ -124,8 +124,9 @@ the month-end closes. Besides staging, they are kept in
 will pull that bucket weekly to `/mnt/backup/toast-stats/raw-csv/` (#3478
 step 4, not set up yet).
 
-- The daily copies each date it wrote right after the staging upload
-  (`scripts/pipeline/offsite-raw-csv.sh`). A copy that fails, or runs past
+- The daily copies each date it wrote right after the staging raw upload
+  (`scripts/pipeline/offsite-raw-csv.sh`). Both happen before compute, so a
+  daily that fails later still keeps its raw in both places (#3480). A copy that fails, or runs past
   `OFFSITE_RAW_CSV_TIMEOUT` (300 s), shows as a warning and an "Offsite
   raw-csv copy" line in the run summary; the daily stays green.
 - To catch up, run the backfill. It is safe to repeat; try `--dry-run`
@@ -148,6 +149,17 @@ step 4, not set up yet).
   gcloud storage rsync -r --no-clobber \
     gs://toast-stats-raw-csv-offsite/raw-csv/<date>/ \
     gs://toast-stats-data-staging/raw-csv/<date>/
+  ```
+
+  **Check which copy is newer before you copy back over a date staging
+  still has.** The offsite copy is the first version saved for that date.
+  A later rescrape that corrected staging is not reflected offsite. Compare
+  the `timestamp` field (epoch milliseconds) in the two `metadata.json`
+  files and keep the newer copy, unless staging's copy is the damaged one:
+
+  ```bash
+  gcloud storage cat gs://toast-stats-raw-csv-offsite/raw-csv/<date>/metadata.json
+  gcloud storage cat gs://toast-stats-data-staging/raw-csv/<date>/metadata.json
   ```
 
 A daily run's manifest is about 1,600 objects; roughly 1,000 sit under

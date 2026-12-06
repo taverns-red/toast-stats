@@ -1,6 +1,6 @@
 # Data Pipeline Flow — Toast Stats
 
-**Last updated:** October 11, 2026
+**Last updated:** December 6, 2026
 
 Complete data flow from Toastmasters dashboard scraping through GCS to Cloud CDN to the frontend SPA.
 
@@ -17,6 +17,13 @@ Complete data flow from Toastmasters dashboard scraping through GCS to Cloud CDN
 5. Upload        → GCS (raw-csv, snapshots, analytics, stores)
 6. CDN manifests → v1/latest.json, v1/dates.json, v1/rankings.json
 ```
+
+The daily uploads `raw-csv/{date}/` earlier than step 5 (#3480). Once the closing upload guard passes,
+`process-dates.sh` uploads the date's raw to staging and copies it offsite, then enriches, computes and
+validates. Toastmasters keeps no past daily dashboards, so a raw that never reached staging can't be
+fetched again. A date that then fails at the Find-A-Club merge, compute or validation still fails the
+run, uploads no snapshot object and is never promoted, but its raw is kept. A refused or guard-failed
+date uploads no raw. A re-run of that date reuses the stored raw unless `force=true`.
 
 ### Pipeline Modes
 
@@ -77,7 +84,7 @@ Staging's `raw-csv/` also has an append-only offsite copy (#3478):
 
 - **`gs://toast-stats-raw-csv-offsite/raw-csv/{date}/`** (`OFFSITE_RAW_CSV_BUCKET`, named once in
   `scripts/pipeline/raw-source-config.sh`). The daily copies each date it wrote, under the same key,
-  right after the staging upload. Nothing in the repo overwrites or deletes there. rt-control will
+  right after the staging raw upload, before compute (#3480). Nothing in the repo overwrites or deletes there. rt-control will
   pull it weekly to its backup drive (#3478 step 4).
 
 ```

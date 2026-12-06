@@ -2240,11 +2240,13 @@ describe('process-dates.sh daily (#1765)', () => {
       )
     })
 
-    it('a failed merge FAILS the date, nothing uploaded (D7)', () => {
+    it('a failed merge FAILS the date, no snapshot uploaded (D7); its raw still goes up (#3480)', () => {
       const r = daily({ STUB_MERGE_FAIL: `^${DATE}$` })
       expect(r.counts).toEqual({ succeeded: 0, refused: 0, failed: 1 })
       expect(objectsUnder(`snapshots/${DATE}`)).toEqual([])
-      expect(objectsUnder(`raw-csv/${DATE}`)).toEqual([])
+      expect(objectsUnder(`raw-csv/${DATE}`)).toEqual([
+        'district-61/club-performance.csv',
+      ])
     })
 
     it('a raw-fac/ listing error FAILS the date when the fetch missed a district', () => {
@@ -2258,11 +2260,13 @@ describe('process-dates.sh daily (#1765)', () => {
   })
 
   describe('compute, validate, prior year', () => {
-    it('a failed compute FAILS the date and uploads nothing, as the daily always has', () => {
+    it('a failed compute FAILS the date and uploads no snapshot; its raw still goes up (#3480)', () => {
       const r = daily({ STUB_COMPUTE_FAIL: `^${DATE}$` })
       expect(r.counts).toEqual({ succeeded: 0, refused: 0, failed: 1 })
       expect(objectsUnder(`snapshots/${DATE}`)).toEqual([])
-      expect(objectsUnder(`raw-csv/${DATE}`)).toEqual([])
+      expect(objectsUnder(`raw-csv/${DATE}`)).toEqual([
+        'district-61/club-performance.csv',
+      ])
     })
 
     it('a schema violation FAILS the date and uploads nothing (#1125)', () => {
@@ -3008,6 +3012,122 @@ describe('process-dates.sh daily: the offsite raw-csv copy (#3478)', () => {
       []
     )
     expect(offsiteObjects()).toEqual([])
+  })
+})
+
+/**
+ * A daily that fails after its guard keeps its raw (#3480). Toastmasters
+ * does not keep past daily dashboards, so a day whose raw never reached
+ * staging is gone for good. The raw goes up (and offsite) right after the
+ * guard passes, before enrich, compute and validate; the date still fails
+ * exactly as before, and none of its snapshot objects is uploaded.
+ */
+describe('process-dates.sh daily: the raw goes up before enrich, compute and validate (#3480)', () => {
+  const DATE = '2026-10-23'
+  const OFFSITE = 'test-offsite'
+  const env = {
+    DISTRICTS: '61',
+    BUILD_EDUCATION_ROLLUP: path.join(STUBS, 'build-education-rollup'),
+    OFFSITE_RAW_CSV_BUCKET: OFFSITE,
+  }
+  let results: string
+  beforeEach(() => {
+    results = path.join(tmp, 'date-results.jsonl')
+    fs.mkdirSync(path.join(root, OFFSITE), { recursive: true })
+  })
+  const daily = (extra: Record<string, string> = {}) =>
+    run('daily', [DATE], { ...env, DATE_RESULTS_FILE: results, ...extra })
+  const manifestPaths = () =>
+    lines(manifest).map(l => (JSON.parse(l) as { path: string }).path)
+
+  for (const [name, failure] of [
+    ['compute', { STUB_COMPUTE_FAIL: `^${DATE}$` }],
+    ['validation', { STUB_VALIDATE_FAIL: `^${DATE}$` }],
+    ['the Find-A-Club merge', { STUB_MERGE_FAIL: `^${DATE}$` }],
+  ] as const) {
+    it(`a failed ${name}: the raw lands in staging and offsite; the date still fails and publishes nothing`, () => {
+      const r = daily({ ...failure })
+      expect(r.status, r.stderr).toBe(0)
+      expect(r.counts).toEqual({ succeeded: 0, refused: 0, failed: 1 })
+      expect(lines(results).map(l => JSON.parse(l))).toEqual([
+        { date: DATE, actual: DATE, outcome: 'failed' },
+      ])
+      expect(objectsUnder(`raw-csv/${DATE}`)).toEqual([
+        'district-61/club-performance.csv',
+      ])
+      expect(objectsUnder('', OFFSITE)).toEqual([
+        `raw-csv/${DATE}/district-61/club-performance.csv`,
+      ])
+      // Nothing the promotion or the indexes read: no snapshot object.
+      expect(objectsUnder('snapshots')).toEqual([])
+      expect(manifestPaths().filter(p => p.startsWith('snapshots/'))).toEqual(
+        []
+      )
+      expect(manifestPaths()).toContain(
+        `raw-csv/${DATE}/district-61/club-performance.csv`
+      )
+      expect(lines(stubLog).some(l => l.startsWith('identity '))).toBe(false)
+    })
+
+    it(`a failed ${name}: the warning says the raw is stored, reused on a re-run, and how to re-fetch it`, () => {
+      const r = daily({ ...failure })
+      expect(r.stderr).toMatch(
+        new RegExp(
+          `::warning::.*raw-csv/${DATE}/ is stored in staging and offsite.*re-run reuses it.*If the raw itself is suspect, re-run this date with force=true\\.`
+        )
+      )
+    })
+  }
+
+  it('prints no stored-raw hint for a date that published or was refused', () => {
+    const hint = /If the raw itself is suspect/
+    expect(daily().stderr).not.toMatch(hint)
+    expect(daily({ STUB_GUARD_REFUSE: `^${DATE}$` }).stderr).not.toMatch(hint)
+  })
+
+  it('uploads the raw after the guard and before the FAC fetch and compute', () => {
+    const r = daily({ SHIM_LOG: stubLog })
+    expect(r.status, r.stderr).toBe(0)
+    const log = lines(stubLog)
+    const at = (re: RegExp) => {
+      const i = log.findIndex(l => re.test(l))
+      expect(i, `${re} not in\n${log.join('\n')}`).toBeGreaterThanOrEqual(0)
+      return i
+    }
+    const order = [
+      at(new RegExp(`^guard ${DATE}$`)),
+      at(new RegExp(` gs://${BUCKET}/raw-csv/${DATE}/$`)),
+      at(new RegExp(`gs://${OFFSITE}/raw-csv/`)),
+      at(/^collector-cli fetch-find-a-club /),
+      at(/^collector-cli compute-analytics /),
+      at(new RegExp(` gs://${BUCKET}/snapshots/${DATE}/$`)),
+    ]
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+  })
+
+  it('uploads the raw once, and copies it offsite once, on a clean date', () => {
+    const r = daily({ SHIM_LOG: stubLog })
+    expect(r.status, r.stderr).toBe(0)
+    const log = lines(stubLog)
+    expect(
+      log.filter(l => l.endsWith(` gs://${BUCKET}/raw-csv/${DATE}/`))
+    ).toHaveLength(1)
+    expect(
+      log.filter(l => l.includes(`gs://${OFFSITE}/raw-csv/`))
+    ).toHaveLength(1)
+  })
+
+  it('a refused date still uploads no raw: the guard decides first', () => {
+    const r = daily({ STUB_GUARD_REFUSE: `^${DATE}$` })
+    expect(r.counts).toEqual({ succeeded: 0, refused: 1, failed: 0 })
+    expect(objectsUnder(`raw-csv/${DATE}`)).toEqual([])
+    expect(objectsUnder('', OFFSITE)).toEqual([])
+  })
+
+  it('a failed raw upload still aborts the run (exit 1), before any snapshot goes up', () => {
+    const r = daily({ SHIM_FAIL_MATCH: ` gs://${BUCKET}/raw-csv/${DATE}/$` })
+    expect(r.status).toBe(1)
+    expect(objectsUnder('snapshots')).toEqual([])
   })
 })
 
