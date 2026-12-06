@@ -4,8 +4,9 @@
  * The prune workflow previously full-content-rsynced raw-csv/ AND
  * snapshots/ before classifying; post-#1147 the bucket no longer fits a
  * GitHub runner's disk (run 27393189818 died: No space left on device).
- * Classification (PruneService) reads only the raw-csv date-dir SET and
- * each date's metadata.json — so the sync becomes a skeleton:
+ * Classification (PruneService) reads only the raw-csv and snapshots
+ * date-dir SETS and each raw date's metadata.json — so the sync becomes a
+ * skeleton:
  *
  *   1. `gcloud storage ls` the raw-csv/ and snapshots/ prefixes
  *   2. materialize ALL date dirs locally (a metadata-less dir must stay
@@ -34,8 +35,9 @@ export interface SkeletonDirPlan {
  * staging bucket is never legitimately empty, so an empty listing means
  * the `gcloud storage ls` itself failed (wrong bucket, auth, transient error) —
  * and proceeding would classify nothing while reporting success.
- * An empty snapshots listing is tolerated: snapshots are not a
- * classification input (PruneService reads only raw-csv).
+ * An empty snapshots listing is tolerated. PruneService reads the snapshot
+ * dirs only to pick each month's first PUBLISHED date (#3484); with none,
+ * it falls back to the earliest raw date and never prunes more.
  */
 export function planSkeletonDirs(
   rawCsvListing: string,

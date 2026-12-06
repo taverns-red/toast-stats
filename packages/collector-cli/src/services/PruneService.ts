@@ -13,9 +13,10 @@
  * 1. List all raw-csv/{date}/ directories
  * 2. For each, read metadata.json to detect closing period → snapshot date
  * 3. Keep two snapshots per month (#1280): the month-end (last day) AND the
- *    first available snapshot of the month (earliest snapshotDate in the
- *    month group — a set-level decision, see applyFirstOfMonthKeep). This
- *    replaced the old {penultimate, month-end} pair (#203).
+ *    first published snapshot of the month (earliest snapshotDate in the
+ *    month group with a snapshots/ dir, #3484 — a set-level decision, see
+ *    applyFirstOfMonthKeep). This replaced the old {penultimate, month-end}
+ *    pair (#203).
  * 4. Delete raw-csv/{date}/ for non-keepers
  * 5. Delete snapshots/{snapshot-date}/ for non-keepers
  * 6. Regenerate CDN manifests and indexes after pruning
