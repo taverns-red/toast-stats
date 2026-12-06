@@ -293,9 +293,11 @@ export function applyFirstOfMonthKeep(
  * A month is thinned down to its two anchors only when its month-end
  * snapshot (`snapshots/<YYYY-MM-last-day>/`) is published. When it is not —
  * the closing daily failed compute (#3480), or no closing daily was ever
- * collected — the month's LATEST published date is its best remaining state,
- * so it is kept alongside the usual keepers. The closing raw a rebuild would
- * use is already kept by the per-date month-end rule.
+ * collected — two more dates are kept alongside the usual keepers:
+ * - the month's LATEST published date, its best remaining published state;
+ * - the month's LATEST raw date, its newest data and the source for a
+ *   rebuild. That is the closing raw when one was collected (already kept by
+ *   the per-date month-end rule), or else a later raw-only daily.
  *
  * Without a non-empty `publishedSnapshotDates` listing nothing is known about
  * publication, so this pass does nothing (prune() refuses an empty listing).
@@ -312,9 +314,14 @@ export function applyUnpublishedMonthEndKeep(
   if (!hasPublishedListing(publishedSnapshotDates)) return classifications
 
   const latestPublishedByMonth = new Map<string, DateClassification>()
+  const latestRawByMonth = new Map<string, DateClassification>()
   for (const c of classifications) {
-    if (!publishedSnapshotDates.has(c.snapshotDate)) continue
     const month = c.snapshotDate.slice(0, 7)
+    const latestRaw = latestRawByMonth.get(month)
+    if (!latestRaw || c.rawCsvDate > latestRaw.rawCsvDate) {
+      latestRawByMonth.set(month, c)
+    }
+    if (!publishedSnapshotDates.has(c.snapshotDate)) continue
     const latest = latestPublishedByMonth.get(month)
     if (!latest || c.snapshotDate > latest.snapshotDate) {
       latestPublishedByMonth.set(month, c)
@@ -327,6 +334,14 @@ export function applyUnpublishedMonthEndKeep(
     if (c.keep) continue
     c.keep = true
     c.reason = `Latest published snapshot of ${month} (${c.snapshotDate}) — the month-end ${monthEnd} is not published, so the month is not thinned past it (#3486)`
+  }
+
+  for (const [month, c] of latestRawByMonth) {
+    const monthEnd = lastDayOfMonth(month)
+    if (publishedSnapshotDates.has(monthEnd)) continue
+    if (c.keep) continue
+    c.keep = true
+    c.reason = `Latest raw date of ${month} (${c.rawCsvDate}) — the month-end ${monthEnd} is not published, and this raw is the newest source to rebuild it from (#3486)`
   }
 
   return classifications
