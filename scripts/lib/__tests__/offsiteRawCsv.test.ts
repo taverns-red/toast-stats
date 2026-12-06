@@ -189,6 +189,41 @@ describe('offsite-raw-csv.sh: the daily copy (#3478)', () => {
     expect(objects(OFFSITE)).toEqual([])
   })
 
+  it('a stalled copy is cut off at OFFSITE_RAW_CSV_TIMEOUT: a warning, never a failed exit', () => {
+    putRaw('2026-12-05')
+    const started = Date.now()
+    const r = run(COPY, [STAGING, '2026-12-05'], {
+      SHIM_SLEEP: '30',
+      SHIM_SLEEP_MATCH: '^rsync ',
+      OFFSITE_RAW_CSV_TIMEOUT: '1',
+    })
+    expect(Date.now() - started).toBeLessThan(15_000)
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.stderr).toMatch(
+      /::warning::.*raw-csv\/2026-12-05\/.*timed out after 1 s.*\(#3478\)/
+    )
+    expect(summaryText()).toContain(
+      '- **Offsite raw-csv copy** (#3478): ⚠️ FAILED for raw-csv/2026-12-05/'
+    )
+  }, 30_000)
+
+  it('the copy timeout defaults to 300 s', () => {
+    expect(fs.readFileSync(COPY, 'utf-8')).toMatch(
+      /OFFSITE_RAW_CSV_TIMEOUT:-300\b/
+    )
+  })
+
+  it('a bad OFFSITE_RAW_CSV_TIMEOUT is a usage error (exit 2), with no call', () => {
+    putRaw('2026-12-05')
+    for (const t of ['0', 'abc', '-5']) {
+      expect(
+        run(COPY, [STAGING, '2026-12-05'], { OFFSITE_RAW_CSV_TIMEOUT: t })
+          .status
+      ).toBe(2)
+    }
+    expect(gcloudCalls()).toEqual([])
+  })
+
   it('a missing offsite bucket is a warning too, never a failed exit', () => {
     putRaw('2026-12-05')
     fs.rmSync(path.join(root, OFFSITE), { recursive: true })

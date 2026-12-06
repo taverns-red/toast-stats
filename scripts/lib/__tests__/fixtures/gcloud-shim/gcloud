@@ -56,6 +56,10 @@
 #   SHIM_FAIL_TIMES        optional, with SHIM_FAIL_MATCH: only the first N
 #                          matching invocations fail, the rest succeed (a
 #                          transient error; counted in $SHIM_ROOT/.fail-count)
+#   SHIM_SLEEP             optional: seconds; a matching invocation sleeps that
+#                          long instead of running (a stalled call, #3478)
+#   SHIM_SLEEP_MATCH       optional, with SHIM_SLEEP: ERE on "${CMD} $*"
+#                          (default: every invocation)
 #   SHIM_DOWNLOAD_DECOMPRESS
 #                          "1": downloads inflate one layer of a
 #                          Content-Encoding: gzip object (gcloud >= 576, the
@@ -101,6 +105,14 @@ if [ -n "${SHIM_FAIL_MATCH:-}" ] && [[ "${CMD} $*" =~ ${SHIM_FAIL_MATCH} ]]; the
     echo "ERROR: (gcloud.storage.${CMD}) HTTPError 503: Service Unavailable" >&2
     exit 1
   fi
+fi
+
+# A stalled call (#3478): an invocation whose "${CMD} $*" matches
+# SHIM_SLEEP_MATCH (default: every call) becomes `sleep $SHIM_SLEEP` and never
+# does its work, as a hung or endlessly retrying gcloud would. `exec`, so a
+# caller's kill reaches the sleep itself.
+if [ -n "${SHIM_SLEEP:-}" ] && [[ "${CMD} $*" =~ ${SHIM_SLEEP_MATCH:-.} ]]; then
+  exec sleep "${SHIM_SLEEP}"
 fi
 
 is_gs() { [[ "$1" == gs://* ]]; }

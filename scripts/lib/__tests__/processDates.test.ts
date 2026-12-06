@@ -2956,6 +2956,23 @@ describe('process-dates.sh daily: the offsite raw-csv copy (#3478)', () => {
     expect(offsiteObjects()).toEqual([])
   })
 
+  it('a stalled offsite copy is cut off and the daily stays green', () => {
+    const started = Date.now()
+    const r = run('daily', [DATE], {
+      ...env,
+      SHIM_SLEEP: '60',
+      SHIM_SLEEP_MATCH: `^rsync .*gs://${OFFSITE}/`,
+      OFFSITE_RAW_CSV_TIMEOUT: '1',
+    })
+    expect(Date.now() - started).toBeLessThan(30_000)
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.counts).toEqual({ succeeded: 1, refused: 0, failed: 0 })
+    expect(r.stderr).toMatch(/::warning::.*timed out after 1 s.*\(#3478\)/)
+    expect(summaryText()).toContain(
+      `- **Offsite raw-csv copy** (#3478): ⚠️ FAILED for raw-csv/${DATE}/`
+    )
+  }, 60_000)
+
   it('a missing offsite bucket leaves the daily green too', () => {
     fs.rmSync(path.join(root, OFFSITE), { recursive: true })
     const r = run('daily', [DATE], env)
