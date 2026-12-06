@@ -19,10 +19,11 @@
  * Usage:
  *   npx ts-node scripts/prune-daily-snapshots.ts
  *   npx ts-node scripts/prune-daily-snapshots.ts --execute --target raw-csv
- *
- * --execute needs --target on the command line (#3487): the 'snapshots'
- * target would delete month-end snapshots until #3487 is fixed.
  *   npx ts-node scripts/prune-daily-snapshots.ts --program-year 2024-2025
+ *
+ * --execute accepts only --target raw-csv, named on the command line
+ * (#3487): the 'snapshots' target would delete month-end snapshots until
+ * #3487 is fixed. Dry runs accept any target.
  *
  * Bucket (#2286): pass --bucket <name> or set GCS_BUCKET; there is no
  * default. Naming the prod bucket (toast-stats-data-ca) also needs
@@ -69,17 +70,21 @@ function parseArgs(): Args {
   let programYear: string | undefined
 
   let target: 'snapshots' | 'raw-csv' | 'both' = 'snapshots'
-  let targetGiven = false
+  // Every --target given, so a repeated flag can't hide a 'snapshots'.
+  const targetsGiven: string[] = []
 
   for (let i = 0; i < args.length; i++) {
-    const arg = args[i]
+    const arg = args[i]!
+    let t: string | undefined
     if (arg === '--execute') dryRun = false
     else if (arg === '--dry-run') dryRun = true
     else if (arg === '--bucket' && args[i + 1]) i++
     else if (arg === '--program-year' && args[i + 1]) programYear = args[++i]!
-    else if (arg === '--target' && args[i + 1]) {
-      const t = args[++i]!
-      targetGiven = true
+    else if (arg === '--target' && args[i + 1]) t = args[++i]!
+    else if (arg.startsWith('--target=')) t = arg.slice('--target='.length)
+
+    if (t !== undefined) {
+      targetsGiven.push(t)
       if (t === 'raw-csv' || t === 'snapshots' || t === 'both') target = t
       else {
         console.error(`Unknown --target value: ${t}`)
@@ -88,13 +93,21 @@ function parseArgs(): Args {
     }
   }
 
-  // The 'snapshots' default classes every month-end folder for deletion:
+  // The 'snapshots' target classes every month-end folder for deletion:
   // keepers are raw collection dates, folders are month-end dates (#3487).
-  // Until that mapping is fixed, deleting needs a target named on purpose.
-  if (!dryRun && !targetGiven) {
+  // Until that mapping is fixed, deleting runs only on a raw-csv target
+  // named on purpose. Dry runs accept any target.
+  if (!dryRun && targetsGiven.length === 0) {
     console.error(
       '--execute needs an explicit --target (raw-csv or snapshots). ' +
         '--target snapshots is unsafe until #3487 is fixed.'
+    )
+    process.exit(1)
+  }
+  if (!dryRun && targetsGiven.some(t => t !== 'raw-csv')) {
+    console.error(
+      '--execute supports only --target raw-csv until #3487 is fixed; ' +
+        '--target snapshots would delete month-end snapshots.'
     )
     process.exit(1)
   }
