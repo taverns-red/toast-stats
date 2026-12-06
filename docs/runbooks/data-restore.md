@@ -120,21 +120,35 @@ they are out of scope here.
 
 The daily raw CSVs can't be re-fetched: Toastmasters serves only today and
 the month-end closes. Besides staging, they are kept in
-`gs://toast-stats-raw-csv-offsite/raw-csv/<date>/`, same key, and rt-control
-pulls that bucket weekly to `/mnt/backup/toast-stats/raw-csv/`.
+`gs://toast-stats-raw-csv-offsite/raw-csv/<date>/`, same key. rt-control
+will pull that bucket weekly to `/mnt/backup/toast-stats/raw-csv/` (#3478
+step 4, not set up yet).
 
 - The daily copies each date it wrote right after the staging upload
-  (`scripts/pipeline/offsite-raw-csv.sh`). A failed copy shows as a warning
-  and an "Offsite raw-csv copy" line in the run summary; the daily stays
-  green. To catch up, re-run `scripts/pipeline/backfill-raw-csv-offsite.sh
-toast-stats-data-staging` (try `--dry-run` first). It is safe to repeat.
-- The bucket is **append-only**. Copies use `--no-clobber`, so an object
-  already there is never replaced, and nothing in the repo deletes there.
-  Prune, rebuild and rescrape delete in staging only. A rescrape that
-  replaces a date in staging leaves the first copy offsite.
+  (`scripts/pipeline/offsite-raw-csv.sh`). A copy that fails, or runs past
+  `OFFSITE_RAW_CSV_TIMEOUT` (300 s), shows as a warning and an "Offsite
+  raw-csv copy" line in the run summary; the daily stays green.
+- To catch up, run the backfill. It is safe to repeat; try `--dry-run`
+  first:
+
+  ```bash
+  scripts/pipeline/backfill-raw-csv-offsite.sh --dry-run toast-stats-data-staging
+  ```
+
+- The bucket is **append-only at the IAM level**: the pipeline's identity
+  has object create and view on it, and no delete, so it can neither remove
+  nor overwrite an object. The scripts also copy with `--no-clobber`, and a
+  test fails on any repo line that would delete there. Prune, rebuild and
+  rescrape delete in staging only. A rescrape that replaces a date in
+  staging leaves the first copy offsite.
 - To restore a lost staging date (a **WRITE**, needs approval), copy it back
   and rebuild it:
-  `gcloud storage rsync -r --no-clobber gs://toast-stats-raw-csv-offsite/raw-csv/<date>/ gs://toast-stats-data-staging/raw-csv/<date>/`
+
+  ```bash
+  gcloud storage rsync -r --no-clobber \
+    gs://toast-stats-raw-csv-offsite/raw-csv/<date>/ \
+    gs://toast-stats-data-staging/raw-csv/<date>/
+  ```
 
 A daily run's manifest is about 1,600 objects; roughly 1,000 sit under
 promoted prefixes (run 42469518307: 166 `v1/`, 283 `config/`, 189
