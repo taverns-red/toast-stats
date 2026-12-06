@@ -1128,6 +1128,7 @@ process_one() {
   local date="$1"
   local source prev before actual guard_status
   OUTCOME=failed
+  RAW_STORED=""
   HYDRATED=""
   PREV=""
   PREV_SUSPENDED=""
@@ -1372,6 +1373,7 @@ upload_raw() {
   if [ ! -d "${RAW}/${date}" ]; then return 0; fi
   echo "Uploading raw-csv/${date}/..."
   "${UPLOAD[@]}" rsync -r "${RAW}/${date}/" "gs://${BUCKET}/raw-csv/${date}/"
+  RAW_STORED=1
   # 10c. offsite — daily only (#3478): the date's raw, now in staging, is
   # copied to the offsite bucket. Never fails the date. R17: rescrape
   # re-collects a date the offsite bucket already keeps (append-only);
@@ -1413,6 +1415,11 @@ for date in "$@"; do
   echo "[${INDEX}/${TOTAL}] ${MODE} ${date}"
   echo "═══════════════════════════════════════"
   process_one "${date}"
+  # A daily failed after 6b (#3480): its raw stays in staging, and a
+  # re-run reuses it unless forced. R17: any other outcome or mode, no hint.
+  if [ "${MODE}" = "daily" ] && [ "${OUTCOME}" = "failed" ] && [ -n "${RAW_STORED}" ]; then
+    echo "::warning::${date} failed, but raw-csv/${date}/ is stored in staging and offsite, and a re-run reuses it. If the raw itself is suspect, re-run this date with force=true."
+  fi
   jq -nc --arg d "${date}" --arg a "${ACTUAL}" --arg o "${OUTCOME}" \
     '{date: $d, actual: (if $a == "" then null else $a end), outcome: $o}' \
     >>"${RESULTS}"
