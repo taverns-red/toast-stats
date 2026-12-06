@@ -12,8 +12,9 @@
 # what would be copied and writes nothing.
 #
 # After a real copy, every staging raw-csv/ object name is checked to be
-# offsite (the offsite bucket may hold more: it is append-only). Counts and
-# the missing number go to stderr.
+# present offsite (the offsite bucket may hold more: it is append-only).
+# Names only, not bytes: a --no-clobber copy keeps an older offsite object
+# of the same name. The counts go to stderr.
 #
 # Operator-run, so failures are loud: a failed copy or listing, or any
 # object missing offsite, is an `::error::` and exit 1.
@@ -81,10 +82,11 @@ if ! names "${SRC}" >"${WORK}/src.txt" || ! names "${DST}" >"${WORK}/dst.txt"; t
   echo "::error::backfill: could not list raw-csv/ in gs://${SRC} or gs://${DST} to check the copy (#3478)" >&2
   exit 1
 fi
+TOTAL="$(wc -l <"${WORK}/src.txt" | tr -d ' ')"
 MISSING="$(LC_ALL=C comm -23 "${WORK}/src.txt" "${WORK}/dst.txt" | wc -l | tr -d ' ')"
-echo "backfill: staging raw-csv objects: $(wc -l <"${WORK}/src.txt" | tr -d ' ')" >&2
+echo "backfill: staging raw-csv objects: ${TOTAL}" >&2
 echo "backfill: offsite raw-csv objects: $(wc -l <"${WORK}/dst.txt" | tr -d ' ')" >&2
-echo "backfill: missing offsite: ${MISSING}" >&2
+echo "backfill: staging raw-csv objects present offsite (names checked, not bytes): $((TOTAL - MISSING)) of ${TOTAL}" >&2
 if [ "${MISSING}" != 0 ]; then
   echo "::error::backfill: ${MISSING} staging raw-csv object(s) are not in gs://${DST} (#3478)" >&2
   exit 1
