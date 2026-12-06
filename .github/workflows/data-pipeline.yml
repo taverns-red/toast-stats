@@ -491,10 +491,11 @@ jobs:
       # added to one mode reaches all of them. scripts/pipeline/
       # process-dates.sh daily runs, for the one date: raw-csv pre-sync
       # (reused unless `force`, #1771) → scrape --transform with the resolved
-      # districts → closing upload guard (D-20, #1621) → Find-A-Club fetch,
-      # persisted to raw-fac/ (#430, #1758) → fail-closed merge with the
-      # persisted fallback (#1770) → prior-year pull and compute → schema gate
-      # (#1125) → upload of the snapshot, analytics, club shards and raw-csv
+      # districts → closing upload guard (D-20, #1621) → raw-csv upload and
+      # offsite copy, kept even if a later stage fails (#3480) → Find-A-Club
+      # fetch, persisted to raw-fac/ (#430, #1758) → fail-closed merge with
+      # the persisted fallback (#1770) → prior-year pull and compute → schema
+      # gate (#1125) → upload of the snapshot, analytics and club shards
       # through gcs-upload.sh (run manifest, #1762) → identity histories
       # (#1782, #1820). Per-stage tests: processDates.test.ts; wiring:
       # dataPipelineDailyProcessDates.test.ts.
