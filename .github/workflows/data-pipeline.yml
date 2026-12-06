@@ -502,6 +502,8 @@ jobs:
       #
       # The daily publishes one date or nothing: refused by the guard,
       # failed, or not written, the run fails here, before any store push.
+      # A daily that fails after the guard publishes nothing, but its raw
+      # CSVs still go to staging raw-csv/ and the offsite bucket (#3480).
       # A red pipeline places no report sidecar (place-reports) and builds no
       # education rollup.
       - name: '[daily] Scrape, enrich, compute and publish the date'
