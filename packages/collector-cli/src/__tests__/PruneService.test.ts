@@ -706,6 +706,30 @@ describe('PruneService', () => {
       // Only the interior published daily is thinned.
       expect(result.deletedSnapshots).toEqual(['2026-11-15'])
     })
+
+    it('refuses to prune when the snapshot listing is empty but raw dates exist', async () => {
+      // The snapshots/ listing failed or came back empty: every date looks
+      // unpublished, and the raw-only 11-06 would become the keeper again.
+      for (const date of [
+        '2026-11-06',
+        '2026-11-07',
+        '2026-11-15',
+        '2026-11-30',
+      ]) {
+        await createRawCsvDate(date)
+      }
+
+      const service = new PruneService({ cacheDir: testDir, ...SCHEDULED })
+      const result = await service.prune(false)
+
+      expect(result.success).toBe(false)
+      expect(result.blocked).toBe(true)
+      expect(result.errors.join(' ')).toMatch(/snapshot/i)
+      expect(result.classifications).toEqual([])
+      expect(result.deletedRawCsv).toEqual([])
+      const rawCsvEntries = await fs.readdir(path.join(testDir, 'raw-csv'))
+      expect(rawCsvEntries).toContain('2026-11-07')
+    })
   })
 
   describe('in-progress month exemption (#1178)', () => {
