@@ -42,24 +42,25 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=raw-source-config.sh
 source "${REPO}/scripts/pipeline/raw-source-config.sh"
 GCLOUD="${GCLOUD:-gcloud}"
-DST="${OFFSITE_RAW_CSV_BUCKET}"
+OFFSITE_BUCKET="${OFFSITE_RAW_CSV_BUCKET}"
 
-if [ -z "${DST}" ]; then
+if [ -z "${OFFSITE_BUCKET}" ]; then
   echo "::notice::OFFSITE_RAW_CSV_BUCKET is empty; nothing to back fill (#3478)" >&2
   exit 0
 fi
-if [ "${DST}" = "${SRC}" ]; then
+if [ "${OFFSITE_BUCKET}" = "${SRC}" ]; then
   echo "::error::OFFSITE_RAW_CSV_BUCKET is the source bucket (${SRC}) (#3478)" >&2
   exit 1
 fi
 
-RSYNC=(storage rsync -r --no-clobber)
+DRY=()
 if [ "${DRY_RUN}" = 1 ]; then
-  RSYNC+=(--dry-run)
-  echo "backfill: dry run, nothing is written to gs://${DST}" >&2
+  DRY=(--dry-run)
+  echo "backfill: dry run, nothing is written to gs://${OFFSITE_BUCKET}" >&2
 fi
-if ! "${GCLOUD}" "${RSYNC[@]}" "gs://${SRC}/raw-csv/" "gs://${DST}/raw-csv/"; then
-  echo "::error::backfill: the copy of gs://${SRC}/raw-csv/ to gs://${DST}/raw-csv/ failed (#3478)" >&2
+if ! "${GCLOUD}" storage rsync -r --no-clobber ${DRY[@]+"${DRY[@]}"} \
+  "gs://${SRC}/raw-csv/" "gs://${OFFSITE_BUCKET}/raw-csv/"; then
+  echo "::error::backfill: the copy of gs://${SRC}/raw-csv/ to gs://${OFFSITE_BUCKET}/raw-csv/ failed (#3478)" >&2
   exit 1
 fi
 if [ "${DRY_RUN}" = 1 ]; then
@@ -78,8 +79,8 @@ trap cleanup EXIT
 names() {
   "${GCLOUD}" storage ls "gs://$1/raw-csv/**" | sed "s|^gs://$1/||" | LC_ALL=C sort -u
 }
-if ! names "${SRC}" >"${WORK}/src.txt" || ! names "${DST}" >"${WORK}/dst.txt"; then
-  echo "::error::backfill: could not list raw-csv/ in gs://${SRC} or gs://${DST} to check the copy (#3478)" >&2
+if ! names "${SRC}" >"${WORK}/src.txt" || ! names "${OFFSITE_BUCKET}" >"${WORK}/dst.txt"; then
+  echo "::error::backfill: could not list raw-csv/ in gs://${SRC} or gs://${OFFSITE_BUCKET} to check the copy (#3478)" >&2
   exit 1
 fi
 TOTAL="$(wc -l <"${WORK}/src.txt" | tr -d ' ')"
@@ -88,6 +89,6 @@ echo "backfill: staging raw-csv objects: ${TOTAL}" >&2
 echo "backfill: offsite raw-csv objects: $(wc -l <"${WORK}/dst.txt" | tr -d ' ')" >&2
 echo "backfill: staging raw-csv objects present offsite (names checked, not bytes): $((TOTAL - MISSING)) of ${TOTAL}" >&2
 if [ "${MISSING}" != 0 ]; then
-  echo "::error::backfill: ${MISSING} staging raw-csv object(s) are not in gs://${DST} (#3478)" >&2
+  echo "::error::backfill: ${MISSING} staging raw-csv object(s) are not in gs://${OFFSITE_BUCKET} (#3478)" >&2
   exit 1
 fi

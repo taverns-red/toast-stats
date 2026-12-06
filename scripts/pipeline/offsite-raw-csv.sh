@@ -50,15 +50,15 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "${REPO}/scripts/pipeline/raw-source-config.sh"
 GCLOUD="${GCLOUD:-gcloud}"
 SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"
-DST="${OFFSITE_RAW_CSV_BUCKET}"
+OFFSITE_BUCKET="${OFFSITE_RAW_CSV_BUCKET}"
 LABEL='- **Offsite raw-csv copy** (#3478):'
 
-if [ -z "${DST}" ]; then
+if [ -z "${OFFSITE_BUCKET}" ]; then
   echo "::notice::OFFSITE_RAW_CSV_BUCKET is empty; the offsite raw-csv copy is skipped (#3478)" >&2
   echo "${LABEL} skipped, OFFSITE_RAW_CSV_BUCKET is empty" >>"${SUMMARY}"
   exit 0
 fi
-if [ "${DST}" = "${SRC}" ]; then
+if [ "${OFFSITE_BUCKET}" = "${SRC}" ]; then
   echo "::warning::OFFSITE_RAW_CSV_BUCKET is the source bucket (${SRC}); the offsite raw-csv copy is skipped (#3478)" >&2
   echo "${LABEL} ⚠️ skipped, OFFSITE_RAW_CSV_BUCKET is the source bucket" >>"${SUMMARY}"
   exit 0
@@ -105,14 +105,14 @@ with_timeout() {
 for d in "$@"; do
   rc=0
   with_timeout "${GCLOUD}" storage rsync -r --no-clobber \
-    "gs://${SRC}/raw-csv/${d}/" "gs://${DST}/raw-csv/${d}/" || rc=$?
+    "gs://${SRC}/raw-csv/${d}/" "gs://${OFFSITE_BUCKET}/raw-csv/${d}/" || rc=$?
   if [ "${rc}" = 0 ]; then
-    echo "${LABEL} raw-csv/${d}/ copied to gs://${DST}" >>"${SUMMARY}"
+    echo "${LABEL} raw-csv/${d}/ copied to gs://${OFFSITE_BUCKET}" >>"${SUMMARY}"
     continue
   fi
   why="failed (exit ${rc})"
   if [ "${rc}" = 124 ]; then why="timed out after ${TIMEOUT} s"; fi
-  echo "::warning::The copy of raw-csv/${d}/ to the offsite bucket gs://${DST} ${why}; the daily goes on, re-run the backfill to catch up (#3478)" >&2
-  echo "${LABEL} ⚠️ FAILED for raw-csv/${d}/ (gs://${DST}, ${why}); see the step log" >>"${SUMMARY}"
+  echo "::warning::The copy of raw-csv/${d}/ to the offsite bucket gs://${OFFSITE_BUCKET} ${why}; the daily goes on, re-run the backfill to catch up (#3478)" >&2
+  echo "${LABEL} ⚠️ FAILED for raw-csv/${d}/ (gs://${OFFSITE_BUCKET}, ${why}); see the step log" >>"${SUMMARY}"
 done
 exit 0
