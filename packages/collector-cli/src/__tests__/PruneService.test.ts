@@ -344,6 +344,7 @@ describe('PruneService', () => {
       // month-end is present, plus the first-of-month keeper (#1280), so
       // 01-20 is the genuine interior non-keeper.
       await createRawCsvDate('2026-01-31')
+      await createSnapshotDate('2026-01-31') // published month-end (#3486)
       await createRawCsvDate('2026-01-05')
       await createSnapshotDate('2026-01-05') // published first (#3484)
       await createRawCsvDate('2026-01-20')
@@ -385,6 +386,7 @@ describe('PruneService', () => {
       // Month-end + first-of-month present so January is closed and the
       // interior 01-15 is thinnable (#1178/#1280)
       await createRawCsvDate('2026-01-31')
+      await createSnapshotDate('2026-01-31') // published month-end (#3486)
       await createRawCsvDate('2026-01-05')
       await createSnapshotDate('2026-01-05') // published first (#3484)
       await createRawCsvDate('2026-01-15')
@@ -511,6 +513,7 @@ describe('PruneService', () => {
 
       it('lets a dry-run proceed during a closing window but surfaces the refused verdict', async () => {
         await createRawCsvDate('2026-01-31') // closes January (#1178)
+        await createSnapshotDate('2026-01-31') // …once published (#3486)
         await createRawCsvDate('2026-01-05') // first-of-month keeper (#1280)
         await createSnapshotDate('2026-01-05') // published (#3484)
         await createRawCsvDate('2026-01-15') // interior non-keeper
@@ -531,6 +534,7 @@ describe('PruneService', () => {
 
       it('allows a destructive prune once today is past the closing window', async () => {
         await createRawCsvDate('2026-01-31') // closes January (#1178)
+        await createSnapshotDate('2026-01-31') // …once published (#3486)
         await createRawCsvDate('2026-01-05') // first-of-month keeper (#1280)
         await createSnapshotDate('2026-01-05') // published (#3484)
         await createRawCsvDate('2026-01-15') // interior non-keeper
@@ -1050,10 +1054,14 @@ describe('PruneService', () => {
       })
       await writeDate('2026-02-13', null)
 
-      const snapshotDir = path.join(dir, 'snapshots', '2026-01-31')
-      await fs.mkdir(snapshotDir, { recursive: true })
-      if (shape === 'full') {
-        await fs.writeFile(path.join(snapshotDir, 'district_61.json'), '{}')
+      // March is published too: a month counts as closed only when its
+      // month-end snapshot is published (#3486).
+      for (const date of ['2026-01-31', '2026-03-15', '2026-03-31']) {
+        const snapshotDir = path.join(dir, 'snapshots', date)
+        await fs.mkdir(snapshotDir, { recursive: true })
+        if (shape === 'full') {
+          await fs.writeFile(path.join(snapshotDir, 'district_61.json'), '{}')
+        }
       }
     }
 
