@@ -56,6 +56,9 @@
 #   SHIM_FAIL_TIMES        optional, with SHIM_FAIL_MATCH: only the first N
 #                          matching invocations fail, the rest succeed (a
 #                          transient error; counted in $SHIM_ROOT/.fail-count)
+#   SHIM_COPY_SKIP         optional: ERE; a bucket-to-bucket rsync silently
+#                          skips source objects whose relative path matches
+#                          (an incomplete copy that still exits 0, #3478)
 #   SHIM_SLEEP             optional: seconds; a matching invocation sleeps that
 #                          long instead of running (a stalled call, #3478)
 #   SHIM_SLEEP_MATCH       optional, with SHIM_SLEEP: ERE on "${CMD} $*"
@@ -393,6 +396,9 @@ case "${CMD}" in
       while IFS= read -r f; do
         rel="${f#"${sdir%/}/"}"
         target="${dst%/}/${rel}"
+        if [ -n "${SHIM_COPY_SKIP:-}" ] && [[ "${rel}" =~ ${SHIM_COPY_SKIP} ]]; then
+          continue
+        fi
         if [ "${noclobber}" = 1 ] && [ -f "$(local_of "${target}")" ]; then
           echo "Skipping existing destination item (no-clobber): ${target}" >&2
           continue

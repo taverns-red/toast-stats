@@ -299,7 +299,32 @@ describe('backfill-raw-csv-offsite.sh: the one-time backfill (#3478)', () => {
         .sort()
     )
     expect(r.stderr).toMatch(/staging raw-csv objects: 6/)
-    expect(r.stderr).toMatch(/missing offsite: 0/)
+    expect(r.stderr).toMatch(
+      /staging raw-csv objects present offsite \(names checked, not bytes\): 6 of 6/
+    )
+  })
+
+  it('an object missing offsite after the copy fails the backfill (exit 1)', () => {
+    putRaw('2026-11-30')
+    putRaw('2026-12-05')
+    const r = run(BACKFILL, [STAGING], {
+      SHIM_COPY_SKIP: '^2026-12-05/metadata\\.json$',
+    })
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(
+      /present offsite \(names checked, not bytes\): 5 of 6/
+    )
+    expect(r.stderr).toMatch(
+      /::error::.*1 staging raw-csv object\(s\) .*not in/
+    )
+  })
+
+  it('a listing that fails after the copy fails the backfill (exit 1)', () => {
+    putRaw('2026-12-05')
+    const r = run(BACKFILL, [STAGING], { SHIM_FAIL_MATCH: '^ls ' })
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/::error::.*could not list/)
+    expect(objects(OFFSITE, 'raw-csv/2026-12-05')).toHaveLength(3)
   })
 
   it('keeps what the offsite bucket already holds (no overwrite, no delete)', () => {
