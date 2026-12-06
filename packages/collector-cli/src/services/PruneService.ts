@@ -175,16 +175,29 @@ export function isPenultimateDayOfMonth(dateStr: string): boolean {
  * explicit reason — never silently. Dates at or before the boundary keep
  * the per-date rules unchanged.
  *
+ * A month-end counts only when it is published (#3486). Since #3480 a closing
+ * daily that fails compute leaves raw only, so a proven month-end mapping
+ * can exist with no `snapshots/<month-end>/`. When `publishedSnapshotDates`
+ * (the staging snapshots/ listing) is given and non-empty, such a month-end
+ * is not a boundary, and its month stays protected until it is rebuilt.
+ * Without the listing (or with an empty one, which prune() refuses), any
+ * proven month-end counts, as before.
+ *
  * Mutates and returns the same array (classifyAll's single consumer).
  */
 export function applyInProgressMonthExemption(
-  classifications: DateClassification[]
+  classifications: DateClassification[],
+  publishedSnapshotDates?: ReadonlySet<string>
 ): DateClassification[] {
+  const published = hasPublishedListing(publishedSnapshotDates)
+    ? publishedSnapshotDates
+    : undefined
   let latestMonthEnd: string | undefined
   for (const c of classifications) {
     if (
       c.isMonthEnd &&
       c.mappingProven &&
+      (!published || published.has(c.snapshotDate)) &&
       (!latestMonthEnd || c.snapshotDate > latestMonthEnd)
     ) {
       latestMonthEnd = c.snapshotDate
@@ -272,6 +285,81 @@ export function applyFirstOfMonthKeep(
   }
 
   return classifications
+}
+
+/**
+ * Unpublished month-end keep (#3486), applied over a full classification set.
+ *
+ * A month is thinned down to its two anchors only when its month-end
+ * snapshot (`snapshots/<YYYY-MM-last-day>/`) is published. When it is not —
+ * the closing daily failed compute (#3480), or no closing daily was ever
+ * collected — two more dates are kept alongside the usual keepers:
+ * - the month's LATEST published date, its best remaining published state;
+ * - the month's LATEST raw date, its newest data and the source for a
+ *   rebuild. That is the closing raw when one was collected (already kept by
+ *   the per-date month-end rule), or else a later raw-only daily.
+ *
+ * Without a non-empty `publishedSnapshotDates` listing nothing is known about
+ * publication, so this pass does nothing (prune() refuses an empty listing).
+ *
+ * Purely additive: it only ever sets `keep = true`. Apply after
+ * applyFirstOfMonthKeep so an already-kept date keeps its existing reason.
+ *
+ * Mutates and returns the same array (classifyAll's single consumer).
+ */
+export function applyUnpublishedMonthEndKeep(
+  classifications: DateClassification[],
+  publishedSnapshotDates?: ReadonlySet<string>
+): DateClassification[] {
+  if (!hasPublishedListing(publishedSnapshotDates)) return classifications
+
+  const latestPublishedByMonth = new Map<string, DateClassification>()
+  const latestRawByMonth = new Map<string, DateClassification>()
+  for (const c of classifications) {
+    const month = c.snapshotDate.slice(0, 7)
+    const latestRaw = latestRawByMonth.get(month)
+    if (!latestRaw || c.rawCsvDate > latestRaw.rawCsvDate) {
+      latestRawByMonth.set(month, c)
+    }
+    if (!publishedSnapshotDates.has(c.snapshotDate)) continue
+    const latest = latestPublishedByMonth.get(month)
+    if (!latest || c.snapshotDate > latest.snapshotDate) {
+      latestPublishedByMonth.set(month, c)
+    }
+  }
+
+  for (const [month, c] of latestPublishedByMonth) {
+    const monthEnd = lastDayOfMonth(month)
+    if (publishedSnapshotDates.has(monthEnd)) continue
+    if (c.keep) continue
+    c.keep = true
+    c.reason = `Latest published snapshot of ${month} (${c.snapshotDate}) — the month-end ${monthEnd} is not published, so the month is not thinned past it (#3486)`
+  }
+
+  for (const [month, c] of latestRawByMonth) {
+    const monthEnd = lastDayOfMonth(month)
+    if (publishedSnapshotDates.has(monthEnd)) continue
+    if (c.keep) continue
+    c.keep = true
+    c.reason = `Latest raw date of ${month} (${c.rawCsvDate}) — the month-end ${monthEnd} is not published, and this raw is the newest source to rebuild it from (#3486)`
+  }
+
+  return classifications
+}
+
+function hasPublishedListing(
+  publishedSnapshotDates?: ReadonlySet<string>
+): publishedSnapshotDates is ReadonlySet<string> {
+  return publishedSnapshotDates !== undefined && publishedSnapshotDates.size > 0
+}
+
+/** The last day (YYYY-MM-DD) of a YYYY-MM month, in UTC. */
+function lastDayOfMonth(month: string): string {
+  const [yearStr, monthStr] = month.split('-')
+  const lastDay = new Date(
+    Date.UTC(parseInt(yearStr ?? '', 10), parseInt(monthStr ?? '', 10), 0)
+  ).getUTCDate()
+  return `${month}-${String(lastDay).padStart(2, '0')}`
 }
 
 export class PruneService {
@@ -455,12 +543,41 @@ export class PruneService {
     // Order matters: in-progress exemption (#1178) first so a live-month
     // daily keeps its in-progress reason; then the first-of-month keep
     // (#1280) adds each completed month's earliest published snapshot as
-    // the second anchor alongside its month-end (#3484). Both passes are
-    // additive-keep only.
-    return applyFirstOfMonthKeep(
-      applyInProgressMonthExemption(classifications),
-      await this.listSnapshotDates()
+    // the second anchor alongside its month-end (#3484); then a month whose
+    // month-end is not published keeps its latest published date (#3486).
+    // All passes are additive-keep only, and all read the same listing.
+    const published = await this.listSnapshotDates()
+    this.warnUnpublishedMonthEnds(classifications, published)
+    return applyUnpublishedMonthEndKeep(
+      applyFirstOfMonthKeep(
+        applyInProgressMonthExemption(classifications, published),
+        published
+      ),
+      published
     )
+  }
+
+  /**
+   * One warning per proven month-end with no snapshots/ dir (#3486), so the
+   * operator sees which month needs a rebuild. Silent without a listing.
+   */
+  private warnUnpublishedMonthEnds(
+    classifications: DateClassification[],
+    published: ReadonlySet<string>
+  ): void {
+    if (!hasPublishedListing(published)) return
+    const missing = new Set(
+      classifications
+        .filter(
+          c => c.isMonthEnd && c.mappingProven && !published.has(c.snapshotDate)
+        )
+        .map(c => c.snapshotDate)
+    )
+    for (const monthEnd of [...missing].sort()) {
+      this.logger.warn(
+        `Prune: month-end ${monthEnd} is not published; its month is kept whole until it is rebuilt (#3486)`
+      )
+    }
   }
 
   /**

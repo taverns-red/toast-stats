@@ -344,6 +344,7 @@ describe('PruneService', () => {
       // month-end is present, plus the first-of-month keeper (#1280), so
       // 01-20 is the genuine interior non-keeper.
       await createRawCsvDate('2026-01-31')
+      await createSnapshotDate('2026-01-31') // published month-end (#3486)
       await createRawCsvDate('2026-01-05')
       await createSnapshotDate('2026-01-05') // published first (#3484)
       await createRawCsvDate('2026-01-20')
@@ -385,6 +386,7 @@ describe('PruneService', () => {
       // Month-end + first-of-month present so January is closed and the
       // interior 01-15 is thinnable (#1178/#1280)
       await createRawCsvDate('2026-01-31')
+      await createSnapshotDate('2026-01-31') // published month-end (#3486)
       await createRawCsvDate('2026-01-05')
       await createSnapshotDate('2026-01-05') // published first (#3484)
       await createRawCsvDate('2026-01-15')
@@ -511,6 +513,7 @@ describe('PruneService', () => {
 
       it('lets a dry-run proceed during a closing window but surfaces the refused verdict', async () => {
         await createRawCsvDate('2026-01-31') // closes January (#1178)
+        await createSnapshotDate('2026-01-31') // …once published (#3486)
         await createRawCsvDate('2026-01-05') // first-of-month keeper (#1280)
         await createSnapshotDate('2026-01-05') // published (#3484)
         await createRawCsvDate('2026-01-15') // interior non-keeper
@@ -531,6 +534,7 @@ describe('PruneService', () => {
 
       it('allows a destructive prune once today is past the closing window', async () => {
         await createRawCsvDate('2026-01-31') // closes January (#1178)
+        await createSnapshotDate('2026-01-31') // …once published (#3486)
         await createRawCsvDate('2026-01-05') // first-of-month keeper (#1280)
         await createSnapshotDate('2026-01-05') // published (#3484)
         await createRawCsvDate('2026-01-15') // interior non-keeper
@@ -730,6 +734,154 @@ describe('PruneService', () => {
       expect(result.deletedRawCsv).toEqual([])
       const rawCsvEntries = await fs.readdir(path.join(testDir, 'raw-csv'))
       expect(rawCsvEntries).toContain('2026-11-07')
+    })
+  })
+
+  describe('a month-end counts only when its snapshot is published (#3486)', () => {
+    // An operator-dispatched prune on 2026-12-22 (#1148): November's closing
+    // window ended on 12-02, so the guard allows a destructive run.
+    const PRUNE_DAY = {
+      today: '2026-12-22',
+      closingDateRegistry: [
+        { dataMonth: '2026-11', closingDate: '2026-12-02' },
+      ] as ClosingDateEntry[],
+    }
+
+    async function createPublished(dates: string[]): Promise<void> {
+      for (const date of dates) {
+        await createRawCsvDate(date)
+        await createSnapshotDate(date)
+      }
+    }
+
+    it("keeps November's latest published date when its only closing daily failed compute", async () => {
+      // November is published on 11-03, 11-15 and 11-28. The only closing
+      // daily, 12-02, failed compute: its raw maps to 2026-11-30, but
+      // snapshots/2026-11-30/ was never written. December is published on
+      // 12-05 and 12-20.
+      await createPublished(['2026-11-03', '2026-11-15', '2026-11-28'])
+      await createRawCsvDate('2026-12-02', {
+        isClosingPeriod: true,
+        dataMonth: '2026-11',
+      })
+      await createPublished(['2026-12-05', '2026-12-20'])
+
+      const service = new PruneService({ cacheDir: testDir, ...PRUNE_DAY })
+      const result = await service.prune(false)
+
+      expect(result.blocked).toBe(false)
+      expect(result.success).toBe(true)
+      const byDate = new Map(result.classifications.map(c => [c.rawCsvDate, c]))
+      expect(byDate.get('2026-12-02')?.snapshotDate).toBe('2026-11-30')
+
+      // November's latest published state survives: its snapshot and raw
+      // stay in the cache, and the classification output (what
+      // prune-gcs-deletions and the prod reconcile follow) keeps it.
+      expect(byDate.get('2026-11-28')?.keep).toBe(true)
+      // The unpublished 11-30 is not the completed boundary, so all of
+      // November stays in-progress protected until 11-30 is rebuilt.
+      expect(byDate.get('2026-11-15')?.keep).toBe(true)
+      expect(byDate.get('2026-11-15')?.reason).toMatch(/In-progress/)
+      expect(result.deletedSnapshots).not.toContain('2026-11-28')
+      expect(result.deletedRawCsv).not.toContain('2026-11-28')
+      const snapshotEntries = await fs.readdir(path.join(testDir, 'snapshots'))
+      expect(snapshotEntries).toContain('2026-11-28')
+
+      // The raw-only closing daily is what 11-30 would be rebuilt from.
+      expect(byDate.get('2026-12-02')?.keep).toBe(true)
+      expect(result.deletedRawCsv).not.toContain('2026-12-02')
+      const rawCsvEntries = await fs.readdir(path.join(testDir, 'raw-csv'))
+      expect(rawCsvEntries).toContain('2026-11-28')
+      expect(rawCsvEntries).toContain('2026-12-02')
+    })
+
+    it('keeps the latest published date of an older month whose month-end was never published', async () => {
+      // October's closing daily (11-02) failed compute, so there is no
+      // snapshots/2026-10-31/. November closed normally, so the completed
+      // boundary is 2026-11-30 and October sits before it.
+      await createPublished(['2026-10-04', '2026-10-18', '2026-10-29'])
+      await createRawCsvDate('2026-11-02', {
+        isClosingPeriod: true,
+        dataMonth: '2026-10',
+      })
+      await createPublished([
+        '2026-11-03',
+        '2026-11-15',
+        '2026-11-30',
+        '2026-12-05',
+      ])
+
+      const service = new PruneService({ cacheDir: testDir, ...PRUNE_DAY })
+      const result = await service.prune(false)
+
+      expect(result.success).toBe(true)
+      const byDate = new Map(result.classifications.map(c => [c.rawCsvDate, c]))
+      // October keeps its first, its latest published and the closing raw…
+      expect(byDate.get('2026-10-04')?.keep).toBe(true)
+      expect(byDate.get('2026-10-29')?.keep).toBe(true)
+      expect(byDate.get('2026-10-29')?.reason).toMatch(/latest published/i)
+      expect(byDate.get('2026-11-02')?.keep).toBe(true)
+      // …and only the interior dailies are thinned.
+      expect(result.deletedSnapshots.sort()).toEqual([
+        '2026-10-18',
+        '2026-11-15',
+      ])
+    })
+
+    it('warns once for each proven month-end missing from snapshots/', async () => {
+      await createPublished(['2026-11-03', '2026-11-28'])
+      await createRawCsvDate('2026-12-02', {
+        isClosingPeriod: true,
+        dataMonth: '2026-11',
+      })
+      await createRawCsvDate('2026-12-03', {
+        isClosingPeriod: true,
+        dataMonth: '2026-11',
+      })
+      await createPublished(['2026-12-05'])
+
+      const warn = vi.fn()
+      const service = new PruneService({
+        cacheDir: testDir,
+        ...PRUNE_DAY,
+        logger: { info: vi.fn(), warn, error: vi.fn(), debug: vi.fn() },
+      })
+      await service.prune(true)
+
+      const missing = warn.mock.calls
+        .map(args => String(args[0]))
+        .filter(msg => msg.includes('is not published'))
+      // Two closing raws map to 11-30, but it is one month-end: one warning.
+      expect(missing).toHaveLength(1)
+      expect(missing[0]).toContain('month-end 2026-11-30 is not published')
+    })
+
+    it("keeps an unpublished month's latest raw date, the only source for a rebuild", async () => {
+      // October is published on 10-04 and 10-18. The 10-29 daily failed
+      // compute, so it is raw only, and no October closing daily was ever
+      // collected. November closed normally.
+      await createPublished(['2026-10-04', '2026-10-18'])
+      await createRawCsvDate('2026-10-29') // raw only: compute failed
+      await createPublished([
+        '2026-11-03',
+        '2026-11-15',
+        '2026-11-30',
+        '2026-12-05',
+      ])
+
+      const service = new PruneService({ cacheDir: testDir, ...PRUNE_DAY })
+      const result = await service.prune(false)
+
+      expect(result.success).toBe(true)
+      const byDate = new Map(result.classifications.map(c => [c.rawCsvDate, c]))
+      // 10-29 is October's newest data, so its raw survives…
+      expect(byDate.get('2026-10-29')?.keep).toBe(true)
+      expect(byDate.get('2026-10-29')?.reason).toMatch(/latest raw/i)
+      expect(result.deletedRawCsv).not.toContain('2026-10-29')
+      const rawCsvEntries = await fs.readdir(path.join(testDir, 'raw-csv'))
+      expect(rawCsvEntries).toContain('2026-10-29')
+      // …alongside October's latest published date.
+      expect(byDate.get('2026-10-18')?.keep).toBe(true)
     })
   })
 
@@ -962,10 +1114,14 @@ describe('PruneService', () => {
       })
       await writeDate('2026-02-13', null)
 
-      const snapshotDir = path.join(dir, 'snapshots', '2026-01-31')
-      await fs.mkdir(snapshotDir, { recursive: true })
-      if (shape === 'full') {
-        await fs.writeFile(path.join(snapshotDir, 'district_61.json'), '{}')
+      // March is published too: a month counts as closed only when its
+      // month-end snapshot is published (#3486).
+      for (const date of ['2026-01-31', '2026-03-15', '2026-03-31']) {
+        const snapshotDir = path.join(dir, 'snapshots', date)
+        await fs.mkdir(snapshotDir, { recursive: true })
+        if (shape === 'full') {
+          await fs.writeFile(path.join(snapshotDir, 'district_61.json'), '{}')
+        }
       }
     }
 
