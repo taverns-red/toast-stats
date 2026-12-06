@@ -2973,6 +2973,16 @@ describe('process-dates.sh daily: the offsite raw-csv copy (#3478)', () => {
     )
   }, 60_000)
 
+  it('an offsite copy command that exits non-zero leaves the daily green (OFFSITE_RAW_CSV_COPY)', () => {
+    // `false` stands in for a copy script that fails outright, so the
+    // daily's own guard on the call (not the script's exit 0) is tested.
+    const r = run('daily', [DATE], { ...env, OFFSITE_RAW_CSV_COPY: 'false' })
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.counts).toEqual({ succeeded: 1, refused: 0, failed: 0 })
+    expect(offsiteObjects()).toEqual([])
+    expect(summaryText()).toContain('- **Identity histories**: built')
+  })
+
   it('a missing offsite bucket leaves the daily green too', () => {
     fs.rmSync(path.join(root, OFFSITE), { recursive: true })
     const r = run('daily', [DATE], env)
