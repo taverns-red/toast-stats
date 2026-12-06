@@ -117,8 +117,8 @@ function objectExists(objectPath: string): boolean {
   return fs.existsSync(path.join(root, BUCKET, objectPath))
 }
 
-function objectsUnder(prefix: string): string[] {
-  const dir = path.join(root, BUCKET, prefix)
+function objectsUnder(prefix: string, bucket = BUCKET): string[] {
+  const dir = path.join(root, bucket, prefix)
   if (!fs.existsSync(dir)) return []
   return fs
     .readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -2918,15 +2918,7 @@ describe('process-dates.sh daily: the offsite raw-csv copy (#3478)', () => {
     BUILD_EDUCATION_ROLLUP: path.join(STUBS, 'build-education-rollup'),
     OFFSITE_RAW_CSV_BUCKET: OFFSITE,
   }
-  const offsiteObjects = () => {
-    const dir = path.join(root, OFFSITE)
-    if (!fs.existsSync(dir)) return []
-    return fs
-      .readdirSync(dir, { recursive: true, withFileTypes: true })
-      .filter(e => e.isFile())
-      .map(e => path.relative(dir, path.join(e.parentPath, e.name)))
-      .sort()
-  }
+  const offsiteObjects = () => objectsUnder('', OFFSITE)
   beforeEach(() => {
     fs.mkdirSync(path.join(root, OFFSITE), { recursive: true })
   })
