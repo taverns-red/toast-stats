@@ -749,8 +749,10 @@ describe('ClubHealthAnalyticsModule', () => {
     })
 
     // #1789 — the meeting-time heatmap (#1796) and the map's meeting-day /
-    // online pin modes (#1787) read these from the analytics JSON.
-    it('forwards location and meetingSchedule (#1789)', () => {
+    // online pin modes (#1787) read meetingSchedule from the analytics JSON.
+    // #3460 — the free-text Location is never published: clubs type a
+    // contact person there. The name below is fictional.
+    it('forwards meetingSchedule but never location (#1789, #3460)', () => {
       const module = new ClubHealthAnalyticsModule()
       const meetingSchedule = [
         {
@@ -770,14 +772,15 @@ describe('ClubHealthAnalyticsModule', () => {
       ]
       const enriched = {
         ...createMockClub({ clubId: '1' }),
-        location: 'Trillium Centre',
+        location: 'Trillium Centre\nask Jane Example',
         meetingSchedule,
       }
       const snapshot = createMockSnapshot('2026-01-15', [enriched])
 
       const out = module.generateClubHealthData([snapshot]).allClubs[0]
 
-      expect(out?.location).toBe('Trillium Centre')
+      expect(out).not.toHaveProperty('location')
+      expect(JSON.stringify(out)).not.toContain('Jane Example')
       expect(out?.meetingSchedule).toEqual(meetingSchedule)
     })
 

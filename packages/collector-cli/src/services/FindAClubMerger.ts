@@ -134,7 +134,6 @@ export function mergeFacIntoSnapshot(
     // #1789 — clubs[] only. clubPerformance rows are ScrapedRecords, whose
     // schema admits no arrays; clubs[] is what analytics-core reads.
     const parsedOnly: Record<string, unknown> = { ...enrichment }
-    if (facHit.location) parsedOnly['location'] = facHit.location
     if (facHit.meetingSchedule) {
       parsedOnly['meetingSchedule'] = facHit.meetingSchedule
     }

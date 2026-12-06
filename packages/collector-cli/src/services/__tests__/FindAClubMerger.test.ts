@@ -216,10 +216,11 @@ describe('mergeFacIntoSnapshot — clubs[] propagation (#503)', () => {
     expect(parsedClubs[0]?.['meetingDay']).toBe('Tuesday')
   })
 
-  // #1789 — location + meetingSchedule go onto .clubs[] (the analytics read
-  // path) only: clubPerformance rows are ScrapedRecords, whose schema admits
-  // no arrays, so a schedule there would fail the publish gate.
-  it('writes location and meetingSchedule onto .clubs[] only (#1789)', () => {
+  // #1789 — meetingSchedule goes onto .clubs[] (the analytics read path)
+  // only: clubPerformance rows are ScrapedRecords, whose schema admits no
+  // arrays, so a schedule there would fail the publish gate.
+  // #3460 — the Location it is parsed from is written nowhere.
+  it('writes meetingSchedule onto .clubs[] only, and location nowhere (#1789, #3460)', () => {
     const parsedClub = {
       clubId: '00000180',
       clubName: 'Causeurs Ottawa Speakers Club',
@@ -256,9 +257,7 @@ describe('mergeFacIntoSnapshot — clubs[] propagation (#503)', () => {
     const parsed = ClubStatisticsFileSchema.safeParse(club)
     expect(parsed.success).toBe(true)
     const kept = parsed.data as Record<string, unknown>
-    expect(kept['location']).toBe(
-      'Sandy Hill Community Center\nOnline - Hybrid'
-    )
+    expect(kept).not.toHaveProperty('location')
     expect(kept['meetingSchedule']).toEqual([
       {
         day: 'Tuesday',

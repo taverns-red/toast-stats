@@ -30,7 +30,6 @@ import {
 } from '@taverns-red/shared-contracts'
 import {
   parseMeetingSchedule,
-  scrubFacLocation,
   scrubFacStreet,
   scrubFacText,
 } from './FacMeetingSchedule.js'
@@ -145,8 +144,6 @@ export interface ClubEnrichment {
   meetingTime?: string
   allowsVirtualAttendance?: boolean
   isProspective?: boolean
-  /** FAC Location, scrubbed of contact details and meeting access (#1789). */
-  location?: string
   /** Parsed from MeetingDay / MeetingTime / Location (#1789). */
   meetingSchedule?: MeetingScheduleEntry[]
 }
@@ -318,10 +315,9 @@ export function normaliseTiClub(club: TiClub): ClubEnrichment | null {
     result.isProspective = club.IsProspective
   }
 
-  // #1789 — only the scrubbed Location is written; the raw one is read for
-  // the meeting mode (an enum, so nothing personal leaves through it).
-  const location = scrubFacLocation(club.Location)
-  if (location) result.location = location
+  // #3460 — the Location is never kept: clubs type a contact person there.
+  // It is read only for the meeting schedule (#1789), whose fields are
+  // enums, days and times, so nothing personal leaves through it.
   const meetingSchedule = parseMeetingSchedule({
     meetingDay: club.MeetingDay,
     meetingTime: club.MeetingTime,

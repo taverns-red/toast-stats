@@ -125,6 +125,6 @@ describe('writeDistrictReports', () => {
     const written = DistrictReportsDatasetSchema.parse(JSON.parse(text))
     expect(
       written.sections.educationAchievements!.records.map(r => r.location)
-    ).toEqual(['', 'Hall 2'])
+    ).toEqual(['', ''])
   })
 })

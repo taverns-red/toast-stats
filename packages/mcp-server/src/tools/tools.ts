@@ -123,6 +123,24 @@ function projectClubHealthFields(club: {
   }
 }
 
+/**
+ * Find a Club's free-text Location (#3460). Clubs type a contact person
+ * there, so no tool returns it, even from a snapshot published before the
+ * collector stopped writing it.
+ */
+const UNPUBLISHED_KEYS: ReadonlySet<string> = new Set(['location'])
+
+/** A copy of `value` with every {@link UNPUBLISHED_KEYS} key removed, at any depth. */
+export function withoutUnpublished(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutUnpublished)
+  if (typeof value !== 'object' || value === null) return value
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([k]) => !UNPUBLISHED_KEYS.has(k))
+      .map(([k, v]) => [k, withoutUnpublished(v)])
+  )
+}
+
 export const TOOLS: ToolDef[] = [
   defineTool({
     name: 'get-latest-date',
@@ -171,7 +189,7 @@ export const TOOLS: ToolDef[] = [
     name: 'get-district-snapshot',
     title: 'Get a district snapshot',
     description:
-      'Return the full per-district snapshot (club roster, division/area aggregates, district totals) for a date. Omit date for the latest snapshot.',
+      'Return the full per-district snapshot (club roster, division/area aggregates, district totals) for a date. Omit date for the latest snapshot. Free-text club Location is never returned.',
     inputSchema: {
       districtId: z.string().min(1).describe('District id, e.g. "61" or "F"'),
       date: z
@@ -183,7 +201,8 @@ export const TOOLS: ToolDef[] = [
       const resolved = await resolveDate(client, date)
       if (!resolved.ok) return resolved.error
       return toToolResult(
-        await client.getDistrictSnapshot(districtId, resolved.date)
+        await client.getDistrictSnapshot(districtId, resolved.date),
+        withoutUnpublished
       )
     },
   }),
