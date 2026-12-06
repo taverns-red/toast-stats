@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.104.4](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.104.3...toast-stats-v2.104.4) (2026-12-05)
+
+
+### Bug Fixes
+
+* **awards:** judge Club Growth checkpoints on the first file after TI's month-end close ([#3445](https://github.com/taverns-red/toast-stats/issues/3445)) ([#3451](https://github.com/taverns-red/toast-stats/issues/3451)) ([0dc242c](https://github.com/taverns-red/toast-stats/commit/0dc242cb1a7a588926dd42a1334b0c4f80742495))
+* **district:** the month-end revised note takes no line of its own ([#3466](https://github.com/taverns-red/toast-stats/issues/3466)) ([#3473](https://github.com/taverns-red/toast-stats/issues/3473)) ([1e2bd9e](https://github.com/taverns-red/toast-stats/commit/1e2bd9e1746766df4af0b791b85ca62452461e1e))
+* **health:** clubs under 8 members are Intervention ([#3446](https://github.com/taverns-red/toast-stats/issues/3446)) ([#3453](https://github.com/taverns-red/toast-stats/issues/3453)) ([e4ff372](https://github.com/taverns-red/toast-stats/commit/e4ff3721cd5479bcd9745f6b2c07657583582639))
+
+
+### Continuous Integration
+
+* run the preload baseline check in Lighthouse CI ([#3444](https://github.com/taverns-red/toast-stats/issues/3444)) ([#3461](https://github.com/taverns-red/toast-stats/issues/3461)) ([7323c87](https://github.com/taverns-red/toast-stats/commit/7323c8710f0c71a34d9a93d9683eb1bfc135a7ef))
+
 ## [2.104.3](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.104.2...toast-stats-v2.104.3) (2026-11-30)
 
 

@@ -174,6 +174,44 @@ describe('ClubsTable < 768 px — compact rows (#1833)', () => {
     }
   })
 
+  // #3454: phone rows explain a club's health like the desktop Health cell
+  // (#3446): an info button named for the club, with the published risk
+  // factors in plain words. The row is one link, so the button sits beside
+  // it in the same list item, never inside it.
+  it('explains a club’s health from its phone row (#3454)', () => {
+    render(
+      <ClubsTable
+        clubs={[
+          club('1', 'Alpha Speakers', 'A', {
+            currentStatus: 'intervention-required',
+            riskFactors: ['Fewer than 8 members'],
+            membershipTrend: [{ date: '2026-05-01', count: 7 }],
+          }),
+          club('2', 'Bravo Talkers', 'A'),
+        ]}
+        districtId="61"
+        openGroups={['A']}
+        onOpenGroupsChange={vi.fn()}
+      />
+    )
+    const [alpha, bravo] = screen.getAllByTestId('mobile-row')
+    const button = screen.getByRole('button', {
+      name: 'About the health of Alpha Speakers',
+    })
+    expect(alpha!.contains(button)).toBe(false)
+    expect(alpha!.closest('li')!.contains(button)).toBe(true)
+    fireEvent.click(button)
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      'Fewer than 8 members.'
+    )
+    // A thriving club has no risk factors, so no button.
+    expect(
+      within(bravo!.closest('li')!).queryByRole('button', {
+        name: /About the health of/,
+      })
+    ).toBeNull()
+  })
+
   it('asks the page to toggle a group (URL-owned open set)', () => {
     const onOpenGroupsChange = vi.fn()
     render(
