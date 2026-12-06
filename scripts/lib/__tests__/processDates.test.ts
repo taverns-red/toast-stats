@@ -81,6 +81,8 @@ function run(
       RUN_REMOVALS_FILE: removals,
       SHIM_UPLOAD_LOG: uploadLog,
       GCS_BUCKET_PRODUCTION: PROD_BUCKET,
+      // The offsite raw-csv copy (#3478) is off unless a test turns it on.
+      OFFSITE_RAW_CSV_BUCKET: '',
       ...env,
     },
   })
@@ -2899,6 +2901,94 @@ describe('process-dates.sh daily: the reconciliation final stamp (#2475)', () =>
     expect(r.status, r.stderr).toBe(0)
     expect(stampCalls()).toEqual([])
     expect(stagedIndex().final).toBeNull()
+  })
+})
+
+/**
+ * The offsite raw-csv copy (#3478): after the daily uploads raw-csv/<date>/
+ * to staging, the date is copied to OFFSITE_RAW_CSV_BUCKET
+ * (scripts/pipeline/offsite-raw-csv.sh). A failed copy is a warning and a
+ * summary line; it never fails or blocks the daily.
+ */
+describe('process-dates.sh daily: the offsite raw-csv copy (#3478)', () => {
+  const DATE = '2026-10-23'
+  const OFFSITE = 'test-offsite'
+  const env = {
+    DISTRICTS: '61',
+    BUILD_EDUCATION_ROLLUP: path.join(STUBS, 'build-education-rollup'),
+    OFFSITE_RAW_CSV_BUCKET: OFFSITE,
+  }
+  const offsiteObjects = () => {
+    const dir = path.join(root, OFFSITE)
+    if (!fs.existsSync(dir)) return []
+    return fs
+      .readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter(e => e.isFile())
+      .map(e => path.relative(dir, path.join(e.parentPath, e.name)))
+      .sort()
+  }
+  beforeEach(() => {
+    fs.mkdirSync(path.join(root, OFFSITE), { recursive: true })
+  })
+
+  it('copies the raw it uploaded to the offsite bucket, under the same key, after the staging upload', () => {
+    const r = run('daily', [DATE], { ...env, SHIM_LOG: stubLog })
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.counts).toEqual({ succeeded: 1, refused: 0, failed: 0 })
+    expect(offsiteObjects()).toEqual([
+      `raw-csv/${DATE}/district-61/club-performance.csv`,
+    ])
+    const log = lines(stubLog)
+    const upload = log.findIndex(l =>
+      l.endsWith(` gs://${BUCKET}/raw-csv/${DATE}/`)
+    )
+    const copy = log.findIndex(l => l.includes(`gs://${OFFSITE}/raw-csv/`))
+    expect(upload, log.join('\n')).toBeGreaterThanOrEqual(0)
+    expect(copy).toBeGreaterThan(upload)
+  })
+
+  it('a failed offsite copy leaves the daily green, with a warning and a summary line', () => {
+    const r = run('daily', [DATE], {
+      ...env,
+      SHIM_FAIL_MATCH: `gs://${OFFSITE}/`,
+    })
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.counts).toEqual({ succeeded: 1, refused: 0, failed: 0 })
+    expect(objectsUnder(`raw-csv/${DATE}`)).toEqual([
+      'district-61/club-performance.csv',
+    ])
+    expect(r.stderr).toMatch(/::warning::.*offsite.*\(#3478\)/)
+    expect(summaryText()).toContain(
+      `- **Offsite raw-csv copy** (#3478): ⚠️ FAILED for raw-csv/${DATE}/`
+    )
+    expect(offsiteObjects()).toEqual([])
+  })
+
+  it('a missing offsite bucket leaves the daily green too', () => {
+    fs.rmSync(path.join(root, OFFSITE), { recursive: true })
+    const r = run('daily', [DATE], env)
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.counts).toEqual({ succeeded: 1, refused: 0, failed: 0 })
+    expect(summaryText()).toContain('⚠️ FAILED')
+  })
+
+  it('an empty OFFSITE_RAW_CSV_BUCKET skips the copy with a notice', () => {
+    const r = run('daily', [DATE], { ...env, OFFSITE_RAW_CSV_BUCKET: '' })
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.stderr).toMatch(/::notice::.*OFFSITE_RAW_CSV_BUCKET/)
+    expect(offsiteObjects()).toEqual([])
+  })
+
+  it('rebuild and rescrape never touch the offsite bucket', () => {
+    putRaw('2026-09-10')
+    expect(run('rebuild', ['2026-09-10'], env).status).toBe(0)
+    expect(
+      run('rescrape', ['2026-09-11'], { ...env, DISTRICTS: '61' }).status
+    ).toBe(0)
+    expect(lines(shimLog).filter(l => l.includes(`gs://${OFFSITE}`))).toEqual(
+      []
+    )
+    expect(offsiteObjects()).toEqual([])
   })
 })
 
