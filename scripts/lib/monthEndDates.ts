@@ -233,25 +233,54 @@ export function buildMonthEndSummary(
 export interface MonthEndKeeperOptions {
   /** Scope to one program year (e.g. "2024-2025"); others add no keepers. */
   programYear?: string
+  /**
+   * dataMonth (YYYY-MM) → the raw-csv date the published month-end
+   * snapshot was built from (its `sourceCsvDate`), or null when that
+   * cannot be read (#3484). Omit it only when no provenance was looked up.
+   */
+  publishedSourceByMonth?: ReadonlyMap<string, string | null>
 }
 
 /**
- * The raw-csv collection dates scripts/prune-daily-snapshots.ts keeps: one
- * per month of each completed program year in scope.
+ * The raw-csv collection dates scripts/prune-daily-snapshots.ts keeps for
+ * each month of each completed program year in scope.
+ *
+ * The last closing date is always kept. It is not always the date the
+ * published month-end came from (#3484): if that daily failed compute, its
+ * raw exists but the snapshot came from an earlier closing date. So the
+ * published source date is kept too, and when the source is unknown every
+ * closing date of the month is kept rather than guess.
  */
 export function collectMonthEndKeeperDates(
   summaries: ProgramYearSummary[],
   options: MonthEndKeeperOptions = {}
 ): Set<string> {
+  const { programYear, publishedSourceByMonth } = options
   const keeperDates = new Set<string>()
   for (const s of summaries) {
     if (!s.isComplete) continue
-    if (options.programYear && s.year !== options.programYear) continue
+    if (programYear && s.year !== programYear) continue
     for (const r of s.monthResults) {
       keeperDates.add(r.lastClosingDate)
+      if (!publishedSourceByMonth) continue
+      const source = publishedSourceByMonth.get(r.dataMonth)
+      if (typeof source === 'string') {
+        keeperDates.add(source)
+      } else {
+        for (const date of r.allClosingDates) keeperDates.add(date)
+      }
     }
   }
   return keeperDates
+}
+
+/** Last calendar day of a YYYY-MM month, as YYYY-MM-DD (UTC). */
+export function monthEndDate(dataMonth: string): string {
+  const [yearStr, monthStr] = dataMonth.split('-')
+  const lastDay = new Date(
+    Date.UTC(parseInt(yearStr ?? '0', 10), parseInt(monthStr ?? '0', 10), 0)
+  ).getUTCDate()
+  return `${dataMonth}-${String(lastDay).padStart(2, '0')}`
 }
 
 /**

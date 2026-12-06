@@ -12,6 +12,7 @@ import {
   getMonthsInProgramYear,
   buildMonthEndSummary,
   collectMonthEndKeeperDates,
+  monthEndDate,
   type RawCSVEntry,
 } from '../monthEndDates'
 
@@ -553,6 +554,12 @@ describe('collectMonthEndKeeperDates', () => {
     expect(
       collectMonthEndKeeperDates(summaries, { programYear: '2024-2025' }).size
     ).toBe(0)
+  })
+
+  it('names the month-end snapshot date of a data month', () => {
+    expect(monthEndDate('2025-11')).toBe('2025-11-30')
+    expect(monthEndDate('2024-02')).toBe('2024-02-29')
+    expect(monthEndDate('2025-12')).toBe('2025-12-31')
   })
 
   describe('a failed last closing daily (#3484)', () => {
