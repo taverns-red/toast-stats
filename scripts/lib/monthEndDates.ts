@@ -248,8 +248,9 @@ export interface MonthEndKeeperOptions {
  * The last closing date is always kept. It is not always the date the
  * published month-end came from (#3484): if that daily failed compute, its
  * raw exists but the snapshot came from an earlier closing date. So the
- * published source date is kept too, and when the source is unknown every
- * closing date of the month is kept rather than guess.
+ * published source date is kept too. When the source is unknown, or is not
+ * one of the month's closing dates, every closing date of the month is kept
+ * rather than guess.
  */
 export function collectMonthEndKeeperDates(
   summaries: ProgramYearSummary[],
@@ -264,9 +265,9 @@ export function collectMonthEndKeeperDates(
       keeperDates.add(r.lastClosingDate)
       if (!publishedSourceByMonth) continue
       const source = publishedSourceByMonth.get(r.dataMonth)
-      if (typeof source === 'string') {
-        keeperDates.add(source)
-      } else {
+      // Keep a named source even when it doesn't match: it may be real.
+      if (typeof source === 'string') keeperDates.add(source)
+      if (typeof source !== 'string' || !r.allClosingDates.includes(source)) {
         for (const date of r.allClosingDates) keeperDates.add(date)
       }
     }
