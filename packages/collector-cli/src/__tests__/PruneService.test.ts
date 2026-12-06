@@ -827,6 +827,34 @@ describe('PruneService', () => {
         '2026-11-15',
       ])
     })
+
+    it("keeps an unpublished month's latest raw date, the only source for a rebuild", async () => {
+      // October is published on 10-04 and 10-18. The 10-29 daily failed
+      // compute, so it is raw only, and no October closing daily was ever
+      // collected. November closed normally.
+      await createPublished(['2026-10-04', '2026-10-18'])
+      await createRawCsvDate('2026-10-29') // raw only: compute failed
+      await createPublished([
+        '2026-11-03',
+        '2026-11-15',
+        '2026-11-30',
+        '2026-12-05',
+      ])
+
+      const service = new PruneService({ cacheDir: testDir, ...PRUNE_DAY })
+      const result = await service.prune(false)
+
+      expect(result.success).toBe(true)
+      const byDate = new Map(result.classifications.map(c => [c.rawCsvDate, c]))
+      // 10-29 is October's newest data, so its raw survives…
+      expect(byDate.get('2026-10-29')?.keep).toBe(true)
+      expect(byDate.get('2026-10-29')?.reason).toMatch(/latest raw/i)
+      expect(result.deletedRawCsv).not.toContain('2026-10-29')
+      const rawCsvEntries = await fs.readdir(path.join(testDir, 'raw-csv'))
+      expect(rawCsvEntries).toContain('2026-10-29')
+      // …alongside October's latest published date.
+      expect(byDate.get('2026-10-18')?.keep).toBe(true)
+    })
   })
 
   describe('in-progress month exemption (#1178)', () => {
