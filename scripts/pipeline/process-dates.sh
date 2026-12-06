@@ -254,6 +254,9 @@
 #                          audit log, never read back
 #   PLAN_GAP_REMOVALS      gap removal planner, rebuild only (default: tsx
 #                          plan-gap-removals.ts)
+#   OFFSITE_RAW_CSV_COPY   offsite copy command, daily only (default: bash
+#                          scripts/pipeline/offsite-raw-csv.sh); a non-zero
+#                          exit is a warning, never a failed date
 #   OFFSITE_RAW_CSV_BUCKET the offsite raw-csv bucket (stage 10c, #3478;
 #                          default in raw-source-config.sh); empty skips the
 #                          copy with a notice
@@ -367,7 +370,7 @@ read -r -a PLAN_GAP <<<"${PLAN_GAP_REMOVALS:-${TSX} ${REPO}/scripts/plan-gap-rem
 read -r -a ROLLUPS <<<"${BUILD_REPORTS_ROLLUPS:-bash ${REPO}/scripts/pipeline/build-reports-rollups.sh}"
 read -r -a FAC_FETCH <<<"${DAILY_FAC_FETCH:-bash ${REPO}/scripts/pipeline/daily-fac-fetch.sh}"
 read -r -a FAC_MERGE <<<"${DAILY_FAC_MERGE:-bash ${REPO}/scripts/pipeline/daily-fac-merge.sh}"
-OFFSITE=(bash "${REPO}/scripts/pipeline/offsite-raw-csv.sh")
+read -r -a OFFSITE_COPY <<<"${OFFSITE_RAW_CSV_COPY:-bash ${REPO}/scripts/pipeline/offsite-raw-csv.sh}"
 # Every upload goes through the wrapper, so it lands in the run manifest.
 export GCLOUD
 UPLOAD=(bash "${REPO}/scripts/pipeline/gcs-upload.sh" "process-dates:${MODE}")
@@ -1337,7 +1340,11 @@ process_one() {
         # keeps (append-only); rebuild and rescrape-historical are caught
         # up by backfill-raw-csv-offsite.sh.
         case "${MODE}" in
-          daily) "${OFFSITE[@]}" "${BUCKET}" "${date}" || true ;;
+          daily)
+            if ! "${OFFSITE_COPY[@]}" "${BUCKET}" "${date}"; then
+              echo "::warning::The offsite raw-csv copy of ${date} exited non-zero; the daily goes on (#3478)"
+            fi
+            ;;
           rescrape | rebuild | rescrape-historical) ;;
         esac
       fi
