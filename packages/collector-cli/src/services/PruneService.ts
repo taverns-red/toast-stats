@@ -467,8 +467,7 @@ export class PruneService {
    * The snapshot dates present in the cache (#3484). In the workflow the
    * skeleton sync materializes one dir per staging snapshots/ date (#1175),
    * so this is the staging published set. A missing snapshots/ dir yields
-   * an empty set: no date counts as published, and the first-of-month keep
-   * falls back to the earliest raw date.
+   * an empty set, which prune() refuses while raw dates exist.
    */
   private async listSnapshotDates(): Promise<Set<string>> {
     try {
@@ -527,6 +526,33 @@ export class PruneService {
     }
 
     const classifications = await this.classifyAll()
+
+    // Empty snapshot set guard (#3484): with raw dates but no snapshot dirs,
+    // every date looks unpublished and a raw-only failed daily could be kept
+    // in place of the published date after it. A failed or empty listing is
+    // the likely cause, so refuse before any deletion, dry-run included.
+    if (
+      classifications.length > 0 &&
+      (await this.listSnapshotDates()).size === 0
+    ) {
+      const reason =
+        'Refusing to prune: raw-csv dates exist but the snapshots/ set is empty, so no date can be shown to be published (#3484). Check the snapshots/ listing.'
+      this.logger.error(reason)
+      return {
+        success: false,
+        closingGuard,
+        blocked: true,
+        layerScope: PRUNE_LAYER_SCOPE,
+        totalDates: 0,
+        keptDates: 0,
+        prunedDates: 0,
+        classifications: [],
+        deletedRawCsv: [],
+        deletedSnapshots: [],
+        errors: [reason],
+        duration_ms: Date.now() - startTime,
+      }
+    }
 
     const kept = classifications.filter(c => c.keep)
     const pruned = classifications.filter(c => !c.keep)

@@ -35,9 +35,11 @@ export interface SkeletonDirPlan {
  * staging bucket is never legitimately empty, so an empty listing means
  * the `gcloud storage ls` itself failed (wrong bucket, auth, transient error) —
  * and proceeding would classify nothing while reporting success.
- * An empty snapshots listing is tolerated. PruneService reads the snapshot
- * dirs only to pick each month's first PUBLISHED date (#3484); with none,
- * it falls back to the earliest raw date and never prunes more.
+ *
+ * Fails closed on a zero-date snapshots listing too (#3484). PruneService
+ * picks each month's first PUBLISHED date from these dirs; with none, every
+ * date looks unpublished and a raw-only failed daily could become the
+ * keeper, deleting the published date after it.
  */
 export function planSkeletonDirs(
   rawCsvListing: string,
@@ -51,10 +53,15 @@ export function planSkeletonDirs(
         '`gcloud storage ls` failed, and classifying an empty cache would silently prune nothing'
     )
   }
-  return {
-    rawCsvDates,
-    snapshotDates: parseGcsDatedDirListing(snapshotListing),
+  const snapshotDates = parseGcsDatedDirListing(snapshotListing)
+  if (snapshotDates.length === 0) {
+    throw new Error(
+      'prune skeleton sync (#3484): snapshots listing parsed to zero date dirs — ' +
+        'refusing to proceed; without it no date counts as published, and a ' +
+        'raw-only failed daily could be kept in place of the published date after it'
+    )
   }
+  return { rawCsvDates, snapshotDates }
 }
 
 /**
