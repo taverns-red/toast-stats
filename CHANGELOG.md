@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.105.0](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.104.5...toast-stats-v2.105.0) (2026-12-06)
+
+
+### Features
+
+* **pipeline:** copy each daily raw-csv date to an offsite bucket ([#3478](https://github.com/taverns-red/toast-stats/issues/3478)) ([#3479](https://github.com/taverns-red/toast-stats/issues/3479)) ([792fd84](https://github.com/taverns-red/toast-stats/commit/792fd84b380a1279278a8c767cbd7db6cd6369a3))
+
+
+### Bug Fixes
+
+* **pipeline:** upload a daily's raw before compute can fail it ([#3480](https://github.com/taverns-red/toast-stats/issues/3480)) ([#3483](https://github.com/taverns-red/toast-stats/issues/3483)) ([46c0d94](https://github.com/taverns-red/toast-stats/commit/46c0d943e5610b6b817369223b96671318e63fcd))
+
 ## [2.104.5](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.104.4...toast-stats-v2.104.5) (2026-12-06)
 
 
