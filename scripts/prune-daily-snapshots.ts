@@ -18,7 +18,10 @@
  *
  * Usage:
  *   npx ts-node scripts/prune-daily-snapshots.ts
- *   npx ts-node scripts/prune-daily-snapshots.ts --execute
+ *   npx ts-node scripts/prune-daily-snapshots.ts --execute --target raw-csv
+ *
+ * --execute needs --target on the command line (#3487): the 'snapshots'
+ * target would delete month-end snapshots until #3487 is fixed.
  *   npx ts-node scripts/prune-daily-snapshots.ts --program-year 2024-2025
  *
  * Bucket (#2286): pass --bucket <name> or set GCS_BUCKET; there is no
@@ -66,6 +69,7 @@ function parseArgs(): Args {
   let programYear: string | undefined
 
   let target: 'snapshots' | 'raw-csv' | 'both' = 'snapshots'
+  let targetGiven = false
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]
@@ -75,12 +79,24 @@ function parseArgs(): Args {
     else if (arg === '--program-year' && args[i + 1]) programYear = args[++i]!
     else if (arg === '--target' && args[i + 1]) {
       const t = args[++i]!
+      targetGiven = true
       if (t === 'raw-csv' || t === 'snapshots' || t === 'both') target = t
       else {
         console.error(`Unknown --target value: ${t}`)
         process.exit(1)
       }
     }
+  }
+
+  // The 'snapshots' default classes every month-end folder for deletion:
+  // keepers are raw collection dates, folders are month-end dates (#3487).
+  // Until that mapping is fixed, deleting needs a target named on purpose.
+  if (!dryRun && !targetGiven) {
+    console.error(
+      '--execute needs an explicit --target (raw-csv or snapshots). ' +
+        '--target snapshots is unsafe until #3487 is fixed.'
+    )
+    process.exit(1)
   }
 
   return { bucket, projectId, dryRun, programYear, target }
