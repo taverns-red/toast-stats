@@ -37,6 +37,14 @@ export interface MobileRow {
   /** Line 1, right: status chip (glyph/text + colour, never colour alone). */
   chip?: React.ReactNode
   /**
+   * A small control right after the chip, such as an info button (#3454).
+   * A button can't sit inside the row's link, so it renders beside the link
+   * in the same list item and is laid over line 2 after the chip, in tab
+   * order after the row. Only for `chipPlacement="meta"` rows without
+   * `detail`, whose line 2 is the bottom line; ignored otherwise.
+   */
+  chipAction?: React.ReactNode
+  /**
    * Line 1, right after the name: a short word-flag (e.g. "Coach", #1968).
    * Like the chip it never shrinks — the name ellipsizes instead. It must be
    * words, not colour alone, and also be said in `ariaLabel` when one is set.
@@ -137,8 +145,22 @@ const RowItem: React.FC<{ row: MobileRow; chipPlacement: ChipPlacement }> = ({
   row,
   chipPlacement,
 }) => {
+  // The chip action is laid over line 2, so it needs line 2 to be the
+  // bottom line: chip on line 2, no line 3, and a link to sit beside.
+  const action =
+    row.chipAction != null &&
+    row.chip != null &&
+    chipPlacement === 'meta' &&
+    row.detail == null &&
+    row.to !== undefined
+      ? row.chipAction
+      : null
   const chip = row.chip != null && (
-    <span className="mobile-row__chip">{row.chip}</span>
+    <span className="mobile-row__chip">
+      {row.chip}
+      {/* Keeps room after the chip for the action laid over it. */}
+      {action && <span className="mobile-row__action-space" />}
+    </span>
   )
   const lines = row.detail != null ? ' mobile-row--three-line' : ''
   const className = `mobile-row${lines}${row.current ? ' mobile-row--current' : ''}`
@@ -171,7 +193,7 @@ const RowItem: React.FC<{ row: MobileRow; chipPlacement: ChipPlacement }> = ({
     </>
   )
   return (
-    <li>
+    <li className={action ? 'mobile-row-item--action' : undefined}>
       {row.to === undefined ? (
         <div
           className={`mobile-row mobile-row--static${lines}`}
@@ -204,6 +226,20 @@ const RowItem: React.FC<{ row: MobileRow; chipPlacement: ChipPlacement }> = ({
         >
           {body}
         </Link>
+      )}
+      {action && (
+        // Beside the link, not in it: a button inside a link is invalid and
+        // a tap on it would open the row. A hidden copy of the chip puts the
+        // action exactly where the chip ends.
+        <span className="mobile-row__action-layer">
+          <span
+            className="mobile-row__chip mobile-row__chip--ghost"
+            aria-hidden="true"
+          >
+            {row.chip}
+          </span>
+          {action}
+        </span>
       )}
     </li>
   )

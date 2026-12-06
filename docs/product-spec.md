@@ -265,11 +265,12 @@ Spec in the Clubs table rework (ADR-006 Addendum 2). Clubs shipped first; the la
   label "Intervention"), outlined warning triangle for Vulnerable (outline only, not
   yellow-filled), grey tick for Thriving. No row tint anywhere. Markers reach 3:1
   non-text contrast in light and dark; legacy palette only.
-- **Health reasons (#3446).** On desktop and tablet table rows, a club with risk
-  factors gets an info button after its Health label ("About the health of
+- **Health reasons (#3446, #3454).** On table rows and phone rows, a club with
+  risk factors gets an info button after its Health label ("About the health of
   {club}"), from the shared InfoTooltip. It shows the published risk factors in
   plain words, the same copy as the club page's Risk factors panel. Thriving
-  clubs have none, so they get no button. Phone rows do not show it yet.
+  clubs have none, so they get no button. On a phone row the button sits beside
+  the row's link, not inside it, so a tap opens the reason, not the club page.
 - **Tier** is plain text, with "provisional" on a second line (no asterisk, stripe
   or tooltip-only meaning).
 - **Text size.** 14px floor for data; table headers are 14px sentence case
