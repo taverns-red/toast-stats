@@ -27,7 +27,10 @@
  */
 
 import { Storage } from '@google-cloud/storage'
-import { buildMonthEndSummary } from './lib/monthEndDates.js'
+import {
+  buildMonthEndSummary,
+  collectMonthEndKeeperDates,
+} from './lib/monthEndDates.js'
 import {
   listRawCSVDates,
   listSnapshotDates,
@@ -145,14 +148,7 @@ async function main(): Promise<void> {
   const summaries = buildMonthEndSummary(entries, today)
 
   // Build the complete set of keeper collection dates
-  const keeperDates = new Set<string>()
-  for (const s of summaries) {
-    if (!s.isComplete) continue
-    if (programYear && s.year !== programYear) continue
-    for (const r of s.monthResults) {
-      keeperDates.add(r.lastClosingDate)
-    }
-  }
+  const keeperDates = collectMonthEndKeeperDates(summaries, { programYear })
 
   console.log(`  Found ${keeperDates.size} month-end keeper dates.`)
   console.log()

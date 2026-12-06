@@ -11,6 +11,7 @@ import {
   findMonthEndKeeperForward,
   getMonthsInProgramYear,
   buildMonthEndSummary,
+  collectMonthEndKeeperDates,
   type RawCSVEntry,
 } from '../monthEndDates'
 
@@ -509,5 +510,48 @@ describe('findMonthEndKeeperForward', () => {
     ]
     const result = findMonthEndKeeperForward('2024-08', lateClosing)
     expect(result).toBe('2024-09-17')
+  })
+})
+
+// ── collectMonthEndKeeperDates ──────────────────────────────────────────
+
+describe('collectMonthEndKeeperDates', () => {
+  // Reference "today": Dec 6, 2026, so PY 2025-2026 is complete.
+  const AFTER_PY = new Date(Date.UTC(2026, 11, 6))
+
+  /** November 2025 closed over three collection days in December. */
+  const novemberClose: RawCSVEntry[] = [
+    {
+      collectionDate: '2025-12-02',
+      isClosingPeriod: true,
+      dataMonth: '2025-11',
+    },
+    {
+      collectionDate: '2025-12-03',
+      isClosingPeriod: true,
+      dataMonth: '2025-11',
+    },
+    {
+      collectionDate: '2025-12-04',
+      isClosingPeriod: true,
+      dataMonth: '2025-11',
+    },
+  ]
+
+  it('keeps the last closing date of each month in a completed program year', () => {
+    const summaries = buildMonthEndSummary(novemberClose, AFTER_PY)
+    expect([...collectMonthEndKeeperDates(summaries)]).toEqual(['2025-12-04'])
+  })
+
+  it('adds no keepers for an incomplete program year', () => {
+    const summaries = buildMonthEndSummary(novemberClose, TODAY)
+    expect(collectMonthEndKeeperDates(summaries).size).toBe(0)
+  })
+
+  it('adds no keepers outside the requested program year', () => {
+    const summaries = buildMonthEndSummary(novemberClose, AFTER_PY)
+    expect(
+      collectMonthEndKeeperDates(summaries, { programYear: '2024-2025' }).size
+    ).toBe(0)
   })
 })

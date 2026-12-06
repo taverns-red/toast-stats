@@ -230,6 +230,30 @@ export function buildMonthEndSummary(
   return summaries
 }
 
+export interface MonthEndKeeperOptions {
+  /** Scope to one program year (e.g. "2024-2025"); others add no keepers. */
+  programYear?: string
+}
+
+/**
+ * The raw-csv collection dates scripts/prune-daily-snapshots.ts keeps: one
+ * per month of each completed program year in scope.
+ */
+export function collectMonthEndKeeperDates(
+  summaries: ProgramYearSummary[],
+  options: MonthEndKeeperOptions = {}
+): Set<string> {
+  const keeperDates = new Set<string>()
+  for (const s of summaries) {
+    if (!s.isComplete) continue
+    if (options.programYear && s.year !== options.programYear) continue
+    for (const r of s.monthResults) {
+      keeperDates.add(r.lastClosingDate)
+    }
+  }
+  return keeperDates
+}
+
 /**
  * Forward-scan algorithm: find the month-end keeper date for a given month
  * by reading entries from the *first N days of the following calendar month*.
