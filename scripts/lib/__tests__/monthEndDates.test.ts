@@ -554,4 +554,34 @@ describe('collectMonthEndKeeperDates', () => {
       collectMonthEndKeeperDates(summaries, { programYear: '2024-2025' }).size
     ).toBe(0)
   })
+
+  describe('a failed last closing daily (#3484)', () => {
+    // The 2025-12-04 closing daily failed compute, so its raw exists but
+    // the published snapshots/2025-11-30/ came from 2025-12-03.
+    it('keeps the closing date the published month-end came from', () => {
+      const summaries = buildMonthEndSummary(novemberClose, AFTER_PY)
+      const options = {
+        programYear: undefined,
+        publishedSourceByMonth: new Map([['2025-11', '2025-12-03']]),
+      }
+      const keepers = collectMonthEndKeeperDates(summaries, options)
+      expect([...keepers].sort()).toEqual(['2025-12-03', '2025-12-04'])
+    })
+
+    it('keeps every closing date of a month whose published source is unknown', () => {
+      const summaries = buildMonthEndSummary(novemberClose, AFTER_PY)
+      const options = {
+        programYear: undefined,
+        publishedSourceByMonth: new Map<string, string | null>([
+          ['2025-11', null],
+        ]),
+      }
+      const keepers = collectMonthEndKeeperDates(summaries, options)
+      expect([...keepers].sort()).toEqual([
+        '2025-12-02',
+        '2025-12-03',
+        '2025-12-04',
+      ])
+    })
+  })
 })
