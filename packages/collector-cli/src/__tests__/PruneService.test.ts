@@ -828,6 +828,34 @@ describe('PruneService', () => {
       ])
     })
 
+    it('warns once for each proven month-end missing from snapshots/', async () => {
+      await createPublished(['2026-11-03', '2026-11-28'])
+      await createRawCsvDate('2026-12-02', {
+        isClosingPeriod: true,
+        dataMonth: '2026-11',
+      })
+      await createRawCsvDate('2026-12-03', {
+        isClosingPeriod: true,
+        dataMonth: '2026-11',
+      })
+      await createPublished(['2026-12-05'])
+
+      const warn = vi.fn()
+      const service = new PruneService({
+        cacheDir: testDir,
+        ...PRUNE_DAY,
+        logger: { info: vi.fn(), warn, error: vi.fn(), debug: vi.fn() },
+      })
+      await service.prune(true)
+
+      const missing = warn.mock.calls
+        .map(args => String(args[0]))
+        .filter(msg => msg.includes('is not published'))
+      // Two closing raws map to 11-30, but it is one month-end: one warning.
+      expect(missing).toHaveLength(1)
+      expect(missing[0]).toContain('month-end 2026-11-30 is not published')
+    })
+
     it("keeps an unpublished month's latest raw date, the only source for a rebuild", async () => {
       // October is published on 10-04 and 10-18. The 10-29 daily failed
       // compute, so it is raw only, and no October closing daily was ever
