@@ -43,6 +43,45 @@ describe('prune-daily-snapshots --execute needs --target (#3487)', () => {
     expect(r.stdout).not.toContain('Step 1')
   }, 60_000)
 
+  const RAW_CSV_ONLY =
+    '--execute supports only --target raw-csv until #3487 is fixed; ' +
+    '--target snapshots would delete month-end snapshots.'
+  const BUCKET = ['--bucket', 'ts-3487-no-such-bucket']
+
+  it.each([
+    [['--execute', '--target', 'snapshots']],
+    [['--execute', '--target', 'both']],
+    [['--target', 'raw-csv', '--target', 'snapshots', '--execute']],
+    [['--execute', '--target=snapshots']],
+    [['--execute', '--target=both']],
+  ])(
+    'refuses %j before touching GCS',
+    args => {
+      const r = run([...args, ...BUCKET])
+
+      expect(r.status).not.toBe(0)
+      expect(r.stderr).toContain(RAW_CSV_ONLY)
+      expect(r.stdout).not.toContain('Step 1')
+    },
+    60_000
+  )
+
+  it('rejects an unknown --target=value', () => {
+    const r = run(['--execute', '--target=bogus', ...BUCKET])
+
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toContain('Unknown --target value')
+    expect(r.stdout).not.toContain('Step 1')
+  }, 60_000)
+
+  it('accepts --execute --target=raw-csv', () => {
+    const r = run(['--execute', '--target=raw-csv', ...BUCKET])
+
+    expect(r.stderr).not.toContain(MESSAGE)
+    expect(r.stderr).not.toContain(RAW_CSV_ONLY)
+    expect(r.stdout).toContain('Target: raw-csv')
+  }, 60_000)
+
   it('its only caller passes --target raw-csv explicitly', () => {
     const src = fs.readFileSync(
       path.join(REPO, 'scripts/prune-month-end-pipeline.ts'),
