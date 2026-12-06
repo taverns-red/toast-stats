@@ -153,16 +153,29 @@ const num = (v: unknown): number | null =>
   typeof v === 'number' && Number.isFinite(v) ? v : null
 
 /**
- * Keys of the record with the most keys (the best-enriched one). The retired
- * club contact keys (#2026) are left out: writers no longer emit them, so
- * their absence against a prod object written earlier is not a regression.
+ * `clubs[]` keys writers stopped emitting on purpose. `location` is the
+ * free-text Find a Club Location, no longer published since #3471 (#3460).
+ * Production files written earlier still have it (#3490).
  */
-function richestKeys(records: unknown): string[] {
+const RETIRED_CLUB_KEYS: ReadonlySet<string> = new Set(['location'])
+
+/**
+ * Keys of the record with the most keys (the best-enriched one). The retired
+ * club contact keys (#2026) and the `retired` keys are left out: writers no
+ * longer emit them, so their absence against a prod object written earlier
+ * is not a regression.
+ */
+function richestKeys(
+  records: unknown,
+  retired: ReadonlySet<string> = new Set()
+): string[] {
   if (!Array.isArray(records)) return []
   let best: string[] = []
   for (const r of records) {
     if (!isRecord(r)) continue
-    const keys = Object.keys(r).filter(k => !isClubContactKey(k))
+    const keys = Object.keys(r).filter(
+      k => !isClubContactKey(k) && !retired.has(k)
+    )
     if (keys.length > best.length) best = keys
   }
   return [...best].sort()
@@ -174,7 +187,7 @@ export function districtShape(value: unknown): DistrictShape | null {
   const data = value.data
   return {
     dataKeys: Object.keys(data).sort(),
-    clubKeys: richestKeys(data.clubs),
+    clubKeys: richestKeys(data.clubs, RETIRED_CLUB_KEYS),
     clubPerformanceKeys: richestKeys(data.clubPerformance),
   }
 }
