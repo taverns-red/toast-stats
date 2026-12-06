@@ -11,6 +11,9 @@
 # `storage rsync -r [--checksums-only] <src> <dst>` (--checksums-only skips a
 # download whose destination already holds the object's stored bytes: the
 # real SDK compares the local file's hash with the object's, #2102),
+# `storage rsync -r [--no-clobber] [--dry-run] gs://<a>/<p>/ gs://<b>/<p>/`
+# (bucket to bucket, metadata carried, never a delete: the offsite raw-csv
+# copy, #3478),
 # `storage cp [--content-type=..] [--cache-control=..] [--custom-metadata=k=v,..]
 # [-r] [-Z] <src>... <dst>` (a gs:// source to a gs:// destination is a
 # server-side rewrite: bytes and metadata carried as stored — the SDK's
@@ -340,11 +343,13 @@ case "${CMD}" in
     ;;
 
   rsync)
-    checksums=0
+    checksums=0 noclobber=0 dryrun=0
     while [[ "${1:-}" == -* ]]; do
       case "$1" in
         -r) ;;
         --checksums-only) checksums=1 ;;
+        -n | --no-clobber) noclobber=1 ;;
+        --dry-run) dryrun=1 ;;
         *)
           echo "gcloud shim: unsupported rsync flag $1" >&2
           exit 2
@@ -354,7 +359,47 @@ case "${CMD}" in
     done
     src="${1:?}"
     dst="${2:?}"
-    if is_gs "${src}"; then
+    if [ "${noclobber}" = 1 ] || [ "${dryrun}" = 1 ]; then
+      # Modelled for bucket-to-bucket only (the offsite raw-csv copy, #3478).
+      if ! is_gs "${src}" || ! is_gs "${dst}"; then
+        echo "gcloud shim: --no-clobber/--dry-run rsync is modelled for gs:// to gs:// only" >&2
+        exit 2
+      fi
+    fi
+    if is_gs "${src}" && is_gs "${dst}"; then
+      # Bucket to bucket (#3478): a server-side copy, bytes and metadata as
+      # stored. It never deletes at the destination (no
+      # --delete-unmatched-destination-objects); --no-clobber skips an object
+      # that exists; --dry-run prints the plan and writes nothing.
+      require_bucket "${src}"
+      require_bucket "${dst}"
+      sdir="$(local_of "${src}")"
+      if [ ! -d "${sdir}" ] || [ -z "$(find "${sdir}" -type f | head -1)" ]; then
+        echo "ERROR: (gcloud.storage.rsync) Did not find existing container at: ${src}" >&2
+        exit 1
+      fi
+      while IFS= read -r f; do
+        rel="${f#"${sdir%/}/"}"
+        target="${dst%/}/${rel}"
+        if [ "${noclobber}" = 1 ] && [ -f "$(local_of "${target}")" ]; then
+          echo "Skipping existing destination item (no-clobber): ${target}" >&2
+          continue
+        fi
+        if [ "${dryrun}" = 1 ]; then
+          echo "Would copy ${src%/}/${rel} to ${target}" >&2
+          continue
+        fi
+        mkdir -p "$(dirname "$(local_of "${target}")")" \
+          "$(dirname "$(meta_of "${target}")")"
+        cp "${f}" "$(local_of "${target}")"
+        if [ -f "$(meta_of "${src%/}/${rel}")" ]; then
+          cp "$(meta_of "${src%/}/${rel}")" "$(meta_of "${target}")"
+        else
+          rm -f "$(meta_of "${target}")"
+        fi
+        stamp_generation "$(meta_of "${target}")"
+      done < <(find "${sdir}" -type f | LC_ALL=C sort)
+    elif is_gs "${src}"; then
       require_bucket "${src}"
       sdir="$(local_of "${src}")"
       if [ ! -d "${sdir}" ] || [ -z "$(find "${sdir}" -type f | head -1)" ]; then

@@ -149,6 +149,11 @@
 #                Logged in the removals file (gcs-remove.sh); scoped
 #                promotion converges prod from the same state. See
 #                remove_gap_districts.
+#  10c. offsite  daily only (#3478): after its staging upload, the date's
+#                raw-csv/<date>/ is copied to OFFSITE_RAW_CSV_BUCKET under
+#                the same key (scripts/pipeline/offsite-raw-csv.sh), never
+#                overwriting or deleting there. A failed copy is a warning
+#                and a summary line; the date still counts as published.
 #  11. cleanup   the date's raw, snapshot, hydrated and prior-year
 #                directories, so no later step reads a rebuilt date as
 #                "latest" (#295, #1670).
@@ -249,6 +254,9 @@
 #                          audit log, never read back
 #   PLAN_GAP_REMOVALS      gap removal planner, rebuild only (default: tsx
 #                          plan-gap-removals.ts)
+#   OFFSITE_RAW_CSV_BUCKET the offsite raw-csv bucket (stage 10c, #3478;
+#                          default in raw-source-config.sh); empty skips the
+#                          copy with a notice
 #   MARCH_CLOSE_ATTEMPTS   copies of the March close tried before a window
 #                          date fails (default 3, #1614)
 #   MARCH_CLOSE_RETRY_DELAY seconds between those tries (default 5)
@@ -359,6 +367,7 @@ read -r -a PLAN_GAP <<<"${PLAN_GAP_REMOVALS:-${TSX} ${REPO}/scripts/plan-gap-rem
 read -r -a ROLLUPS <<<"${BUILD_REPORTS_ROLLUPS:-bash ${REPO}/scripts/pipeline/build-reports-rollups.sh}"
 read -r -a FAC_FETCH <<<"${DAILY_FAC_FETCH:-bash ${REPO}/scripts/pipeline/daily-fac-fetch.sh}"
 read -r -a FAC_MERGE <<<"${DAILY_FAC_MERGE:-bash ${REPO}/scripts/pipeline/daily-fac-merge.sh}"
+OFFSITE=(bash "${REPO}/scripts/pipeline/offsite-raw-csv.sh")
 # Every upload goes through the wrapper, so it lands in the run manifest.
 export GCLOUD
 UPLOAD=(bash "${REPO}/scripts/pipeline/gcs-upload.sh" "process-dates:${MODE}")
@@ -1322,6 +1331,15 @@ process_one() {
       if [ -d "${RAW}/${date}" ]; then
         echo "Uploading raw-csv/${date}/..."
         "${UPLOAD[@]}" rsync -r "${RAW}/${date}/" "gs://${BUCKET}/raw-csv/${date}/"
+        # 10c. offsite — daily only (#3478): the date's raw, now in
+        # staging, is copied to the offsite bucket. Never fails the date.
+        # R17: rescrape re-collects a date the offsite bucket already
+        # keeps (append-only); rebuild and rescrape-historical are caught
+        # up by backfill-raw-csv-offsite.sh.
+        case "${MODE}" in
+          daily) "${OFFSITE[@]}" "${BUCKET}" "${date}" || true ;;
+          rescrape | rebuild | rescrape-historical) ;;
+        esac
       fi
       ;;
     rebuild | rescrape-historical) ;;
