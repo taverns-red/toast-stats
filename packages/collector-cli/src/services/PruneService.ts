@@ -547,6 +547,7 @@ export class PruneService {
     // month-end is not published keeps its latest published date (#3486).
     // All passes are additive-keep only, and all read the same listing.
     const published = await this.listSnapshotDates()
+    this.warnUnpublishedMonthEnds(classifications, published)
     return applyUnpublishedMonthEndKeep(
       applyFirstOfMonthKeep(
         applyInProgressMonthExemption(classifications, published),
@@ -554,6 +555,29 @@ export class PruneService {
       ),
       published
     )
+  }
+
+  /**
+   * One warning per proven month-end with no snapshots/ dir (#3486), so the
+   * operator sees which month needs a rebuild. Silent without a listing.
+   */
+  private warnUnpublishedMonthEnds(
+    classifications: DateClassification[],
+    published: ReadonlySet<string>
+  ): void {
+    if (!hasPublishedListing(published)) return
+    const missing = new Set(
+      classifications
+        .filter(
+          c => c.isMonthEnd && c.mappingProven && !published.has(c.snapshotDate)
+        )
+        .map(c => c.snapshotDate)
+    )
+    for (const monthEnd of [...missing].sort()) {
+      this.logger.warn(
+        `Prune: month-end ${monthEnd} is not published; its month is kept whole until it is rebuilt (#3486)`
+      )
+    }
   }
 
   /**
