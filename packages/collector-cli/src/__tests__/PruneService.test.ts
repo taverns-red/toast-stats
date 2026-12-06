@@ -778,6 +778,10 @@ describe('PruneService', () => {
       // stay in the cache, and the classification output (what
       // prune-gcs-deletions and the prod reconcile follow) keeps it.
       expect(byDate.get('2026-11-28')?.keep).toBe(true)
+      // The unpublished 11-30 is not the completed boundary, so all of
+      // November stays in-progress protected until 11-30 is rebuilt.
+      expect(byDate.get('2026-11-15')?.keep).toBe(true)
+      expect(byDate.get('2026-11-15')?.reason).toMatch(/In-progress/)
       expect(result.deletedSnapshots).not.toContain('2026-11-28')
       expect(result.deletedRawCsv).not.toContain('2026-11-28')
       const snapshotEntries = await fs.readdir(path.join(testDir, 'snapshots'))
