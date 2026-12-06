@@ -13,9 +13,10 @@
  * 1. List all raw-csv/{date}/ directories
  * 2. For each, read metadata.json to detect closing period → snapshot date
  * 3. Keep two snapshots per month (#1280): the month-end (last day) AND the
- *    first available snapshot of the month (earliest snapshotDate in the
- *    month group — a set-level decision, see applyFirstOfMonthKeep). This
- *    replaced the old {penultimate, month-end} pair (#203).
+ *    first published snapshot of the month (earliest snapshotDate in the
+ *    month group with a snapshots/ dir, #3484 — a set-level decision, see
+ *    applyFirstOfMonthKeep). This replaced the old {penultimate, month-end}
+ *    pair (#203).
  * 4. Delete raw-csv/{date}/ for non-keepers
  * 5. Delete snapshots/{snapshot-date}/ for non-keepers
  * 6. Regenerate CDN manifests and indexes after pruning
@@ -227,24 +228,47 @@ export function applyInProgressMonthExemption(
  * applyInProgressMonthExemption so a live-month daily that is also its month's
  * earliest retains the in-progress reason.
  *
+ * A raw date is not always a published date (#3484): since #3480 a daily
+ * that fails compute still uploads its raw, so `raw-csv/<date>/` can exist
+ * with no `snapshots/<date>/`. When `publishedSnapshotDates` (the staging
+ * snapshots/ listing) is given, the month's earliest PUBLISHED date is the
+ * first-of-month keeper. An earlier raw-only date is kept as well, never
+ * instead of it. Without the listing, only the earliest raw date is kept.
+ *
  * Mutates and returns the same array (classifyAll's single consumer).
  */
 export function applyFirstOfMonthKeep(
-  classifications: DateClassification[]
+  classifications: DateClassification[],
+  publishedSnapshotDates?: ReadonlySet<string>
 ): DateClassification[] {
   const earliestByMonth = new Map<string, DateClassification>()
+  const earliestPublishedByMonth = new Map<string, DateClassification>()
   for (const c of classifications) {
     const month = c.snapshotDate.slice(0, 7)
     const existing = earliestByMonth.get(month)
     if (!existing || c.snapshotDate < existing.snapshotDate) {
       earliestByMonth.set(month, c)
     }
+    if (publishedSnapshotDates?.has(c.snapshotDate)) {
+      const published = earliestPublishedByMonth.get(month)
+      if (!published || c.snapshotDate < published.snapshotDate) {
+        earliestPublishedByMonth.set(month, c)
+      }
+    }
   }
 
-  for (const c of earliestByMonth.values()) {
+  for (const c of earliestPublishedByMonth.values()) {
     if (c.keep) continue
     c.keep = true
-    c.reason = `First-of-month snapshot (${c.snapshotDate}) — first available of ${c.snapshotDate.slice(0, 7)} (#1280)`
+    c.reason = `First-of-month snapshot (${c.snapshotDate}) — first published of ${c.snapshotDate.slice(0, 7)} (#1280, #3484)`
+  }
+
+  for (const [month, c] of earliestByMonth) {
+    if (c.keep) continue
+    c.keep = true
+    c.reason = earliestPublishedByMonth.has(month)
+      ? `Raw-only first date of ${c.snapshotDate.slice(0, 7)} (${c.snapshotDate}, no published snapshot) — kept alongside the first published date, never instead of it (#3484)`
+      : `First-of-month snapshot (${c.snapshotDate}) — first available of ${c.snapshotDate.slice(0, 7)} (#1280)`
   }
 
   return classifications
@@ -430,9 +454,36 @@ export class PruneService {
 
     // Order matters: in-progress exemption (#1178) first so a live-month
     // daily keeps its in-progress reason; then the first-of-month keep
-    // (#1280) adds each completed month's earliest snapshot as the second
-    // anchor alongside its month-end. Both passes are additive-keep only.
-    return applyFirstOfMonthKeep(applyInProgressMonthExemption(classifications))
+    // (#1280) adds each completed month's earliest published snapshot as
+    // the second anchor alongside its month-end (#3484). Both passes are
+    // additive-keep only.
+    return applyFirstOfMonthKeep(
+      applyInProgressMonthExemption(classifications),
+      await this.listSnapshotDates()
+    )
+  }
+
+  /**
+   * The snapshot dates present in the cache (#3484). In the workflow the
+   * skeleton sync materializes one dir per staging snapshots/ date (#1175),
+   * so this is the staging published set. A missing snapshots/ dir yields
+   * an empty set, which prune() refuses while raw dates exist.
+   */
+  private async listSnapshotDates(): Promise<Set<string>> {
+    try {
+      const entries = await fs.readdir(path.join(this.cacheDir, 'snapshots'), {
+        withFileTypes: true,
+      })
+      return new Set(
+        entries
+          .filter(e => e.isDirectory() && /^\d{4}-\d{2}-\d{2}$/.test(e.name))
+          .map(e => e.name)
+      )
+    } catch (error) {
+      const err = error as { code?: string }
+      if (err.code === 'ENOENT') return new Set()
+      throw error
+    }
   }
 
   /**
@@ -475,6 +526,33 @@ export class PruneService {
     }
 
     const classifications = await this.classifyAll()
+
+    // Empty snapshot set guard (#3484): with raw dates but no snapshot dirs,
+    // every date looks unpublished and a raw-only failed daily could be kept
+    // in place of the published date after it. A failed or empty listing is
+    // the likely cause, so refuse before any deletion, dry-run included.
+    if (
+      classifications.length > 0 &&
+      (await this.listSnapshotDates()).size === 0
+    ) {
+      const reason =
+        'Refusing to prune: raw-csv dates exist but the snapshots/ set is empty, so no date can be shown to be published (#3484). Check the snapshots/ listing.'
+      this.logger.error(reason)
+      return {
+        success: false,
+        closingGuard,
+        blocked: true,
+        layerScope: PRUNE_LAYER_SCOPE,
+        totalDates: 0,
+        keptDates: 0,
+        prunedDates: 0,
+        classifications: [],
+        deletedRawCsv: [],
+        deletedSnapshots: [],
+        errors: [reason],
+        duration_ms: Date.now() - startTime,
+      }
+    }
 
     const kept = classifications.filter(c => c.keep)
     const pruned = classifications.filter(c => !c.keep)

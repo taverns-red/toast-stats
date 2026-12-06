@@ -345,6 +345,7 @@ describe('PruneService', () => {
       // 01-20 is the genuine interior non-keeper.
       await createRawCsvDate('2026-01-31')
       await createRawCsvDate('2026-01-05')
+      await createSnapshotDate('2026-01-05') // published first (#3484)
       await createRawCsvDate('2026-01-20')
       await createSnapshotDate('2026-01-20')
 
@@ -385,6 +386,7 @@ describe('PruneService', () => {
       // interior 01-15 is thinnable (#1178/#1280)
       await createRawCsvDate('2026-01-31')
       await createRawCsvDate('2026-01-05')
+      await createSnapshotDate('2026-01-05') // published first (#3484)
       await createRawCsvDate('2026-01-15')
       await createSnapshotDate('2026-01-15')
 
@@ -510,6 +512,7 @@ describe('PruneService', () => {
       it('lets a dry-run proceed during a closing window but surfaces the refused verdict', async () => {
         await createRawCsvDate('2026-01-31') // closes January (#1178)
         await createRawCsvDate('2026-01-05') // first-of-month keeper (#1280)
+        await createSnapshotDate('2026-01-05') // published (#3484)
         await createRawCsvDate('2026-01-15') // interior non-keeper
         await createSnapshotDate('2026-01-15')
 
@@ -529,6 +532,7 @@ describe('PruneService', () => {
       it('allows a destructive prune once today is past the closing window', async () => {
         await createRawCsvDate('2026-01-31') // closes January (#1178)
         await createRawCsvDate('2026-01-05') // first-of-month keeper (#1280)
+        await createSnapshotDate('2026-01-05') // published (#3484)
         await createRawCsvDate('2026-01-15') // interior non-keeper
         await createSnapshotDate('2026-01-15')
 
@@ -641,6 +645,91 @@ describe('PruneService', () => {
       expect(byDate.get('2026-02-28')?.keep).toBe(true)
       // …and the interior February daily is pruned.
       expect(byDate.get('2026-02-20')?.keep).toBe(false)
+    })
+  })
+
+  describe('first-of-month keeper must be a published date (#3484)', () => {
+    // An operator-dispatched prune on 2027-02-25 (#1148): January closed on
+    // 2027-02-05, so the guard allows a destructive run and November is a
+    // completed month.
+    const PRUNE_DAY = {
+      today: '2027-02-25',
+      closingDateRegistry: [
+        { dataMonth: '2027-01', closingDate: '2027-02-05' },
+      ] as ClosingDateEntry[],
+    }
+
+    /**
+     * The 2026-11-06 daily failed compute, so after #3480 only its raw
+     * exists. 2026-11-07 is the month's first published snapshot.
+     */
+    async function createNovemberWithFailedFirstDaily(): Promise<void> {
+      await createRawCsvDate('2026-11-06') // raw only: compute failed
+      for (const date of ['2026-11-07', '2026-11-15', '2026-11-30']) {
+        await createRawCsvDate(date)
+        await createSnapshotDate(date)
+      }
+    }
+
+    it('keeps the earliest published date as first-of-month when an earlier date is raw-only', async () => {
+      await createNovemberWithFailedFirstDaily()
+
+      const service = new PruneService({ cacheDir: testDir, ...PRUNE_DAY })
+      const result = await service.prune(false)
+
+      expect(result.success).toBe(true)
+      const byDate = new Map(result.classifications.map(c => [c.rawCsvDate, c]))
+      expect(byDate.get('2026-11-07')?.keep).toBe(true)
+      expect(byDate.get('2026-11-07')?.reason).toMatch(/first-of-month/i)
+
+      // 11-07's snapshot and raw both survive, staging and (via the
+      // classification output) the prod reconcile.
+      expect(result.deletedSnapshots).not.toContain('2026-11-07')
+      expect(result.deletedRawCsv).not.toContain('2026-11-07')
+      const snapshotEntries = await fs.readdir(path.join(testDir, 'snapshots'))
+      expect(snapshotEntries).toContain('2026-11-07')
+      const rawCsvEntries = await fs.readdir(path.join(testDir, 'raw-csv'))
+      expect(rawCsvEntries).toContain('2026-11-07')
+    })
+
+    it('keeps the earlier raw-only date as well, never instead of the published one', async () => {
+      await createNovemberWithFailedFirstDaily()
+
+      const service = new PruneService({ cacheDir: testDir, ...PRUNE_DAY })
+      const result = await service.prune(false)
+
+      const rawCsvEntries = await fs.readdir(path.join(testDir, 'raw-csv'))
+      expect(rawCsvEntries.sort()).toEqual([
+        '2026-11-06',
+        '2026-11-07',
+        '2026-11-30',
+      ])
+      // Only the interior published daily is thinned.
+      expect(result.deletedSnapshots).toEqual(['2026-11-15'])
+    })
+
+    it('refuses to prune when the snapshot listing is empty but raw dates exist', async () => {
+      // The snapshots/ listing failed or came back empty: every date looks
+      // unpublished, and the raw-only 11-06 would become the keeper again.
+      for (const date of [
+        '2026-11-06',
+        '2026-11-07',
+        '2026-11-15',
+        '2026-11-30',
+      ]) {
+        await createRawCsvDate(date)
+      }
+
+      const service = new PruneService({ cacheDir: testDir, ...PRUNE_DAY })
+      const result = await service.prune(false)
+
+      expect(result.success).toBe(false)
+      expect(result.blocked).toBe(true)
+      expect(result.errors.join(' ')).toMatch(/snapshot/i)
+      expect(result.classifications).toEqual([])
+      expect(result.deletedRawCsv).toEqual([])
+      const rawCsvEntries = await fs.readdir(path.join(testDir, 'raw-csv'))
+      expect(rawCsvEntries).toContain('2026-11-07')
     })
   })
 

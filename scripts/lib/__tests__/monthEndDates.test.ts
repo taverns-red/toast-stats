@@ -11,6 +11,8 @@ import {
   findMonthEndKeeperForward,
   getMonthsInProgramYear,
   buildMonthEndSummary,
+  collectMonthEndKeeperDates,
+  monthEndDate,
   type RawCSVEntry,
 } from '../monthEndDates'
 
@@ -509,5 +511,102 @@ describe('findMonthEndKeeperForward', () => {
     ]
     const result = findMonthEndKeeperForward('2024-08', lateClosing)
     expect(result).toBe('2024-09-17')
+  })
+})
+
+// ── collectMonthEndKeeperDates ──────────────────────────────────────────
+
+describe('collectMonthEndKeeperDates', () => {
+  // Reference "today": Dec 6, 2026, so PY 2025-2026 is complete.
+  const AFTER_PY = new Date(Date.UTC(2026, 11, 6))
+
+  /** November 2025 closed over three collection days in December. */
+  const novemberClose: RawCSVEntry[] = [
+    {
+      collectionDate: '2025-12-02',
+      isClosingPeriod: true,
+      dataMonth: '2025-11',
+    },
+    {
+      collectionDate: '2025-12-03',
+      isClosingPeriod: true,
+      dataMonth: '2025-11',
+    },
+    {
+      collectionDate: '2025-12-04',
+      isClosingPeriod: true,
+      dataMonth: '2025-11',
+    },
+  ]
+
+  it('keeps the last closing date of each month in a completed program year', () => {
+    const summaries = buildMonthEndSummary(novemberClose, AFTER_PY)
+    expect([...collectMonthEndKeeperDates(summaries)]).toEqual(['2025-12-04'])
+  })
+
+  it('adds no keepers for an incomplete program year', () => {
+    const summaries = buildMonthEndSummary(novemberClose, TODAY)
+    expect(collectMonthEndKeeperDates(summaries).size).toBe(0)
+  })
+
+  it('adds no keepers outside the requested program year', () => {
+    const summaries = buildMonthEndSummary(novemberClose, AFTER_PY)
+    expect(
+      collectMonthEndKeeperDates(summaries, { programYear: '2024-2025' }).size
+    ).toBe(0)
+  })
+
+  it('names the month-end snapshot date of a data month', () => {
+    expect(monthEndDate('2025-11')).toBe('2025-11-30')
+    expect(monthEndDate('2024-02')).toBe('2024-02-29')
+    expect(monthEndDate('2025-12')).toBe('2025-12-31')
+  })
+
+  describe('a failed last closing daily (#3484)', () => {
+    // The 2025-12-04 closing daily failed compute, so its raw exists but
+    // the published snapshots/2025-11-30/ came from 2025-12-03.
+    it('keeps the closing date the published month-end came from', () => {
+      const summaries = buildMonthEndSummary(novemberClose, AFTER_PY)
+      const options = {
+        programYear: undefined,
+        publishedSourceByMonth: new Map([['2025-11', '2025-12-03']]),
+      }
+      const keepers = collectMonthEndKeeperDates(summaries, options)
+      expect([...keepers].sort()).toEqual(['2025-12-03', '2025-12-04'])
+    })
+
+    it('treats a source outside the month’s closing dates as unknown, and still keeps that source', () => {
+      // 2025-11-30 is the non-closing last-day daily, not a November closing
+      // date. The provenance doesn't match the closing set, so every closing
+      // date is kept; the named source is kept too, in case it is real.
+      const summaries = buildMonthEndSummary(novemberClose, AFTER_PY)
+      const options = {
+        programYear: undefined,
+        publishedSourceByMonth: new Map([['2025-11', '2025-11-30']]),
+      }
+      const keepers = collectMonthEndKeeperDates(summaries, options)
+      expect([...keepers].sort()).toEqual([
+        '2025-11-30',
+        '2025-12-02',
+        '2025-12-03',
+        '2025-12-04',
+      ])
+    })
+
+    it('keeps every closing date of a month whose published source is unknown', () => {
+      const summaries = buildMonthEndSummary(novemberClose, AFTER_PY)
+      const options = {
+        programYear: undefined,
+        publishedSourceByMonth: new Map<string, string | null>([
+          ['2025-11', null],
+        ]),
+      }
+      const keepers = collectMonthEndKeeperDates(summaries, options)
+      expect([...keepers].sort()).toEqual([
+        '2025-12-02',
+        '2025-12-03',
+        '2025-12-04',
+      ])
+    })
   })
 })

@@ -164,3 +164,33 @@ export async function readMetadataForDates(
 
   return entries
 }
+
+/**
+ * The raw-csv date a published snapshot was built from (#3484):
+ * `metadata.sourceCsvDate` of snapshots/{date}/all-districts-rankings.json.
+ * Returns null when the file is missing or unreadable, or the value is not
+ * a YYYY-MM-DD date, so the caller can fail closed.
+ */
+export async function readSnapshotSourceCsvDate(
+  storage: Storage,
+  bucketName: string,
+  snapshotDate: string
+): Promise<string | null> {
+  try {
+    const buffer = await readObjectMedia(
+      storage,
+      bucketName,
+      `snapshots/${snapshotDate}/all-districts-rankings.json`,
+      { decompress: true }
+    )
+    const parsed = JSON.parse(buffer.toString('utf-8')) as {
+      metadata?: { sourceCsvDate?: unknown }
+    }
+    const source = parsed.metadata?.sourceCsvDate
+    return typeof source === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(source)
+      ? source
+      : null
+  } catch {
+    return null
+  }
+}

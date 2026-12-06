@@ -27,11 +27,16 @@
  */
 
 import { Storage } from '@google-cloud/storage'
-import { buildMonthEndSummary } from './lib/monthEndDates.js'
+import {
+  buildMonthEndSummary,
+  collectMonthEndKeeperDates,
+  monthEndDate,
+} from './lib/monthEndDates.js'
 import {
   listRawCSVDates,
   listSnapshotDates,
   readMetadataForDates,
+  readSnapshotSourceCsvDate,
 } from './lib/gcsHelpers.js'
 import { classifySnapshotDates } from './lib/pruneClassifier.js'
 import {
@@ -144,15 +149,30 @@ async function main(): Promise<void> {
 
   const summaries = buildMonthEndSummary(entries, today)
 
-  // Build the complete set of keeper collection dates
-  const keeperDates = new Set<string>()
+  // Which closing raw each published month-end came from (#3484): the last
+  // closing daily may have failed compute, leaving its raw but not the
+  // snapshot. An unreadable source keeps every closing date of the month.
+  const publishedSourceByMonth = new Map<string, string | null>()
   for (const s of summaries) {
     if (!s.isComplete) continue
     if (programYear && s.year !== programYear) continue
     for (const r of s.monthResults) {
-      keeperDates.add(r.lastClosingDate)
+      publishedSourceByMonth.set(
+        r.dataMonth,
+        await readSnapshotSourceCsvDate(
+          storage,
+          bucket,
+          monthEndDate(r.dataMonth)
+        )
+      )
     }
   }
+
+  // Build the complete set of keeper collection dates
+  const keeperDates = collectMonthEndKeeperDates(summaries, {
+    programYear,
+    publishedSourceByMonth,
+  })
 
   console.log(`  Found ${keeperDates.size} month-end keeper dates.`)
   console.log()

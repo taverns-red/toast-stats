@@ -39,9 +39,11 @@ describe('planSkeletonDirs', () => {
     )
   })
 
-  it('tolerates an empty snapshots listing — snapshots are not a classification input', () => {
-    const plan = planSkeletonDirs(raw, '')
-    expect(plan.snapshotDates).toEqual([])
+  it('fails closed on a zero-date snapshots listing — prune picks first-of-month keepers from it (#3484)', () => {
+    expect(() => planSkeletonDirs(raw, '')).toThrow(/snapshots listing/)
+    expect(() => planSkeletonDirs(raw, 'gs://b/snapshots/junk.txt')).toThrow(
+      /snapshots listing/
+    )
   })
 })
 
