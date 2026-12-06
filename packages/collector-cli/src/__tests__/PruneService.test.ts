@@ -644,6 +644,66 @@ describe('PruneService', () => {
     })
   })
 
+  describe('first-of-month keeper must be a published date (#3484)', () => {
+    // The scheduled prune of 2027-02-25: January closed on 2027-02-05, so
+    // the guard allows a destructive run and November is a completed month.
+    const SCHEDULED = {
+      today: '2027-02-25',
+      closingDateRegistry: [
+        { dataMonth: '2027-01', closingDate: '2027-02-05' },
+      ] as ClosingDateEntry[],
+    }
+
+    /**
+     * The 2026-11-06 daily failed compute, so after #3480 only its raw
+     * exists. 2026-11-07 is the month's first published snapshot.
+     */
+    async function createNovemberWithFailedFirstDaily(): Promise<void> {
+      await createRawCsvDate('2026-11-06') // raw only: compute failed
+      for (const date of ['2026-11-07', '2026-11-15', '2026-11-30']) {
+        await createRawCsvDate(date)
+        await createSnapshotDate(date)
+      }
+    }
+
+    it('keeps the earliest published date as first-of-month when an earlier date is raw-only', async () => {
+      await createNovemberWithFailedFirstDaily()
+
+      const service = new PruneService({ cacheDir: testDir, ...SCHEDULED })
+      const result = await service.prune(false)
+
+      expect(result.success).toBe(true)
+      const byDate = new Map(result.classifications.map(c => [c.rawCsvDate, c]))
+      expect(byDate.get('2026-11-07')?.keep).toBe(true)
+      expect(byDate.get('2026-11-07')?.reason).toMatch(/first-of-month/i)
+
+      // 11-07's snapshot and raw both survive, staging and (via the
+      // classification output) the prod reconcile.
+      expect(result.deletedSnapshots).not.toContain('2026-11-07')
+      expect(result.deletedRawCsv).not.toContain('2026-11-07')
+      const snapshotEntries = await fs.readdir(path.join(testDir, 'snapshots'))
+      expect(snapshotEntries).toContain('2026-11-07')
+      const rawCsvEntries = await fs.readdir(path.join(testDir, 'raw-csv'))
+      expect(rawCsvEntries).toContain('2026-11-07')
+    })
+
+    it('keeps the earlier raw-only date as well, never instead of the published one', async () => {
+      await createNovemberWithFailedFirstDaily()
+
+      const service = new PruneService({ cacheDir: testDir, ...SCHEDULED })
+      const result = await service.prune(false)
+
+      const rawCsvEntries = await fs.readdir(path.join(testDir, 'raw-csv'))
+      expect(rawCsvEntries.sort()).toEqual([
+        '2026-11-06',
+        '2026-11-07',
+        '2026-11-30',
+      ])
+      // Only the interior published daily is thinned.
+      expect(result.deletedSnapshots).toEqual(['2026-11-15'])
+    })
+  })
+
   describe('in-progress month exemption (#1178)', () => {
     // The dry-run v3 failure class: June dailies with no June month-end yet
     // were classified deletable, which would regress staging's latest
