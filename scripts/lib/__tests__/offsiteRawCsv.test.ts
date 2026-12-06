@@ -366,46 +366,77 @@ describe('backfill-raw-csv-offsite.sh: the one-time backfill (#3478)', () => {
 })
 
 /**
- * The offsite bucket is append-only. Nothing in the repo removes from it:
- * prune, rescrape and rebuild delete only in staging.
+ * The offsite bucket is append-only. Nothing in the repo removes from it or
+ * overwrites in it: prune, rescrape and rebuild delete only in staging.
+ *
+ * This is a tripwire, not the enforcement. IAM is the real enforcement: the
+ * pipeline's identity gets object create and view on the bucket, and no
+ * delete (so no overwrite either). The scan is line-based (backslash
+ * continuations joined, comments dropped), so a call that hides the bucket
+ * behind another variable name can slip past it.
  */
-describe('nothing deletes from the offsite bucket (#3478)', () => {
-  const files = [
-    ...fs
-      .readdirSync(path.join(REPO, 'scripts/pipeline'))
-      .map(f => path.join(REPO, 'scripts/pipeline', f)),
-    ...fs
-      .readdirSync(path.join(REPO, '.github/workflows'))
-      .filter(f => /\.ya?ml$/.test(f))
-      .map(f => path.join(REPO, '.github/workflows', f)),
-  ]
+describe('nothing deletes or overwrites in the offsite bucket (#3478)', () => {
+  const NAMES_OFFSITE = /OFFSITE_RAW_CSV_BUCKET|OFFSITE_BUCKET|raw-csv-offsite/
+  const REMOVES =
+    /(^|[\s"'`(;|&])rm\s|gsutil\s+rm|objects\s+delete|buckets\s+delete|delete-unmatched|gcs-remove/
+  const COPIES = /(^|[\s"'`(])(cp|rsync)(\s|$)/
 
-  it('every line naming the offsite bucket is free of rm and --delete-unmatched', () => {
-    const sites: string[] = []
+  function walk(dir: string, keep: RegExp): string[] {
+    const out: string[] = []
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === 'node_modules' || e.name === '__tests__') continue
+      const p = path.join(dir, e.name)
+      if (e.isDirectory()) out.push(...walk(p, keep))
+      else if (keep.test(e.name)) out.push(p)
+    }
+    return out
+  }
+
+  /** Every code line naming the offsite bucket, as `file:line: text`. */
+  function sites(): { where: string; text: string }[] {
+    const files = [
+      ...walk(path.join(REPO, 'scripts'), /\.(sh|ts)$/),
+      ...walk(path.join(REPO, '.github/workflows'), /\.ya?ml$/),
+    ]
+    const out: { where: string; text: string }[] = []
     for (const f of files) {
-      fs.readFileSync(f, 'utf-8')
-        .split('\n')
-        .forEach((line, i) => {
-          if (/OFFSITE_RAW_CSV_BUCKET|OFFSITE\b|raw-csv-offsite/.test(line)) {
-            sites.push(`${path.relative(REPO, f)}:${i + 1}: ${line}`)
-          }
-        })
+      const raw = fs.readFileSync(f, 'utf-8').split('\n')
+      for (let i = 0; i < raw.length; i++) {
+        const start = i
+        let text = raw[i]!
+        while (text.endsWith('\\') && i + 1 < raw.length) {
+          text = `${text.slice(0, -1)} ${raw[++i]!.trim()}`
+        }
+        if (/^\s*(#|\/\/|\*|\/\*)/.test(text)) continue
+        if (NAMES_OFFSITE.test(text)) {
+          out.push({ where: `${path.relative(REPO, f)}:${start + 1}`, text })
+        }
+      }
     }
-    expect(sites.length).toBeGreaterThan(0)
-    for (const s of sites) {
-      expect(s).not.toMatch(/storage rm\b|delete-unmatched|gcs-remove/)
-    }
+    return out
+  }
+
+  it('no line naming the offsite bucket removes anything', () => {
+    const bad = sites().filter(s => REMOVES.test(s.text))
+    expect(bad).toEqual([])
   })
 
-  it('the offsite scripts never call rm or --delete-unmatched', () => {
-    for (const f of [COPY, BACKFILL]) {
-      const src = fs
-        .readFileSync(f, 'utf-8')
-        .split('\n')
-        .filter(l => !/^\s*#/.test(l))
-        .join('\n')
-      expect(src).not.toMatch(/storage"? rm\b|delete-unmatched/)
-      expect(src).toContain('--no-clobber')
-    }
+  it('every cp or rsync naming the offsite bucket passes --no-clobber', () => {
+    const bad = sites().filter(
+      s => COPIES.test(s.text) && !s.text.includes('--no-clobber')
+    )
+    expect(bad).toEqual([])
+  })
+
+  it('the scan sees the real copy calls in both offsite scripts', () => {
+    const copies = sites()
+      .filter(s => COPIES.test(s.text))
+      .map(s => s.where.split(':')[0])
+    expect(copies).toEqual(
+      expect.arrayContaining([
+        'scripts/pipeline/offsite-raw-csv.sh',
+        'scripts/pipeline/backfill-raw-csv-offsite.sh',
+      ])
+    )
   })
 })
