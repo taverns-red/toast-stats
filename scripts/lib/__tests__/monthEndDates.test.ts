@@ -575,6 +575,24 @@ describe('collectMonthEndKeeperDates', () => {
       expect([...keepers].sort()).toEqual(['2025-12-03', '2025-12-04'])
     })
 
+    it('treats a source outside the month’s closing dates as unknown, and still keeps that source', () => {
+      // 2025-11-30 is the non-closing last-day daily, not a November closing
+      // date. The provenance doesn't match the closing set, so every closing
+      // date is kept; the named source is kept too, in case it is real.
+      const summaries = buildMonthEndSummary(novemberClose, AFTER_PY)
+      const options = {
+        programYear: undefined,
+        publishedSourceByMonth: new Map([['2025-11', '2025-11-30']]),
+      }
+      const keepers = collectMonthEndKeeperDates(summaries, options)
+      expect([...keepers].sort()).toEqual([
+        '2025-11-30',
+        '2025-12-02',
+        '2025-12-03',
+        '2025-12-04',
+      ])
+    })
+
     it('keeps every closing date of a month whose published source is unknown', () => {
       const summaries = buildMonthEndSummary(novemberClose, AFTER_PY)
       const options = {
