@@ -649,9 +649,10 @@ describe('PruneService', () => {
   })
 
   describe('first-of-month keeper must be a published date (#3484)', () => {
-    // The scheduled prune of 2027-02-25: January closed on 2027-02-05, so
-    // the guard allows a destructive run and November is a completed month.
-    const SCHEDULED = {
+    // An operator-dispatched prune on 2027-02-25 (#1148): January closed on
+    // 2027-02-05, so the guard allows a destructive run and November is a
+    // completed month.
+    const PRUNE_DAY = {
       today: '2027-02-25',
       closingDateRegistry: [
         { dataMonth: '2027-01', closingDate: '2027-02-05' },
@@ -673,7 +674,7 @@ describe('PruneService', () => {
     it('keeps the earliest published date as first-of-month when an earlier date is raw-only', async () => {
       await createNovemberWithFailedFirstDaily()
 
-      const service = new PruneService({ cacheDir: testDir, ...SCHEDULED })
+      const service = new PruneService({ cacheDir: testDir, ...PRUNE_DAY })
       const result = await service.prune(false)
 
       expect(result.success).toBe(true)
@@ -694,7 +695,7 @@ describe('PruneService', () => {
     it('keeps the earlier raw-only date as well, never instead of the published one', async () => {
       await createNovemberWithFailedFirstDaily()
 
-      const service = new PruneService({ cacheDir: testDir, ...SCHEDULED })
+      const service = new PruneService({ cacheDir: testDir, ...PRUNE_DAY })
       const result = await service.prune(false)
 
       const rawCsvEntries = await fs.readdir(path.join(testDir, 'raw-csv'))
@@ -719,7 +720,7 @@ describe('PruneService', () => {
         await createRawCsvDate(date)
       }
 
-      const service = new PruneService({ cacheDir: testDir, ...SCHEDULED })
+      const service = new PruneService({ cacheDir: testDir, ...PRUNE_DAY })
       const result = await service.prune(false)
 
       expect(result.success).toBe(false)
