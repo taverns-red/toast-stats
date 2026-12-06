@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.104.5](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.104.4...toast-stats-v2.104.5) (2026-12-06)
+
+
+### Bug Fixes
+
+* **a11y:** phone rows show the reason for a club's health ([#3454](https://github.com/taverns-red/toast-stats/issues/3454)) ([#3464](https://github.com/taverns-red/toast-stats/issues/3464)) ([b86b7d3](https://github.com/taverns-red/toast-stats/commit/b86b7d34e8b311f1346c900580cf54edda481e81))
+* **privacy:** stop publishing Find a Club Location text ([#3460](https://github.com/taverns-red/toast-stats/issues/3460)) ([#3471](https://github.com/taverns-red/toast-stats/issues/3471)) ([147752e](https://github.com/taverns-red/toast-stats/commit/147752ec0309b16a7e994989539a58a7dbafd8f1))
+
+
+### Tests
+
+* **privacy:** guard against showing free-text location ([#3460](https://github.com/taverns-red/toast-stats/issues/3460)) ([#3467](https://github.com/taverns-red/toast-stats/issues/3467)) ([816d2e9](https://github.com/taverns-red/toast-stats/commit/816d2e9e90010e7adf4e55b9464607d0932d1343))
+
 ## [2.104.4](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.104.3...toast-stats-v2.104.4) (2026-12-05)
 
 

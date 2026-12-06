@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.29.3](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.29.2...analytics-core-v1.29.3) (2026-12-06)
+
+
+### Bug Fixes
+
+* **privacy:** stop publishing Find a Club Location text ([#3460](https://github.com/taverns-red/toast-stats/issues/3460)) ([#3471](https://github.com/taverns-red/toast-stats/issues/3471)) ([147752e](https://github.com/taverns-red/toast-stats/commit/147752ec0309b16a7e994989539a58a7dbafd8f1))
+
 ## [1.29.2](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.29.1...analytics-core-v1.29.2) (2026-12-05)
 
 

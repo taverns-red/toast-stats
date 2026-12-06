@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.80.5](https://github.com/taverns-red/toast-stats/compare/frontend-v3.80.4...frontend-v3.80.5) (2026-12-06)
+
+
+### Bug Fixes
+
+* **a11y:** phone rows show the reason for a club's health ([#3454](https://github.com/taverns-red/toast-stats/issues/3454)) ([#3464](https://github.com/taverns-red/toast-stats/issues/3464)) ([b86b7d3](https://github.com/taverns-red/toast-stats/commit/b86b7d34e8b311f1346c900580cf54edda481e81))
+
+
+### Tests
+
+* **privacy:** guard against showing free-text location ([#3460](https://github.com/taverns-red/toast-stats/issues/3460)) ([#3467](https://github.com/taverns-red/toast-stats/issues/3467)) ([816d2e9](https://github.com/taverns-red/toast-stats/commit/816d2e9e90010e7adf4e55b9464607d0932d1343))
+
 ## [3.80.4](https://github.com/taverns-red/toast-stats/compare/frontend-v3.80.3...frontend-v3.80.4) (2026-12-05)
 
 

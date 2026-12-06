@@ -1,6 +1,6 @@
 {
   "name": "@taverns-red/shared-contracts",
-  "version": "1.33.3",
+  "version": "1.33.4",
   "license": "MIT",
   "private": true,
   "type": "module",
