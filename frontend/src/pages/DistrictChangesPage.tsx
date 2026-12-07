@@ -1,10 +1,11 @@
 import { districtDisplayName } from '@taverns-red/shared-contracts'
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useDistricts } from '../hooks/useDistricts'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useDistrictCachedDates } from '../hooks/useDistrictData'
 import {
+  RevisionUnavailableError,
   useSnapshotDiff,
   type SnapshotDiffView,
 } from '../hooks/useSnapshotDiff'
@@ -309,9 +310,23 @@ const DistrictChangesPage: React.FC = () => {
     () => new Map(pointSet.points.map(p => [pointToken(p), p])),
     [pointSet.points]
   )
+  // Revisions the index lists but whose file 404s (#3496). The default pair
+  // steps past them to the nearest earlier point; a hand-picked one keeps its
+  // place in the URL and says it is not available. Kept per district.
+  const [unavailable, setUnavailable] = useState<{
+    districtId?: string
+    tokens: string[]
+  }>({ tokens: [] })
+  const skipped = useMemo(
+    () => (unavailable.districtId === districtId ? unavailable.tokens : []),
+    [unavailable, districtId]
+  )
   const defaultTokens = useMemo(
-    () => tokens.filter(t => publishedDates.has(t.slice(0, 10))),
-    [tokens, publishedDates]
+    () =>
+      tokens.filter(
+        t => publishedDates.has(t.slice(0, 10)) && !skipped.includes(t)
+      ),
+    [tokens, publishedDates, skipped]
   )
   const { from, to, setFrom, setTo, setPair } = useUrlDatePair<string>(tokens, {
     aliases: pointSet.aliases,
@@ -374,6 +389,24 @@ const DistrictChangesPage: React.FC = () => {
     holdForRevisions ? undefined : diffArg(from),
     invalidPair || holdForRevisions ? undefined : diffArg(to)
   )
+
+  const missingToken =
+    error instanceof RevisionUnavailableError ? error.token : undefined
+  // Record it while rendering (React's "adjust state on a prop change"
+  // pattern), so the default pair steps past it before anything paints.
+  if (missingToken && districtId && !skipped.includes(missingToken)) {
+    setUnavailable({ districtId, tokens: [...skipped, missingToken] })
+  }
+  // Still in the pair after the default stepped past it: the user picked it.
+  const pickedUnavailable =
+    !!missingToken && (missingToken === from || missingToken === to)
+  const diffFailed = isError && !missingToken
+  // Skipped revisions behind the default pair, named under the headline.
+  const usesDefault = !urlParams.has('from') || !urlParams.has('to')
+  const skippedNote = usesDefault
+    ? skipped.filter(t => t !== from && t !== to)
+    : []
+  const tokenLabel = (token: string) => pointSet.labels[token] ?? fmtDate(token)
 
   // ?club= narrows the list to one club's events (#2452) — the club page's
   // Recent changes card links here. One more step in the pipeline (R11):
@@ -522,7 +555,17 @@ const DistrictChangesPage: React.FC = () => {
                 <LoadingSkeleton variant="card" height="220px" />
               )}
 
-            {enoughHistory && !invalidPair && isError && (
+            {enoughHistory && !invalidPair && pickedUnavailable && (
+              <p
+                className="district-changes__empty"
+                data-testid="changes-unavailable"
+              >
+                Data for {tokenLabel(missingToken)} isn’t available. Pick
+                another date to compare.
+              </p>
+            )}
+
+            {enoughHistory && !invalidPair && diffFailed && (
               <div data-testid="changes-error">
                 <ErrorDisplay
                   error={error ?? 'Failed to fetch'}
@@ -563,6 +606,16 @@ const DistrictChangesPage: React.FC = () => {
                     />
                   )}
                 </div>
+
+                {skippedNote.length > 0 && (
+                  <p
+                    className="district-changes__club-note"
+                    data-testid="changes-skipped-revision"
+                  >
+                    Data for {skippedNote.map(tokenLabel).join(' and ')} isn’t
+                    available, so this compares from the one before it.
+                  </p>
+                )}
 
                 {diff.rosterDiscontinuity && (
                   <p

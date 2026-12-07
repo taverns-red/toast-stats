@@ -3,6 +3,7 @@ import {
   fetchCdnDistrictSnapshot,
   fetchCdnRevisionDistrictSnapshot,
 } from '../services/cdn'
+import { CdnFetchError } from '../services/cdnFetchError'
 import { diffSnapshots } from '@taverns-red/analytics-core'
 import type {
   PerDistrictData,
@@ -68,18 +69,42 @@ export type SnapshotDiffView = SnapshotDiff & {
  * revision (`snapshots/<monthEnd>/revisions/<asOf>/`, #2475). Both are the same
  * `PerDistrictData`, so the diff engine below never learns which it got.
  */
-function fetchPoint(p: SnapshotDate | SnapshotPoint, districtId: string) {
+async function fetchPoint(p: SnapshotDate | SnapshotPoint, districtId: string) {
   if (typeof p === 'string' || !p.asOf) {
     return fetchCdnDistrictSnapshot<PerDistrictData>(
       typeof p === 'string' ? p : p.date,
       districtId
     )
   }
-  return fetchCdnRevisionDistrictSnapshot<PerDistrictData>(
-    p.date,
-    p.asOf,
-    districtId
-  )
+  try {
+    return await fetchCdnRevisionDistrictSnapshot<PerDistrictData>(
+      p.date,
+      p.asOf,
+      districtId
+    )
+  } catch (err) {
+    // A revision listed in the index whose file is missing (#3496). Only a
+    // 404: a 5xx, a network failure or bad JSON stays a plain error.
+    if (err instanceof CdnFetchError && err.status === 404) {
+      throw new RevisionUnavailableError(pointToken(p))
+    }
+    throw err
+  }
+}
+
+/**
+ * A month-end revision the index lists but whose district file 404s (#3496).
+ * `token` is the point's URL token (`monthEnd@asOf`), so the page can tell
+ * which side of the pair it was and step past it.
+ */
+export class RevisionUnavailableError extends Error {
+  readonly token: string
+
+  constructor(token: string) {
+    super(`Revision ${token} is not available`)
+    this.name = 'RevisionUnavailableError'
+    this.token = token
+  }
 }
 
 const keyOf = (p: SnapshotDate | SnapshotPoint | undefined) =>
@@ -121,6 +146,8 @@ export function useSnapshotDiff(
     },
     enabled: (options.enabled ?? true) && !!districtId && !!from && !!to,
     staleTime: 5 * 60 * 1000,
-    retry: 2,
+    // A missing revision file will not appear on a retry (#3496).
+    retry: (count, err) =>
+      !(err instanceof RevisionUnavailableError) && count < 2,
   })
 }
