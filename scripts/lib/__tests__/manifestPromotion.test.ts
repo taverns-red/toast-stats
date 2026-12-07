@@ -26,6 +26,7 @@ import {
   parseSnapshotDateListing,
   planManifestPromotion,
   resolveHeldDates,
+  revisionIndexObjects,
   type PromotionInputs,
 } from '../manifestPromotion.js'
 import { parseRunManifest, type RunManifestEntry } from '../runManifest.js'
@@ -159,6 +160,10 @@ describe('reconciliation revisions promote with their month end (#2475)', () => 
       ],
       indexDates: ['2026-10-31'],
       prodDates: new Set(['2026-10-31']),
+      // Every file the index names is in prod or this run (#3495).
+      revisionIndexChecks: new Map([
+        [`${REV}/index.json`, { named: [], prodHas: new Set<string>() }],
+      ]),
       ...over,
     })
 
@@ -263,6 +268,92 @@ describe('reconciliation revisions promote with their month end (#2475)', () => 
       })
     )
     expect(copied(plan)).toEqual([])
+  })
+
+  // #3495: a held daily left revision 2026-11-03 in staging's index.
+  describe('hold the index when it names files prod lacks (#3495)', () => {
+    const held3 = `${REV}/2026-11-03/district_61.json`
+    const own = `${REV}/2026-11-02/district_61.json`
+    const check = (
+      c: { named?: string[] | null; prodHas?: Set<string> | null } = {}
+    ) =>
+      month({
+        revisionIndexChecks: new Map([
+          [
+            `${REV}/index.json`,
+            {
+              named: c.named === undefined ? [own, held3] : c.named,
+              prodHas: c.prodHas === undefined ? new Set<string>() : c.prodHas,
+            },
+          ],
+        ]),
+      })
+
+    it('holds it, naming the missing file, while its own files still go', () => {
+      const plan = planManifestPromotion(check())
+      expect(copied(plan)).toContain(own)
+      expect(copied(plan)).not.toContain(`${REV}/index.json`)
+      const h = plan.held.find(x => x.path === `${REV}/index.json`)
+      expect(h?.reason).toContain(held3)
+      expect(h?.reason).not.toContain(own)
+    })
+
+    it('promotes it once prod holds the missing file', () => {
+      const plan = planManifestPromotion(check({ prodHas: new Set([held3]) }))
+      expect(copied(plan)).toContain(`${REV}/index.json`)
+    })
+
+    it.each([
+      ['no check at all', month({ revisionIndexChecks: undefined })],
+      ['staging index unreadable', check({ named: null })],
+      ['prod listing unreadable', check({ named: [own], prodHas: null })],
+    ])('fails closed with %s', (_, inp) => {
+      const plan = planManifestPromotion(inp)
+      expect(copied(plan)).not.toContain(`${REV}/index.json`)
+      expect(plan.held.map(x => x.path)).toContain(`${REV}/index.json`)
+    })
+  })
+})
+
+describe('revisionIndexObjects (#3495)', () => {
+  const IDX = 'snapshots/2026-11-30/revisions/index.json'
+  const index = (monthEnd = '2026-11-30') =>
+    JSON.stringify({
+      schemaVersion: 1,
+      monthEnd,
+      dataMonth: monthEnd.slice(0, 7),
+      revisions: [
+        {
+          asOf: monthEnd,
+          collectedAt: '2026-11-30T10:00:00.000Z',
+          closing: false,
+          successfulDistricts: ['61'],
+        },
+        {
+          asOf: '2026-12-05',
+          collectedAt: '2026-12-05T10:00:00.000Z',
+          closing: true,
+          successfulDistricts: ['61', 'F'],
+          rankings: true,
+        },
+      ],
+      final: null,
+    })
+
+  it('names each district file and the flagged rankings copy', () => {
+    expect(revisionIndexObjects(IDX, index())).toEqual([
+      'snapshots/2026-11-30/revisions/2026-11-30/district_61.json',
+      'snapshots/2026-11-30/revisions/2026-12-05/district_61.json',
+      'snapshots/2026-11-30/revisions/2026-12-05/district_F.json',
+      'snapshots/2026-11-30/revisions/2026-12-05/all-districts-rankings.json',
+    ])
+  })
+
+  it('throws on an index that is not JSON or names another month end', () => {
+    expect(() => revisionIndexObjects(IDX, '{')).toThrow()
+    expect(() =>
+      revisionIndexObjects('snapshots/2026-10-31/revisions/index.json', index())
+    ).toThrow(/month end/)
   })
 })
 

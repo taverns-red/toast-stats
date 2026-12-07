@@ -1071,3 +1071,92 @@ describe('v1/latest.json moves after the report sidecars (#3183)', () => {
     )
   })
 })
+
+/**
+ * A held daily (#3495) wrote snapshots/2026-11-30/revisions/2026-12-05/
+ * and its index entry to staging; neither reached prod. A later run
+ * promotes only what it wrote: its own revision folder and the rebuilt
+ * index, which still names 2026-12-05. Prod must never get an index that
+ * names files it does not hold.
+ */
+describe('a revision index never names files prod lacks (#3495)', () => {
+  const REV = 'snapshots/2026-11-30/revisions'
+  const INDEX = (asOfs: string[]) =>
+    JSON.stringify({
+      schemaVersion: 1,
+      monthEnd: '2026-11-30',
+      dataMonth: '2026-11',
+      revisions: asOfs.map(asOf => ({
+        asOf,
+        collectedAt: `${asOf}T10:00:00.000Z`,
+        closing: true,
+        successfulDistricts: ['61'],
+      })),
+      final: null,
+    })
+  const PROD_INDEX = INDEX(['2026-12-04'])
+  const prodIndex = () =>
+    zlib.gunzipSync(read(PROD, `${REV}/index.json`)!).toString()
+
+  beforeEach(() => {
+    // Prod: revision 2026-12-04 and the index that names it.
+    put(PROD, `${REV}/2026-12-04/district_61.json`, '{"r":"12-04"}', true)
+    put(PROD, `${REV}/index.json`, PROD_INDEX, true)
+    // Staging: the held run's 2026-12-05, in no manifest of this run.
+    put(STG, `${REV}/2026-12-04/district_61.json`, '{"r":"12-04"}', true)
+    put(STG, `${REV}/2026-12-05/district_61.json`, '{"r":"12-05"}', true)
+    // This run: revision 2026-12-06 and the rebuilt index.
+    stage(`${REV}/2026-12-06/district_61.json`, '{"r":"12-06"}', true)
+    stage(
+      `${REV}/index.json`,
+      INDEX(['2026-12-04', '2026-12-05', '2026-12-06']),
+      true
+    )
+  })
+
+  it('holds the index when it names a revision a held run left in staging', async () => {
+    writeInputs({ promote: true })
+    const r = await run(['--execute'])
+    expect(r.status, r.stderr).toBe(0)
+    // This run's own revision files still promote.
+    expect(read(PROD, `${REV}/2026-12-06/district_61.json`)).toEqual(
+      read(STG, `${REV}/2026-12-06/district_61.json`)
+    )
+    // The index does not: prod keeps the one that names only what it holds.
+    expect(prodIndex()).toBe(PROD_INDEX)
+    expect(read(PROD, `${REV}/2026-12-05/district_61.json`)).toBeNull()
+    expect(r.stderr).toContain(`${REV}/2026-12-05/district_61.json`)
+    expect(r.outputs.revision_indexes_held).toBe('1')
+  })
+
+  it('promotes the index once prod holds every file it names', async () => {
+    put(PROD, `${REV}/2026-12-05/district_61.json`, '{"r":"12-05"}', true)
+    writeInputs({ promote: true })
+    const r = await run(['--execute'])
+    expect(r.status, r.stderr).toBe(0)
+    expect(read(PROD, `${REV}/index.json`)).toEqual(
+      read(STG, `${REV}/index.json`)
+    )
+    expect(r.outputs.revision_indexes_held).toBe('0')
+  })
+
+  it('holds the index when prod cannot be listed (fail closed)', async () => {
+    put(PROD, `${REV}/2026-12-05/district_61.json`, '{"r":"12-05"}', true)
+    writeInputs({ promote: true })
+    const r = await run(['--execute'], {
+      SHIM_FAIL_MATCH: `^ls gs://${PROD}/${REV}/`,
+    })
+    expect(prodIndex()).toBe(PROD_INDEX)
+    expect(r.outputs.revision_indexes_held).toBe('1')
+  })
+
+  it('holds the index when staging cannot be read (fail closed)', async () => {
+    put(PROD, `${REV}/2026-12-05/district_61.json`, '{"r":"12-05"}', true)
+    writeInputs({ promote: true })
+    const r = await run(['--execute'], {
+      SHIM_FAIL_MATCH: `^cat gs://${STG}/${REV}/index.json`,
+    })
+    expect(prodIndex()).toBe(PROD_INDEX)
+    expect(r.outputs.revision_indexes_held).toBe('1')
+  })
+})

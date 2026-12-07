@@ -10,6 +10,7 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { gunzipSync } from 'node:zlib'
 import {
   planTimelineProdRemovals,
   removableTimelineYear,
@@ -20,6 +21,8 @@ import { planBucketGapRemovals } from './gapRemovalIo.js'
 import {
   MAX_SOURCES_PER_COPY,
   formatPromotionPlan,
+  isRevisionIndexPath,
+  revisionIndexObjects,
   parseIndexDates,
   parseSnapshotDateListing,
   planManifestPromotion,
@@ -27,6 +30,7 @@ import {
   type CompletenessVerdict,
   type CopyBatch,
   type PromotionPlan,
+  type RevisionIndexCheck,
 } from './manifestPromotion.js'
 import { parseRunManifest, type RunManifestEntry } from './runManifest.js'
 
@@ -357,9 +361,58 @@ export async function runPromoteRunManifest(
       return null
     }
   }
+  // Each revision index this run wrote (#3495): what staging's index names
+  // and what prod holds under its revisions/. The index is uploaded with
+  // -Z and `cat` does not inflate, so gzip bytes are inflated here.
+  const readRevisionIndexCheck = (indexPath: string): RevisionIndexCheck => {
+    let named: string[] | null = null
+    const r = spawnSync(
+      gcloud,
+      ['storage', 'cat', `gs://${staging}/${indexPath}`],
+      { env }
+    )
+    if (r.status !== 0) {
+      log(
+        `[promote] gcloud storage cat gs://${staging}/${indexPath} failed: ${String(r.stderr ?? '').trim()}`
+      )
+    } else {
+      try {
+        const raw = r.stdout as Buffer
+        const gz = raw.length > 1 && raw[0] === 0x1f && raw[1] === 0x8b
+        named = revisionIndexObjects(
+          indexPath,
+          (gz ? gunzipSync(raw) : raw).toString('utf-8')
+        )
+      } catch (e) {
+        log(`[promote] staging's ${indexPath} unreadable: ${String(e)}`)
+      }
+    }
+    let prodHas: Set<string> | null = null
+    const dir = indexPath.slice(0, indexPath.lastIndexOf('/') + 1)
+    try {
+      prodHas = new Set(
+        listUrls(`gs://${prod}/${dir}**`).map(u =>
+          u.slice(`gs://${prod}/`.length)
+        )
+      )
+    } catch (e) {
+      log(`[promote] ${String(e)}`)
+    }
+    return { named, prodHas }
+  }
+  const revisionIndexChecks = new Map<string, RevisionIndexCheck>()
+  if (!latestPointer && !held.all) {
+    for (const e of entries) {
+      if (isRevisionIndexPath(e.path) && !revisionIndexChecks.has(e.path)) {
+        revisionIndexChecks.set(e.path, readRevisionIndexCheck(e.path))
+      }
+    }
+  }
+
   let plan: PromotionPlan
   try {
     plan = planManifestPromotion({
+      revisionIndexChecks,
       entries,
       held,
       indexDates: checkIndex ? readIndexDates(staging) : null,
@@ -402,6 +455,20 @@ export async function runPromoteRunManifest(
     plan.globals.promote ? '' : plan.globals.reason.replace(/\s+/g, ' ')
   )
   if (deletesFile) emit('prefixes_planned', plan.deletes.paths.length)
+  // A held revision index (#3495): prod keeps its earlier index, which
+  // names only files it holds. Loud, because only a person can clear it.
+  // A held date's index holds with its date and is reported as that.
+  const heldRevisionIndexes = plan.held.filter(
+    h =>
+      isRevisionIndexPath(h.path) &&
+      !plan.heldDates.some(d => h.path.startsWith(`snapshots/${d}/`))
+  )
+  for (const h of heldRevisionIndexes) {
+    log(
+      `::error title=Revision index held::${h.path} not promoted: ${h.reason}`
+    )
+  }
+  emit('revision_indexes_held', heldRevisionIndexes.length)
 
   // Gap-district removals (#2232), derived from state for every promoted
   // date whose globals land: the date's own staging metadata.json (its
