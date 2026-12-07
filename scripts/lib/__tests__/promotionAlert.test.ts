@@ -15,6 +15,8 @@ import {
   evaluatePromotion,
   buildPromotionHeldTitle,
   buildPromotionHeldBody,
+  parseProdBehind,
+  parseRevisionIndexHolds,
   REPORT_SIDECARS_HELD_TITLE,
   type ValueDiffOutput,
 } from '../promotionAlert'
@@ -529,5 +531,111 @@ describe('report sidecar scope (#2227)', () => {
     expect(body).toContain('snapshots/2026-10-15/district_61_reports.json')
     expect(body).toContain('Held date(s): 2026-10-15')
     expect(body).toContain('promote-reports')
+  })
+})
+
+// #3491: a held revision index (#3495) or a month end whose index prod is
+// behind on (stampFinal `prod-behind`) leaves prod's What Changed frozen
+// while every date promotes. That is a hold: it files the alert, and it
+// must not auto-close an open one.
+describe('revision index holds go through the promotion-held flow (#3491)', () => {
+  const PASS = {
+    countPromote: true,
+    valuePromote: true,
+    valueDiff: CLEAN_DIFF,
+    contentPromote: true,
+    completenessPromote: true,
+    scopedComplete: true,
+  }
+  const HELD = {
+    path: 'snapshots/2026-11-30/revisions/index.json',
+    reason:
+      'it names 1 file(s) prod does not hold and this run does not promote (snapshots/2026-11-30/revisions/2026-12-05/district_61.json): an earlier, held run wrote them to staging. Check them and copy them to prod; the next run that writes the index then promotes it',
+  }
+
+  it('is blocked by a held revision index even when every date promoted', () => {
+    const r = evaluatePromotion({ ...PASS, revisionIndexesHeld: [HELD] })
+    expect(r.blocked).toBe(true)
+    expect(r.promoted).toBe(false)
+    expect(r.gate).toBe('revision-index')
+    expect(r.revisionIndexesHeld).toEqual([HELD])
+  })
+
+  it('names the held index and its missing files in the title and body', () => {
+    const r = evaluatePromotion({ ...PASS, revisionIndexesHeld: [HELD] })
+    expect(buildPromotionHeldTitle(r)).toMatch(/revision index/)
+    expect(buildPromotionHeldTitle(r)).toContain('2026-11-30')
+    const body = buildPromotionHeldBody(r, OPTS)
+    expect(body).toContain(HELD.path)
+    expect(body).toContain(
+      'snapshots/2026-11-30/revisions/2026-12-05/district_61.json'
+    )
+  })
+
+  it('is blocked when prod is behind on a month end’s revision index', () => {
+    const r = evaluatePromotion({
+      ...PASS,
+      prodBehindMonthEnds: ['2026-11-30'],
+    })
+    expect(r.blocked).toBe(true)
+    expect(r.promoted).toBe(false)
+    expect(r.gate).toBe('revision-index')
+    expect(buildPromotionHeldTitle(r)).toContain('2026-11-30')
+    const body = buildPromotionHeldBody(r, OPTS)
+    expect(body).toContain('snapshots/2026-11-30/revisions/index.json')
+  })
+
+  it('keeps a refusing gate as the named gate and adds the index to the title', () => {
+    const r = evaluatePromotion({
+      ...PASS,
+      completenessPromote: false,
+      revisionIndexesHeld: [HELD],
+    })
+    expect(r.gate).toBe('completeness')
+    expect(buildPromotionHeldTitle(r)).toMatch(
+      /completeness gate \+ revision index/
+    )
+    expect(buildPromotionHeldBody(r, OPTS)).toContain(HELD.path)
+  })
+
+  it('no held index and no prod-behind month end is still a promotion', () => {
+    const r = evaluatePromotion({
+      ...PASS,
+      revisionIndexesHeld: [],
+      prodBehindMonthEnds: [],
+    })
+    expect(r.promoted).toBe(true)
+    expect(r.blocked).toBe(false)
+  })
+})
+
+describe('parseRevisionIndexHolds / parseProdBehind (#3491)', () => {
+  it('reads the promoter’s held-index file', () => {
+    expect(
+      parseRevisionIndexHolds(
+        '[{"path":"snapshots/x/revisions/index.json","reason":"r"}]'
+      )
+    ).toEqual([{ path: 'snapshots/x/revisions/index.json', reason: 'r' }])
+  })
+
+  it('reads nothing from an absent file (the promote did not run)', () => {
+    expect(parseRevisionIndexHolds(null)).toEqual([])
+    expect(parseProdBehind(null)).toEqual([])
+  })
+
+  it('throws on a held-index file it cannot read, so the runner alerts', () => {
+    expect(() => parseRevisionIndexHolds('not json')).toThrow()
+    expect(() => parseRevisionIndexHolds('{"path":"x"}')).toThrow()
+  })
+
+  it('reads one month end per line, unique and sorted', () => {
+    expect(parseProdBehind('2026-11-30\n\n2026-10-31\n2026-11-30\n')).toEqual([
+      '2026-10-31',
+      '2026-11-30',
+    ])
+  })
+
+  it('throws on a line that is not a date', () => {
+    expect(() => parseProdBehind('2026-11-30\nnope\n')).toThrow()
   })
 })

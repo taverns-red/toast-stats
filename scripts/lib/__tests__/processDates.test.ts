@@ -2841,6 +2841,24 @@ describe('process-dates.sh daily: the reconciliation final stamp (#2475)', () =>
     expect(manifestPaths()).not.toContain(INDEX)
   })
 
+  // #3491: the promotion-held alert reads the month end from this file.
+  it('records a prod-behind month end in PROD_BEHIND_FILE', () => {
+    const behindFile = path.join(root, 'prod-behind.txt')
+    putProdIndex(null, [revision(MONTH_END, false), revision('2026-11-01')])
+    putIndex()
+    const r = daily({ PROD_BEHIND_FILE: behindFile })
+    expect(r.status, r.stderr).toBe(0)
+    expect(lines(behindFile)).toEqual([MONTH_END])
+  })
+
+  it('records nothing in PROD_BEHIND_FILE when prod holds every revision', () => {
+    const behindFile = path.join(root, 'prod-behind.txt')
+    putIndex()
+    const r = daily({ PROD_BEHIND_FILE: behindFile })
+    expect(r.status, r.stderr).toBe(0)
+    expect(fs.existsSync(behindFile)).toBe(false)
+  })
+
   it('an unreadable prod index only warns and stamps nothing', () => {
     putIndex()
     const r = daily({

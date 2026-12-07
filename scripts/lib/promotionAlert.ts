@@ -98,6 +98,10 @@ export interface PromotionAlertInput {
   scopedHeldDates?: string[]
   /** Why it held the globals (`globals_reason`); empty when it did not. */
   scopedGlobalsReason?: string
+  /** Revision indexes the promote held (#3495, #3491). */
+  revisionIndexesHeld?: Array<{ path: string; reason: string }>
+  /** Month ends whose revision index prod is behind on (#3491). */
+  prodBehindMonthEnds?: string[]
 }
 
 export interface PromotionAlertResult {
@@ -127,8 +131,22 @@ export interface PromotionAlertResult {
   scopedComplete: boolean
   scopedHeldDates: string[]
   scopedGlobalsReason: string
+  revisionIndexesHeld: Array<{ path: string; reason: string }>
+  prodBehindMonthEnds: string[]
   /** value-gate reasons, surfaced verbatim in the alert. */
   reasons: string[]
+}
+
+/** Red stub for the #3491 tests; replaced by the implementation. */
+export function parseRevisionIndexHolds(
+  _json: string | null
+): Array<{ path: string; reason: string }> {
+  throw new Error('parseRevisionIndexHolds: not implemented (#3491)')
+}
+
+/** Red stub for the #3491 tests; replaced by the implementation. */
+export function parseProdBehind(_text: string | null): string[] {
+  throw new Error('parseProdBehind: not implemented (#3491)')
 }
 
 /** Classify which gate(s) refused promotion from the two boolean outputs. */
@@ -189,6 +207,8 @@ export function evaluatePromotion(
     scopedComplete,
     scopedHeldDates: input.scopedHeldDates ?? [],
     scopedGlobalsReason: input.scopedGlobalsReason ?? '',
+    revisionIndexesHeld: input.revisionIndexesHeld ?? [],
+    prodBehindMonthEnds: input.prodBehindMonthEnds ?? [],
     reasons: valueDiff?.reasons ?? [],
   }
 }
