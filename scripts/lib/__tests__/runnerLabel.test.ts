@@ -84,8 +84,8 @@ describe('workflow runner labels (#1740)', () => {
     // education-ledger-history (#1802), education-rollup (#2028),
     // promote-reports (#2144, #1767), og-cards (#2304), data-smoke (#2538),
     // data-auto-restore-decide and data-auto-restore-execute (#2537),
-    // status-heartbeat (#2863).
-    expect(sites.filter(s => s.file === 'data-pipeline.yml').length).toBe(12)
+    // status-heartbeat (#2863), promotion-held (#3491).
+    expect(sites.filter(s => s.file === 'data-pipeline.yml').length).toBe(13)
   })
 
   it(`runs every job on the explicit ${RUNNER} label`, () => {
