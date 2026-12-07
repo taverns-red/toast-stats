@@ -31,6 +31,13 @@
  *   revisions/<asOf>/ files, and the v1/ entry points (dates.json,
  *   latest.json) last, so prod never references an object the promotion has
  *   not yet written (R15: the strongest signal last).
+ * - **A revision index names only what prod holds (#3495).** A held daily
+ *   can leave a revisions/<asOf>/ folder and its index entry in staging; a
+ *   later run rewrites the index but promotes only its own folder. So a
+ *   promoted revision index is checked first: every file staging's index
+ *   names must be in prod or copied by this run, else the index holds
+ *   (fail closed on an unreadable side). The held files are never carried:
+ *   no gate of this run read them.
  * - **Additive, except a prune reconcile's deletes.** Nothing is renamed in
  *   prod, and nothing is deleted unless the run passes a delete manifest
  *   (the prune reconcile's plan, #1767, ADR-015 step 9): dated prefixes
@@ -63,6 +70,8 @@ import {
   EDUCATION_ROLLUP_INDEX_PATH,
   RECONCILIATION_REVISIONS_DIR,
   RECONCILIATION_REVISION_INDEX_FILE_NAME,
+  ReconciliationRevisionIndexSchema,
+  reconciliationRevisionDistrictPath,
 } from '@taverns-red/shared-contracts'
 import { isEducationRollupObject } from './educationRollupPlan.js'
 import { isOgDistrictCardPath, OG_PREFIX } from './ogCardPaths.js'
@@ -100,6 +109,56 @@ const DATED = /^snapshots\/(\d{4}-\d{2}-\d{2})\/[^/]/
 const REVISION_INDEX = new RegExp(
   `^snapshots/\\d{4}-\\d{2}-\\d{2}/${RECONCILIATION_REVISIONS_DIR}/${RECONCILIATION_REVISION_INDEX_FILE_NAME.replace('.', '\\.')}$`
 )
+/** True for `snapshots/<monthEnd>/revisions/index.json` (#2475). */
+export function isRevisionIndexPath(path: string): boolean {
+  return REVISION_INDEX.test(path)
+}
+
+/** The rankings copy a revision holds when its index entry says `rankings`. */
+const REVISION_RANKINGS_FILE_NAME = 'all-districts-rankings.json'
+
+/**
+ * Every object a revision index names (#3495): each revision's
+ * `district_<id>.json` per `successfulDistricts`, and its rankings copy when
+ * flagged. Full paths, for the index at `indexPath`. Throws when the index
+ * does not parse or names another month end.
+ */
+export function revisionIndexObjects(
+  indexPath: string,
+  json: string
+): string[] {
+  const monthEnd = /^snapshots\/(\d{4}-\d{2}-\d{2})\//.exec(indexPath)?.[1]
+  if (!monthEnd || !REVISION_INDEX.test(indexPath)) {
+    throw new Error(`${indexPath} is not a revision index path`)
+  }
+  const index = ReconciliationRevisionIndexSchema.parse(JSON.parse(json))
+  if (index.monthEnd !== monthEnd) {
+    throw new Error(
+      `${indexPath} names month end ${index.monthEnd}, not ${monthEnd}`
+    )
+  }
+  return index.revisions.flatMap(r => [
+    ...r.successfulDistricts.map(id =>
+      reconciliationRevisionDistrictPath(monthEnd, r.asOf, id)
+    ),
+    ...(r.rankings
+      ? [
+          `snapshots/${monthEnd}/${RECONCILIATION_REVISIONS_DIR}/${r.asOf}/${REVISION_RANKINGS_FILE_NAME}`,
+        ]
+      : []),
+  ])
+}
+
+/**
+ * What a revision index this run would promote needs checked (#3495): the
+ * objects staging's index names, and the objects prod holds under that
+ * month end's revisions/. null = could not be read.
+ */
+export interface RevisionIndexCheck {
+  named: readonly string[] | null
+  prodHas: ReadonlySet<string> | null
+}
+
 /** Characters an object path may hold here; no gcloud wildcard (`*?[]`). */
 const SAFE_PATH = /^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/
 
@@ -182,6 +241,14 @@ export interface PromotionInputs {
    * every other mode.
    */
   deletes?: readonly string[]
+  /**
+   * Per revision index path (#3495): what staging's index names and what
+   * prod holds. A promoted index with no check here, an unreadable side, or
+   * a named object that is neither in prod nor copied by this run is held:
+   * an earlier, held run can leave a revision in staging's index that prod
+   * never got.
+   */
+  revisionIndexChecks?: ReadonlyMap<string, RevisionIndexCheck>
   /**
    * Promote the education rollup (#2222): the report-sidecar promotion
    * only. Omitted, its objects are excluded.
@@ -359,6 +426,29 @@ function globalsVerdict(
   }
 }
 
+/**
+ * Why a promoted revision index holds (#3495), or null when every object it
+ * names is in prod or copied by this run. Fails closed on a missing or
+ * unreadable check.
+ */
+function revisionIndexHold(
+  check: RevisionIndexCheck | undefined,
+  copied: ReadonlySet<string>
+): string | null {
+  if (!check) return 'its named revision files were not checked against prod'
+  if (!check.named) return "staging's revision index could not be read"
+  if (!check.prodHas) return "prod's revisions/ listing could not be read"
+  const missing = check.named.filter(
+    p => !check.prodHas!.has(p) && !copied.has(p)
+  )
+  if (missing.length === 0) return null
+  return (
+    `it names ${missing.length} file(s) prod does not hold and this run does not promote ` +
+    `(${missing.join(', ')}): an earlier, held run wrote them to staging. ` +
+    'Check them and copy them to prod; the next run that writes the index then promotes it'
+  )
+}
+
 const DELETED_SNAPSHOT_DATE = /^snapshots\/(\d{4}-\d{2}-\d{2})$/
 const DELETED_DATE = /^[^/]+\/(\d{4}-\d{2}-\d{2})$/
 
@@ -484,9 +574,17 @@ export function planManifestPromotion(inputs: PromotionInputs): PromotionPlan {
   // is date-scoped, so it promotes with its date whatever the globals do.
   const datePaths = (d: string) =>
     dated.get(d)!.filter(p => !REVISION_INDEX.test(p))
-  const revisionIndexes = promotedDates.flatMap(d =>
-    dated.get(d)!.filter(p => REVISION_INDEX.test(p))
-  )
+  const copiedDatePaths = new Set(promotedDates.flatMap(datePaths))
+  const revisionIndexes = promotedDates
+    .flatMap(d => dated.get(d)!.filter(p => REVISION_INDEX.test(p)))
+    .filter(p => {
+      const reason = revisionIndexHold(
+        inputs.revisionIndexChecks?.get(p),
+        copiedDatePaths
+      )
+      if (reason) held.push({ path: p, reason })
+      return reason === null
+    })
   const batches: CopyBatch[] = [
     ...promotedDates.flatMap(d => batch('dates', datePaths(d))),
     ...batch('entry', revisionIndexes),
