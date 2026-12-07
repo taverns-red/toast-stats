@@ -370,6 +370,13 @@
   text-underline-offset: 2px;
 }
 
+/* A phone number never splits at its space: the 34.79em note put "+1" and
+   "720-439-5050" on separate lines (#3497). 15 characters, so it fits any
+   note width without overflow. */
+.growth-reinstate__link[href^='tel:'] {
+  white-space: nowrap;
+}
+
 .growth-reinstate__link:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;

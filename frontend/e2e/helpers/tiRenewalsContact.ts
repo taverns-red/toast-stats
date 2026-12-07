@@ -38,15 +38,18 @@ export async function assertTiRenewalsLinks(page: Page): Promise<void> {
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
       continue
     }
-    const { height, lineHeight } = await link.evaluate(a => {
+    const { height, lineHeight, lines } = await link.evaluate(a => {
       const p = a.parentElement!
       const style = getComputedStyle(p)
       const lh = parseFloat(style.lineHeight)
       return {
         height: a.getBoundingClientRect().height,
         lineHeight: Number.isNaN(lh) ? parseFloat(style.fontSize) * 1.2 : lh,
+        lines: a.getClientRects().length,
       }
     })
+    // One line box: a wrapped link fails here, not as a bare height.
+    expect(lines, 'link wraps onto more than one line').toBe(1)
     expect(height).toBeGreaterThan(0)
     expect(height).toBeLessThanOrEqual(lineHeight * 1.35)
   }
