@@ -76,11 +76,13 @@ function subject(selector: string): string {
 const BOX_DISPLAY = /(^|;)\s*display:\s*inline-(flex|block|grid)\b/
 const MIN_SIZE = /(^|;)\s*min-(height|width):\s*(?!0\b|0px\b|auto\b)[^;]+/
 
+type Sheet = { rel: string; css: string }
+
 /** Rules aimed at `.cls` that would give an in-text link a box. */
-function boxRules(cls: string): string[] {
+function boxRules(cls: string, sheets: Sheet[] = stylesheets): string[] {
   const own = new RegExp(`\\.${cls}(?![\\w-])(?!.*::)`)
   const hits: string[] = []
-  for (const { rel, css } of stylesheets) {
+  for (const { rel, css } of sheets) {
     for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       const body = m[2]!
       if (!BOX_DISPLAY.test(body) && !MIN_SIZE.test(body)) continue
@@ -113,6 +115,29 @@ describe('links inside a sentence stay inline (#3497)', () => {
     expect(stylesheets.length).toBeGreaterThan(10)
   })
 
+  /* #3100 M2: on a phone or touch screen the links keep their 44px box. Only
+     an unscoped box is the bug. */
+  const TOUCH = '@media (max-width: 767.98px), (pointer: coarse)'
+  const BOX = '.x__link { display: inline-flex; min-height: 44px; }'
+
+  it('flags an unscoped box on an in-text link', () => {
+    expect(boxRules('x__link', [{ rel: 'f.css', css: BOX }])).toEqual([
+      'f.css: .x__link',
+    ])
+  })
+
+  it('allows the box inside a phone or touch-screen media query', () => {
+    const css = `${TOUCH} {\n  ${BOX}\n}`
+    expect(boxRules('x__link', [{ rel: 'f.css', css }])).toEqual([])
+  })
+
+  it('flags the box inside a desktop media query', () => {
+    const css = `@media (min-width: 768px) {\n  ${BOX}\n}`
+    expect(boxRules('x__link', [{ rel: 'f.css', css }])).toEqual([
+      'f.css: .x__link',
+    ])
+  })
+
   it.each(SECTIONS)('%s has in-text links to check', (_name, make) => {
     expect(inTextLinkClasses(make()).length).toBeGreaterThan(0)
   })
@@ -120,7 +145,7 @@ describe('links inside a sentence stay inline (#3497)', () => {
   it.each(SECTIONS)(
     '%s: no rule gives an in-text link a box or a minimum size',
     (_name, make) => {
-      const hits = inTextLinkClasses(make()).flatMap(boxRules)
+      const hits = inTextLinkClasses(make()).flatMap(c => boxRules(c))
       expect(hits).toEqual([])
     }
   )
