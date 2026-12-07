@@ -2385,12 +2385,15 @@ jobs:
           HELD_TITLE: ${{ needs.pipeline.outputs.promotion_held_title }}
         run: |
           echo "::error title=Promotion held::${HELD_TITLE:-Promotion held}." \
-            "Production is not fully up to date; see the open promotion-held issue."
+            "Promotion was held. See the promotion-held issue, or this run's" \
+            "'Evaluate promotion alert' step log if no issue was filed."
           {
             echo "## ❌ Promotion held"
             echo "${HELD_TITLE:-Promotion held}"
             echo ""
-            echo "The promotion-held issue has the details. This job fails so the run shows red (#3491)."
+            echo "The promotion-held issue has the details. If no issue was filed," \
+              "see the pipeline job's 'Evaluate promotion alert' step log."
+            echo "This job fails so the run shows red (#3491)."
           } >> "$GITHUB_STEP_SUMMARY"
           exit 1
 
