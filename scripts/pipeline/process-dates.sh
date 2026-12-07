@@ -137,7 +137,9 @@
 #                moved once set); the index is uploaded only when stamped.
 #                Prod's index is read too (read-only, GCS_BUCKET_PRODUCTION):
 #                prod final is done; staging final but prod not re-sends
-#                staging's; prod lacking a revision staging names waits.
+#                staging's; prod lacking a revision staging names waits,
+#                and the month end is appended to PROD_BEHIND_FILE when set
+#                (the promotion-held alert reads it, #3491).
 #                No index: nothing to do. Any failure is a warning.
 #  10. upload    snapshots/<date>/*.json, analytics/*.json and
 #                clubs-by-region/*.json (#1800), `-Z` with the CDN headers;
@@ -973,6 +975,10 @@ stamp_final() {
   cat "${result}"
   if jq -e '.outcome == "prod-behind"' "${result}" >/dev/null; then
     echo "::warning::Staging's revision index of ${month_end} names revisions prod does not hold yet (a held close); its final waits for a later daily (#2475)"
+    # The promotion-held alert reads it and turns the run red (#3491).
+    if [ -n "${PROD_BEHIND_FILE:-}" ]; then
+      echo "${month_end}" >>"${PROD_BEHIND_FILE}"
+    fi
   fi
   if jq -e '.stamped == true' "${result}" >/dev/null; then
     if "${UPLOAD[@]}" cp \

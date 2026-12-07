@@ -8,7 +8,7 @@
  */
 
 import { spawn, spawnSync } from 'node:child_process'
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import {
@@ -469,6 +469,17 @@ export async function runPromoteRunManifest(
     )
   }
   emit('revision_indexes_held', heldRevisionIndexes.length)
+  // For the promotion-held alert (#3491): which index, and the files prod
+  // lacks (in the reason). Written even when empty, so an absent file
+  // means this promote did not run.
+  if (env.REVISION_INDEXES_HELD_FILE) {
+    writeFileSync(
+      env.REVISION_INDEXES_HELD_FILE,
+      JSON.stringify(
+        heldRevisionIndexes.map(h => ({ path: h.path, reason: h.reason }))
+      )
+    )
+  }
 
   // Gap-district removals (#2232), derived from state for every promoted
   // date whose globals land: the date's own staging metadata.json (its

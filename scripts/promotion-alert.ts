@@ -28,6 +28,10 @@
  *                     empty = the promote did not run
  *   SCOPED_HELD_DATES, SCOPED_GLOBALS_REASON — its `held_dates` and
  *                     `globals_reason`, named in the alert
+ *   REVISION_INDEXES_HELD_FILE — the promoter's held revision indexes
+ *                     (#3495, #3491); absent = the promote did not run
+ *   PROD_BEHIND_FILE — month ends stampFinal found prod behind on (#3491),
+ *                     one per line; absent = none
  *   ALERT_SCOPE     — unset: the main promotion. `report-sidecars` (#2227):
  *                     the promote-reports job's sidecar alert, its own title
  *                     (REPORT_SIDECARS_HELD_TITLE) and body; anything else
@@ -39,11 +43,18 @@
  * — it only means the staging-ahead content signal can't be confirmed.
  */
 
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 import {
   evaluatePromotion,
   buildPromotionHeldTitle,
   buildPromotionHeldBody,
+  parseProdBehind,
+  parseRevisionIndexHolds,
   REPORT_SIDECARS_HELD_TITLE,
   type AlertScope,
   type ContentGateFailure,
@@ -100,6 +111,12 @@ function readGateFailures(path: string | undefined): ContentGateFailure[] {
   }
 }
 
+/** A file's text, or null when the path is unset or the file is absent. */
+function readOptionalFile(path: string | undefined): string | null {
+  if (!path || !existsSync(path)) return null
+  return readFileSync(path, 'utf8')
+}
+
 function readScope(): AlertScope | undefined {
   const scope = process.env.ALERT_SCOPE ?? ''
   if (scope === '') return undefined
@@ -140,6 +157,14 @@ function main(): void {
       .split(',')
       .filter(Boolean),
     scopedGlobalsReason: process.env.SCOPED_GLOBALS_REASON ?? '',
+    // #3491: holds that leave every date promoted. Unreadable = throw,
+    // which files the crash alert below.
+    revisionIndexesHeld: parseRevisionIndexHolds(
+      readOptionalFile(process.env.REVISION_INDEXES_HELD_FILE)
+    ),
+    prodBehindMonthEnds: parseProdBehind(
+      readOptionalFile(process.env.PROD_BEHIND_FILE)
+    ),
   })
 
   log(

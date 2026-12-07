@@ -56,6 +56,8 @@ const EXPECTED: Record<string, Record<string, string>> = {
   },
   'data-smoke': { contents: 'read' },
   'status-heartbeat': { contents: 'read' },
+  // Fails the run on a held promotion; writes nothing (#3491).
+  'promotion-held': { contents: 'read' },
   'data-auto-restore-decide': {
     contents: 'read',
     'id-token': 'write',

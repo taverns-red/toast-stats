@@ -282,6 +282,13 @@ jobs:
       # When the promote began (UTC, with Z): the start of the window the
       # data auto-restore (#2537) hands the planner as --since.
       promote_started: ${{ steps.promotewindow.outputs.started }}
+      # The promotion-held alert's verdict and issue title (#3491): 'true'
+      # when a gate held, the promote copied less than planned, a revision
+      # index held, or prod is behind on one. The `promotion-held` job
+      # below fails the run on it. Empty when the alert did not run
+      # (skip_promotion, prune).
+      promotion_held: ${{ steps.promoalert.outputs.blocked }}
+      promotion_held_title: ${{ steps.promoalert.outputs.title }}
 
     steps:
       # ── Setup ────────────────────────────────────────────────
@@ -519,6 +526,9 @@ jobs:
           # true: re-fetch and re-derive (scrape --force, compute
           # --force-analytics); otherwise the pre-synced raw is reused (#1771).
           FORCE: ${{ inputs.force }}
+          # stampFinal's prod-behind month ends, for the promotion-held
+          # alert (#3491).
+          PROD_BEHIND_FILE: /tmp/revision-prod-behind.txt
         run: |
           RESULTS=/tmp/daily-date-results.jsonl
           : > "${RESULTS}"
@@ -2090,6 +2100,8 @@ jobs:
           && steps.mode.outputs.skip_promotion != 'true'
         env:
           COMPLETENESS_GATE_FILE: /tmp/completeness-gate.json
+          # Held revision indexes and why, for the promotion-held alert (#3491).
+          REVISION_INDEXES_HELD_FILE: /tmp/revision-indexes-held.json
         # --defer-latest: v1/latest.json waits for the report sidecars, so no
         # visitor is pointed at a date whose district_*_reports.json is not
         # in prod yet. promote-reports moves it; pinned by
@@ -2220,10 +2232,20 @@ jobs:
           SCOPED_COMPLETE: ${{ steps.promotemanifest.outputs.complete }}
           SCOPED_HELD_DATES: ${{ steps.promotemanifest.outputs.held_dates }}
           SCOPED_GLOBALS_REASON: ${{ steps.promotemanifest.outputs.globals_reason }}
+          # Holds that leave every date promoted (#3491): a held revision
+          # index (#3495) and a month end prod is behind on (stampFinal).
+          REVISION_INDEXES_HELD_FILE: /tmp/revision-indexes-held.json
+          PROD_BEHIND_FILE: /tmp/revision-prod-behind.txt
         run: npx tsx scripts/promotion-alert.ts
 
+      # The label and issue steps never fail the job (#3491): the
+      # `promotion-held` job turns the run red on a hold, and a failed
+      # pipeline job would skip place-reports, education-rollup and
+      # promote-reports (which moves v1/latest.json) for dates that did
+      # promote.
       - name: Ensure promotion-held label exists
         if: steps.promoalert.outputs.blocked == 'true' && steps.mode.outputs.skip_promotion != 'true'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -2234,6 +2256,7 @@ jobs:
 
       - name: File or refresh promotion-held issue
         if: steps.promoalert.outputs.blocked == 'true' && steps.mode.outputs.skip_promotion != 'true'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -2331,6 +2354,45 @@ jobs:
           MODE="${{ steps.mode.outputs.mode }}"
           TIMESTAMP=$(date -u +%H:%M' UTC')
           echo "🏁 **${MODE}** pipeline completed at ${TIMESTAMP}" >> "$GITHUB_STEP_SUMMARY"
+
+  # ══════════════════════════════════════════════════════════
+  # PROMOTION HELD: FAIL THE RUN (#3491)
+  # On 2026-12-06 a daily held promotion at the completeness gate and
+  # still ended green; only the 36-hour status heartbeat noticed. This job
+  # turns the run red the same morning whenever the promotion-held alert
+  # says held (a gate, a partial scoped promote, a held revision index or
+  # a prod-behind month end). The issue itself is filed in `pipeline`.
+  #
+  # Its own job, so `pipeline` still succeeds and place-reports,
+  # education-rollup and promote-reports still run for the dates that
+  # promoted. Nothing needs this job, and it writes nothing: a re-run of a
+  # red run re-runs only the failed jobs, which here is just this check.
+  # A staging-only run (skip_promotion) and prune never run the alert, so
+  # `promotion_held` is empty and this job is skipped.
+  # ══════════════════════════════════════════════════════════
+  promotion-held:
+    name: 'promotion held: fail the run (#3491)'
+    runs-on: ubuntu-26.04
+    needs: pipeline
+    if: >-
+      needs.pipeline.outputs.promotion_held == 'true'
+      && needs.pipeline.outputs.skip_promotion != 'true'
+    permissions:
+      contents: read
+    steps:
+      - name: Fail the run on a held promotion
+        env:
+          HELD_TITLE: ${{ needs.pipeline.outputs.promotion_held_title }}
+        run: |
+          echo "::error title=Promotion held::${HELD_TITLE:-Promotion held}." \
+            "Production is not fully up to date; see the open promotion-held issue."
+          {
+            echo "## ❌ Promotion held"
+            echo "${HELD_TITLE:-Promotion held}"
+            echo ""
+            echo "The promotion-held issue has the details. This job fails so the run shows red (#3491)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
 
   # ══════════════════════════════════════════════════════════
   # DAILY DISTRICT REPORTS — PARALLEL FETCH (#1428, epic #1062)
