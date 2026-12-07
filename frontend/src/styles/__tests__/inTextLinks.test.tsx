@@ -14,7 +14,8 @@ import {
    every a[href] a 44px minimum, so the box is 44px tall inside ~21px text and
    the sentence breaks apart. WCAG 2.5.8 exempts in-sentence links from the
    target size, so they need no box. The same bug hit the awards footnote in
-   #3315.
+   #3315. A box inside a phone or touch-screen media query is allowed: Ron
+   asked for 44px email and phone links there (#3100, M2).
 
    jsdom does no layout, so this renders the components, finds each link that
    shares its parent with text, and checks every stylesheet for a rule aimed
@@ -78,15 +79,58 @@ const MIN_SIZE = /(^|;)\s*min-(height|width):\s*(?!0\b|0px\b|auto\b)[^;]+/
 
 type Sheet = { rel: string; css: string }
 
-/** Rules aimed at `.cls` that would give an in-text link a box. */
+type Rule = { selectors: string; body: string; atRules: string[] }
+
+/** Every style rule, with the at-rule headers that enclose it. */
+function rules(css: string, atRules: string[] = []): Rule[] {
+  const out: Rule[] = []
+  let prelude = ''
+  for (let i = 0; i < css.length; i++) {
+    const ch = css[i]!
+    if (ch === ';') {
+      prelude = ''
+    } else if (ch === '{') {
+      let depth = 1
+      let j = i + 1
+      for (; j < css.length && depth > 0; j++) {
+        if (css[j] === '{') depth++
+        if (css[j] === '}') depth--
+      }
+      const inner = css.slice(i + 1, j - 1)
+      const head = prelude.trim()
+      if (head.startsWith('@')) out.push(...rules(inner, [...atRules, head]))
+      else out.push({ selectors: head, body: inner, atRules })
+      prelude = ''
+      i = j - 1
+    } else if (ch !== '}') {
+      prelude += ch
+    }
+  }
+  return out
+}
+
+/* A phone or touch screen: each query in the list is a coarse pointer or a
+   max-width below the 768px tablet breakpoint (base.css uses 767.98px). */
+function touchOnly(atRule: string): boolean {
+  const m = /^@media\s+(.+)$/.exec(atRule)
+  if (!m) return false
+  return splitSelectors(m[1]!).every(q => {
+    if (/^\(pointer:\s*coarse\)$/.test(q)) return true
+    const w = /^\(max-width:\s*([\d.]+)px\)$/.exec(q)
+    return w !== null && Number(w[1]) < 768
+  })
+}
+
+/** Rules aimed at `.cls` that would give an in-text link a box on a
+ *  desktop with a mouse. */
 function boxRules(cls: string, sheets: Sheet[] = stylesheets): string[] {
   const own = new RegExp(`\\.${cls}(?![\\w-])(?!.*::)`)
   const hits: string[] = []
   for (const { rel, css } of sheets) {
-    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-      const body = m[2]!
+    for (const { selectors, body, atRules } of rules(css)) {
       if (!BOX_DISPLAY.test(body) && !MIN_SIZE.test(body)) continue
-      for (const sel of splitSelectors(m[1]!)) {
+      if (atRules.some(touchOnly)) continue
+      for (const sel of splitSelectors(selectors)) {
         if (own.test(subject(sel))) hits.push(`${rel}: ${sel}`)
       }
     }

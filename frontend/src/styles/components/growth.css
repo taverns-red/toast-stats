@@ -358,9 +358,12 @@
   margin-top: 0.5rem;
 }
 
-/* #3497 — these links sit inside sentences, so they stay plain inline links.
-   An inline-flex box takes base.css's 44px minimum and breaks the sentence
-   apart; WCAG 2.5.8 exempts in-sentence links from the target size. */
+/* #3497 — these links sit inside sentences. On a desktop with a mouse they
+   are plain inline links: an inline-flex box takes base.css's 44px minimum
+   and breaks the sentence apart, and WCAG 2.5.8 exempts in-sentence links
+   from the target size. On a phone or touch screen they keep the 44px box
+   Ron approved in #3100 (M2), at the same breakpoint as base.css's form
+   controls. */
 .growth-reinstate__link {
   color: var(--link);
   text-decoration: underline;
@@ -370,6 +373,14 @@
 .growth-reinstate__link:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+@media (max-width: 767.98px), (pointer: coarse) {
+  .growth-reinstate__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }
 
 /* Region and world funnels (#1812, #1813): the prospective ladder prints TI's
