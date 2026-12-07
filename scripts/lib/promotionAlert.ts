@@ -53,10 +53,26 @@ export interface ValueDiffOutput {
 
 /** Which gate(s) refused promotion. */
 export type BlockingGate =
-  'count' | 'value' | 'both' | 'content' | 'completeness' | 'scoped' | 'none'
+  | 'count'
+  | 'value'
+  | 'both'
+  | 'content'
+  | 'completeness'
+  | 'scoped'
+  | 'revision-index'
+  | 'none'
 
 /** One object the #1715 content gate refused. */
 export interface ContentGateFailure {
+  path: string
+  reason: string
+}
+
+/**
+ * A reconciliation revision index the scoped promote held (#3495): its
+ * path, and why. The reason names the files prod lacks.
+ */
+export interface RevisionIndexHold {
   path: string
   reason: string
 }
@@ -98,6 +114,17 @@ export interface PromotionAlertInput {
   scopedHeldDates?: string[]
   /** Why it held the globals (`globals_reason`); empty when it did not. */
   scopedGlobalsReason?: string
+  /**
+   * Revision indexes the promote held (#3495, #3491). A hold even when
+   * every date promoted: prod keeps an index that leaves out later
+   * revisions until a person copies the missing files.
+   */
+  revisionIndexesHeld?: RevisionIndexHold[]
+  /**
+   * Month ends whose revision index prod is behind on, from stampFinal's
+   * `prod-behind` (#3491): no final close is stamped until prod catches up.
+   */
+  prodBehindMonthEnds?: string[]
 }
 
 export interface PromotionAlertResult {
@@ -127,8 +154,55 @@ export interface PromotionAlertResult {
   scopedComplete: boolean
   scopedHeldDates: string[]
   scopedGlobalsReason: string
+  revisionIndexesHeld: RevisionIndexHold[]
+  prodBehindMonthEnds: string[]
   /** value-gate reasons, surfaced verbatim in the alert. */
   reasons: string[]
+}
+
+/**
+ * The promoter's REVISION_INDEXES_HELD_FILE (#3491): a JSON array of
+ * `{path, reason}`. null (no file) means the promote did not run, so
+ * nothing was held. Anything unreadable throws: the runner then files its
+ * crash alert rather than calling the run promoted.
+ */
+export function parseRevisionIndexHolds(
+  json: string | null
+): RevisionIndexHold[] {
+  if (json === null) return []
+  const parsed = JSON.parse(json) as unknown
+  if (
+    !Array.isArray(parsed) ||
+    !parsed.every(
+      (h: unknown) =>
+        typeof h === 'object' &&
+        h !== null &&
+        typeof (h as RevisionIndexHold).path === 'string' &&
+        typeof (h as RevisionIndexHold).reason === 'string'
+    )
+  ) {
+    throw new Error('held revision index file is not a list of {path, reason}')
+  }
+  return parsed as RevisionIndexHold[]
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/**
+ * process-dates.sh's PROD_BEHIND_FILE (#3491): one month end per line.
+ * null (no file) means none. A line that is not a date throws.
+ */
+export function parseProdBehind(text: string | null): string[] {
+  if (text === null) return []
+  const dates = text
+    .split('\n')
+    .map(l => l.trim())
+    .filter(Boolean)
+  for (const d of dates) {
+    if (!ISO_DATE.test(d))
+      throw new Error(`prod-behind line '${d}' is not a date`)
+  }
+  return [...new Set(dates)].sort()
 }
 
 /** Classify which gate(s) refused promotion from the two boolean outputs. */
@@ -149,6 +223,8 @@ export function evaluatePromotion(
   const contentPromote = input.contentPromote ?? true
   const completenessPromote = input.completenessPromote ?? true
   const scopedComplete = input.scopedComplete ?? true
+  const revisionIndexesHeld = input.revisionIndexesHeld ?? []
+  const prodBehindMonthEnds = input.prodBehindMonthEnds ?? []
   // count/value keep their classification; the content and completeness
   // gates are named on their own only when they are the sole refusal (the
   // title/body name them either way).
@@ -162,7 +238,9 @@ export function evaluatePromotion(
           ? 'completeness'
           : !scopedComplete
             ? 'scoped'
-            : 'none'
+            : revisionIndexesHeld.length > 0 || prodBehindMonthEnds.length > 0
+              ? 'revision-index'
+              : 'none'
   const promoted = gate === 'none'
 
   const changed = valueDiff?.report.changed ?? []
@@ -189,6 +267,8 @@ export function evaluatePromotion(
     scopedComplete,
     scopedHeldDates: input.scopedHeldDates ?? [],
     scopedGlobalsReason: input.scopedGlobalsReason ?? '',
+    revisionIndexesHeld,
+    prodBehindMonthEnds,
     reasons: valueDiff?.reasons ?? [],
   }
 }
@@ -218,6 +298,17 @@ const GATE_LABEL: Record<Exclude<BlockingGate, 'none'>, string> = {
   content: 'content gate',
   completeness: 'completeness gate',
   scoped: 'scoped promotion',
+  'revision-index': 'revision index',
+}
+
+const MONTH_END_OF_INDEX = /^snapshots\/(\d{4}-\d{2}-\d{2})\/revisions\//
+
+/** The month ends of every held or prod-behind revision index, sorted. */
+function revisionIndexDates(result: PromotionAlertResult): string[] {
+  const held = result.revisionIndexesHeld.map(
+    h => MONTH_END_OF_INDEX.exec(h.path)?.[1] ?? h.path
+  )
+  return [...new Set([...held, ...result.prodBehindMonthEnds])].sort()
 }
 
 /** Title for the `promotion-held` alert issue. */
@@ -237,6 +328,11 @@ export function buildPromotionHeldTitle(
   }
   if (!result.completenessPromote && result.gate !== 'completeness') {
     label += ' + completeness gate'
+  }
+  const indexDates = revisionIndexDates(result)
+  if (indexDates.length > 0) {
+    if (result.gate !== 'revision-index') label += ' + revision index'
+    label += ` ${indexDates.join(', ')}`
   }
   return `🚫 Promotion held — prod stale (${label})`
 }
@@ -346,6 +442,31 @@ export function buildPromotionHeldBody(
       'Promotion copies only the objects a run wrote, for the dates that passed. A held date reaches production only when a run re-derives it and it passes its own gates; re-derive it in the mode that produces it (e.g. `-f mode=rebuild -f dates=<date>`).',
       ''
     )
+  }
+
+  // A held revision index (#3495), or one prod is behind on (#3491): the
+  // dates promoted, but prod's What Changed leaves out later revisions
+  // until a person copies the missing files.
+  if (result.revisionIndexesHeld.length > 0) {
+    lines.push(
+      '### 🗂️ Revision index held: production lacks files it names',
+      '',
+      'Production keeps its earlier reconciliation revision index, so What Changed leaves out every later revision until this is cleared. Check the files below and copy them to production. The next run that writes the index then promotes it (#3495).',
+      ''
+    )
+    failureTable(result.revisionIndexesHeld, 'Index')
+  }
+  if (result.prodBehindMonthEnds.length > 0) {
+    lines.push(
+      '### 🗂️ Production is behind on a revision index',
+      '',
+      "Staging's reconciliation revision index names revisions production does not hold, so the month's final close cannot be stamped (#2475). Every daily reports this until production holds them:",
+      ''
+    )
+    for (const d of result.prodBehindMonthEnds) {
+      lines.push(`- \`snapshots/${d}/revisions/index.json\``)
+    }
+    lines.push('')
   }
 
   // Count-gate framing leads when present — a subtractive change is the more

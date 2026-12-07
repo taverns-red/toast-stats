@@ -1129,6 +1129,33 @@ describe('a revision index never names files prod lacks (#3495)', () => {
     expect(r.outputs.revision_indexes_held).toBe('1')
   })
 
+  // #3491: the promotion-held alert names the index and its missing files.
+  it('writes each held index and why to REVISION_INDEXES_HELD_FILE', async () => {
+    const heldFile = path.join(tmp, 'revision-indexes-held.json')
+    writeInputs({ promote: true })
+    const r = await run(['--execute'], {
+      REVISION_INDEXES_HELD_FILE: heldFile,
+    })
+    expect(r.status, r.stderr).toBe(0)
+    const held = JSON.parse(fs.readFileSync(heldFile, 'utf8')) as Array<{
+      path: string
+      reason: string
+    }>
+    expect(held.map(h => h.path)).toEqual([`${REV}/index.json`])
+    expect(held[0]!.reason).toContain(`${REV}/2026-12-05/district_61.json`)
+  })
+
+  it('writes an empty list when no index is held (#3491)', async () => {
+    put(PROD, `${REV}/2026-12-05/district_61.json`, '{"r":"12-05"}', true)
+    const heldFile = path.join(tmp, 'revision-indexes-held.json')
+    writeInputs({ promote: true })
+    const r = await run(['--execute'], {
+      REVISION_INDEXES_HELD_FILE: heldFile,
+    })
+    expect(r.status, r.stderr).toBe(0)
+    expect(JSON.parse(fs.readFileSync(heldFile, 'utf8'))).toEqual([])
+  })
+
   it('promotes the index once prod holds every file it names', async () => {
     put(PROD, `${REV}/2026-12-05/district_61.json`, '{"r":"12-05"}', true)
     writeInputs({ promote: true })
