@@ -182,6 +182,23 @@ describe('links inside a sentence stay inline (#3497)', () => {
     ])
   })
 
+  /* PR #3501 CI (run 47820825872): at 768 and 1280 the note's 34.79em
+     measure split "+1 720-439-5050" at its space, two lines inside the
+     sentence. A phone number stays on one line at every width. */
+  it('keeps the phone number on one line, outside any media query', () => {
+    const growth = stylesheets.find(
+      s => s.rel === 'styles/components/growth.css'
+    )!
+    const tel = rules(growth.css).filter(
+      r =>
+        r.atRules.length === 0 &&
+        splitSelectors(r.selectors).includes(
+          ".growth-reinstate__link[href^='tel:']"
+        )
+    )
+    expect(tel.map(r => r.body).join(';')).toMatch(/white-space:\s*nowrap/)
+  })
+
   it.each(SECTIONS)('%s has in-text links to check', (_name, make) => {
     expect(inTextLinkClasses(make()).length).toBeGreaterThan(0)
   })
