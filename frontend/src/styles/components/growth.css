@@ -358,10 +358,10 @@
   margin-top: 0.5rem;
 }
 
+/* #3497 — these links sit inside sentences, so they stay plain inline links.
+   An inline-flex box takes base.css's 44px minimum and breaks the sentence
+   apart; WCAG 2.5.8 exempts in-sentence links from the target size. */
 .growth-reinstate__link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
   color: var(--link);
   text-decoration: underline;
   text-underline-offset: 2px;
