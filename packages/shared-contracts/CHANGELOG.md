@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.34.0](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.33.4...shared-contracts-v1.34.0) (2026-12-08)
+
+
+### Features
+
+* **pipeline:** worldwide membership kept, net growth and Level award distributions ([#3448](https://github.com/taverns-red/toast-stats/issues/3448)) ([#3512](https://github.com/taverns-red/toast-stats/issues/3512)) ([a9c706d](https://github.com/taverns-red/toast-stats/commit/a9c706d217e2dbc488045b0c4c27790c55ce3710))
+
+
+### Bug Fixes
+
+* **retention:** keep the first raw after each Club Growth close ([#3452](https://github.com/taverns-red/toast-stats/issues/3452)) ([#3506](https://github.com/taverns-red/toast-stats/issues/3506)) ([fb37c5b](https://github.com/taverns-red/toast-stats/commit/fb37c5b816f27219c6b6d543d067b2715ef72dbc))
+
 ## [1.33.4](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.33.3...shared-contracts-v1.33.4) (2026-12-06)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.30.0](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.29.3...analytics-core-v1.30.0) (2026-12-08)
+
+
+### Features
+
+* **pipeline:** worldwide membership kept, net growth and Level award distributions ([#3448](https://github.com/taverns-red/toast-stats/issues/3448)) ([#3512](https://github.com/taverns-red/toast-stats/issues/3512)) ([a9c706d](https://github.com/taverns-red/toast-stats/commit/a9c706d217e2dbc488045b0c4c27790c55ce3710))
+
 ## [1.29.3](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.29.2...analytics-core-v1.29.3) (2026-12-06)
 
 

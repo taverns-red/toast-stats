@@ -1,5 +1,24 @@
 # Changelog
 
+## [3.81.0](https://github.com/taverns-red/toast-stats/compare/frontend-v3.80.5...frontend-v3.81.0) (2026-12-08)
+
+
+### Features
+
+* **club:** standing in Area, Division, District and world ([#3448](https://github.com/taverns-red/toast-stats/issues/3448)) ([#3513](https://github.com/taverns-red/toast-stats/issues/3513)) ([a946ed7](https://github.com/taverns-red/toast-stats/commit/a946ed7ecf3997fce7306e762c2607889a528f7a))
+
+
+### Bug Fixes
+
+* **changes:** skip a revision whose file is missing ([#3496](https://github.com/taverns-red/toast-stats/issues/3496)) ([#3498](https://github.com/taverns-red/toast-stats/issues/3498)) ([bd7786f](https://github.com/taverns-red/toast-stats/commit/bd7786f5b4f81717f48af805aa35a7c22ad64282))
+* **growth:** keep reinstatement links inside their sentence ([#3497](https://github.com/taverns-red/toast-stats/issues/3497)) ([#3501](https://github.com/taverns-red/toast-stats/issues/3501)) ([228d1a7](https://github.com/taverns-red/toast-stats/commit/228d1a7b1e3df3214494a86000b7d2ea033db4ce))
+* **retention:** keep the first raw after each Club Growth close ([#3452](https://github.com/taverns-red/toast-stats/issues/3452)) ([#3506](https://github.com/taverns-red/toast-stats/issues/3506)) ([fb37c5b](https://github.com/taverns-red/toast-stats/commit/fb37c5b816f27219c6b6d543d067b2715ef72dbc))
+
+
+### Documentation
+
+* **methodology:** explain the club standing card, and check it at five widths ([#3448](https://github.com/taverns-red/toast-stats/issues/3448)) ([#3514](https://github.com/taverns-red/toast-stats/issues/3514)) ([61ddfd0](https://github.com/taverns-red/toast-stats/commit/61ddfd005dbc55c3ae9105f330e66b6cbb4d6870))
+
 ## [3.80.5](https://github.com/taverns-red/toast-stats/compare/frontend-v3.80.4...frontend-v3.80.5) (2026-12-06)
 
 
