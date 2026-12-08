@@ -14,7 +14,7 @@ import {
   type DistrictRanking,
 } from '@taverns-red/shared-contracts'
 import type { ClubStatistics } from '../interfaces.js'
-import { buildGlobalClubRace } from './globalClubRace.js'
+import { buildGlobalClubRace, membershipKeptPercent } from './globalClubRace.js'
 
 const DATE = '2026-09-11'
 
@@ -441,6 +441,141 @@ describe('buildGlobalClubRace — distribution (#1556)', () => {
     })
     expect(distribution.cohorts.ge25[7]).toBe(1)
     expect(distribution.cohorts.ge25[5]).toBe(1)
+  })
+})
+
+describe('buildGlobalClubRace — worldwide value spreads (#3448)', () => {
+  const NEW_HEADERS = (clubNumber: string, l: number[]) => ({
+    'Club Number': clubNumber,
+    'Level 1s': String(l[0]),
+    'Level 2s or EOM': String(l[1]),
+    'Add. Level 2s or EOM': String(l[2]),
+    'Level 3s': String(l[3]),
+    'Level 4s, Path Completions, or DTM Awards': String(l[4]),
+    'Add. Level 4s, Path Completions, or DTM award': String(l[5]),
+  })
+
+  /** A new club (base 0), a club with no raw row, a pre-2020 header set. */
+  const buildWithRawRows = () =>
+    buildGlobalClubRace({
+      snapshotDate: DATE,
+      rankings: [ranking('61'), ranking('U', { paidClubBase: 0, region: '' })],
+      districts: [
+        {
+          districtId: '61',
+          clubs: [
+            club({ clubId: '00003045', membershipCount: 30 }),
+            club({
+              clubId: '9',
+              clubName: 'New Charter',
+              membershipCount: 8,
+              membershipBase: 0,
+            }),
+            club({ clubId: '777', membershipCount: 25 }),
+          ],
+          clubPerformance: [
+            NEW_HEADERS('3045', [3, 2, 1, 2, 1, 2]),
+            NEW_HEADERS('00000009', [0, 0, 0, 0, 0, 0]),
+            // A row whose club is not on the roster is ignored.
+            NEW_HEADERS('123456', [9, 9, 9, 9, 9, 9]),
+          ],
+        },
+        {
+          districtId: 'U',
+          clubs: [club({ clubId: '4242', membershipCount: 20 })],
+          clubPerformance: [
+            {
+              'Club Number': '4242',
+              'Level 1s': '4',
+              'Level 2s': '2',
+              'Add. Level 2s': '0',
+              'Level 3s': '1',
+              'Level 4s': '1',
+            },
+          ],
+        },
+      ],
+      store: store(),
+      generatedAt: '2026-09-11T10:00:00.000Z',
+    })
+
+  it('writes all three spreads, each accounting for every club scanned', () => {
+    const { distribution, scope } = build()
+    const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0)
+    for (const spread of [
+      distribution.membershipKeptPercent,
+      distribution.netGrowth,
+      distribution.levelAwards,
+    ]) {
+      expect(spread).toBeDefined()
+      expect(spread!.counts).toHaveLength(spread!.values.length)
+      expect([...spread!.values].sort((a, b) => a - b)).toEqual(spread!.values)
+      expect(new Set(spread!.values).size).toBe(spread!.values.length)
+      expect(sum(spread!.counts) + spread!.withoutValue).toBe(
+        scope.clubsScanned
+      )
+    }
+  })
+
+  it('membership kept is active members over the July 1 base, in whole percent', () => {
+    // 30/20, 10/20, 25/20, 15/20 and the undistricted club's 20/20.
+    expect(build().distribution.membershipKeptPercent).toEqual({
+      values: [50, 75, 100, 125, 150],
+      counts: [1, 1, 1, 1, 1],
+      withoutValue: 0,
+    })
+  })
+
+  it('net growth is active members minus the base, for every club', () => {
+    expect(build().distribution.netGrowth).toEqual({
+      values: [-10, -5, 0, 5, 10],
+      counts: [1, 1, 1, 1, 1],
+      withoutValue: 0,
+    })
+  })
+
+  it('a club with a zero base has no membership kept, but still has net growth', () => {
+    const { distribution } = buildWithRawRows()
+    expect(distribution.membershipKeptPercent).toEqual({
+      values: [100, 125, 150],
+      counts: [1, 1, 1],
+      withoutValue: 1,
+    })
+    expect(distribution.netGrowth).toEqual({
+      values: [0, 5, 8, 10],
+      counts: [1, 1, 1, 1],
+      withoutValue: 0,
+    })
+  })
+
+  it('Level awards sum the raw education columns, matched on the canonical club id', () => {
+    // 3045: 3+2+1+2+1+2 = 11; 9: 0. 777 has no raw row and 4242's export
+    // lacks the additional-Level-4 column: no value, never 0.
+    expect(buildWithRawRows().distribution.levelAwards).toEqual({
+      values: [0, 11],
+      counts: [1, 1],
+      withoutValue: 2,
+    })
+  })
+
+  it('without raw rows every club is counted as having no Level-award value', () => {
+    expect(build().distribution.levelAwards).toEqual({
+      values: [],
+      counts: [],
+      withoutValue: 5,
+    })
+  })
+})
+
+describe('membershipKeptPercent (#3448)', () => {
+  it('rounds to a whole percent and can pass 100', () => {
+    expect(membershipKeptPercent(30, 20)).toBe(150)
+    expect(membershipKeptPercent(2, 3)).toBe(67)
+    expect(membershipKeptPercent(0, 20)).toBe(0)
+  })
+
+  it('is null for a zero base — a new club has nothing to keep yet', () => {
+    expect(membershipKeptPercent(8, 0)).toBeNull()
   })
 })
 

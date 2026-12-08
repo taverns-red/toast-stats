@@ -5,6 +5,7 @@ import {
   ClubRaceStoreSchema,
   GLOBAL_CLUB_RACE_FILE_NAME,
   GLOBAL_CLUB_RACE_FORMAT,
+  GlobalClubRaceReaderSchema,
   GlobalClubRaceSchema,
   type ClubRaceStoreData,
   type GlobalClubRace,
@@ -127,5 +128,61 @@ describe('GlobalClubRaceSchema (#1556)', () => {
       rank: 1,
     }
     expect(GlobalClubRaceSchema.safeParse(bad).success).toBe(false)
+  })
+})
+
+/**
+ * #3448: worldwide spreads for membership kept, net growth and Level awards.
+ * Additive only (ADR 0019 in taverns-red/ops): a file the current release
+ * wrote has none of the three and must still parse, in the writer and in
+ * every reader.
+ */
+describe('GlobalClubRaceSchema — worldwide value spreads (#3448)', () => {
+  const SPREADS = {
+    membershipKeptPercent: {
+      values: [50, 100, 125],
+      counts: [1, 2, 1],
+      withoutValue: 1,
+    },
+    netGrowth: { values: [-10, 0, 5], counts: [1, 3, 1], withoutValue: 0 },
+    levelAwards: { values: [0, 7], counts: [2, 1], withoutValue: 2 },
+  }
+  const withSpreads = (): GlobalClubRace => {
+    const artifact = structuredClone(ARTIFACT)
+    Object.assign(artifact.distribution, structuredClone(SPREADS))
+    return artifact
+  }
+
+  it('an artifact without the spreads (the current release) still parses', () => {
+    const old = structuredClone(ARTIFACT) as unknown as {
+      distribution: Record<string, unknown>
+    }
+    for (const key of Object.keys(SPREADS)) {
+      expect(old.distribution).not.toHaveProperty(key)
+    }
+    expect(GlobalClubRaceSchema.safeParse(old).success).toBe(true)
+    expect(GlobalClubRaceReaderSchema.safeParse(old).success).toBe(true)
+  })
+
+  it('keeps all three spreads through the writer and the reader', () => {
+    const writer = GlobalClubRaceSchema.parse(withSpreads())
+    const reader = GlobalClubRaceReaderSchema.parse(withSpreads())
+    for (const parsed of [writer, reader]) {
+      expect(parsed.distribution).toMatchObject(SPREADS)
+    }
+  })
+
+  it('rejects a negative count or a fractional value', () => {
+    const negative = withSpreads() as unknown as {
+      distribution: { netGrowth: { counts: number[] } }
+    }
+    negative.distribution.netGrowth.counts[0] = -1
+    expect(GlobalClubRaceSchema.safeParse(negative).success).toBe(false)
+
+    const fractional = withSpreads() as unknown as {
+      distribution: { membershipKeptPercent: { values: number[] } }
+    }
+    fractional.distribution.membershipKeptPercent.values[0] = 50.5
+    expect(GlobalClubRaceSchema.safeParse(fractional).success).toBe(false)
   })
 })

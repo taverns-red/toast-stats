@@ -71,7 +71,8 @@ function club(overrides: Partial<ClubStatistics> = {}): ClubStatistics {
 function districtSnapshot(
   districtId: string,
   date: string,
-  clubs: ClubStatistics[]
+  clubs: ClubStatistics[],
+  clubPerformance: Array<Record<string, string>> = []
 ) {
   return {
     districtId,
@@ -92,7 +93,7 @@ function districtSnapshot(
         selectDistinguishedClubs: 0,
         presidentDistinguishedClubs: 0,
       },
-      clubPerformance: [],
+      clubPerformance,
       districtPerformance: [],
     },
   }
@@ -198,6 +199,50 @@ describe('AnalyticsComputeService — global-club-race.json (#1556)', () => {
       Select: { reachedOn: DATE, observedAfter: null, rank: 1 },
     })
     expect(race.byDistrict[0]?.percentOfBase).toBe(2)
+  })
+
+  it('reads Level awards from the district file’s raw club rows (#3448)', async () => {
+    await writeDate(DATE, { '61': [club()] })
+    await fs.writeFile(
+      path.join(snapshotDir(DATE), 'district_61.json'),
+      JSON.stringify(
+        districtSnapshot(
+          '61',
+          DATE,
+          [club()],
+          [
+            {
+              'Club Number': '3045',
+              'Level 1s': '4',
+              'Level 2s or EOM': '2',
+              'Add. Level 2s or EOM': '3',
+              'Level 3s': '1',
+              'Level 4s, Path Completions, or DTM Awards': '1',
+              'Add. Level 4s, Path Completions, or DTM award': '0',
+            },
+          ]
+        )
+      )
+    )
+
+    await service.compute({ date: DATE, districts: ['61'] })
+
+    const race = await readArtifact(DATE)
+    expect(race.distribution.levelAwards).toEqual({
+      values: [11],
+      counts: [1],
+      withoutValue: 0,
+    })
+    expect(race.distribution.membershipKeptPercent).toEqual({
+      values: [110],
+      counts: [1],
+      withoutValue: 0,
+    })
+    expect(race.distribution.netGrowth).toEqual({
+      values: [2],
+      counts: [1],
+      withoutValue: 0,
+    })
   })
 
   it('projects the accumulated store on a later date (crossing dates survive)', async () => {
