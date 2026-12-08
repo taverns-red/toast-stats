@@ -16,8 +16,11 @@ import { signedDelta } from '../../utils/displayFormat'
 /* #3448 — "Where this club stands": the club against its Area, Division,
    District and the world on membership kept, net growth and Level awards.
    A real table (scope × measure), so a screen reader names both with every
-   figure and nothing relies on colour. The worldwide row is one line in
-   every state (loading, missing, ready), so its read never moves the page. */
+   figure and nothing relies on colour. Below 370px four columns are too
+   narrow, so CSS shows one stacked table per measure instead (review of
+   #3514); display: none keeps the hidden layout out of the accessibility
+   tree. The worldwide rows hold their height in every state (loading,
+   missing, ready), so the late read never moves the page. */
 
 export interface ClubStandingCardProps {
   standing: LocalStanding
@@ -59,6 +62,40 @@ const GroupRow: React.FC<{ label: string; ranks: GroupRanks }> = ({
   </tr>
 )
 
+/** One measure on its own, for the stacked layout on narrow phones. */
+const MeasureStack: React.FC<{
+  measure: StandingMeasure
+  standing: LocalStanding
+  districtLabel: string
+  world: string
+}> = ({ measure, standing, districtLabel, world }) => (
+  <table className="club-standing__stack">
+    <caption>{MEASURE_LABELS[measure]}</caption>
+    <tbody>
+      <tr className="club-standing__own">
+        <th scope="row">This club</th>
+        <td>{clubValue(measure, standing.club[measure])}</td>
+      </tr>
+      <tr>
+        <th scope="row">{standing.areaLabel}</th>
+        <td>{formatGroupRank(standing.area[measure])}</td>
+      </tr>
+      <tr>
+        <th scope="row">{standing.divisionLabel}</th>
+        <td>{formatGroupRank(standing.division[measure])}</td>
+      </tr>
+      <tr>
+        <th scope="row">{districtLabel}</th>
+        <td>{formatGroupRank(standing.district[measure])}</td>
+      </tr>
+      <tr className="club-standing__world">
+        <th scope="row">Worldwide</th>
+        <td>{world}</td>
+      </tr>
+    </tbody>
+  </table>
+)
+
 export const ClubStandingCard: React.FC<ClubStandingCardProps> = ({
   standing,
   districtLabel,
@@ -76,6 +113,14 @@ export const ClubStandingCard: React.FC<ClubStandingCardProps> = ({
         ? 'Not available for this date'
         : null
 
+  const worldFigure = (measure: StandingMeasure): string =>
+    formatSpreadStanding(
+      spreadStanding(
+        distribution?.[SPREAD_KEYS[measure]],
+        standing.club[measure]
+      )
+    )
+
   return (
     <section
       className="club-panel club-standing"
@@ -86,14 +131,7 @@ export const ClubStandingCard: React.FC<ClubStandingCardProps> = ({
         <h2 id="club-standing-title">Where this club stands</h2>
       </div>
       <div className="club-panel__body">
-        {/* Focusable and named, so a keyboard can scroll it if it ever
-            overflows (axe scrollable-region-focusable). */}
-        <div
-          className="club-standing__scroll"
-          tabIndex={0}
-          role="group"
-          aria-label="Standing table"
-        >
+        <div className="club-standing__wide">
           <table className="club-standing__table">
             {/* Fixed widths: the worldwide row's note and its three figures
                 share the same columns, so its arrival cannot resize them. */}
@@ -136,19 +174,23 @@ export const ClubStandingCard: React.FC<ClubStandingCardProps> = ({
                   <td colSpan={STANDING_MEASURES.length}>{worldNote}</td>
                 ) : (
                   STANDING_MEASURES.map(measure => (
-                    <td key={measure}>
-                      {formatSpreadStanding(
-                        spreadStanding(
-                          distribution?.[SPREAD_KEYS[measure]],
-                          standing.club[measure]
-                        )
-                      )}
-                    </td>
+                    <td key={measure}>{worldFigure(measure)}</td>
                   ))
                 )}
               </tr>
             </tbody>
           </table>
+        </div>
+        <div className="club-standing__stacks">
+          {STANDING_MEASURES.map(measure => (
+            <MeasureStack
+              key={measure}
+              measure={measure}
+              standing={standing}
+              districtLabel={districtLabel}
+              world={worldNote ?? worldFigure(measure)}
+            />
+          ))}
         </div>
         <p className="club-standing__note">
           Membership kept is active members as a share of the club’s July 1
