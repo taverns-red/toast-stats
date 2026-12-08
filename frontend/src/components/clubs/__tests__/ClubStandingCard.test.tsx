@@ -1,6 +1,7 @@
 import React from 'react'
 import { describe, it, expect } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render as rtlRender, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import type { GlobalClubRaceDistribution } from '@taverns-red/shared-contracts'
 import { ClubStandingCard } from '../ClubStandingCard'
 import type { LocalStanding } from '../../../utils/clubStanding'
@@ -47,6 +48,10 @@ const DISTRIBUTION = {
     withoutValue: 9,
   },
 } as unknown as GlobalClubRaceDistribution
+
+// The footnote links to the Methodology section, so the card needs a router.
+const render = (ui: React.ReactElement) =>
+  rtlRender(<MemoryRouter>{ui}</MemoryRouter>)
 
 const row = (name: string): HTMLElement =>
   screen.getByRole('rowheader', { name }).closest('tr') as HTMLElement
@@ -182,5 +187,20 @@ describe('ClubStandingCard (#3448)', () => {
       expect(cells[2]).toHaveTextContent('Not available')
     }
     expect(row('This club')).not.toHaveTextContent('0%')
+  })
+
+  it('links its note to the Methodology section that explains each figure', () => {
+    render(
+      <ClubStandingCard
+        standing={STANDING}
+        districtLabel="District 61"
+        distribution={DISTRIBUTION}
+        worldStatus="ready"
+      />
+    )
+    const card = screen.getByRole('region', { name: 'Where this club stands' })
+    expect(
+      within(card).getByRole('link', { name: /how we work these out/i })
+    ).toHaveAttribute('href', '/methodology#club-standing')
   })
 })

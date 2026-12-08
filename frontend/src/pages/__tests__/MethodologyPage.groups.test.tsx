@@ -45,7 +45,10 @@ const LEGACY_SECTION_IDS = [
 ]
 
 // Sections added after the regroup.
-const NEW_SECTION_IDS = ['membership-retention-award'] // #1614
+const NEW_SECTION_IDS = [
+  'membership-retention-award', // #1614
+  'club-standing', // #3448
+]
 
 const SECTION_COUNT = LEGACY_SECTION_IDS.length + NEW_SECTION_IDS.length
 
@@ -75,6 +78,7 @@ const EXPECTED_GROUPS: ReadonlyArray<{
     ids: [
       'worldwide-rollup',
       'club-race',
+      'club-standing',
       'club-growth-prospective',
       'success-plan-targets',
     ],
