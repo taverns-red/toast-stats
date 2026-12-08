@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.33.0](https://github.com/taverns-red/toast-stats/compare/collector-cli-v1.32.1...collector-cli-v1.33.0) (2026-12-08)
+
+
+### Features
+
+* **pipeline:** worldwide membership kept, net growth and Level award distributions ([#3448](https://github.com/taverns-red/toast-stats/issues/3448)) ([#3512](https://github.com/taverns-red/toast-stats/issues/3512)) ([a9c706d](https://github.com/taverns-red/toast-stats/commit/a9c706d217e2dbc488045b0c4c27790c55ce3710))
+
+
+### Bug Fixes
+
+* **prune:** count a month-end only when its snapshot is published ([#3486](https://github.com/taverns-red/toast-stats/issues/3486)) ([#3489](https://github.com/taverns-red/toast-stats/issues/3489)) ([3b98b85](https://github.com/taverns-red/toast-stats/commit/3b98b851bbd958b3d7254fa5360a42c1aa156a0b))
+* **prune:** keep each month's first published date ([#3484](https://github.com/taverns-red/toast-stats/issues/3484)) ([#3485](https://github.com/taverns-red/toast-stats/issues/3485)) ([2a78fe9](https://github.com/taverns-red/toast-stats/commit/2a78fe96b8de9631527c4552496c7097c37d529b))
+
 ## [1.32.1](https://github.com/taverns-red/toast-stats/compare/collector-cli-v1.32.0...collector-cli-v1.32.1) (2026-12-06)
 
 

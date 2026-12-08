@@ -1,5 +1,34 @@
 # Changelog
 
+## [2.105.0](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.104.5...toast-stats-v2.105.0) (2026-12-08)
+
+
+### Features
+
+* **club:** standing in Area, Division, District and world ([#3448](https://github.com/taverns-red/toast-stats/issues/3448)) ([#3513](https://github.com/taverns-red/toast-stats/issues/3513)) ([a946ed7](https://github.com/taverns-red/toast-stats/commit/a946ed7ecf3997fce7306e762c2607889a528f7a))
+* **pipeline:** copy each daily raw-csv date to an offsite bucket ([#3478](https://github.com/taverns-red/toast-stats/issues/3478)) ([#3479](https://github.com/taverns-red/toast-stats/issues/3479)) ([792fd84](https://github.com/taverns-red/toast-stats/commit/792fd84b380a1279278a8c767cbd7db6cd6369a3))
+* **pipeline:** worldwide membership kept, net growth and Level award distributions ([#3448](https://github.com/taverns-red/toast-stats/issues/3448)) ([#3512](https://github.com/taverns-red/toast-stats/issues/3512)) ([a9c706d](https://github.com/taverns-red/toast-stats/commit/a9c706d217e2dbc488045b0c4c27790c55ce3710))
+* **privacy:** read-only census of published club location text ([#3460](https://github.com/taverns-red/toast-stats/issues/3460)) ([#3508](https://github.com/taverns-red/toast-stats/issues/3508)) ([14aefcf](https://github.com/taverns-red/toast-stats/commit/14aefcfb8961ca996fff6476eb34079b2ceda2e9))
+
+
+### Bug Fixes
+
+* **changes:** skip a revision whose file is missing ([#3496](https://github.com/taverns-red/toast-stats/issues/3496)) ([#3498](https://github.com/taverns-red/toast-stats/issues/3498)) ([bd7786f](https://github.com/taverns-red/toast-stats/commit/bd7786f5b4f81717f48af805aa35a7c22ad64282))
+* **growth:** keep reinstatement links inside their sentence ([#3497](https://github.com/taverns-red/toast-stats/issues/3497)) ([#3501](https://github.com/taverns-red/toast-stats/issues/3501)) ([228d1a7](https://github.com/taverns-red/toast-stats/commit/228d1a7b1e3df3214494a86000b7d2ea033db4ce))
+* **pipeline:** leave retired clubs[].location out of the completeness gate ([#3490](https://github.com/taverns-red/toast-stats/issues/3490)) ([#3492](https://github.com/taverns-red/toast-stats/issues/3492)) ([5cfc032](https://github.com/taverns-red/toast-stats/commit/5cfc032f4cc1a3b9f3bea33eb573844a7981e397))
+* **pipeline:** turn the run red when promotion is held ([#3491](https://github.com/taverns-red/toast-stats/issues/3491)) ([#3503](https://github.com/taverns-red/toast-stats/issues/3503)) ([2bc5d3d](https://github.com/taverns-red/toast-stats/commit/2bc5d3defe55668f98ff713fe9026b30a6b3e842))
+* **pipeline:** upload a daily's raw before compute can fail it ([#3480](https://github.com/taverns-red/toast-stats/issues/3480)) ([#3483](https://github.com/taverns-red/toast-stats/issues/3483)) ([46c0d94](https://github.com/taverns-red/toast-stats/commit/46c0d943e5610b6b817369223b96671318e63fcd))
+* **promote:** hold a revision index that names files prod lacks ([#3495](https://github.com/taverns-red/toast-stats/issues/3495)) ([#3499](https://github.com/taverns-red/toast-stats/issues/3499)) ([ad6e85a](https://github.com/taverns-red/toast-stats/commit/ad6e85ad31103c4e3e5bc23e437504c51115fd4a))
+* **prune:** count a month-end only when its snapshot is published ([#3486](https://github.com/taverns-red/toast-stats/issues/3486)) ([#3489](https://github.com/taverns-red/toast-stats/issues/3489)) ([3b98b85](https://github.com/taverns-red/toast-stats/commit/3b98b851bbd958b3d7254fa5360a42c1aa156a0b))
+* **prune:** keep each month's first published date ([#3484](https://github.com/taverns-red/toast-stats/issues/3484)) ([#3485](https://github.com/taverns-red/toast-stats/issues/3485)) ([2a78fe9](https://github.com/taverns-red/toast-stats/commit/2a78fe96b8de9631527c4552496c7097c37d529b))
+* **retention:** keep the first raw after each Club Growth close ([#3452](https://github.com/taverns-red/toast-stats/issues/3452)) ([#3506](https://github.com/taverns-red/toast-stats/issues/3506)) ([fb37c5b](https://github.com/taverns-red/toast-stats/commit/fb37c5b816f27219c6b6d543d067b2715ef72dbc))
+* **scripts:** refuse prune --execute without an explicit --target ([#3487](https://github.com/taverns-red/toast-stats/issues/3487)) ([#3488](https://github.com/taverns-red/toast-stats/issues/3488)) ([4bfcef4](https://github.com/taverns-red/toast-stats/commit/4bfcef42f87d9aa0fef27df55fb116da3a58aca3))
+
+
+### Documentation
+
+* **methodology:** explain the club standing card, and check it at five widths ([#3448](https://github.com/taverns-red/toast-stats/issues/3448)) ([#3514](https://github.com/taverns-red/toast-stats/issues/3514)) ([61ddfd0](https://github.com/taverns-red/toast-stats/commit/61ddfd005dbc55c3ae9105f330e66b6cbb4d6870))
+
 ## [2.104.5](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.104.4...toast-stats-v2.104.5) (2026-12-06)
 
 

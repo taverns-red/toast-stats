@@ -1,6 +1,6 @@
 {
   "name": "@taverns-red/analytics-core",
-  "version": "1.29.3",
+  "version": "1.30.0",
   "license": "MIT",
   "private": true,
   "type": "module",
