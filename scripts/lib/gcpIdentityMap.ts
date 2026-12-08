@@ -104,6 +104,7 @@ export const EXPECTED: Record<string, string> = {
     PREVIEW,
     DATA_READER
   ),
+  'location-census.yml::census': DATA_READER,
   'pr-preview-cleanup.yml::cleanup': PREVIEW,
   'pr-preview.yml::preview': PREVIEW,
   'validate-vs-ceo-report.yml::validate': DATA_READER,
