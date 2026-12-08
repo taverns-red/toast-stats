@@ -1,0 +1,177 @@
+import React from 'react'
+import { describe, it, expect } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import type { GlobalClubRaceDistribution } from '@taverns-red/shared-contracts'
+import { ClubStandingCard } from '../ClubStandingCard'
+import type { LocalStanding } from '../../../utils/clubStanding'
+
+/* #3448 — the club page's standing card: Area, Division, District and
+   worldwide on membership kept, net growth and Level awards. A real table,
+   so the scope and the measure are read out with every figure. */
+
+const STANDING: LocalStanding = {
+  club: { membershipKept: 95, netGrowth: -1, levelAwards: 12 },
+  areaLabel: 'Area 31',
+  divisionLabel: 'Division C',
+  area: {
+    membershipKept: { rank: 2, of: 4, tied: false },
+    netGrowth: { rank: 1, of: 4, tied: true },
+    levelAwards: { rank: 3, of: 4, tied: false },
+  },
+  division: {
+    membershipKept: { rank: 5, of: 18, tied: false },
+    netGrowth: { rank: 7, of: 18, tied: false },
+    levelAwards: { rank: 9, of: 17, tied: false },
+  },
+  district: {
+    membershipKept: { rank: 30, of: 160, tied: false },
+    netGrowth: { rank: 41, of: 162, tied: true },
+    levelAwards: { rank: 50, of: 158, tied: false },
+  },
+}
+
+const DISTRIBUTION = {
+  membershipKeptPercent: {
+    values: [50, 80, 95, 110],
+    counts: [40, 40, 15, 5],
+    withoutValue: 3,
+  },
+  netGrowth: {
+    values: [-5, -1, 0, 4],
+    counts: [20, 30, 30, 20],
+    withoutValue: 0,
+  },
+  levelAwards: {
+    values: [0, 5, 12, 20],
+    counts: [50, 30, 15, 5],
+    withoutValue: 9,
+  },
+} as unknown as GlobalClubRaceDistribution
+
+const row = (name: string): HTMLElement =>
+  screen.getByRole('rowheader', { name }).closest('tr') as HTMLElement
+
+describe('ClubStandingCard (#3448)', () => {
+  it('is a labelled region with a table of scopes by measure', () => {
+    render(
+      <ClubStandingCard
+        standing={STANDING}
+        districtLabel="District 61"
+        distribution={DISTRIBUTION}
+        worldStatus="ready"
+      />
+    )
+    const card = screen.getByRole('region', { name: 'Where this club stands' })
+    const table = within(card).getByRole('table')
+    const headers = within(table)
+      .getAllByRole('columnheader')
+      .map(h => h.textContent)
+    expect(headers).toEqual([
+      'Compared with',
+      'Membership kept',
+      'Net growth',
+      'Level awards',
+    ])
+    expect(row('This club')).toHaveTextContent(/95%\s*−1\s*12/)
+    expect(row('Area 31')).toHaveTextContent(
+      /2nd of 4\s*Tied 1st of 4\s*3rd of 4/
+    )
+    expect(row('Division C')).toHaveTextContent('5th of 18')
+    expect(row('District 61')).toHaveTextContent('Tied 41st of 162')
+  })
+
+  it('shows the worldwide row from the spreads', () => {
+    render(
+      <ClubStandingCard
+        standing={STANDING}
+        districtLabel="District 61"
+        distribution={DISTRIBUTION}
+        worldStatus="ready"
+      />
+    )
+    // Kept 95: 20 of 100 at or above. Net −1: 80 of 100. Levels 12: 20 of 100.
+    expect(row('Worldwide')).toHaveTextContent(
+      /Top 20%\s*Ahead of 20%\s*Top 20%/
+    )
+  })
+
+  it('keeps the other rows and says so plainly when the date has no spreads', () => {
+    render(
+      <ClubStandingCard
+        standing={STANDING}
+        districtLabel="District 61"
+        distribution={
+          {} as unknown as GlobalClubRaceDistribution /* an older file */
+        }
+        worldStatus="ready"
+      />
+    )
+    expect(row('Worldwide')).toHaveTextContent('Not available for this date')
+    expect(row('Worldwide')).not.toHaveTextContent('0')
+    expect(row('Area 31')).toHaveTextContent('2nd of 4')
+    expect(row('District 61')).toHaveTextContent('30th of 160')
+  })
+
+  it('says the same when there is no worldwide file for the date', () => {
+    render(
+      <ClubStandingCard
+        standing={STANDING}
+        districtLabel="District 61"
+        distribution={null}
+        worldStatus="unavailable"
+      />
+    )
+    expect(row('Worldwide')).toHaveTextContent('Not available for this date')
+    expect(row('Division C')).toHaveTextContent('5th of 18')
+  })
+
+  it('holds the worldwide row while it loads', () => {
+    render(
+      <ClubStandingCard
+        standing={STANDING}
+        districtLabel="District 61"
+        distribution={null}
+        worldStatus="loading"
+      />
+    )
+    expect(row('Worldwide')).toHaveTextContent('Loading')
+  })
+
+  it('shows "Not available" for a measure the club has no figure for, never 0', () => {
+    const newClub: LocalStanding = {
+      ...STANDING,
+      club: { membershipKept: null, netGrowth: 9, levelAwards: null },
+      area: { ...STANDING.area, membershipKept: null, levelAwards: null },
+      division: {
+        ...STANDING.division,
+        membershipKept: null,
+        levelAwards: null,
+      },
+      district: {
+        ...STANDING.district,
+        membershipKept: null,
+        levelAwards: null,
+      },
+    }
+    render(
+      <ClubStandingCard
+        standing={newClub}
+        districtLabel="District 61"
+        distribution={DISTRIBUTION}
+        worldStatus="ready"
+      />
+    )
+    for (const name of [
+      'This club',
+      'Area 31',
+      'Division C',
+      'District 61',
+      'Worldwide',
+    ]) {
+      const cells = within(row(name)).getAllByRole('cell')
+      expect(cells[0]).toHaveTextContent('Not available')
+      expect(cells[2]).toHaveTextContent('Not available')
+    }
+    expect(row('This club')).not.toHaveTextContent('0%')
+  })
+})

@@ -1,0 +1,229 @@
+import { describe, it, expect } from 'vitest'
+import type { GlobalClubRaceValueSpread } from '@taverns-red/shared-contracts'
+import {
+  buildLocalStanding,
+  clubMeasures,
+  formatGroupRank,
+  formatSpreadStanding,
+  rankAmong,
+  spreadStanding,
+  type StandingClub,
+} from '../clubStanding'
+
+/* #3448 — where a club stands in its Area, Division, District and worldwide
+   on membership kept, net growth and Level awards. Clubs without a figure
+   are left out of the comparison and never ranked as 0. */
+
+const levelRow = (clubId: string, levels: number[]) => ({
+  'Club Number': clubId,
+  'Level 1s': levels[0] ?? 0,
+  'Level 2s': levels[1] ?? 0,
+  'Add. Level 2s': levels[2] ?? 0,
+  'Level 3s': levels[3] ?? 0,
+  'Level 4s, Path Completions, or DTM Awards': levels[4] ?? 0,
+  'Add. Level 4s, Path Completions, or DTM award': levels[5] ?? 0,
+})
+
+const club = (
+  clubId: string,
+  divisionId: string,
+  areaId: string,
+  membershipCount: number,
+  membershipBase: number
+): StandingClub => ({
+  clubId,
+  divisionId,
+  areaId,
+  divisionName: `Division ${divisionId}`,
+  areaName: `Area ${areaId}`,
+  membershipCount,
+  membershipBase,
+})
+
+describe('clubMeasures (#3448)', () => {
+  it('computes membership kept, net growth and Level awards', () => {
+    const measures = clubMeasures(
+      club('1', 'A', '01', 23, 40),
+      levelRow('1', [4, 2, 3, 1, 1, 2])
+    )
+    // Multiply first, as the pipeline does: 23/40 is 57.5 → 58, not 57.
+    expect(measures).toEqual({
+      membershipKept: 58,
+      netGrowth: -17,
+      levelAwards: 13,
+    })
+  })
+
+  it('has no membership kept for a club with a base of 0', () => {
+    const measures = clubMeasures(club('1', 'A', '01', 9, 0), null)
+    expect(measures.membershipKept).toBeNull()
+    // TI's Net Growth column for a new club is its whole membership.
+    expect(measures.netGrowth).toBe(9)
+  })
+
+  it('has no Level awards without a raw row or with a missing column', () => {
+    expect(clubMeasures(club('1', 'A', '01', 20, 20), null).levelAwards).toBe(
+      null
+    )
+    const partial: Record<string, string | number | null> = levelRow(
+      '1',
+      [1, 1, 1, 1, 1, 1]
+    )
+    delete partial['Add. Level 4s, Path Completions, or DTM award']
+    expect(
+      clubMeasures(club('1', 'A', '01', 20, 20), partial).levelAwards
+    ).toBeNull()
+  })
+})
+
+describe('rankAmong (#3448)', () => {
+  it('ranks highest first and shares a place between tied clubs', () => {
+    const values = [10, 30, 30, 20]
+    expect(rankAmong(values, 30)).toEqual({ rank: 1, of: 4, tied: true })
+    expect(rankAmong(values, 20)).toEqual({ rank: 3, of: 4, tied: false })
+    expect(rankAmong(values, 10)).toEqual({ rank: 4, of: 4, tied: false })
+  })
+
+  it('leaves clubs without a figure out of the group', () => {
+    expect(rankAmong([null, 5, null, 3], 3)).toEqual({
+      rank: 2,
+      of: 2,
+      tied: false,
+    })
+  })
+
+  it('does not rank a club without a figure', () => {
+    expect(rankAmong([5, 3], null)).toBeNull()
+  })
+})
+
+describe('spreadStanding (#3448)', () => {
+  // 100 clubs with a value, 7 without.
+  const spread: GlobalClubRaceValueSpread = {
+    values: [50, 80, 90, 100, 120],
+    counts: [30, 30, 20, 15, 5],
+    withoutValue: 7,
+  }
+
+  it('gives the share at or above the club, rounded up', () => {
+    expect(spreadStanding(spread, 100)).toEqual({
+      topPercent: 20,
+      aheadPercent: 80,
+      samePercent: 15,
+    })
+  })
+
+  it('leaves clubs without a value out of the total', () => {
+    // 5 of 100, not 5 of 107.
+    expect(spreadStanding(spread, 120)?.topPercent).toBe(5)
+  })
+
+  it('is null when the club has no value or the spread is missing', () => {
+    expect(spreadStanding(spread, null)).toBeNull()
+    expect(spreadStanding(undefined, 80)).toBeNull()
+    expect(
+      spreadStanding({ values: [], counts: [], withoutValue: 3 }, 80)
+    ).toBeNull()
+  })
+
+  it('counts the club itself when its value is not in the spread', () => {
+    // Above every club: still top 1%, never top 0%.
+    expect(spreadStanding(spread, 500)?.topPercent).toBe(1)
+  })
+})
+
+describe('formatGroupRank / formatSpreadStanding (#3448)', () => {
+  it('says the place and the group size', () => {
+    expect(formatGroupRank({ rank: 2, of: 9, tied: false })).toBe('2nd of 9')
+    expect(formatGroupRank({ rank: 1, of: 4, tied: true })).toBe(
+      'Tied 1st of 4'
+    )
+    expect(formatGroupRank(null)).toBe('Not available')
+  })
+
+  it('says top X% in the upper half and ahead of N% below it', () => {
+    expect(
+      formatSpreadStanding({ topPercent: 20, aheadPercent: 80, samePercent: 5 })
+    ).toBe('Top 20%')
+    expect(
+      formatSpreadStanding({ topPercent: 70, aheadPercent: 30, samePercent: 5 })
+    ).toBe('Ahead of 30%')
+  })
+
+  it('says a club at the bottom is level with the clubs on the same figure', () => {
+    expect(
+      formatSpreadStanding({
+        topPercent: 100,
+        aheadPercent: 0,
+        samePercent: 12,
+      })
+    ).toBe('Same as 12% of clubs')
+    expect(formatSpreadStanding(null)).toBe('Not available')
+  })
+})
+
+describe('buildLocalStanding (#3448)', () => {
+  const clubs = [
+    club('1', 'A', '01', 20, 20), // kept 100, net 0
+    club('2', 'A', '01', 18, 20), // kept 90, net −2
+    club('3', 'A', '02', 25, 20), // kept 125, net +5 (other area)
+    club('4', 'B', '01', 30, 20), // kept 150, net +10 (other division, same area id)
+    club('5', 'A', '01', 8, 0), // new club: no membership kept
+  ]
+  const rows = [
+    levelRow('1', [2, 1, 0, 0, 0, 0]), // 3
+    levelRow('2', [5, 2, 1, 1, 0, 0]), // 9
+    levelRow('3', [1, 0, 0, 0, 0, 0]), // 1
+    // club 4 has no raw row
+    levelRow('5', [3, 0, 0, 0, 0, 0]), // 3
+  ]
+
+  it('ranks the club within its Area, Division and District', () => {
+    const standing = buildLocalStanding(clubs, rows, '0001')!
+    expect(standing.club).toEqual({
+      membershipKept: 100,
+      netGrowth: 0,
+      levelAwards: 3,
+    })
+    expect(standing.areaLabel).toBe('Area 01')
+    expect(standing.divisionLabel).toBe('Division A')
+    // Area A/01 is clubs 1, 2 and 5 — not club 4 in Division B's Area 01.
+    // Club 5 has no membership kept, so the group is 2.
+    expect(standing.area.membershipKept).toEqual({
+      rank: 1,
+      of: 2,
+      tied: false,
+    })
+    expect(standing.area.netGrowth).toEqual({ rank: 2, of: 3, tied: false })
+    expect(standing.area.levelAwards).toEqual({ rank: 2, of: 3, tied: true })
+    // Division A is clubs 1, 2, 3 and 5.
+    expect(standing.division.membershipKept).toEqual({
+      rank: 2,
+      of: 3,
+      tied: false,
+    })
+    // District: club 4 has no Level awards figure, so 4 clubs, not 5.
+    expect(standing.district.levelAwards).toEqual({
+      rank: 2,
+      of: 4,
+      tied: true,
+    })
+    // Net growth 0 is behind +10, +8 and +5.
+    expect(standing.district.netGrowth).toEqual({
+      rank: 4,
+      of: 5,
+      tied: false,
+    })
+  })
+
+  it('shows no membership kept rank for a club with a base of 0', () => {
+    const standing = buildLocalStanding(clubs, rows, '5')!
+    expect(standing.club.membershipKept).toBeNull()
+    expect(standing.area.membershipKept).toBeNull()
+    expect(standing.district.membershipKept).toBeNull()
+  })
+
+  it('is null when the club is not in the snapshot', () => {
+    expect(buildLocalStanding(clubs, rows, '9999')).toBeNull()
+  })
+})

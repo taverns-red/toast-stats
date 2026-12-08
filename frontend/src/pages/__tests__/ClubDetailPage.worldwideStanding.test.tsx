@@ -14,6 +14,7 @@ import type { GlobalClubRace } from '@taverns-red/shared-contracts'
 import ClubDetailPage from '../ClubDetailPage'
 import { useDistrictAnalytics } from '../../hooks/useDistrictAnalytics'
 import { useGlobalClubRace } from '../../hooks/useGlobalClubRace'
+import { useDistrictStatistics } from '../../hooks/useMembershipData'
 
 Object.defineProperty(window, 'matchMedia', {
   value: vi.fn().mockImplementation((query: string) => ({
@@ -246,5 +247,63 @@ describe('ClubDetailPage — Worldwide standing (#1556)', () => {
     expect(
       screen.queryByRole('region', { name: 'Worldwide standing' })
     ).toBeNull()
+  })
+})
+
+// #3448 — the standing card (Area, Division, District, worldwide) reads the
+// district snapshot the page already has and sits just above this card.
+describe('ClubDetailPage — Where this club stands (#3448)', () => {
+  beforeEach(() => {
+    vi.mocked(useDistrictAnalytics).mockReturnValue({
+      data: { allClubs: [club], districtId: '61' },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useDistrictAnalytics>)
+    vi.mocked(useGlobalClubRace).mockReset()
+    vi.mocked(useDistrictStatistics).mockReturnValue({
+      data: {
+        data: {
+          clubs: [
+            {
+              clubId: '3045',
+              clubName: 'Limestone City Club',
+              divisionId: 'A',
+              divisionName: 'Division A',
+              areaId: '01',
+              areaName: 'Area 01',
+              membershipCount: 22,
+              membershipBase: 20,
+            },
+            {
+              clubId: '7001',
+              clubName: 'Other Club',
+              divisionId: 'A',
+              divisionName: 'Division A',
+              areaId: '01',
+              areaName: 'Area 01',
+              membershipCount: 30,
+              membershipBase: 20,
+            },
+          ],
+        },
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useDistrictStatistics>)
+  })
+
+  it('shows the club against its Area, above the worldwide card', async () => {
+    mockRace(RACE)
+    renderPage()
+    const card = await screen.findByRole('region', {
+      name: 'Where this club stands',
+    })
+    expect(card).toHaveTextContent('110%')
+    expect(card).toHaveTextContent('2nd of 2')
+    const world = screen.getByRole('region', { name: 'Worldwide standing' })
+    expect(card.compareDocumentPosition(world)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    )
   })
 })
