@@ -3690,6 +3690,13 @@
     color: var(--ink-2);
   }
 
+  /* Same link style as the member-data note (#2302). */
+  .club-standing__link {
+    color: var(--link);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
   /* #2655 UNIT-21 — Risk factors: a regular panel with a red left rule
      (--red-600 remaps in dark) and plain copy. */
   .club-risk {
