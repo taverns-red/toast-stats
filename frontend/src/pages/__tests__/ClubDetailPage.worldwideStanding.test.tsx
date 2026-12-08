@@ -182,7 +182,8 @@ const RACE: GlobalClubRace = {
 const mockRace = (race: GlobalClubRace | null) =>
   vi.mocked(useGlobalClubRace).mockReturnValue({
     race,
-    snapshotDate: race?.date ?? null,
+    // A settled read: a missing file still resolves its date (race null).
+    snapshotDate: race?.date ?? '2026-09-11',
     reachedById: new Map(race ? race.reached.map(r => [r.clubId, r]) : []),
     isLoading: false,
     isError: false,
@@ -253,14 +254,17 @@ describe('ClubDetailPage — Worldwide standing (#1556)', () => {
     )
   })
 
-  it('omits the card when the race artifact is not available for the date', async () => {
+  // #3448 — the card's box is held while the read is pending, so when the
+  // artifact is missing it stays and says so rather than collapsing.
+  it('says no comparison is available when the race artifact is missing for the date', async () => {
     mockRace(null)
     renderPage()
-    // The club name appears in the hero and the breadcrumb; wait for any.
-    await screen.findAllByText('Limestone City Club')
-    expect(
-      screen.queryByRole('region', { name: 'Worldwide standing' })
-    ).toBeNull()
+    const card = await screen.findByRole('region', {
+      name: 'Worldwide standing',
+    })
+    expect(card).toHaveTextContent(
+      'No worldwide comparison is available for this date.'
+    )
   })
 })
 

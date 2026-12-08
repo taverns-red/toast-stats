@@ -76,10 +76,11 @@ const GROUPS: ReadonlyArray<JumpToGroup> = [
     sections: [
       { id: 'worldwide-rollup', num: '13', title: 'Worldwide rollup' },
       { id: 'club-race', num: '14', title: 'Worldwide club race' },
-      { id: 'club-growth-prospective', num: '15', title: 'Prospective clubs' },
+      { id: 'club-standing', num: '15', title: 'Club standing' },
+      { id: 'club-growth-prospective', num: '16', title: 'Prospective clubs' },
       {
         id: 'success-plan-targets',
-        num: '16',
+        num: '17',
         title: 'Success Plan targets',
       },
     ],
@@ -89,22 +90,22 @@ const GROUPS: ReadonlyArray<JumpToGroup> = [
     sections: [
       {
         id: 'council-voting-strength',
-        num: '17',
+        num: '18',
         title: 'Council voting strength',
       },
-      { id: 'officer-training', num: '18', title: 'Officer training' },
+      { id: 'officer-training', num: '19', title: 'Officer training' },
     ],
   },
   {
     title: 'What do the words mean, and what changed?',
     sections: [
-      { id: 'glossary', num: '19', title: 'Glossary' },
+      { id: 'glossary', num: '20', title: 'Glossary' },
       {
         id: 'program-year-rule-changes',
-        num: '20',
+        num: '21',
         title: 'Program-year rule changes',
       },
-      { id: 'changelog', num: '21', title: 'Changelog' },
+      { id: 'changelog', num: '22', title: 'Changelog' },
     ],
   },
 ]
@@ -588,7 +589,7 @@ const MethodologyPage: React.FC = () => {
               did not exist before 2025-26
             </a>
             . Both make year-over-year comparisons something other than
-            like-for-like — see §20.
+            like-for-like — see §21.
           </p>
           <p>
             The 10 DCP goals are <strong>independent</strong>, not sequential —
@@ -843,7 +844,7 @@ const MethodologyPage: React.FC = () => {
                 clubs reach that tier&apos;s thresholds <em>and</em> it has met
                 every prerequisite the program year requires, under that program
                 year&apos;s own rules (District Recognition Program, Item 1490
-                and its revisions; see §20 for how the rules changed). It is the
+                and its revisions; see §21 for how the rules changed). It is the
                 same tier the district page shows. Tiers are counted at that
                 tier or higher, so a Select district also counts for
                 Distinguished.
@@ -1289,9 +1290,12 @@ const MethodologyPage: React.FC = () => {
               There is <strong>no global list with a bottom</strong>. Every list
               on the clubs pages is a list of clubs that have reached a line; a
               club that has not reached anything appears nowhere on the global
-              surface. A club's own page shows a private, cohort-based
-              percentile ("top X % among clubs with 20–24 members"), never an
-              absolute rank.
+              surface. Only a club's own page shows where it stands. The
+              worldwide card gives a share among clubs of a similar size ("top X
+              % among clubs with 20–24 members"). The standing card gives the
+              club's place in its Area, Division and District, and a share of
+              clubs worldwide (§15). A club is never numbered among every club
+              in the world.
             </p>
 
             <p className="methodology-source">
@@ -1305,13 +1309,119 @@ const MethodologyPage: React.FC = () => {
           </div>
         </CollapsibleSection>
 
+        {/* Club standing (#3448) — the club page's "Where this club stands"
+          card links here. Ron's ruling of December 5, 2026: membership kept
+          is our measure, not a TI renewal rate. Asserted by
+          MethodologyPage.clubStanding.test.tsx. */}
+        <CollapsibleSection
+          headingLevel={3}
+          id="club-standing"
+          num="15"
+          title="Club standing"
+          collapsible={isMobile}
+          open={openIds.has('club-standing')}
+          onToggle={toggle}
+        >
+          <div data-testid="methodology-club-standing">
+            <p>
+              Each club page has a card called &quot;Where this club
+              stands&quot;. It compares the club with the other clubs in its
+              Area, its Division, its District and the world, on three figures.
+              This is our grouping and our calculation, from Toastmasters
+              International&apos;s club performance data.
+            </p>
+
+            <h4>Membership kept</h4>
+            <p>
+              Active members divided by the club&apos;s membership base on July
+              1, as a whole percent. Both numbers are TI columns:{' '}
+              <code>Active Members</code> and <code>Mem. Base</code>. A club
+              that adds members can go above 100%. A club with a base of 0, such
+              as one chartered this program year, has no figure.
+            </p>
+            <p>
+              <strong>
+                This is our measure, not a Toastmasters renewal rate.
+              </strong>{' '}
+              TI publishes no per-club renewal rate, so we do not claim one. We
+              chose this definition on December 5, 2026.
+            </p>
+
+            <h4>Net growth</h4>
+            <p>
+              Active members minus the membership base, as in TI&apos;s{' '}
+              <code>Net Growth</code> column. A club that has 2 fewer members
+              than on July 1 shows −2.
+            </p>
+
+            <h4>Level awards</h4>
+            <p>
+              The sum of TI&apos;s six education columns for this program year:{' '}
+              <code>Level 1s</code>, <code>Level 2s or EOM</code>,{' '}
+              <code>Add. Level 2s or EOM</code>, <code>Level 3s</code>,{' '}
+              <code>Level 4s, Path Completions, or DTM Awards</code> and{' '}
+              <code>Add. Level 4s, Path Completions, or DTM award</code>. These
+              are the columns behind DCP goals 1 to 6.
+            </p>
+            <p>
+              As TI reports them, these columns also count Online Meeting
+              Mastery completions, Path Completions and DTMs, so the figure is
+              more than Level awards alone. A club with one of the six columns
+              missing has no figure.
+            </p>
+            <p>
+              Earlier program years used older names for some of these columns,
+              such as <code>Level 2s</code> and{' '}
+              <code>Level 4s, Level 5s, or DTM award</code>, and we read those
+              too. Files from before July 2020 have no additional Level 4
+              column, so clubs have no Level awards figure for those years.
+            </p>
+
+            <h4>How ranks work</h4>
+            <ul>
+              <li>
+                <strong>Area, Division and District are ranks</strong>, such as
+                &quot;2nd of 9&quot;. A club&apos;s place is 1 plus the number
+                of clubs with a higher figure, so tied clubs share a place and
+                the card says &quot;Tied&quot;.
+              </li>
+              <li>
+                <strong>Worldwide is a share</strong>, because the worldwide
+                file holds how many clubs have each figure, not a list of clubs.
+                The share counts every club in the world with a figure, not only
+                clubs of a similar size. A club in the upper half reads
+                &quot;Top 20%&quot;. Below that it reads &quot;Ahead of
+                35%&quot;, the share of clubs with a lower figure. A club with
+                no club below it reads &quot;Bottom 12%&quot;, the share of
+                clubs at that lowest figure.
+              </li>
+              <li>
+                <strong>Clubs without a figure are left out</strong> of every
+                count. They are never ranked as 0.
+              </li>
+            </ul>
+
+            <p className="methodology-source">
+              Sources: the <code>clubs</code> and <code>clubPerformance</code>{' '}
+              sections of{' '}
+              <code>
+                snapshots/&#123;date&#125;/district_&#123;id&#125;.json
+              </code>{' '}
+              for the Area, Division and District rows, and the spreads in{' '}
+              <code>snapshots/&#123;date&#125;/global-club-race.json</code> for
+              the worldwide row. A date whose file has no spreads reads
+              &quot;Not available for this date&quot;.
+            </p>
+          </div>
+        </CollapsibleSection>
+
         {/* Club Growth prospective clubs (#2388) — the district funnel's
           Progress / Waiting on columns and the region and world "By
           progress" table. Asserted by MethodologyPage.clubGrowth.test.tsx. */}
         <CollapsibleSection
           headingLevel={3}
           id="club-growth-prospective"
-          num="15"
+          num="16"
           title="Prospective clubs"
           collapsible={isMobile}
           open={openIds.has('club-growth-prospective')}
@@ -1377,7 +1487,7 @@ const MethodologyPage: React.FC = () => {
         <CollapsibleSection
           headingLevel={3}
           id="success-plan-targets"
-          num="16"
+          num="17"
           title="Success Plan targets"
           collapsible={isMobile}
           open={openIds.has('success-plan-targets')}
@@ -1448,7 +1558,7 @@ const MethodologyPage: React.FC = () => {
         <CollapsibleSection
           headingLevel={3}
           id="council-voting-strength"
-          num="17"
+          num="18"
           title="Council voting strength"
           collapsible={isMobile}
           open={openIds.has('council-voting-strength')}
@@ -1550,7 +1660,7 @@ const MethodologyPage: React.FC = () => {
         <CollapsibleSection
           headingLevel={3}
           id="officer-training"
-          num="18"
+          num="19"
           title="Officer training"
           collapsible={isMobile}
           open={openIds.has('officer-training')}
@@ -1643,7 +1753,7 @@ const MethodologyPage: React.FC = () => {
         <CollapsibleSection
           headingLevel={3}
           id="glossary"
-          num="19"
+          num="20"
           title="Glossary"
           collapsible={isMobile}
           open={openIds.has('glossary')}
@@ -1710,7 +1820,7 @@ const MethodologyPage: React.FC = () => {
         <CollapsibleSection
           headingLevel={3}
           id="program-year-rule-changes"
-          num="20"
+          num="21"
           title="Program-year rule changes"
           collapsible={isMobile}
           open={openIds.has('program-year-rule-changes')}
@@ -1770,7 +1880,7 @@ const MethodologyPage: React.FC = () => {
         <CollapsibleSection
           headingLevel={3}
           id="changelog"
-          num="21"
+          num="22"
           title="Changelog"
           collapsible={isMobile}
           open={openIds.has('changelog')}

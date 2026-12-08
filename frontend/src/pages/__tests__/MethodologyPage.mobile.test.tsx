@@ -30,13 +30,13 @@ describe('MethodologyPage — mobile collapsed sections', () => {
 
   it('renders every H2 section as a disclosure button, collapsed by default', () => {
     renderPage()
-    // 21 sections → 21 toggle buttons, all collapsed. The rule-change
+    // 22 sections → 22 toggle buttons, all collapsed. The rule-change
     // entries inside the Program-year rule changes section are anchors, not
     // disclosures, so they add no toggles.
     const toggles = screen
       .getAllByRole('button')
       .filter(b => b.getAttribute('aria-expanded') !== null)
-    expect(toggles).toHaveLength(21)
+    expect(toggles).toHaveLength(22)
     expect(
       toggles.every(b => b.getAttribute('aria-expanded') === 'false')
     ).toBe(true)

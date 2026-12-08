@@ -3609,17 +3609,54 @@
     margin-bottom: var(--rt-space-4);
   }
 
-  /* #3448 — "Where this club stands": a scope × measure table. Legacy
-     neutrals only (they remap under [data-theme='dark']). The wrapper scrolls
-     sideways if a long word ever overflows a fixed column. */
-  .club-standing__scroll {
-    overflow-x: auto;
+  /* #3448 — the worldwide standing card mounts when global-club-race.json
+     lands. Until then LazyWorldwideStanding holds an empty shell of it
+     (--pending), and both reserve the lines of the longest wording at each
+     width, measured in Chromium: the cohort line takes 3 lines below 440px,
+     2 below 720px and 1 above; the note 3 below 400px, 2 to 640px and 1
+     above. 640px, not 639.98px, on purpose: it matches index.css's
+     `max-width: 640px` block, where the text is 16px, and from 641px it is
+     14px and the note fits one line. So the swap moves nothing below. The
+     em values are the fallback where `lh` is unknown (line-height is 1.5). */
+  .worldwide-standing__cohort,
+  .worldwide-standing__note,
+  .worldwide-standing--pending h2 {
+    min-height: 1.5em;
+    min-height: 1lh;
   }
 
-  .club-standing__scroll:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
+  @media (max-width: 719.98px) {
+    .worldwide-standing__cohort {
+      min-height: 3em;
+      min-height: 2lh;
+    }
   }
+
+  @media (max-width: 640px) {
+    .worldwide-standing__note {
+      min-height: 3em;
+      min-height: 2lh;
+    }
+  }
+
+  @media (max-width: 439.98px) {
+    .worldwide-standing__cohort {
+      min-height: 4.5em;
+      min-height: 3lh;
+    }
+  }
+
+  @media (max-width: 399.98px) {
+    .worldwide-standing__note {
+      min-height: 4.5em;
+      min-height: 3lh;
+    }
+  }
+
+  /* #3448 — "Where this club stands": a scope × measure table from 370px,
+     and one stacked table per measure below it (review of #3514). Legacy
+     neutrals only (they remap under [data-theme='dark']). Nothing scrolls
+     sideways, so the card adds no tab stop. */
 
   /* Fixed layout with set widths: the worldwide row's one-cell note and its
      three figures share the same columns, so its arrival cannot resize them
@@ -3634,12 +3671,26 @@
     color: var(--ink);
   }
 
+  .club-standing__stack {
+    table-layout: fixed;
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--sans);
+    font-size: 0.875rem;
+    /* A set line height, so 2lh below is exactly two lines of text. */
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+
   .club-standing__table col {
     width: 25%;
   }
 
   .club-standing__table th,
-  .club-standing__table td {
+  .club-standing__table td,
+  .club-standing__stack th,
+  .club-standing__stack td {
     padding: 8px 6px;
     overflow-wrap: break-word;
     border-bottom: 1px solid var(--line);
@@ -3652,11 +3703,13 @@
     color: var(--ink-2);
   }
 
-  .club-standing__table tbody th {
+  .club-standing__table tbody th,
+  .club-standing__stack tbody th {
     font-weight: 600;
   }
 
-  .club-standing__table tbody tr:last-child > * {
+  .club-standing__table tbody tr:last-child > *,
+  .club-standing__stack tbody tr:last-child > * {
     border-bottom: 0;
   }
 
@@ -3664,12 +3717,11 @@
     font-weight: 700;
   }
 
-  /* The worldwide row loads late. At 375px each figure column holds about
-     64px of text, so its longest copy ("Ahead of 20%", "Bottom 12%", "Not
-     available") wraps to two lines where "Loading…" takes one. The row
-     always holds two lines, and three on the narrowest phones in case a
-     fallback font runs wider, so its arrival never moves the page (CLS
-     budget 0.1). A cell's height is its minimum. */
+  /* The worldwide row loads late, as "Loading…" (one line), then a note or
+     figures. In the wide table its longest copy ("Ahead of 49%", "Not
+     available") wraps to two lines in a 22.5% column. The row always holds
+     two lines, and three below 480px in case a fallback font runs wider, so
+     its arrival never moves the page. A cell's height is its minimum. */
   .club-standing__world > * {
     height: 4em; /* browsers without the lh unit */
     height: calc(2lh + 16px);
@@ -3680,6 +3732,78 @@
       height: 5.25em;
       height: calc(3lh + 16px);
     }
+
+    /* At 375px equal columns with 6px side padding left 64px of text, and
+       "Worldwide" (65px) and "Membership" (75px) broke mid-word. Narrower
+       padding and a wider "Membership kept" column fit both down to a 286px
+       table, which a 370px viewport still clears (club-standing-card.smoke.ts). */
+    .club-standing__table th,
+    .club-standing__table td {
+      padding: 8px 4px;
+    }
+
+    .club-standing__table col:nth-child(1) {
+      width: 26%;
+    }
+
+    .club-standing__table col:nth-child(2) {
+      width: 29%;
+    }
+
+    .club-standing__table col:nth-child(3) {
+      width: 22.5%;
+    }
+
+    .club-standing__table col:nth-child(4) {
+      width: 22.5%;
+    }
+  }
+
+  /* Stacked: one table per measure, for phones under 370px. */
+  .club-standing__stacks {
+    display: none;
+  }
+
+  .club-standing__stack + .club-standing__stack {
+    margin-top: var(--rt-space-4);
+  }
+
+  .club-standing__stack caption {
+    padding: 0 0 4px;
+    font-size: 1rem;
+    font-weight: 700;
+    text-align: left;
+    color: var(--ink);
+    border-bottom: 2px solid var(--line);
+  }
+
+  .club-standing__stack th {
+    width: 45%;
+    padding-left: 0;
+  }
+
+  .club-standing__stack td {
+    padding-right: 0;
+    text-align: right;
+  }
+
+  /* The value column is about 130px at 320px, so "Not available for this
+     date" takes two lines and "Loading…" one. Two lines, the 16px padding
+     and 1px for the half border the collapsed table puts on the cell's top
+     edge (without it the two-line note ran 0.5px over). */
+  .club-standing__stack .club-standing__world > * {
+    height: 4.25em;
+    height: calc(2lh + 17px);
+  }
+
+  @media (max-width: 369.98px) {
+    .club-standing__wide {
+      display: none;
+    }
+
+    .club-standing__stacks {
+      display: block;
+    }
   }
 
   /* Prose, so 16px (D3, #2725). */
@@ -3688,6 +3812,13 @@
     font-family: var(--sans);
     font-size: 1rem;
     color: var(--ink-2);
+  }
+
+  /* Same link style as the member-data note (#2302). */
+  .club-standing__link {
+    color: var(--link);
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 
   /* #2655 UNIT-21 — Risk factors: a regular panel with a red left rule
@@ -7126,7 +7257,7 @@
     color: var(--ink-2);
   }
 
-  /* Program-year rule-change log (#1400) — §20 of /methodology.
+  /* Program-year rule-change log (#1400) — §21 of /methodology.
 
      Static content inside an already-static section: no async data, no
      conditional slot, so it reserves its own height at first paint and adds

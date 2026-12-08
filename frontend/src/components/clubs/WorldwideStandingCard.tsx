@@ -19,8 +19,11 @@ import { formatDisplayDate } from '../../utils/dateFormatting'
    Every club gets a private, cohort-based percentile ("top X %"). A RANK is
    shown only for a club that has reached a tier — its highest tier, the
    crossing window, and a deep link into that tier's race with the row
-   highlighted. A club that has not reached is never numbered, and the card
-   is simply absent when the race artifact is not available. */
+   highlighted. A club that has not reached is never numbered.
+
+   #3448 — when the race is not available (no file for the date, or a failed
+   read) the card says so instead of vanishing: its slot held the card's box
+   while the read was pending, and removing it would move the page. */
 
 export interface WorldwideStandingCardProps {
   race: GlobalClubRace | null
@@ -76,7 +79,27 @@ export const WorldwideStandingCard: React.FC<WorldwideStandingCardProps> = ({
   members,
   reached,
 }) => {
-  if (!race) return null
+  if (!race) {
+    return (
+      <section
+        className="club-panel worldwide-standing"
+        aria-labelledby="worldwide-standing-title"
+        data-testid="worldwide-standing"
+      >
+        <div className="club-panel__head">
+          <h2 id="worldwide-standing-title">Worldwide standing</h2>
+        </div>
+        <div className="club-panel__body">
+          <p className="worldwide-standing__cohort">
+            No worldwide comparison is available for this date.
+          </p>
+          <p className="worldwide-standing__note">
+            <Link to="/clubs">Clubs worldwide</Link>
+          </p>
+        </div>
+      </section>
+    )
+  }
 
   const cohort = cohortPercentile(race.distribution, goalsMet, members)
   const top = reached ? highestReached(reached) : null

@@ -1,6 +1,7 @@
 import React from 'react'
 import { describe, it, expect } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render as rtlRender, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import type { GlobalClubRaceDistribution } from '@taverns-red/shared-contracts'
 import { ClubStandingCard } from '../ClubStandingCard'
 import type { LocalStanding } from '../../../utils/clubStanding'
@@ -48,8 +49,28 @@ const DISTRIBUTION = {
   },
 } as unknown as GlobalClubRaceDistribution
 
+// The footnote links to the Methodology section, so the card needs a router.
+const render = (ui: React.ReactElement) =>
+  rtlRender(<MemoryRouter>{ui}</MemoryRouter>)
+
+/* The card renders the wide table and, for phones under 370px, one stacked
+   table per measure; CSS shows one or the other. These helpers read the
+   wide table unless a test says otherwise. */
+const wideTable = (): HTMLElement =>
+  document.querySelector('.club-standing__table') as HTMLElement
+
 const row = (name: string): HTMLElement =>
-  screen.getByRole('rowheader', { name }).closest('tr') as HTMLElement
+  within(wideTable())
+    .getByRole('rowheader', { name })
+    .closest('tr') as HTMLElement
+
+const stack = (caption: string): HTMLElement =>
+  screen.getByRole('table', { name: caption })
+
+const stackRow = (caption: string, name: string): HTMLElement =>
+  within(stack(caption))
+    .getByRole('rowheader', { name })
+    .closest('tr') as HTMLElement
 
 describe('ClubStandingCard (#3448)', () => {
   it('is a labelled region with a table of scopes by measure', () => {
@@ -62,7 +83,8 @@ describe('ClubStandingCard (#3448)', () => {
       />
     )
     const card = screen.getByRole('region', { name: 'Where this club stands' })
-    const table = within(card).getByRole('table')
+    const table = wideTable()
+    expect(card).toContainElement(table)
     const headers = within(table)
       .getAllByRole('columnheader')
       .map(h => h.textContent)
@@ -76,11 +98,9 @@ describe('ClubStandingCard (#3448)', () => {
     // screen it sat oddly above "This club".
     const first = within(table).getAllByRole('columnheader')[0]!
     expect(first.querySelector('.sr-only')).toHaveTextContent('Club or group')
-    // axe scrollable-region-focusable: a keyboard can reach the table's
-    // scroll box, and it has a name.
-    const scroller = card.querySelector('.club-standing__scroll')!
-    expect(scroller).toHaveAttribute('tabindex', '0')
-    expect(scroller).toHaveAccessibleName()
+    // Review of #3514: nothing in the card scrolls sideways any more
+    // (narrow phones get the stacked tables), so it holds no extra tab stop.
+    expect(card.querySelectorAll('[tabindex]')).toHaveLength(0)
     expect(row('This club')).toHaveTextContent(/95%\s*−1\s*12/)
     expect(row('Area 31')).toHaveTextContent(
       /2nd of 4\s*Tied 1st of 4\s*3rd of 4/
@@ -182,5 +202,88 @@ describe('ClubStandingCard (#3448)', () => {
       expect(cells[2]).toHaveTextContent('Not available')
     }
     expect(row('This club')).not.toHaveTextContent('0%')
+  })
+
+  it('links its note to the Methodology section that explains each figure', () => {
+    render(
+      <ClubStandingCard
+        standing={STANDING}
+        districtLabel="District 61"
+        distribution={DISTRIBUTION}
+        worldStatus="ready"
+      />
+    )
+    const card = screen.getByRole('region', { name: 'Where this club stands' })
+    expect(
+      within(card).getByRole('link', { name: /how we work these out/i })
+    ).toHaveAttribute('href', '/methodology#club-standing')
+  })
+
+  describe('stacked for narrow phones (review of #3514)', () => {
+    it('has one table per measure, named by its caption, with every scope as a row', () => {
+      render(
+        <ClubStandingCard
+          standing={STANDING}
+          districtLabel="District 61"
+          distribution={DISTRIBUTION}
+          worldStatus="ready"
+        />
+      )
+      for (const caption of ['Membership kept', 'Net growth', 'Level awards']) {
+        const names = within(stack(caption))
+          .getAllByRole('rowheader')
+          .map(h => h.textContent)
+        expect(names).toEqual([
+          'This club',
+          'Area 31',
+          'Division C',
+          'District 61',
+          'Worldwide',
+        ])
+      }
+      expect(stackRow('Membership kept', 'This club')).toHaveTextContent('95%')
+      expect(stackRow('Net growth', 'This club')).toHaveTextContent('−1')
+      expect(stackRow('Level awards', 'This club')).toHaveTextContent('12')
+      expect(stackRow('Net growth', 'Area 31')).toHaveTextContent(
+        'Tied 1st of 4'
+      )
+      expect(stackRow('Level awards', 'District 61')).toHaveTextContent(
+        '50th of 158'
+      )
+      expect(stackRow('Membership kept', 'Worldwide')).toHaveTextContent(
+        'Top 20%'
+      )
+      expect(stackRow('Net growth', 'Worldwide')).toHaveTextContent(
+        'Ahead of 20%'
+      )
+    })
+
+    it('puts the worldwide note in each stack while loading and when missing', () => {
+      const { unmount } = render(
+        <ClubStandingCard
+          standing={STANDING}
+          districtLabel="District 61"
+          distribution={null}
+          worldStatus="loading"
+        />
+      )
+      for (const caption of ['Membership kept', 'Net growth', 'Level awards']) {
+        expect(stackRow(caption, 'Worldwide')).toHaveTextContent('Loading')
+      }
+      unmount()
+      render(
+        <ClubStandingCard
+          standing={STANDING}
+          districtLabel="District 61"
+          distribution={null}
+          worldStatus="unavailable"
+        />
+      )
+      for (const caption of ['Membership kept', 'Net growth', 'Level awards']) {
+        expect(stackRow(caption, 'Worldwide')).toHaveTextContent(
+          'Not available for this date'
+        )
+      }
+    })
   })
 })

@@ -6,7 +6,7 @@
 
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClientProvider, QueryClient } from '@tanstack/react-query'
 import { ProgramYearProvider } from '../../contexts/ProgramYearContext'
@@ -280,8 +280,11 @@ describe('ClubDetailPage — standing card shares the lazy read (#3448)', () => 
     })
   }
 
+  // The wide table's row; the stacked tables for narrow phones repeat it.
   const worldRow = () =>
-    screen.getByRole('rowheader', { name: 'Worldwide' }).closest('tr')!
+    within(document.querySelector<HTMLElement>('.club-standing__table')!)
+      .getByRole('rowheader', { name: 'Worldwide' })
+      .closest('tr')!
 
   beforeEach(() => {
     observed = []
