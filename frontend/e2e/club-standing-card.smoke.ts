@@ -31,15 +31,14 @@ import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
  * read cannot push the panels below it. A `layout-shift` observer also
  * records CLS, held to the hero's budget (club-hero-cls.smoke.ts) twice:
  *  - shifts of nodes inside the card;
- *  - the whole page, leaving out shifts whose only moving node is in the
- *    mini-map panel, which loads its own map. Everything else counts, so a
- *    card that mounts late above "More about this club" or the mini-map
- *    fails here. The worldwide standing card reads the same file, so its
- *    arrival is covered too: before its slot was reserved it moved
- *    "More about this club" at 375px (0.031) and the mini-map 146px at 768
- *    and 1280px, and the 0.20 mini-map shifts seen one run in eight were
- *    the same mount. With the slot reserved the page reads 0 at 375px and
- *    up.
+ *  - the whole page, leaving out shifts whose every moving node sits
+ *    inside the mini-map panel (its map loads on its own). The panel itself
+ *    still counts: at 768px and up "More about this club" is hidden, so the
+ *    panel is the only thing below the worldwide slot, and a late mount
+ *    shows up as the panel moving. The worldwide standing card reads the
+ *    same file, so its arrival is covered too.
+ * A third load answers the file with a 404, as the CDN does for a date
+ * without one, and the page must still hold still.
  * `layout-shift` is Chromium-only, so WebKit skips the CLS checks.
  *
  * Club 7238597 is the club the other club-page smokes use (club-page-mobile,
@@ -67,7 +66,7 @@ const CARD = '[data-testid="club-standing"]'
 const WORLD_ROW = `${CARD} tr.club-standing__world`
 const MEASURES = ['Membership kept', 'Net growth', 'Level awards']
 
-type Shape = 'longest' | 'none'
+type Shape = 'longest' | 'none' | 'missing'
 
 const SPREAD_KEYS = ['membershipKeptPercent', 'netGrowth', 'levelAwards']
 
@@ -117,8 +116,14 @@ const INSTALL_PROBES = ({
         if (nodes.some(n => n.closest(card) !== null)) {
           window.__standingCardCls = (window.__standingCardCls ?? 0) + e.value
         }
+        // Strictly inside the panel: the panel root moving is a shift of
+        // the page above it, so it counts.
         const minimapOnly =
-          nodes.length > 0 && nodes.every(n => n.closest(minimap) !== null)
+          nodes.length > 0 &&
+          nodes.every(n => {
+            const panel = n.closest(minimap)
+            return panel !== null && panel !== n
+          })
         if (!minimapOnly) {
           window.__standingPageCls = (window.__standingPageCls ?? 0) + e.value
         }
@@ -152,6 +157,14 @@ async function holdWorldRead(
   })
   await page.route('**/snapshots/*/global-club-race.json', async route => {
     await gate
+    if (shape === 'missing') {
+      await route.fulfill({
+        status: 404,
+        body: 'Not Found',
+        headers: { 'access-control-allow-origin': '*' },
+      })
+      return
+    }
     const res = await fixtureFetch(route)
     if (res.status() !== 200) {
       throw new Error(`${route.request().url()} answered ${res.status()}`)
@@ -466,10 +479,51 @@ test.describe('club standing card at six widths (#3448)', () => {
           )
           expect(
             pageCls,
-            'page CLS, leaving out shifts only of the mini-map'
+            'page CLS, leaving out shifts inside the mini-map'
           ).toBeLessThanOrEqual(PAGE_CLS_BUDGET)
         }
       })
     }
+  }
+})
+
+/* A date without global-club-race.json (the CDN answers 404) or a failed
+ * read: the worldwide standing slot held a shell while the read was
+ * pending, so it must keep that box and say so, not collapse. */
+test.describe('worldwide standing without a file (#3448)', () => {
+  for (const width of WIDTHS) {
+    test(`${CLUB} at ${width}px: a 404 keeps the slot and says so`, async ({
+      page,
+      browserName,
+    }, testInfo) => {
+      test.setTimeout(180_000)
+      await page.setViewportSize({ width, height: 900 })
+      await page.addInitScript(INSTALL_PROBES, { card: CARD, minimap: MINIMAP })
+
+      const missing = await openCard(page, 'missing')
+      // Bring the slot into view too, so its change would be on screen.
+      await page
+        .locator('[data-lazy="worldwide-standing"]')
+        .evaluate(el => el.scrollIntoView({ block: 'center' }))
+      missing.release()
+      await expect(visibleWorldRows(page).first()).not.toContainText(
+        'Loading',
+        { timeout: 30_000 }
+      )
+      await waitForShiftsToSettle(page)
+
+      if (browserName === 'chromium') {
+        const shifts = await page.evaluate(() => window.__standingShifts ?? [])
+        reportCls(testInfo, `club-standing 404 ${width}`, shifts)
+        const pageCls = await page.evaluate(() => window.__standingPageCls ?? 0)
+        expect(
+          pageCls,
+          'page CLS, leaving out shifts inside the mini-map'
+        ).toBeLessThanOrEqual(PAGE_CLS_BUDGET)
+      }
+      await expect(
+        page.getByRole('region', { name: 'Worldwide standing' })
+      ).toContainText('No worldwide comparison is available for this date.')
+    })
   }
 })
