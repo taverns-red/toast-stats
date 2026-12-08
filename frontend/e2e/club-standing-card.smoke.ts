@@ -5,15 +5,15 @@ import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
 /* "Where this club stands" on a D61 club page (#3448).
  *
  * ── What this guards ─────────────────────────────────────────────────────
- * The card is a four-column table (scope × three measures). Its worldwide
- * row reads `global-club-race.json` after the card nears the viewport, so it
- * goes from "Loading…" to either one note across the three columns ("Not
- * available for this date") or three figures. The CSS reserves the row's
- * height (two lines, three below 480px) so that change never moves the page.
- * jsdom cannot measure line boxes, so the widths, the wrap and the shift are
- * checked here, at 320, 360, 375, 768 and 1280 px, light and dark. Below
- * about 370px the table keeps a min-width and scrolls inside its focusable
- * box, so a word never breaks mid-word on a narrow phone.
+ * From 370px the card is a four-column table (scope × three measures).
+ * Below 370px four columns are too narrow for "Membership" and "Worldwide",
+ * so the card shows one stacked table per measure instead (review of #3514).
+ * Nothing scrolls sideways at any width. The worldwide row reads
+ * `global-club-race.json` after the card nears the viewport, so it goes from
+ * "Loading…" to a note ("Not available for this date") or to figures. The
+ * CSS reserves that row's height, so the change never moves the page. jsdom
+ * cannot measure line boxes, so the widths, the wrap and the shift are
+ * checked here, at 320, 360, 375, 768 and 1280 px, light and dark.
  *
  * ── Method ───────────────────────────────────────────────────────────────
  * The worldwide read is held so the loading state paints for certain, then
@@ -24,20 +24,24 @@ import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
  *    and no net growth spread, so that cell reads "Not available".
  *  - `none`: the real file with every spread removed, as an older file reads:
  *    "Not available for this date".
- * The worldwide row must be the same height in all three states, and in each
- * one its text must fit inside the row. A `layout-shift` observer records
- * CLS; shifts of nodes inside the card are held to the hero's budget
- * (club-hero-cls.smoke.ts), the page to its page budget.
+ * Every visible worldwide row must be the same height in all three states,
+ * and in each one its text must fit inside the row.
  *
- * Chromium only: `layout-shift` is a Chromium API.
+ * A `layout-shift` observer records CLS. Shifts of nodes inside the card are
+ * held to the hero's budget (club-hero-cls.smoke.ts), the page to its page
+ * budget. `layout-shift` is Chromium-only, so WebKit runs every check but
+ * those two.
+ *
+ * Club 7238597 is the club the other club-page smokes use (club-page-mobile,
+ * club-hero-cls, club-hero-facts-wrap), so its CDN files are already in the
+ * PR Preview fixture set and a staging change to it shows up there first.
  */
 
-const CLUB_ID = '1269833'
+const CLUB_ID = '7238597'
 const CLUB = `/district/61/club/${CLUB_ID}`
 const WIDTHS = [320, 360, 375, 768, 1280] as const
-/* Below about 370px the table is narrower than its min-width, so it scrolls
- * sideways inside its focusable box instead of breaking words (#3448). */
-const SCROLLS_BELOW = 370
+/* Below 370px the card shows the stacked tables (app-shell.css). */
+const STACKS_BELOW = 370
 const SCHEMES = ['light', 'dark'] as const
 
 const CARD_CLS_BUDGET = 0.01
@@ -45,6 +49,7 @@ const PAGE_CLS_BUDGET = 0.05
 
 const CARD = '[data-testid="club-standing"]'
 const WORLD_ROW = `${CARD} tr.club-standing__world`
+const MEASURES = ['Membership kept', 'Net growth', 'Level awards']
 
 type Shape = 'longest' | 'none'
 
@@ -68,29 +73,33 @@ declare global {
 const INSTALL_PROBES = (card: string) => {
   window.__standingShifts = []
   window.__standingCardCls = 0
-  new PerformanceObserver(list => {
-    for (const raw of list.getEntries()) {
-      const e = raw as PerformanceEntry & {
-        hadRecentInput: boolean
-        value: number
-        sources?: { node?: Node | null }[]
+  try {
+    new PerformanceObserver(list => {
+      for (const raw of list.getEntries()) {
+        const e = raw as PerformanceEntry & {
+          hadRecentInput: boolean
+          value: number
+          sources?: { node?: Node | null }[]
+        }
+        if (e.hadRecentInput) continue
+        const nodes = (e.sources ?? [])
+          .map(s => s.node)
+          .filter((n): n is Element => n instanceof Element)
+        if (nodes.some(n => n.closest(card) !== null)) {
+          window.__standingCardCls = (window.__standingCardCls ?? 0) + e.value
+        }
+        window.__standingShifts?.push({
+          t: Math.round(e.startTime),
+          value: e.value,
+          sources: nodes.map(
+            n => `${n.tagName}.${n.className.toString().split(' ')[0]}`
+          ),
+        })
       }
-      if (e.hadRecentInput) continue
-      const nodes = (e.sources ?? [])
-        .map(s => s.node)
-        .filter((n): n is Element => n instanceof Element)
-      if (nodes.some(n => n.closest(card) !== null)) {
-        window.__standingCardCls = (window.__standingCardCls ?? 0) + e.value
-      }
-      window.__standingShifts?.push({
-        t: Math.round(e.startTime),
-        value: e.value,
-        sources: nodes.map(
-          n => `${n.tagName}.${n.className.toString().split(' ')[0]}`
-        ),
-      })
-    }
-  }).observe({ type: 'layout-shift', buffered: true })
+    }).observe({ type: 'layout-shift', buffered: true })
+  } catch {
+    // WebKit has no layout-shift entries; the CLS checks are skipped there.
+  }
 }
 
 /** Holds the worldwide read until `release()`, then serves it in `shape`. */
@@ -127,53 +136,73 @@ async function holdWorldRead(
   return { release: () => release() }
 }
 
+/** The visible worldwide rows: one in the wide table, three when stacked. */
+const visibleWorldRows = (page: Page) =>
+  page.locator(WORLD_ROW).filter({ visible: true })
+
 interface RowMeasure {
-  rowH: number
+  /** Each visible worldwide row's height, in page order. */
+  rowH: number[]
   /** Cells whose text, plus padding, is taller than the cell. */
   overfull: string[]
 }
 
-/** The worldwide row's height, and any cell its text does not fit. */
-const measureWorldRow = (page: Page): Promise<RowMeasure> =>
-  page.locator(WORLD_ROW).evaluate(row => {
+/** The visible worldwide rows' heights, and any cell its text does not fit. */
+const measureWorldRows = (page: Page): Promise<RowMeasure> =>
+  page.locator(CARD).evaluate(card => {
+    const rowH: number[] = []
     const overfull: string[] = []
-    for (const cell of [...row.children] as HTMLElement[]) {
-      const box = cell.getBoundingClientRect()
-      const range = document.createRange()
-      range.selectNodeContents(cell)
-      const rects = [...range.getClientRects()].filter(r => r.height > 0)
-      if (rects.length === 0) continue
-      const top = Math.min(...rects.map(r => r.top))
-      const bottom = Math.max(...rects.map(r => r.bottom))
-      const cs = getComputedStyle(cell)
-      const need =
-        bottom - top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)
-      if (need > box.height + 0.5) {
-        overfull.push(
-          `"${cell.textContent?.trim()}" needs ${need.toFixed(1)}px of ${box.height.toFixed(1)}px`
-        )
+    for (const row of card.querySelectorAll('tr.club-standing__world')) {
+      if (row.getClientRects().length === 0) continue
+      rowH.push(Math.round(row.getBoundingClientRect().height * 10) / 10)
+      for (const cell of [...row.children] as HTMLElement[]) {
+        const box = cell.getBoundingClientRect()
+        const range = document.createRange()
+        range.selectNodeContents(cell)
+        const rects = [...range.getClientRects()].filter(r => r.height > 0)
+        if (rects.length === 0) continue
+        const top = Math.min(...rects.map(r => r.top))
+        const bottom = Math.max(...rects.map(r => r.bottom))
+        const cs = getComputedStyle(cell)
+        const need =
+          bottom -
+          top +
+          parseFloat(cs.paddingTop) +
+          parseFloat(cs.paddingBottom)
+        if (need > box.height + 0.5) {
+          overfull.push(
+            `"${cell.textContent?.trim()}" needs ${need.toFixed(1)}px of ${box.height.toFixed(1)}px`
+          )
+        }
       }
     }
-    return {
-      rowH: Math.round(row.getBoundingClientRect().height * 10) / 10,
-      overfull,
-    }
+    return { rowH, overfull }
   })
 
 interface LayoutMeasure {
   pageOverflow: number
-  scrollOverflow: number
+  /** Visible tables wider than the card's content box. */
+  tableOverflow: string[]
   /** Cells whose text runs past their own edges. */
   spills: string[]
   /** Words broken mid-word across two lines. */
   broken: string[]
+  /** Which layout shows. */
+  wideVisible: boolean
+  stacksVisible: boolean
+  /** Captions of the visible stacked tables that sit wholly in the card. */
+  stacksInCard: string[]
+  /** Focusable elements in the card other than links. */
+  tabStops: number
 }
 
 const measureLayout = (page: Page): Promise<LayoutMeasure> =>
   page.locator(CARD).evaluate(card => {
+    const shown = (el: Element | null) => !!el && el.getClientRects().length > 0
     const spills: string[] = []
     const broken: string[] = []
-    for (const cell of card.querySelectorAll<HTMLElement>('th, td')) {
+    for (const cell of card.querySelectorAll<HTMLElement>('th, td, caption')) {
+      if (!shown(cell)) continue
       const box = cell.getBoundingClientRect()
       // Visible text only: the screen-reader-only header is clipped to 1px
       // on purpose, so its line box always runs past its cell.
@@ -215,16 +244,60 @@ const measureLayout = (page: Page): Promise<LayoutMeasure> =>
         )
       }
     }
-    const scroller = card.querySelector<HTMLElement>('.club-standing__scroll')!
+    const body = card
+      .querySelector('.club-panel__body')!
+      .getBoundingClientRect()
+    const tableOverflow: string[] = []
+    for (const table of card.querySelectorAll('table')) {
+      if (!shown(table)) continue
+      const r = table.getBoundingClientRect()
+      if (r.left < body.left - 0.5 || r.right > body.right + 0.5) {
+        tableOverflow.push(
+          `${table.className} spans ${Math.round(r.left)}–${Math.round(r.right)}px in ${Math.round(body.left)}–${Math.round(body.right)}px`
+        )
+      }
+    }
+    const stacksInCard = [
+      ...card.querySelectorAll('table.club-standing__stack'),
+    ]
+      .filter(t => {
+        if (!shown(t)) return false
+        const r = t.getBoundingClientRect()
+        return r.left >= body.left - 0.5 && r.right <= body.right + 0.5
+      })
+      .map(t => t.querySelector('caption')?.textContent?.trim() ?? '')
     return {
       pageOverflow:
         document.documentElement.scrollWidth -
         document.documentElement.clientWidth,
-      scrollOverflow: scroller.scrollWidth - scroller.clientWidth,
+      tableOverflow,
       spills,
       broken,
+      wideVisible: shown(card.querySelector('.club-standing__table')),
+      stacksVisible: shown(card.querySelector('.club-standing__stacks')),
+      stacksInCard,
+      tabStops: card.querySelectorAll('[tabindex]').length,
     }
   })
+
+/** Waits until no layout shift has landed for two polls in a row. */
+async function waitForShiftsToSettle(page: Page): Promise<void> {
+  let last = -1
+  let quiet = 0
+  await expect
+    .poll(
+      async () => {
+        const n = await page.evaluate(
+          () => window.__standingShifts?.length ?? 0
+        )
+        quiet = n === last ? quiet + 1 : 0
+        last = n
+        return quiet
+      },
+      { message: 'layout shifts settle', intervals: [250], timeout: 15_000 }
+    )
+    .toBeGreaterThanOrEqual(2)
+}
 
 /** Loads the club page with the worldwide read held, and shows the card. */
 async function openCard(page: Page, shape: Shape) {
@@ -234,94 +307,93 @@ async function openCard(page: Page, shape: Shape) {
   await card.waitFor({ state: 'visible', timeout: 60_000 })
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   await card.scrollIntoViewIfNeeded()
-  await expect(page.locator(WORLD_ROW)).toContainText('Loading', {
+  await expect(visibleWorldRows(page).first()).toContainText('Loading', {
     timeout: 30_000,
   })
   return held
 }
 
-test.describe('club standing card at three widths (#3448)', () => {
-  test.skip(
-    ({ browserName }) => browserName !== 'chromium',
-    'layout-shift is Chromium-only'
-  )
-
+test.describe('club standing card at five widths (#3448)', () => {
   for (const width of WIDTHS) {
     for (const scheme of SCHEMES) {
       test(`${CLUB} at ${width}px (${scheme}): the card fits and holds still`, async ({
         page,
+        browserName,
       }, testInfo) => {
         test.setTimeout(180_000)
         await page.emulateMedia({ colorScheme: scheme })
         await page.setViewportSize({ width, height: 900 })
         await page.addInitScript(INSTALL_PROBES, CARD)
+        const stacked = width < STACKS_BELOW
 
         // 1. Loading, then the longest real wording.
         const longest = await openCard(page, 'longest')
-        const loading = await measureWorldRow(page)
+        const loading = await measureWorldRows(page)
         longest.release()
-        await expect(page.locator(WORLD_ROW)).toContainText('Ahead of 49%', {
+        const rows = visibleWorldRows(page)
+        await expect(rows.first()).toContainText('Ahead of 49%', {
           timeout: 30_000,
         })
-        await expect(page.locator(WORLD_ROW)).toContainText('Not available')
-        await page.waitForTimeout(500)
-        const ready = await measureWorldRow(page)
+        await expect(rows.nth(stacked ? 1 : 0)).toContainText('Not available')
+        await waitForShiftsToSettle(page)
+        const ready = await measureWorldRows(page)
         const layout = await measureLayout(page)
         const shifts = await page.evaluate(() => window.__standingShifts ?? [])
         const cardCls = await page.evaluate(() => window.__standingCardCls ?? 0)
-        reportCls(testInfo, `club-standing ${width} ${scheme}`, shifts)
+        if (browserName === 'chromium') {
+          reportCls(testInfo, `club-standing ${width} ${scheme}`, shifts)
+        }
 
-        // 2. A file without spreads: one note across the three columns.
+        // 2. A file without spreads: the note in the worldwide row.
         await page.unrouteAll({ behavior: 'ignoreErrors' })
         const none = await openCard(page, 'none')
         none.release()
-        await expect(page.locator(WORLD_ROW)).toContainText(
+        await expect(rows.first()).toContainText(
           'Not available for this date',
           { timeout: 30_000 }
         )
-        const note = await measureWorldRow(page)
+        const note = await measureWorldRows(page)
 
-        const states = { loading, ready, note }
-        for (const [state, m] of Object.entries(states)) {
+        // The layout for the width.
+        expect(layout.wideVisible, 'wide table shows').toBe(!stacked)
+        expect(layout.stacksVisible, 'stacked tables show').toBe(stacked)
+        if (stacked) {
+          expect(
+            layout.stacksInCard,
+            'all three measures show, inside the card'
+          ).toEqual(MEASURES)
+        }
+        expect(loading.rowH, 'visible worldwide rows').toHaveLength(
+          stacked ? 3 : 1
+        )
+
+        // The worldwide rows hold their height and fit their text.
+        for (const [state, m] of Object.entries({ loading, ready, note })) {
           expect(m.overfull, `${state}: text taller than its row`).toEqual([])
         }
-        expect(
-          Math.abs(ready.rowH - loading.rowH),
-          `worldwide row ${loading.rowH}px loading, ${ready.rowH}px with the longest wording`
-        ).toBeLessThanOrEqual(1)
-        expect(
-          Math.abs(note.rowH - loading.rowH),
-          `worldwide row ${loading.rowH}px loading, ${note.rowH}px with the note`
-        ).toBeLessThanOrEqual(1)
+        loading.rowH.forEach((h, i) => {
+          for (const [state, m] of Object.entries({ ready, note })) {
+            expect(
+              Math.abs(m.rowH[i]! - h),
+              `worldwide row ${i + 1}: ${h}px loading, ${m.rowH[i]}px ${state}`
+            ).toBeLessThanOrEqual(1)
+          }
+        })
 
+        // Nothing overflows, no word breaks, nothing scrolls sideways.
         expect(layout.pageOverflow, 'page scrolls sideways').toBe(0)
+        expect(layout.tableOverflow, 'table wider than the card').toEqual([])
         expect(layout.spills, 'cell text outside its cell').toEqual([])
         expect(layout.broken, 'words broken mid-word').toEqual([])
-        if (width < SCROLLS_BELOW) {
-          expect(
-            layout.scrollOverflow,
-            'card table scrolls sideways in its box'
-          ).toBeGreaterThan(0)
-          // A keyboard can reach the box and scroll it.
-          const scroller = page.locator(`${CARD} .club-standing__scroll`)
-          await expect(scroller).toHaveAttribute('tabindex', '0')
-          await scroller.focus()
-          await expect(scroller).toBeFocused()
-          await page.keyboard.press('ArrowRight')
-          await expect
-            .poll(() => scroller.evaluate(el => el.scrollLeft), {
-              message: 'ArrowRight scrolls the table',
-            })
-            .toBeGreaterThan(0)
-        } else {
-          expect(layout.scrollOverflow, 'card table scrolls sideways').toBe(0)
-        }
+        expect(layout.tabStops, 'extra tab stops in the card').toBe(0)
 
-        const pageCls = shifts.reduce((a, e) => a + e.value, 0)
-        expect(cardCls, 'CLS from the card').toBeLessThanOrEqual(
-          CARD_CLS_BUDGET
-        )
-        expect(pageCls, 'page CLS').toBeLessThanOrEqual(PAGE_CLS_BUDGET)
+        if (browserName === 'chromium') {
+          const pageCls = shifts.reduce((a, e) => a + e.value, 0)
+          expect(cardCls, 'CLS from the card').toBeLessThanOrEqual(
+            CARD_CLS_BUDGET
+          )
+          expect(pageCls, 'page CLS').toBeLessThanOrEqual(PAGE_CLS_BUDGET)
+        }
       })
     }
   }

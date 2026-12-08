@@ -39,22 +39,45 @@ describe('club standing card layout (#3448)', () => {
     expect(cols).toMatch(/width:/)
   })
 
-  /* Review of #3514: on 320 and 360px phones the columns were too narrow for
-     "Membership" and "Worldwide". Below its min-width the table scrolls in
-     its focusable box (.club-standing__scroll, overflow-x: auto) instead. */
-  it('keeps a min-width, so a narrow phone scrolls the table instead of breaking words', () => {
-    const m = declarations('.club-standing__table').match(
-      /min-width:\s*(\d+(?:\.\d+)?)px/
-    )
-    expect(m, 'a px min-width on the table').not.toBeNull()
-    const px = Number(m![1])
-    // Wide enough for the longest words with room to spare (with 26/29/
-    // 22.5/22.5% columns "Membership" breaks below 286px, measured in
-    // Chromium), narrow enough that a 375px phone (a 305px table) does not
-    // scroll.
-    expect(px).toBeGreaterThanOrEqual(296)
-    expect(px).toBeLessThanOrEqual(305)
-    expect(declarations('.club-standing__scroll')).toMatch(/overflow-x:\s*auto/)
+  /* Review of #3514: on 320 and 360px phones the four columns are too
+     narrow for "Membership" and "Worldwide", and a sideways-scrolling table
+     hid a measure. Below 370px the card shows one stacked table per measure
+     instead, and nothing scrolls sideways at any width. */
+  describe('below 370px', () => {
+    const narrow = (): string => {
+      const start = css.search(/@media\s*\(max-width:\s*369\.98px\)\s*\{/)
+      expect(start, 'a max-width 369.98px block').toBeGreaterThan(-1)
+      let depth = 0
+      for (let i = css.indexOf('{', start); i < css.length; i += 1) {
+        if (css[i] === '{') depth += 1
+        if (css[i] === '}') depth -= 1
+        if (depth === 0) return css.slice(start, i + 1)
+      }
+      return ''
+    }
+
+    it('hides the stacked tables by default', () => {
+      expect(declarations('.club-standing__stacks')).toMatch(/display:\s*none/)
+    })
+
+    it('swaps the wide table for the stacked tables', () => {
+      const block = narrow()
+      expect(block).toMatch(/\.club-standing__wide\s*\{[^}]*display:\s*none/)
+      expect(block).toMatch(
+        /\.club-standing__stacks\s*\{[^}]*display:\s*(block|grid|flex)/
+      )
+    })
+
+    it('reserves the worldwide row height in the stacks too', () => {
+      expect(
+        declarations('.club-standing__stack .club-standing__world > *')
+      ).toMatch(/height:/)
+    })
+
+    it('has no min-width and no sideways scroll left', () => {
+      expect(declarations('.club-standing__table')).not.toMatch(/min-width/)
+      expect(css).not.toMatch(/\.club-standing__scroll/)
+    })
   })
 
   it('reserves the worldwide row height in every state', () => {
