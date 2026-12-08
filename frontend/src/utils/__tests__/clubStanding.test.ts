@@ -150,14 +150,16 @@ describe('formatGroupRank / formatSpreadStanding (#3448)', () => {
     ).toBe('Ahead of 30%')
   })
 
-  it('says a club at the bottom is level with the clubs on the same figure', () => {
+  // Review of #3513: "Same as 12% of clubs" did not say same what. A club
+  // with no club below it is in the bottom group, which is 12% of clubs.
+  it('names the bottom group plainly, never "ahead of 0%"', () => {
     expect(
       formatSpreadStanding({
         topPercent: 100,
         aheadPercent: 0,
         samePercent: 12,
       })
-    ).toBe('Same as 12% of clubs')
+    ).toBe('Bottom 12%')
     expect(formatSpreadStanding(null)).toBe('Not available')
   })
 })
@@ -221,6 +223,39 @@ describe('buildLocalStanding (#3448)', () => {
     expect(standing.club.membershipKept).toBeNull()
     expect(standing.area.membershipKept).toBeNull()
     expect(standing.district.membershipKept).toBeNull()
+  })
+
+  // Review of #3513: a club with no Area or Division is not ranked among
+  // every other unassigned club ("Unknown Area").
+  it('does not rank a club in an Area or Division it has no id for', () => {
+    const unassigned = [
+      ...clubs,
+      { ...club('6', '', '', 20, 20), areaName: 'Unknown Area' },
+      { ...club('7', '', '', 25, 20), areaName: 'Unknown Area' },
+      { ...club('8', 'A', '', 22, 20), areaName: 'Unknown Area' },
+    ]
+    const none = {
+      membershipKept: null,
+      netGrowth: null,
+      levelAwards: null,
+    }
+    const noIds = buildLocalStanding(unassigned, rows, '6')!
+    expect(noIds.area).toEqual(none)
+    expect(noIds.division).toEqual(none)
+    expect(noIds.areaLabel).toBe('Area')
+    expect(noIds.divisionLabel).toBe('Division')
+    // The District still ranks it.
+    expect(noIds.district.membershipKept).not.toBeNull()
+
+    const noArea = buildLocalStanding(unassigned, rows, '8')!
+    expect(noArea.area).toEqual(none)
+    expect(noArea.areaLabel).toBe('Area')
+    expect(noArea.division.membershipKept).not.toBeNull()
+  })
+
+  it('ignores raw rows without a club number', () => {
+    const withBlank = [{ 'Club Number': null, 'Level 1s': 9 }, ...rows]
+    expect(buildLocalStanding(clubs, withBlank, '1')!.club.levelAwards).toBe(3)
   })
 
   it('is null when the club is not in the snapshot', () => {

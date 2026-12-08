@@ -67,11 +67,20 @@ describe('ClubStandingCard (#3448)', () => {
       .getAllByRole('columnheader')
       .map(h => h.textContent)
     expect(headers).toEqual([
-      'Compared with',
+      'Club or group',
       'Membership kept',
       'Net growth',
       'Level awards',
     ])
+    // Review of #3513: the first header is for screen readers only; on
+    // screen it sat oddly above "This club".
+    const first = within(table).getAllByRole('columnheader')[0]!
+    expect(first.querySelector('.sr-only')).toHaveTextContent('Club or group')
+    // axe scrollable-region-focusable: a keyboard can reach the table's
+    // scroll box, and it has a name.
+    const scroller = card.querySelector('.club-standing__scroll')!
+    expect(scroller).toHaveAttribute('tabindex', '0')
+    expect(scroller).toHaveAccessibleName()
     expect(row('This club')).toHaveTextContent(/95%\s*−1\s*12/)
     expect(row('Area 31')).toHaveTextContent(
       /2nd of 4\s*Tied 1st of 4\s*3rd of 4/
