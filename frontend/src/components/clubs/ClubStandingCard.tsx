@@ -112,7 +112,7 @@ export const ClubStandingCard: React.FC<ClubStandingCardProps> = ({
                 ranks={standing.division}
               />
               <GroupRow label={districtLabel} ranks={standing.district} />
-              <tr>
+              <tr className="club-standing__world">
                 <th scope="row">Worldwide</th>
                 {worldNote !== null ? (
                   <td colSpan={STANDING_MEASURES.length}>{worldNote}</td>

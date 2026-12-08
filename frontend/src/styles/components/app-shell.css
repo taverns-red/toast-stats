@@ -3651,6 +3651,15 @@
     font-weight: 700;
   }
 
+  /* The worldwide row loads late. At 375px "Ahead of 20%" wraps to two
+     lines where "Loading…" takes one, so the row always holds two lines and
+     its arrival never moves the page (CLS budget 0.1). A cell's height is
+     its minimum. */
+  .club-standing__world > * {
+    height: 4em; /* browsers without the lh unit */
+    height: calc(2lh + 16px);
+  }
+
   .club-standing__note {
     margin: var(--rt-space-3) 0 0;
     font-family: var(--sans);
