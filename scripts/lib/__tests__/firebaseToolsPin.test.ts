@@ -95,9 +95,10 @@ describe('firebase-tools pin (#2551)', () => {
  *    range the real dependent declares in the lockfile.
  * 2. Everything else is accepted in `.trivyignore.yaml`, scoped to
  *    `tools/firebase-tools/**`, each with a reason and an expiry no later
- *    than 2026-12-14 (30 days after the decision, 2026-11-14).
+ *    than the cap. On 2026-12-07 the COO extended all four 30 days past
+ *    the 2026-12-14 expiry (#2860), so the cap is 2027-01-14. Raise it only with a new decision.
  */
-const EXPIRY_CAP = '2026-12-14'
+const EXPIRY_CAP = '2027-01-14'
 const SCOPE = 'tools/firebase-tools/**'
 
 const toolPkg = JSON.parse(
