@@ -1325,8 +1325,8 @@ const ClubDetailPage: React.FC = () => {
               first, the worldwide comparison last. The mini-map (#1843)
               follows it. */}
           {/* Worldwide standing (#1556): the race artifact for the SAME pinned
-              date this page reads (Lesson 59); absent artifact → no card,
-              never an error. #1843 — its read waits for the after-paint gate;
+              date this page reads (Lesson 59); absent artifact → the card says
+              no comparison is available (#3448), never an error. #1843 — its read waits for the after-paint gate;
               #2759 — and for the slot to come near the viewport. */}
           {/* #3448 — Area, Division, District and worldwide standing on
               membership kept, net growth and Level awards, from the same

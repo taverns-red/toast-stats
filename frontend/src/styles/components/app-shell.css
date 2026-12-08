@@ -3613,8 +3613,10 @@
      lands. Until then LazyWorldwideStanding holds an empty shell of it
      (--pending), and both reserve the lines of the longest wording at each
      width, measured in Chromium: the cohort line takes 3 lines below 440px,
-     2 below 720px and 1 above; the note 3 below 400px, 2 to 640px (where the
-     text drops to 14px) and 1 above. So the swap moves nothing below. The
+     2 below 720px and 1 above; the note 3 below 400px, 2 to 640px and 1
+     above. 640px, not 639.98px, on purpose: it matches index.css's
+     `max-width: 640px` block, where the text is 16px, and from 641px it is
+     14px and the note fits one line. So the swap moves nothing below. The
      em values are the fallback where `lh` is unknown (line-height is 1.5). */
   .worldwide-standing__cohort,
   .worldwide-standing__note,
