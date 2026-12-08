@@ -1,6 +1,6 @@
 # Trivy acceptances (#2551). Every entry is scoped to the pinned Firebase CLI
-# tree. First accepted on 2026-11-14; renewed for 30 days on 2026-12-07
-# (#2860), when firebase-tools 15.38.1 still resolved the same versions. Do not
+# tree. First accepted on 2026-11-14. On 2026-12-07 (#2860) the expiry was
+# extended 30 days past 2026-12-14, when firebase-tools 15.38.1 still resolved the same versions. Do not
 # widen the paths or extend an expiry without a new decision; a repo-wide
 # ignore is not allowed. Each one is a transitive dependency of firebase-tools
 # whose patched release lies outside the semver range its dependent
