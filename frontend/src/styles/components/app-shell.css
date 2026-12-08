@@ -3603,9 +3603,91 @@
   /* #2655 UNIT-12 — the panels that close the page had no bottom margin, so
      their borders met (0px). Every stacked panel is one token apart. */
   .club-risk,
+  .club-standing,
   .worldwide-standing,
   .club-dcp-goals {
     margin-bottom: var(--rt-space-4);
+  }
+
+  /* #3448 — "Where this club stands": a scope × measure table. Legacy
+     neutrals only (they remap under [data-theme='dark']). The wrapper scrolls
+     sideways if a long word ever overflows a fixed column. */
+  .club-standing__scroll {
+    overflow-x: auto;
+  }
+
+  .club-standing__scroll:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* Fixed layout with set widths: the worldwide row's one-cell note and its
+     three figures share the same columns, so its arrival cannot resize them
+     (CLS). The first column holds the row names. */
+  .club-standing__table {
+    table-layout: fixed;
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--sans);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+
+  .club-standing__table col {
+    width: 25%;
+  }
+
+  .club-standing__table th,
+  .club-standing__table td {
+    padding: 8px 6px;
+    overflow-wrap: break-word;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .club-standing__table thead th {
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+
+  .club-standing__table tbody th {
+    font-weight: 600;
+  }
+
+  .club-standing__table tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  .club-standing__own > * {
+    font-weight: 700;
+  }
+
+  /* The worldwide row loads late. At 375px each figure column holds about
+     64px of text, so its longest copy ("Ahead of 20%", "Bottom 12%", "Not
+     available") wraps to two lines where "Loading…" takes one. The row
+     always holds two lines, and three on the narrowest phones in case a
+     fallback font runs wider, so its arrival never moves the page (CLS
+     budget 0.1). A cell's height is its minimum. */
+  .club-standing__world > * {
+    height: 4em; /* browsers without the lh unit */
+    height: calc(2lh + 16px);
+  }
+
+  @media (max-width: 479px) {
+    .club-standing__world > * {
+      height: 5.25em;
+      height: calc(3lh + 16px);
+    }
+  }
+
+  /* Prose, so 16px (D3, #2725). */
+  .club-standing__note {
+    margin: var(--rt-space-3) 0 0;
+    font-family: var(--sans);
+    font-size: 1rem;
+    color: var(--ink-2);
   }
 
   /* #2655 UNIT-21 — Risk factors: a regular panel with a red left rule
@@ -5470,7 +5552,9 @@
     transition: transform 150ms ease;
   }
 
-  .mobile-disclosure[open] > .mobile-disclosure__summary > .mobile-disclosure__chevron {
+  .mobile-disclosure[open]
+    > .mobile-disclosure__summary
+    > .mobile-disclosure__chevron {
     transform: rotate(90deg);
   }
 

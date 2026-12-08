@@ -1,0 +1,163 @@
+import React from 'react'
+import type { GlobalClubRaceDistribution } from '@taverns-red/shared-contracts'
+import {
+  formatGroupRank,
+  formatSpreadStanding,
+  NOT_AVAILABLE,
+  spreadStanding,
+  STANDING_MEASURES,
+  type GroupRanks,
+  type LocalStanding,
+  type StandingMeasure,
+} from '../../utils/clubStanding'
+import { signedDelta } from '../../utils/displayFormat'
+
+/* #3448 — "Where this club stands": the club against its Area, Division,
+   District and the world on membership kept, net growth and Level awards.
+   A real table (scope × measure), so a screen reader names both with every
+   figure and nothing relies on colour. The worldwide row is one line in
+   every state (loading, missing, ready), so its read never moves the page. */
+
+export interface ClubStandingCardProps {
+  standing: LocalStanding
+  districtLabel: string
+  /** The worldwide file's distribution; null while loading or when absent. */
+  distribution: GlobalClubRaceDistribution | null
+  worldStatus: 'loading' | 'unavailable' | 'ready'
+}
+
+const MEASURE_LABELS: Record<StandingMeasure, string> = {
+  membershipKept: 'Membership kept',
+  netGrowth: 'Net growth',
+  levelAwards: 'Level awards',
+}
+
+/** The worldwide spread for each measure; `distribution` keys differ. */
+const SPREAD_KEYS = {
+  membershipKept: 'membershipKeptPercent',
+  netGrowth: 'netGrowth',
+  levelAwards: 'levelAwards',
+} as const satisfies Record<StandingMeasure, keyof GlobalClubRaceDistribution>
+
+function clubValue(measure: StandingMeasure, value: number | null): string {
+  if (value === null) return NOT_AVAILABLE
+  if (measure === 'membershipKept') return `${value}%`
+  if (measure === 'netGrowth') return signedDelta(value)
+  return value.toLocaleString()
+}
+
+const GroupRow: React.FC<{ label: string; ranks: GroupRanks }> = ({
+  label,
+  ranks,
+}) => (
+  <tr>
+    <th scope="row">{label}</th>
+    {STANDING_MEASURES.map(measure => (
+      <td key={measure}>{formatGroupRank(ranks[measure])}</td>
+    ))}
+  </tr>
+)
+
+export const ClubStandingCard: React.FC<ClubStandingCardProps> = ({
+  standing,
+  districtLabel,
+  distribution,
+  worldStatus,
+}) => {
+  // An older file has none of the three spreads: one plain note for the row.
+  const hasSpreads =
+    !!distribution &&
+    STANDING_MEASURES.some(measure => !!distribution[SPREAD_KEYS[measure]])
+  const worldNote =
+    worldStatus === 'loading'
+      ? 'Loading…'
+      : worldStatus === 'unavailable' || !hasSpreads
+        ? 'Not available for this date'
+        : null
+
+  return (
+    <section
+      className="club-panel club-standing"
+      aria-labelledby="club-standing-title"
+      data-testid="club-standing"
+    >
+      <div className="club-panel__head">
+        <h2 id="club-standing-title">Where this club stands</h2>
+      </div>
+      <div className="club-panel__body">
+        {/* Focusable and named, so a keyboard can scroll it if it ever
+            overflows (axe scrollable-region-focusable). */}
+        <div
+          className="club-standing__scroll"
+          tabIndex={0}
+          role="group"
+          aria-label="Standing table"
+        >
+          <table className="club-standing__table">
+            {/* Fixed widths: the worldwide row's note and its three figures
+                share the same columns, so its arrival cannot resize them. */}
+            <colgroup>
+              <col />
+              {STANDING_MEASURES.map(measure => (
+                <col key={measure} />
+              ))}
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">
+                  <span className="sr-only">Club or group</span>
+                </th>
+                {STANDING_MEASURES.map(measure => (
+                  <th key={measure} scope="col">
+                    {MEASURE_LABELS[measure]}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="club-standing__own">
+                <th scope="row">This club</th>
+                {STANDING_MEASURES.map(measure => (
+                  <td key={measure}>
+                    {clubValue(measure, standing.club[measure])}
+                  </td>
+                ))}
+              </tr>
+              <GroupRow label={standing.areaLabel} ranks={standing.area} />
+              <GroupRow
+                label={standing.divisionLabel}
+                ranks={standing.division}
+              />
+              <GroupRow label={districtLabel} ranks={standing.district} />
+              <tr className="club-standing__world">
+                <th scope="row">Worldwide</th>
+                {worldNote !== null ? (
+                  <td colSpan={STANDING_MEASURES.length}>{worldNote}</td>
+                ) : (
+                  STANDING_MEASURES.map(measure => (
+                    <td key={measure}>
+                      {formatSpreadStanding(
+                        spreadStanding(
+                          distribution?.[SPREAD_KEYS[measure]],
+                          standing.club[measure]
+                        )
+                      )}
+                    </td>
+                  ))
+                )}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="club-standing__note">
+          Membership kept is active members as a share of the club’s July 1
+          membership base. It is our measure, not a Toastmasters renewal rate.
+          Level awards count this program year. Clubs without a figure are left
+          out, and tied clubs share a place.
+        </p>
+      </div>
+    </section>
+  )
+}
+
+export default ClubStandingCard

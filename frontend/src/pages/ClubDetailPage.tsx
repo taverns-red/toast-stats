@@ -13,11 +13,14 @@ import {
   clubIdsMatch,
   findClubEntry,
   districtDisplayName,
+  type ScrapedRecord,
 } from '@taverns-red/shared-contracts'
 import { fetchCdnClubIndex } from '../services/cdn'
 import { manifestQueryOptions } from '../hooks/usePublishedThrough'
 import { useDistrictAnalytics, ClubTrend } from '../hooks/useDistrictAnalytics'
 import { LazyWorldwideStanding } from '../components/clubs/LazyWorldwideStanding'
+import { LazyClubStanding } from '../components/clubs/LazyClubStanding'
+import type { StandingClub } from '../utils/clubStanding'
 import { useDistricts } from '../hooks/useDistricts'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useDistrictProgramYearControls } from '../hooks/useDistrictProgramYearControls'
@@ -405,6 +408,21 @@ const ClubDetailPage: React.FC = () => {
     if (!records) return null
     return records.find(r => clubIdsMatch(r['Club Number'], clubId)) ?? null
   }, [districtStats, clubId])
+
+  // #3448 — the whole district from the same snapshot, for the standing
+  // card's Area, Division and District ranks.
+  const standingSource = useMemo(() => {
+    if (!districtStats) return null
+    const raw = districtStats as unknown as Record<string, unknown>
+    const statsData = (raw['data'] ?? raw) as Record<string, unknown>
+    const clubs = statsData['clubs']
+    if (!Array.isArray(clubs)) return null
+    const rows = statsData['clubPerformance']
+    return {
+      clubs: clubs as StandingClub[],
+      clubPerformance: (Array.isArray(rows) ? rows : []) as ScrapedRecord[],
+    }
+  }, [districtStats])
 
   // #1790 — the club's dashboard divisionPerformance row (round 1/2 visit
   // awards), from the same raw snapshot as clubRawRecord.
@@ -1310,6 +1328,19 @@ const ClubDetailPage: React.FC = () => {
               date this page reads (Lesson 59); absent artifact → no card,
               never an error. #1843 — its read waits for the after-paint gate;
               #2759 — and for the slot to come near the viewport. */}
+          {/* #3448 — Area, Division, District and worldwide standing on
+              membership kept, net growth and Level awards, from the same
+              snapshot and pinned date; just above the worldwide card. */}
+          {standingSource && (
+            <LazyClubStanding
+              date={effectiveEndDate ?? undefined}
+              enabled={analyticsReady}
+              clubId={club.clubId}
+              districtLabel={districtDisplayName(districtId ?? '')}
+              clubs={standingSource.clubs}
+              clubPerformance={standingSource.clubPerformance}
+            />
+          )}
           <LazyWorldwideStanding
             date={effectiveEndDate ?? undefined}
             enabled={analyticsReady}
