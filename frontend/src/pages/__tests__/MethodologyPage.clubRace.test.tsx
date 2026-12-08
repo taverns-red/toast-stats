@@ -76,4 +76,14 @@ describe('MethodologyPage — Worldwide club race (#1556)', () => {
     expect(txt).toMatch(/level it holds now/i)
     expect(txt).toMatch(/every tier it has reached/i)
   })
+
+  /* Review of #3514: since #3448 a club's page also shows its place in its
+     Area, Division and District, so "never an absolute rank" was wrong. */
+  it('describes what a club page shows without contradicting the standing card', () => {
+    renderPage()
+    const txt = sectionText()
+    expect(txt).not.toMatch(/never an absolute rank/i)
+    expect(txt).toMatch(/Area, Division and District/)
+    expect(txt).toMatch(/never numbered among every club in the world/i)
+  })
 })

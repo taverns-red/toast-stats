@@ -80,7 +80,7 @@ describe('MethodologyPage — club standing (#3448)', () => {
     expect(txt).toMatch(/Area, Division and District/)
     expect(txt).toMatch(/tied clubs share a place/i)
     expect(txt).toContain('Top 20%')
-    expect(txt).toContain('Ahead of 20%')
+    expect(txt).toContain('Ahead of 35%')
     expect(txt).toContain('Bottom 12%')
     expect(txt).toMatch(/left out/i)
   })
@@ -90,5 +90,22 @@ describe('MethodologyPage — club standing (#3448)', () => {
     const txt = sectionText()
     expect(txt).toMatch(/our grouping and our calculation/i)
     expect(txt).toMatch(/club performance/i)
+  })
+
+  // Review of #3514: the worldwide card compares a club with clubs of its
+  // size; this share does not, and the page has to say so.
+  it('says the worldwide share counts every club with a figure, not a size cohort', () => {
+    renderPage()
+    const txt = sectionText()
+    expect(txt).toMatch(/every club in the world with a figure/i)
+    expect(txt).toMatch(/not only clubs of a similar size/i)
+  })
+
+  it('notes that earlier program years used older column names', () => {
+    renderPage()
+    const txt = sectionText()
+    expect(txt).toMatch(/earlier program years/i)
+    expect(txt).toContain('Level 4s, Level 5s, or DTM award')
+    expect(txt).toMatch(/July 2020/)
   })
 })
