@@ -207,6 +207,23 @@ describe('location-census: outputs are counts and paths only (#3460)', () => {
     )
   })
 
+  it('never prints an error message, which can quote the object text', () => {
+    // JSON.parse and SDK errors echo their input, so only err.name is safe.
+    for (const [f, text] of scriptSources) {
+      expect(text, f).not.toMatch(/\.message\b|\.stack\b/)
+    }
+  })
+
+  it('checks out without leaving the token on the runner', () => {
+    const checkouts = steps.filter(s =>
+      (s.uses ?? '').startsWith('actions/checkout@')
+    )
+    expect(checkouts.length).toBeGreaterThan(0)
+    for (const s of checkouts) {
+      expect(s.with?.['persist-credentials']).toBe(false)
+    }
+  })
+
   it('uploads only the census outputs as an artifact', () => {
     const uploads = steps.filter(s =>
       (s.uses ?? '').startsWith('actions/upload-artifact@')
