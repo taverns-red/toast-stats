@@ -230,6 +230,11 @@ export interface ClubStatisticsFile {
   /** FAC's IsProspective flag — true for clubs still in ATO state. */
   isProspective?: boolean
   /**
+   * FAC `Restriction` (#3511): true for restricted membership, false for
+   * open to all. Absent when unknown or in files written before #3511.
+   */
+  restrictedMembership?: boolean
+  /**
    * FAC `Location` — the published meeting place, with emails, phone
    * numbers, URLs and meeting credentials removed (#1789). Lines are
    * separated by "\n".

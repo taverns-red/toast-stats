@@ -21,6 +21,8 @@ import {
   DistrictTotalsFileSchema,
   ProspectiveClubSchema,
 } from '../schemas/district-statistics-file.schema.js'
+import { PerDistrictDataSchema } from '../schemas/per-district-data.schema.js'
+import { PerDistrictDataReaderSchema } from '../schemas/reader-schemas.js'
 
 // ============================================================================
 // Helper Functions
@@ -690,6 +692,79 @@ describe('DistrictStatisticsFileSchema validation', () => {
       const res = ClubStatisticsFileSchema.safeParse({
         ...createValidClub(),
         meetingSchedule: [entry],
+      })
+      expect(res.success).toBe(false)
+    })
+  })
+
+  // ============================================================================
+  // ClubStatisticsFile restrictedMembership (#3511)
+  // ============================================================================
+
+  describe('ClubStatisticsFileSchema — restrictedMembership (#3511)', () => {
+    // Find-a-Club's restricted-membership flag. Additive (ADR 0019): a file
+    // written before #3511 has no such key and must still parse, with the
+    // writer schema and with the tolerant reader.
+    it.each([true, false])(
+      'preserves restrictedMembership: %s on a parsed club (no silent strip)',
+      value => {
+        const club = { ...createValidClub(), restrictedMembership: value }
+        const res = ClubStatisticsFileSchema.safeParse(club)
+        expect(res.success).toBe(true)
+        if (res.success) {
+          const parsed = res.data as Record<string, unknown>
+          expect(parsed['restrictedMembership']).toBe(value)
+        }
+      }
+    )
+
+    it('keeps restrictedMembership through the tolerant district reader', () => {
+      const file = {
+        districtId: '61',
+        districtName: 'District 61',
+        collectedAt: '2026-12-08T00:00:00.000Z',
+        status: 'success',
+        data: {
+          ...createValidDistrictStatisticsFile(),
+          clubs: [{ ...createValidClub(), restrictedMembership: true }],
+        },
+      }
+      const res = PerDistrictDataReaderSchema.safeParse(file)
+      expect(res.success).toBe(true)
+      if (res.success) {
+        const club = res.data.data.clubs[0] as Record<string, unknown>
+        expect(club['restrictedMembership']).toBe(true)
+      }
+    })
+
+    it('accepts an older file whose clubs have no restrictedMembership', () => {
+      const file = {
+        districtId: '61',
+        districtName: 'District 61',
+        collectedAt: '2026-11-30T00:00:00.000Z',
+        status: 'success',
+        data: {
+          ...createValidDistrictStatisticsFile(),
+          clubs: [createValidClub()],
+        },
+      }
+      for (const schema of [
+        PerDistrictDataSchema,
+        PerDistrictDataReaderSchema,
+      ]) {
+        const res = schema.safeParse(file)
+        expect(res.success).toBe(true)
+        if (res.success) {
+          const club = res.data.data.clubs[0] as Record<string, unknown>
+          expect(club).not.toHaveProperty('restrictedMembership')
+        }
+      }
+    })
+
+    it('rejects a non-boolean restrictedMembership (keeps the contract falsifiable)', () => {
+      const res = ClubStatisticsFileSchema.safeParse({
+        ...createValidClub(),
+        restrictedMembership: [[]],
       })
       expect(res.success).toBe(false)
     })

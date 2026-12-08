@@ -60,6 +60,7 @@ export const FAC_ROW_FIELDS: readonly string[] = [
   'meetingTime',
   'allowsVirtualAttendance',
   'isProspective',
+  'restrictedMembership',
 ]
 
 /**

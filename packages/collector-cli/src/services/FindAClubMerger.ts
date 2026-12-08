@@ -130,6 +130,9 @@ export function mergeFacIntoSnapshot(
     if (typeof facHit.isProspective === 'boolean') {
       enrichment['isProspective'] = facHit.isProspective
     }
+    if (typeof facHit.restrictedMembership === 'boolean') {
+      enrichment['restrictedMembership'] = facHit.restrictedMembership
+    }
     enrichmentByClubId.set(clubId, enrichment)
     // #1789 — clubs[] only. clubPerformance rows are ScrapedRecords, whose
     // schema admits no arrays; clubs[] is what analytics-core reads.

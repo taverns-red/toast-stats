@@ -122,6 +122,8 @@ describe('normaliseTiClub', () => {
       meetingTime: '7:00 am',
       allowsVirtualAttendance: false,
       isProspective: false,
+      // The recorded club's `Restriction: []`: open to all (#3511).
+      restrictedMembership: false,
       meetingSchedule: [
         {
           day: 'Thursday',
