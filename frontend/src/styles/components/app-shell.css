@@ -3609,6 +3609,48 @@
     margin-bottom: var(--rt-space-4);
   }
 
+  /* #3448 — the worldwide standing card mounts when global-club-race.json
+     lands. Until then LazyWorldwideStanding holds an empty shell of it
+     (--pending), and both reserve the lines of the longest wording at each
+     width, measured in Chromium: the cohort line takes 3 lines below 440px,
+     2 below 720px and 1 above; the note 3 below 400px, 2 to 640px (where the
+     text drops to 14px) and 1 above. So the swap moves nothing below. The
+     em values are the fallback where `lh` is unknown (line-height is 1.5). */
+  .worldwide-standing__cohort,
+  .worldwide-standing__note,
+  .worldwide-standing--pending h2 {
+    min-height: 1.5em;
+    min-height: 1lh;
+  }
+
+  @media (max-width: 719.98px) {
+    .worldwide-standing__cohort {
+      min-height: 3em;
+      min-height: 2lh;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .worldwide-standing__note {
+      min-height: 3em;
+      min-height: 2lh;
+    }
+  }
+
+  @media (max-width: 439.98px) {
+    .worldwide-standing__cohort {
+      min-height: 4.5em;
+      min-height: 3lh;
+    }
+  }
+
+  @media (max-width: 399.98px) {
+    .worldwide-standing__note {
+      min-height: 4.5em;
+      min-height: 3lh;
+    }
+  }
+
   /* #3448 — "Where this club stands": a scope × measure table from 370px,
      and one stacked table per measure below it (review of #3514). Legacy
      neutrals only (they remap under [data-theme='dark']). Nothing scrolls
