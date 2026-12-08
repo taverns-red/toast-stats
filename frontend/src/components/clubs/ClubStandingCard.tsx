@@ -85,11 +85,28 @@ export const ClubStandingCard: React.FC<ClubStandingCardProps> = ({
         <h2 id="club-standing-title">Where this club stands</h2>
       </div>
       <div className="club-panel__body">
-        <div className="club-standing__scroll">
+        {/* Focusable and named, so a keyboard can scroll it if it ever
+            overflows (axe scrollable-region-focusable). */}
+        <div
+          className="club-standing__scroll"
+          tabIndex={0}
+          role="group"
+          aria-label="Standing table"
+        >
           <table className="club-standing__table">
+            {/* Fixed widths: the worldwide row's note and its three figures
+                share the same columns, so its arrival cannot resize them. */}
+            <colgroup>
+              <col />
+              {STANDING_MEASURES.map(measure => (
+                <col key={measure} />
+              ))}
+            </colgroup>
             <thead>
               <tr>
-                <th scope="col">Compared with</th>
+                <th scope="col">
+                  <span className="sr-only">Club or group</span>
+                </th>
                 {STANDING_MEASURES.map(measure => (
                   <th key={measure} scope="col">
                     {MEASURE_LABELS[measure]}

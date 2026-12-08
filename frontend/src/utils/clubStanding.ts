@@ -148,28 +148,37 @@ export function formatGroupRank(rank: GroupRank | null): string {
 }
 
 /** As the worldwide card: "Top X%" in the upper half, "Ahead of N%" below
- *  it, and a club at the bottom is level with its peers, not "ahead of 0%"
- *  (#2655). */
+ *  it. A club with no club below it is never "ahead of 0%" (#2655): it is in
+ *  the bottom group, which is N% of clubs. */
 export function formatSpreadStanding(standing: SpreadStanding | null): string {
   if (!standing) return NOT_AVAILABLE
   if (standing.topPercent <= 50) return `Top ${standing.topPercent}%`
   if (standing.aheadPercent > 0) return `Ahead of ${standing.aheadPercent}%`
-  return `Same as ${standing.samePercent}% of clubs`
+  return `Bottom ${standing.samePercent}%`
 }
 
-/** Raw rows keyed on the canonical club id, as the pipeline reads them. */
+/** Raw rows keyed on the canonical club id, as the pipeline reads them
+ *  (globalClubRace.ts `rawRowsByClub`). */
 function rawRowsByClub(
   rows: readonly ScrapedRecord[]
 ): Map<string, ScrapedRecord> {
   const byClub = new Map<string, ScrapedRecord>()
   for (const row of rows) {
-    const id = normalizeClubId(
-      row['Club Number'] ?? row['ClubId'] ?? row['Club']
-    )
+    const raw = row['Club Number'] ?? row['ClubId'] ?? row['Club']
+    if (raw === null || raw === undefined) continue
+    const id = normalizeClubId(String(raw))
     if (id !== '') byClub.set(id, row)
   }
   return byClub
 }
+
+const NO_RANKS: GroupRanks = {
+  membershipKept: null,
+  netGrowth: null,
+  levelAwards: null,
+}
+
+const hasId = (id: string | undefined): id is string => !!id?.trim()
 
 function ranksWithin(
   group: readonly ClubMeasures[],
@@ -200,22 +209,32 @@ export function buildLocalStanding(
   }))
   const own = measured.find(m => m.club === self)!.measures
   // Area ids repeat across divisions in some districts, so an Area is the
-  // pair.
+  // pair. A club with no id is not ranked among every other unassigned club.
+  const hasDivision = hasId(self.divisionId)
+  const hasArea = hasDivision && hasId(self.areaId)
   const inDivision = measured.filter(m => m.club.divisionId === self.divisionId)
   const inArea = inDivision.filter(m => m.club.areaId === self.areaId)
 
   return {
     club: own,
-    areaLabel: self.areaName?.trim() || `Area ${self.areaId}`,
-    divisionLabel: self.divisionName?.trim() || `Division ${self.divisionId}`,
-    area: ranksWithin(
-      inArea.map(m => m.measures),
-      own
-    ),
-    division: ranksWithin(
-      inDivision.map(m => m.measures),
-      own
-    ),
+    areaLabel: hasArea
+      ? self.areaName?.trim() || `Area ${self.areaId}`
+      : 'Area',
+    divisionLabel: hasDivision
+      ? self.divisionName?.trim() || `Division ${self.divisionId}`
+      : 'Division',
+    area: hasArea
+      ? ranksWithin(
+          inArea.map(m => m.measures),
+          own
+        )
+      : NO_RANKS,
+    division: hasDivision
+      ? ranksWithin(
+          inDivision.map(m => m.measures),
+          own
+        )
+      : NO_RANKS,
     district: ranksWithin(
       measured.map(m => m.measures),
       own

@@ -3611,12 +3611,21 @@
 
   /* #3448 — "Where this club stands": a scope × measure table. Legacy
      neutrals only (they remap under [data-theme='dark']). The wrapper scrolls
-     sideways rather than squeeze the table below its minimum. */
+     sideways if a long word ever overflows a fixed column. */
   .club-standing__scroll {
     overflow-x: auto;
   }
 
+  .club-standing__scroll:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* Fixed layout with set widths: the worldwide row's one-cell note and its
+     three figures share the same columns, so its arrival cannot resize them
+     (CLS). The first column holds the row names. */
   .club-standing__table {
+    table-layout: fixed;
     width: 100%;
     border-collapse: collapse;
     font-family: var(--sans);
@@ -3625,9 +3634,14 @@
     color: var(--ink);
   }
 
+  .club-standing__table col {
+    width: 25%;
+  }
+
   .club-standing__table th,
   .club-standing__table td {
-    padding: 8px 10px;
+    padding: 8px 6px;
+    overflow-wrap: break-word;
     border-bottom: 1px solid var(--line);
     text-align: left;
     vertical-align: top;
@@ -3650,19 +3664,29 @@
     font-weight: 700;
   }
 
-  /* The worldwide row loads late. At 375px "Ahead of 20%" wraps to two
-     lines where "Loading…" takes one, so the row always holds two lines and
-     its arrival never moves the page (CLS budget 0.1). A cell's height is
-     its minimum. */
+  /* The worldwide row loads late. At 375px each figure column holds about
+     64px of text, so its longest copy ("Ahead of 20%", "Bottom 12%", "Not
+     available") wraps to two lines where "Loading…" takes one. The row
+     always holds two lines, and three on the narrowest phones in case a
+     fallback font runs wider, so its arrival never moves the page (CLS
+     budget 0.1). A cell's height is its minimum. */
   .club-standing__world > * {
     height: 4em; /* browsers without the lh unit */
     height: calc(2lh + 16px);
   }
 
+  @media (max-width: 479px) {
+    .club-standing__world > * {
+      height: 5.25em;
+      height: calc(3lh + 16px);
+    }
+  }
+
+  /* Prose, so 16px (D3, #2725). */
   .club-standing__note {
     margin: var(--rt-space-3) 0 0;
     font-family: var(--sans);
-    font-size: 0.8125rem;
+    font-size: 1rem;
     color: var(--ink-2);
   }
 
