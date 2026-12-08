@@ -11,7 +11,9 @@ import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
  * available for this date") or three figures. The CSS reserves the row's
  * height (two lines, three below 480px) so that change never moves the page.
  * jsdom cannot measure line boxes, so the widths, the wrap and the shift are
- * checked here, at 375, 768 and 1280 px, light and dark.
+ * checked here, at 320, 360, 375, 768 and 1280 px, light and dark. Below
+ * about 370px the table keeps a min-width and scrolls inside its focusable
+ * box, so a word never breaks mid-word on a narrow phone.
  *
  * ── Method ───────────────────────────────────────────────────────────────
  * The worldwide read is held so the loading state paints for certain, then
@@ -32,7 +34,10 @@ import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
 
 const CLUB_ID = '1269833'
 const CLUB = `/district/61/club/${CLUB_ID}`
-const WIDTHS = [375, 768, 1280] as const
+const WIDTHS = [320, 360, 375, 768, 1280] as const
+/* Below about 370px the table is narrower than its min-width, so it scrolls
+ * sideways inside its focusable box instead of breaking words (#3448). */
+const SCROLLS_BELOW = 370
 const SCHEMES = ['light', 'dark'] as const
 
 const CARD_CLS_BUDGET = 0.01
@@ -290,9 +295,27 @@ test.describe('club standing card at three widths (#3448)', () => {
         ).toBeLessThanOrEqual(1)
 
         expect(layout.pageOverflow, 'page scrolls sideways').toBe(0)
-        expect(layout.scrollOverflow, 'card table scrolls sideways').toBe(0)
         expect(layout.spills, 'cell text outside its cell').toEqual([])
         expect(layout.broken, 'words broken mid-word').toEqual([])
+        if (width < SCROLLS_BELOW) {
+          expect(
+            layout.scrollOverflow,
+            'card table scrolls sideways in its box'
+          ).toBeGreaterThan(0)
+          // A keyboard can reach the box and scroll it.
+          const scroller = page.locator(`${CARD} .club-standing__scroll`)
+          await expect(scroller).toHaveAttribute('tabindex', '0')
+          await scroller.focus()
+          await expect(scroller).toBeFocused()
+          await page.keyboard.press('ArrowRight')
+          await expect
+            .poll(() => scroller.evaluate(el => el.scrollLeft), {
+              message: 'ArrowRight scrolls the table',
+            })
+            .toBeGreaterThan(0)
+        } else {
+          expect(layout.scrollOverflow, 'card table scrolls sideways').toBe(0)
+        }
 
         const pageCls = shifts.reduce((a, e) => a + e.value, 0)
         expect(cardCls, 'CLS from the card').toBeLessThanOrEqual(
