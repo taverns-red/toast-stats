@@ -136,3 +136,21 @@ describe('club standing card layout (#3448)', () => {
     })
   })
 })
+
+/* Review of #3514: the worldwide standing card below this one mounts when
+   global-club-race.json lands. Its slot holds an empty shell of the card
+   until then (LazyWorldwideStanding), and both reserve the longest wording's
+   lines, so the swap cannot move "More about this club" or the mini-map.
+   club-standing-card.smoke.ts measures it in a real browser. */
+describe('worldwide standing card reserves its lines (#3448)', () => {
+  it('gives the cohort line and the note a minimum height', () => {
+    expect(declarations('.worldwide-standing__cohort')).toMatch(/min-height:/)
+    expect(declarations('.worldwide-standing__note')).toMatch(/min-height:/)
+  })
+
+  it("keeps the empty shell's heading one line tall", () => {
+    expect(declarations('.worldwide-standing--pending h2')).toMatch(
+      /min-height:/
+    )
+  })
+})

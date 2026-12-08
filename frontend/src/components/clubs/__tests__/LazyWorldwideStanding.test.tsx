@@ -1,0 +1,118 @@
+/* The worldwide standing slot holds its space while the read is pending
+   (#3448, review of #3514). The card mounts when global-club-race.json
+   lands, below the standing card and above "More about this club" and the
+   mini-map. Without a reserved slot its arrival pushed them down (0.031 CLS
+   at 375px, the mini-map 146px down at 768px). jsdom cannot measure, so
+   club-standing-card.smoke.ts checks the heights; this checks the states. */
+
+import React from 'react'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import type { GlobalClubRace } from '@taverns-red/shared-contracts'
+import { LazyWorldwideStanding } from '../LazyWorldwideStanding'
+import { useGlobalClubRace } from '../../../hooks/useGlobalClubRace'
+
+vi.mock('../../../hooks/useGlobalClubRace', () => ({
+  useGlobalClubRace: vi.fn(),
+}))
+
+vi.mock('../../../hooks/useNearViewportOrPrint', () => ({
+  useNearViewportOrPrint: () => true,
+}))
+
+const RACE = {
+  date: '2026-09-11',
+  scope: { clubsScanned: 100 },
+  distribution: {
+    goalsMet: [50, 0, 0, 30, 0, 15, 0, 0, 5, 0, 0],
+    cohorts: {
+      lt12: [35, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0],
+      from12to19: [15, 0, 0, 15, 0, 0, 0, 0, 0, 0, 0],
+      from20to24: [0, 0, 0, 10, 0, 8, 0, 0, 2, 0, 0],
+      ge25: [0, 0, 0, 0, 0, 7, 0, 0, 3, 0, 0],
+    },
+  },
+  reached: [],
+} as unknown as GlobalClubRace
+
+const read = (state: {
+  race: GlobalClubRace | null
+  snapshotDate: string | null
+  isError?: boolean
+}) =>
+  vi.mocked(useGlobalClubRace).mockReturnValue({
+    race: state.race,
+    snapshotDate: state.snapshotDate,
+    reachedById: new Map(),
+    isLoading: false,
+    isError: state.isError ?? false,
+    error: state.isError ? new Error('read failed') : null,
+    refetch: vi.fn(),
+  })
+
+const renderSlot = () =>
+  render(
+    <MemoryRouter>
+      <LazyWorldwideStanding
+        date={'2026-09-11' as never}
+        enabled
+        clubId="3045"
+        goalsMet={5}
+        members={22}
+      />
+    </MemoryRouter>
+  )
+
+const pending = (container: HTMLElement) =>
+  container.querySelector('[data-testid="worldwide-standing-pending"]')
+
+describe('LazyWorldwideStanding reserves its slot (#3448)', () => {
+  beforeEach(() => {
+    vi.mocked(useGlobalClubRace).mockReset()
+  })
+
+  it('holds a hidden shell of the card while the read is pending', () => {
+    read({ race: null, snapshotDate: null })
+    const { container } = renderSlot()
+    const shell = pending(container)
+    expect(shell).not.toBeNull()
+    expect(shell).toHaveAttribute('aria-hidden', 'true')
+    expect(shell).toHaveClass('club-panel', 'worldwide-standing')
+    // The same parts as the card, so the CSS gives both the same height.
+    expect(shell!.querySelector('.club-panel__head')).not.toBeNull()
+    expect(shell!.querySelector('.worldwide-standing__cohort')).not.toBeNull()
+    expect(shell!.querySelector('.worldwide-standing__note')).not.toBeNull()
+    expect(shell).not.toHaveTextContent(/\S/)
+    expect(
+      screen.queryByRole('region', { name: 'Worldwide standing' })
+    ).toBeNull()
+  })
+
+  it('swaps the shell for the card when the race lands', () => {
+    read({ race: RACE, snapshotDate: '2026-09-11' })
+    const { container } = renderSlot()
+    expect(pending(container)).toBeNull()
+    expect(
+      screen.getByRole('region', { name: 'Worldwide standing' })
+    ).toBeInTheDocument()
+  })
+
+  it('leaves the slot empty when the file is not on the CDN', () => {
+    read({ race: null, snapshotDate: '2026-09-11' })
+    const { container } = renderSlot()
+    expect(pending(container)).toBeNull()
+    expect(
+      container.querySelector('[data-lazy="worldwide-standing"]')
+    ).toBeEmptyDOMElement()
+  })
+
+  it('leaves the slot empty when the read fails', () => {
+    read({ race: null, snapshotDate: null, isError: true })
+    const { container } = renderSlot()
+    expect(pending(container)).toBeNull()
+    expect(
+      container.querySelector('[data-lazy="worldwide-standing"]')
+    ).toBeEmptyDOMElement()
+  })
+})
