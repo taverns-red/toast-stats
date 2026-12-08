@@ -1,0 +1,282 @@
+/**
+ * #3460: the read-only census of published club `location` text.
+ *
+ * The census reports counts and object paths only. These tests feed it
+ * fixtures whose `location` and `address.street` values carry a sentinel, and
+ * prove the sentinel reaches none of its outputs: the summary JSON, the step
+ * summary markdown, the per-date CSV, the object list, or a log line (the
+ * parse-error path included, since JSON.parse quotes the input it rejects).
+ */
+
+import { describe, it, expect } from 'vitest'
+import { gzipSync } from 'node:zlib'
+import {
+  countKeys,
+  familyOf,
+  runCensus,
+  type CensusObject,
+} from '../locationCensus.js'
+
+const SENTINEL = 'SENTINEL-3460-Hall-of-Jane-Doe'
+// No digit, so the no-house-number heuristic counts it.
+const STREET_SENTINEL = 'SENTINEL-Back-Room-at-Joes'
+
+const district = {
+  districtId: '61',
+  data: {
+    clubs: [
+      {
+        clubId: '1',
+        location: `${SENTINEL} 1`,
+        address: { street: `12 ${STREET_SENTINEL}`, city: 'Ottawa' },
+      },
+      {
+        clubId: '2',
+        location: `${SENTINEL} 2`,
+        address: { street: STREET_SENTINEL },
+      },
+      { clubId: '3', location: '' },
+      { clubId: '4' },
+    ],
+    clubPerformance: [
+      { 'Club Number': '1', address: { street: `12 ${STREET_SENTINEL}` } },
+    ],
+  },
+}
+
+const analytics = {
+  data: {
+    allClubs: [
+      { clubId: '1', location: SENTINEL, address: { street: '' } },
+      { clubId: '2', location: '   ' },
+    ],
+  },
+}
+
+const reports = {
+  sections: {
+    aprilDuesRenewal: { records: [{ club: '1', location: SENTINEL }] },
+    octoberDuesRenewal: { records: [{ club: '1', location: '' }] },
+    educationAchievements: {
+      records: [
+        { club: '1', location: SENTINEL },
+        { club: '2', location: SENTINEL },
+      ],
+    },
+    prospectiveClubs: { records: [{ name: 'x', location: '' }] },
+  },
+}
+
+const clean = { data: { clubs: [{ clubId: '1' }] } }
+
+const obj = (name: string, body: unknown, gzip = false): CensusObject => {
+  const raw = Buffer.from(
+    typeof body === 'string' ? body : JSON.stringify(body)
+  )
+  const bytes = gzip ? gzipSync(raw) : raw
+  return { name, size: bytes.length, read: async () => bytes }
+}
+
+const FIXTURE: CensusObject[] = [
+  obj('snapshots/2026-10-11/district_61.json', district, true),
+  obj('snapshots/2026-10-12/district_61.json', district),
+  obj('snapshots/2026-11-30/district_61.json', clean),
+  obj('snapshots/2026-10-11/analytics/district_61_analytics.json', analytics),
+  obj('snapshots/2019-06-30/district_61_reports.json', reports, true),
+  obj('snapshots/2026-10-31/revisions/2026-11-04/district_61.json', district),
+  // Malformed: JSON.parse quotes the start of this text in its message
+  // (`Unexpected token 'S', "SENTINEL-3"... is not valid JSON`).
+  obj(
+    'snapshots/2026-10-13/district_61.json',
+    `${SENTINEL} {"data":{"clubs":[{"location":"${SENTINEL}"}]}}`
+  ),
+  // Out of scope in targeted runs.
+  obj('snapshots/2026-10-11/analytics/district_61_membership.json', analytics),
+  obj('time-series/district_61/2026-2027.json', district),
+]
+
+async function runFixture(
+  scope: 'targeted' | 'all' = 'targeted',
+  range: { from?: string; to?: string } = {}
+) {
+  const logs: string[] = []
+  const result = await runCensus(FIXTURE, {
+    bucket: 'toast-stats-data-staging',
+    scope,
+    from: range.from ?? null,
+    to: range.to ?? null,
+    concurrency: 3,
+    log: line => logs.push(line),
+  })
+  return { result, logs }
+}
+
+describe('familyOf (#3460)', () => {
+  it('sorts the club-row families under a date and under revisions', () => {
+    expect(familyOf('snapshots/2026-10-11/district_61.json', 'targeted')).toBe(
+      'snapshot:district'
+    )
+    expect(familyOf('snapshots/2026-10-11/district_F.json', 'targeted')).toBe(
+      'snapshot:district'
+    )
+    expect(
+      familyOf('snapshots/2017-06-30/district_61_reports.json', 'targeted')
+    ).toBe('snapshot:reports')
+    expect(
+      familyOf(
+        'snapshots/2026-10-11/analytics/district_61_analytics.json',
+        'targeted'
+      )
+    ).toBe('snapshot:analytics')
+    expect(
+      familyOf(
+        'snapshots/2026-10-31/revisions/2026-11-04/district_61.json',
+        'targeted'
+      )
+    ).toBe('revisions:district')
+  })
+
+  it('leaves other files out of a targeted run and counts them in an all run', () => {
+    const other = 'snapshots/2026-10-11/analytics/district_61_membership.json'
+    expect(familyOf(other, 'targeted')).toBeNull()
+    expect(familyOf(other, 'all')).toBe('snapshot:other')
+    expect(familyOf('time-series/district_61/2026-2027.json', 'all')).toBeNull()
+    expect(familyOf('snapshots/2026-10-11/manifest.txt', 'all')).toBeNull()
+  })
+})
+
+describe('countKeys (#3460)', () => {
+  it('counts location keys, non-empty ones, and address.street as numbers', () => {
+    expect(countKeys(district)).toEqual({
+      location: 3,
+      locationNonEmpty: 2,
+      street: 3,
+      streetNonEmpty: 3,
+      streetNoDigit: 1,
+    })
+    expect(countKeys(reports).locationNonEmpty).toBe(3)
+    expect(countKeys(analytics)).toMatchObject({
+      location: 2,
+      locationNonEmpty: 1,
+      street: 1,
+      streetNonEmpty: 0,
+    })
+  })
+
+  it('does not count a street key outside an address', () => {
+    expect(countKeys({ street: 'x', a: { street: 'y' } }).street).toBe(0)
+  })
+})
+
+describe('runCensus (#3460)', () => {
+  it('counts files and rows with non-empty location per family', async () => {
+    const { result } = await runFixture()
+    const f = result.summary.families
+    expect(f['snapshot:district']).toMatchObject({
+      objects: 4,
+      objectsWithLocationNonEmpty: 2,
+      locationNonEmpty: 4,
+      errors: 1,
+    })
+    expect(f['snapshot:analytics']).toMatchObject({
+      objects: 1,
+      objectsWithLocationNonEmpty: 1,
+      locationNonEmpty: 1,
+    })
+    expect(f['snapshot:reports']).toMatchObject({
+      objects: 1,
+      objectsWithLocationNonEmpty: 1,
+      locationNonEmpty: 3,
+    })
+    expect(f['revisions:district']).toMatchObject({
+      objects: 1,
+      locationNonEmpty: 2,
+    })
+    expect(result.summary.errors).toBe(1)
+    expect(result.summary.objectsInScope).toBe(7)
+  })
+
+  it('gives the date range of non-empty location per family', async () => {
+    const { result } = await runFixture()
+    expect(result.summary.families['snapshot:district']).toMatchObject({
+      firstDateWithLocation: '2026-10-11',
+      lastDateWithLocation: '2026-10-12',
+    })
+    expect(result.summary.families['snapshot:reports']).toMatchObject({
+      firstDateWithLocation: '2019-06-30',
+      lastDateWithLocation: '2019-06-30',
+    })
+  })
+
+  it('lists the paths of objects that carry non-empty location, with row counts', async () => {
+    const { result } = await runFixture()
+    expect(result.objectsCsv.trim().split('\n')).toEqual([
+      'path,family,locationRows',
+      'snapshots/2019-06-30/district_61_reports.json,snapshot:reports,3',
+      'snapshots/2026-10-11/analytics/district_61_analytics.json,snapshot:analytics,1',
+      'snapshots/2026-10-11/district_61.json,snapshot:district,2',
+      'snapshots/2026-10-12/district_61.json,snapshot:district,2',
+      'snapshots/2026-10-31/revisions/2026-11-04/district_61.json,revisions:district,2',
+    ])
+  })
+
+  it('writes a per-date CSV of counts', async () => {
+    const { result } = await runFixture()
+    expect(result.perDateCsv.split('\n')[0]).toBe(
+      'date,family,objectsWithLocation,locationRows,objectsWithStreet,streetRows'
+    )
+    expect(result.perDateCsv).toContain('2026-10-11,snapshot:district,1,2,1,3')
+  })
+
+  it('honours the from/to window on the snapshot date', async () => {
+    const { result } = await runFixture('targeted', {
+      from: '2026-10-12',
+      to: '2026-10-31',
+    })
+    expect(result.summary.objectsInScope).toBe(3)
+    expect(result.summary.families['snapshot:reports']).toBeUndefined()
+  })
+
+  it('reads the other snapshot files in an all run', async () => {
+    const { result } = await runFixture('all')
+    expect(result.summary.families['snapshot:other']).toMatchObject({
+      objects: 1,
+      locationNonEmpty: 1,
+    })
+  })
+
+  it('names a failed object by path, without the error text', async () => {
+    const { logs } = await runFixture()
+    const failed = logs.filter(l => l.includes('2026-10-13'))
+    expect(failed).toHaveLength(1)
+    expect(failed[0]).toMatch(/SyntaxError/)
+  })
+})
+
+describe('runCensus never outputs a location or street value (#3460)', () => {
+  it.each(['targeted', 'all'] as const)(
+    'keeps the sentinel out of every output and log line (%s)',
+    async scope => {
+      const { result, logs } = await runFixture(scope)
+      const outputs = [
+        JSON.stringify(result.summary),
+        result.markdown,
+        result.perDateCsv,
+        result.objectsCsv,
+        ...logs,
+      ]
+      for (const text of outputs) {
+        expect(text).not.toContain('SENTINEL')
+        expect(text).not.toContain('Jane-Doe')
+        expect(text).not.toContain('Joes')
+      }
+    }
+  )
+
+  it('still produces the outputs it checks (the test above is not vacuous)', async () => {
+    const { result, logs } = await runFixture()
+    expect(result.markdown).toMatch(/snapshot:district/)
+    expect(result.objectsCsv.split('\n').length).toBeGreaterThan(2)
+    expect(logs.length).toBeGreaterThan(0)
+  })
+})
