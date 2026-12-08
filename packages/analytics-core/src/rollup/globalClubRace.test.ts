@@ -558,6 +558,40 @@ describe('buildGlobalClubRace — worldwide value spreads (#3448)', () => {
     })
   })
 
+  it('a club in two district files counts once per file, as goalsMet does', () => {
+    // Documents existing behaviour, not a new rule: the histograms count
+    // each file's row, while clubsScanned counts the club once.
+    const twice = club({ clubId: '3045', membershipCount: 30 })
+    const race = buildGlobalClubRace({
+      snapshotDate: DATE,
+      rankings: [ranking('61'), ranking('U', { paidClubBase: 0, region: '' })],
+      districts: [
+        { districtId: '61', clubs: [twice] },
+        { districtId: 'U', clubs: [twice] },
+      ],
+      store: store(),
+      generatedAt: '2026-09-11T10:00:00.000Z',
+    })
+    const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0)
+    expect(race.scope.clubsScanned).toBe(1)
+    expect(sum(race.distribution.goalsMet)).toBe(2)
+    expect(race.distribution.membershipKeptPercent).toEqual({
+      values: [150],
+      counts: [2],
+      withoutValue: 0,
+    })
+    expect(race.distribution.netGrowth).toEqual({
+      values: [10],
+      counts: [2],
+      withoutValue: 0,
+    })
+    expect(race.distribution.levelAwards).toEqual({
+      values: [],
+      counts: [],
+      withoutValue: 2,
+    })
+  })
+
   it('without raw rows every club is counted as having no Level-award value', () => {
     expect(build().distribution.levelAwards).toEqual({
       values: [],
@@ -572,6 +606,13 @@ describe('membershipKeptPercent (#3448)', () => {
     expect(membershipKeptPercent(30, 20)).toBe(150)
     expect(membershipKeptPercent(2, 3)).toBe(67)
     expect(membershipKeptPercent(0, 20)).toBe(0)
+  })
+
+  it('rounds an exact half up, whatever floating point does with it', () => {
+    // 23 / 40 * 100 is 57.49999… in floating point; 23 * 100 / 40 is 57.5.
+    expect(membershipKeptPercent(23, 40)).toBe(58)
+    expect(membershipKeptPercent(41, 40)).toBe(103)
+    expect(membershipKeptPercent(29, 40)).toBe(73)
   })
 
   it('is null for a zero base — a new club has nothing to keep yet', () => {

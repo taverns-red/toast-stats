@@ -153,15 +153,42 @@ describe('GlobalClubRaceSchema — worldwide value spreads (#3448)', () => {
     return artifact
   }
 
+  it('the shared reader fixture carries the new shape, so the CDN gate parses it', () => {
+    for (const key of Object.keys(SPREADS)) {
+      expect(ARTIFACT.distribution).toHaveProperty(key)
+    }
+    expect(GlobalClubRaceReaderSchema.safeParse(ARTIFACT).success).toBe(true)
+  })
+
   it('an artifact without the spreads (the current release) still parses', () => {
     const old = structuredClone(ARTIFACT) as unknown as {
       distribution: Record<string, unknown>
     }
-    for (const key of Object.keys(SPREADS)) {
-      expect(old.distribution).not.toHaveProperty(key)
-    }
+    for (const key of Object.keys(SPREADS)) delete old.distribution[key]
     expect(GlobalClubRaceSchema.safeParse(old).success).toBe(true)
     expect(GlobalClubRaceReaderSchema.safeParse(old).success).toBe(true)
+  })
+
+  it('rejects a spread whose counts and values differ in length', () => {
+    const bad = withSpreads() as unknown as {
+      distribution: { netGrowth: { counts: number[] } }
+    }
+    bad.distribution.netGrowth.counts.push(1)
+    expect(GlobalClubRaceSchema.safeParse(bad).success).toBe(false)
+  })
+
+  it('rejects values out of order or repeated', () => {
+    const unordered = withSpreads() as unknown as {
+      distribution: { levelAwards: { values: number[] } }
+    }
+    unordered.distribution.levelAwards.values = [7, 0]
+    expect(GlobalClubRaceSchema.safeParse(unordered).success).toBe(false)
+
+    const repeated = withSpreads() as unknown as {
+      distribution: { levelAwards: { values: number[] } }
+    }
+    repeated.distribution.levelAwards.values = [7, 7]
+    expect(GlobalClubRaceSchema.safeParse(repeated).success).toBe(false)
   })
 
   it('keeps all three spreads through the writer and the reader', () => {
