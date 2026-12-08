@@ -13,7 +13,7 @@ import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
  * "Loading…" to a note ("Not available for this date") or to figures. The
  * CSS reserves that row's height, so the change never moves the page. jsdom
  * cannot measure line boxes, so the widths, the wrap and the shift are
- * checked here, at 320, 360, 375, 768 and 1280 px, light and dark.
+ * checked here, at 280, 320, 360, 375, 768 and 1280 px, light and dark.
  *
  * ── Method ───────────────────────────────────────────────────────────────
  * The worldwide read is held so the loading state paints for certain, then
@@ -29,11 +29,14 @@ import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
  *
  * The card itself must be the same height in all three states, so its late
  * read cannot push the panels below it. A `layout-shift` observer also
- * records CLS: shifts of nodes inside the card are held to the hero's budget
- * (club-hero-cls.smoke.ts). Page CLS is reported, not asserted: on this club
- * the mini-map panel below the card shifts by itself (0.04 every run at
- * 768px, 0.20 about one run in eight), which is not the card's doing.
- * `layout-shift` is Chromium-only, so WebKit skips the CLS check.
+ * records CLS, held to the hero's budget (club-hero-cls.smoke.ts) twice:
+ *  - shifts of nodes inside the card;
+ *  - the whole page, leaving out shifts whose only moving node is in the
+ *    mini-map panel. The mini-map moves by itself (0.20 about one run in
+ *    eight). Everything else counts, so a card that mounts late above
+ *    "More about this club" or the mini-map fails here. The worldwide
+ *    standing card reads the same file, so its arrival is covered too.
+ * `layout-shift` is Chromium-only, so WebKit skips the CLS checks.
  *
  * Club 7238597 is the club the other club-page smokes use (club-page-mobile,
  * club-hero-cls, club-hero-facts-wrap), so its CDN files are already in the
@@ -42,12 +45,19 @@ import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
 
 const CLUB_ID = '7238597'
 const CLUB = `/district/61/club/${CLUB_ID}`
-const WIDTHS = [320, 360, 375, 768, 1280] as const
+/* 280px is the Galaxy Fold's folded screen, the narrowest phone in use.
+ * The site never lays out narrower than 320px (`body { min-width: 320px }`
+ * in index.css), so there the page scrolls sideways by the difference and
+ * the card is the 320px card. */
+const WIDTHS = [280, 320, 360, 375, 768, 1280] as const
+const SITE_MIN_WIDTH = 320
 /* Below 370px the card shows the stacked tables (app-shell.css). */
 const STACKS_BELOW = 370
 const SCHEMES = ['light', 'dark'] as const
 
 const CARD_CLS_BUDGET = 0.01
+const PAGE_CLS_BUDGET = 0.01
+const MINIMAP = '.club-minimap'
 
 const CARD = '[data-testid="club-standing"]'
 const WORLD_ROW = `${CARD} tr.club-standing__world`
@@ -69,12 +79,20 @@ declare global {
   interface Window {
     __standingShifts?: ClsShiftEntry[]
     __standingCardCls?: number
+    __standingPageCls?: number
   }
 }
 
-const INSTALL_PROBES = (card: string) => {
+const INSTALL_PROBES = ({
+  card,
+  minimap,
+}: {
+  card: string
+  minimap: string
+}) => {
   window.__standingShifts = []
   window.__standingCardCls = 0
+  window.__standingPageCls = 0
   try {
     new PerformanceObserver(list => {
       for (const raw of list.getEntries()) {
@@ -94,6 +112,11 @@ const INSTALL_PROBES = (card: string) => {
         const nodes = moved.map(s => s.node)
         if (nodes.some(n => n.closest(card) !== null)) {
           window.__standingCardCls = (window.__standingCardCls ?? 0) + e.value
+        }
+        const minimapOnly =
+          nodes.length > 0 && nodes.every(n => n.closest(minimap) !== null)
+        if (!minimapOnly) {
+          window.__standingPageCls = (window.__standingPageCls ?? 0) + e.value
         }
         window.__standingShifts?.push({
           t: Math.round(e.startTime),
@@ -298,7 +321,9 @@ const measureLayout = (page: Page): Promise<LayoutMeasure> =>
     }
   })
 
-/** Waits until no layout shift has landed for two polls in a row. */
+/** Waits until no layout shift has landed for two polls in a row (at least
+ *  0.75 s). WebKit records no layout-shift entries, so there it only waits
+ *  those 0.75 s. */
 async function waitForShiftsToSettle(page: Page): Promise<void> {
   let last = -1
   let quiet = 0
@@ -331,7 +356,7 @@ async function openCard(page: Page, shape: Shape) {
   return held
 }
 
-test.describe('club standing card at five widths (#3448)', () => {
+test.describe('club standing card at six widths (#3448)', () => {
   for (const width of WIDTHS) {
     for (const scheme of SCHEMES) {
       test(`${CLUB} at ${width}px (${scheme}): the card fits and holds still`, async ({
@@ -341,7 +366,10 @@ test.describe('club standing card at five widths (#3448)', () => {
         test.setTimeout(180_000)
         await page.emulateMedia({ colorScheme: scheme })
         await page.setViewportSize({ width, height: 900 })
-        await page.addInitScript(INSTALL_PROBES, CARD)
+        await page.addInitScript(INSTALL_PROBES, {
+          card: CARD,
+          minimap: MINIMAP,
+        })
         const stacked = width < STACKS_BELOW
 
         // 1. Loading, then the longest real wording.
@@ -358,6 +386,7 @@ test.describe('club standing card at five widths (#3448)', () => {
         const layout = await measureLayout(page)
         const shifts = await page.evaluate(() => window.__standingShifts ?? [])
         const cardCls = await page.evaluate(() => window.__standingCardCls ?? 0)
+        const pageCls = await page.evaluate(() => window.__standingPageCls ?? 0)
         if (browserName === 'chromium') {
           reportCls(testInfo, `club-standing ${width} ${scheme}`, shifts)
         }
@@ -399,7 +428,9 @@ test.describe('club standing card at five widths (#3448)', () => {
         })
 
         // Nothing overflows, no word breaks, nothing scrolls sideways.
-        expect(layout.pageOverflow, 'page scrolls sideways').toBe(0)
+        expect(layout.pageOverflow, 'page scrolls sideways').toBe(
+          Math.max(0, SITE_MIN_WIDTH - width)
+        )
         expect(layout.tableOverflow, 'table wider than the card').toEqual([])
         expect(layout.spills, 'cell text outside its cell').toEqual([])
         expect(layout.broken, 'words broken mid-word').toEqual([])
@@ -416,6 +447,10 @@ test.describe('club standing card at five widths (#3448)', () => {
           expect(cardCls, 'CLS from the card').toBeLessThanOrEqual(
             CARD_CLS_BUDGET
           )
+          expect(
+            pageCls,
+            'page CLS, leaving out shifts only of the mini-map'
+          ).toBeLessThanOrEqual(PAGE_CLS_BUDGET)
         }
       })
     }
