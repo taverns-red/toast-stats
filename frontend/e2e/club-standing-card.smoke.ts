@@ -32,10 +32,14 @@ import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
  * records CLS, held to the hero's budget (club-hero-cls.smoke.ts) twice:
  *  - shifts of nodes inside the card;
  *  - the whole page, leaving out shifts whose only moving node is in the
- *    mini-map panel. The mini-map moves by itself (0.20 about one run in
- *    eight). Everything else counts, so a card that mounts late above
- *    "More about this club" or the mini-map fails here. The worldwide
- *    standing card reads the same file, so its arrival is covered too.
+ *    mini-map panel, which loads its own map. Everything else counts, so a
+ *    card that mounts late above "More about this club" or the mini-map
+ *    fails here. The worldwide standing card reads the same file, so its
+ *    arrival is covered too: before its slot was reserved it moved
+ *    "More about this club" at 375px (0.031) and the mini-map 146px at 768
+ *    and 1280px, and the 0.20 mini-map shifts seen one run in eight were
+ *    the same mount. With the slot reserved the page reads 0 at 375px and
+ *    up.
  * `layout-shift` is Chromium-only, so WebKit skips the CLS checks.
  *
  * Club 7238597 is the club the other club-page smokes use (club-page-mobile,
@@ -349,6 +353,19 @@ async function openCard(page: Page, shape: Shape) {
   const card = page.locator(CARD)
   await card.waitFor({ state: 'visible', timeout: 60_000 })
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  // "Recent changes", above the card, swaps 3 skeleton rows for its feed
+  // when it nears the viewport (199px to 518px at 360px). Scrolling straight
+  // to the card, scroll anchoring usually hides that, but about one run in
+  // four at 360px it moved the card 319px (0.017). That shift is the feed's,
+  // not this card's, so it lands first, with the panel's foot at the
+  // viewport's foot: it grows below the screen, so nothing on screen moves.
+  const changes = page.locator('.club-changes')
+  if ((await changes.count()) > 0) {
+    await changes.evaluate(el => el.scrollIntoView({ block: 'end' }))
+    await expect(page.locator('.club-changes__row--skeleton')).toHaveCount(0, {
+      timeout: 30_000,
+    })
+  }
   await card.scrollIntoViewIfNeeded()
   await expect(visibleWorldRows(page).first()).toContainText('Loading', {
     timeout: 30_000,
