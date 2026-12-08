@@ -12,6 +12,8 @@
  * All functions are pure (no GCS I/O) to enable unit testing.
  */
 
+import { POST_CLOSE_GRACE_DAYS } from '@taverns-red/shared-contracts'
+
 /** Minimum shape read from raw-csv/{date}/metadata.json */
 export interface RawCSVEntry {
   /** Actual collection date (YYYY-MM-DD) — the GCS folder name */
@@ -37,6 +39,44 @@ export interface MonthEndResult {
   allClosingDates: string[]
   /** Program year this month belongs to, e.g. "2024-2025" */
   programYear: string
+  /**
+   * Club Growth checkpoint months only (September, March): the first daily
+   * collected after the close, if it falls within POST_CLOSE_GRACE_DAYS of
+   * it. The checkpoint is judged on that file (#3445, #3452).
+   */
+  firstPostCloseDate?: string
+}
+
+/** Months whose close ends a Club Growth checkpoint (September 30, March 31). */
+const CLUB_GROWTH_CHECKPOINT_MONTHS = new Set(['09', '03'])
+
+/** `date` + `days`, as YYYY-MM-DD, computed in UTC. */
+function addDays(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * The first non-closing collection after a checkpoint month's close, within
+ * the window the frontend reads it from (`resolvePostCloseDate`), or
+ * undefined. Anchored on the last closing date, which is the checkpoint
+ * file's as-of date.
+ */
+function findFirstPostCloseDate(
+  entries: RawCSVEntry[],
+  lastClosingDate: string
+): string | undefined {
+  const windowEnd = addDays(lastClosingDate, POST_CLOSE_GRACE_DAYS)
+  return entries
+    .filter(
+      e =>
+        !e.isClosingPeriod &&
+        e.collectionDate > lastClosingDate &&
+        e.collectionDate <= windowEnd
+    )
+    .map(e => e.collectionDate)
+    .sort()[0]
 }
 
 export interface ProgramYearSummary {
@@ -214,11 +254,18 @@ export function buildMonthEndSummary(
         .map(e => e.collectionDate)
         .sort()
 
+      const firstPostCloseDate = CLUB_GROWTH_CHECKPOINT_MONTHS.has(
+        month.slice(5)
+      )
+        ? findFirstPostCloseDate(entries, lastClosingDate)
+        : undefined
+
       monthResults.push({
         dataMonth: month,
         lastClosingDate,
         allClosingDates,
         programYear: py,
+        ...(firstPostCloseDate ? { firstPostCloseDate } : {}),
       })
     }
 
@@ -263,6 +310,8 @@ export function collectMonthEndKeeperDates(
     if (programYear && s.year !== programYear) continue
     for (const r of s.monthResults) {
       keeperDates.add(r.lastClosingDate)
+      // Without this raw the post-close file can't be rebuilt (#3452).
+      if (r.firstPostCloseDate) keeperDates.add(r.firstPostCloseDate)
       if (!publishedSourceByMonth) continue
       const source = publishedSourceByMonth.get(r.dataMonth)
       // Keep a named source even when it doesn't match: it may be real.

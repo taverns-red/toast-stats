@@ -54,6 +54,7 @@
  */
 import { useMemo } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
+import { POST_CLOSE_GRACE_DAYS } from '@taverns-red/shared-contracts'
 import type { CdnRankingsData } from '../services/cdn'
 import { exactRankingsQueryOptions } from './districtRankingsQuery'
 import { snapshotDatesFrom, type SnapshotDate } from '../types/snapshotDate'
@@ -159,14 +160,8 @@ export function resolveCheckpointPlan(
   return { settled, snapshotDate: settled ? nearestPrior : null }
 }
 
-/**
- * How many days after TI's month-end close a post-close file may be dated
- * (#3445). The first file after the close is normally dated the next day; two
- * days allows for one missed run. A wider window lets the next month's
- * charters in: TI closed September 2026 on 2026-10-07, and by 2026-10-13
- * district 47 had an October charter TI did not credit to September.
- */
-export const POST_CLOSE_GRACE_DAYS = 2
+// Re-exported so existing imports keep working; prune reads the same value.
+export { POST_CLOSE_GRACE_DAYS }
 
 /** `date` + `days`, as YYYY-MM-DD, computed in UTC. */
 function addDays(date: string, days: number): string {
