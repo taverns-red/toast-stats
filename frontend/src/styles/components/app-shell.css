@@ -3603,9 +3603,59 @@
   /* #2655 UNIT-12 — the panels that close the page had no bottom margin, so
      their borders met (0px). Every stacked panel is one token apart. */
   .club-risk,
+  .club-standing,
   .worldwide-standing,
   .club-dcp-goals {
     margin-bottom: var(--rt-space-4);
+  }
+
+  /* #3448 — "Where this club stands": a scope × measure table. Legacy
+     neutrals only (they remap under [data-theme='dark']). The wrapper scrolls
+     sideways rather than squeeze the table below its minimum. */
+  .club-standing__scroll {
+    overflow-x: auto;
+  }
+
+  .club-standing__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--sans);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+
+  .club-standing__table th,
+  .club-standing__table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .club-standing__table thead th {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+
+  .club-standing__table tbody th {
+    font-weight: 600;
+  }
+
+  .club-standing__table tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  .club-standing__own > * {
+    font-weight: 700;
+  }
+
+  .club-standing__note {
+    margin: var(--rt-space-3) 0 0;
+    font-family: var(--sans);
+    font-size: 0.8125rem;
+    color: var(--ink-2);
   }
 
   /* #2655 UNIT-21 — Risk factors: a regular panel with a red left rule
@@ -5470,7 +5520,9 @@
     transition: transform 150ms ease;
   }
 
-  .mobile-disclosure[open] > .mobile-disclosure__summary > .mobile-disclosure__chevron {
+  .mobile-disclosure[open]
+    > .mobile-disclosure__summary
+    > .mobile-disclosure__chevron {
     transform: rotate(90deg);
   }
 

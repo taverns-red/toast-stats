@@ -62,6 +62,20 @@ vi.mock('../../services/cdn', async importOriginal => ({
   // #2405 — the club-history index, empty: these tests cover the worldwide
   // standing, not the year-end history, so no per-year snapshot is read.
   fetchCdnSnapshotIndex: vi.fn().mockResolvedValue({}),
+  // #3448 — with a snapshot club the hero paints, so the after-paint reads
+  // (freshness pill, Recent changes feed) run. Fixtures, not the live CDN.
+  fetchCdnManifest: vi.fn().mockResolvedValue({
+    latestSnapshotDate: '2026-09-11',
+    generatedAt: '2026-09-12T00:00:00Z',
+  }),
+  fetchCdnRankings: vi.fn().mockResolvedValue({
+    rankings: [],
+    asOfDate: '2026-09-11',
+    generatedAt: '2026-09-12T00:00:00Z',
+  }),
+  fetchCdnDistrictSnapshot: vi
+    .fn()
+    .mockRejectedValue(new Error('not read in this test')),
 }))
 
 // #2405 — the club's district-history shard, settled as "not available":
