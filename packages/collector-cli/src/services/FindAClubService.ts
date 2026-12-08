@@ -144,6 +144,11 @@ export interface ClubEnrichment {
   meetingTime?: string
   allowsVirtualAttendance?: boolean
   isProspective?: boolean
+  /**
+   * FAC `Restriction` (#3511): true for restricted membership (`[[]]`),
+   * false for open to all (`[]`). Undefined when TI sends no value.
+   */
+  restrictedMembership?: boolean
   /** Parsed from MeetingDay / MeetingTime / Location (#1789). */
   meetingSchedule?: MeetingScheduleEntry[]
 }
@@ -313,6 +318,10 @@ export function normaliseTiClub(club: TiClub): ClubEnrichment | null {
   }
   if (typeof club.IsProspective === 'boolean') {
     result.isProspective = club.IsProspective
+  }
+  // #3511 — TI sends a bare flag with no detail: any entry means restricted.
+  if (Array.isArray(club.Restriction)) {
+    result.restrictedMembership = club.Restriction.length > 0
   }
 
   // #3460 — the Location is never kept: clubs type a contact person there.

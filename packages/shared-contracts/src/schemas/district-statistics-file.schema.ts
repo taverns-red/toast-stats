@@ -229,6 +229,12 @@ export const ClubStatisticsFileSchema = z.object({
   meetsOnline: z.literal(true).optional(),
   isProspective: z.boolean().optional(),
   /**
+   * FAC `Restriction` (#3511): true when membership is restricted, false
+   * when the club is open to all. Absent when FAC sent no value, and on
+   * every file written before #3511 (optional per ADR 0019).
+   */
+  restrictedMembership: z.boolean().optional(),
+  /**
    * FAC `Location`, free text. No longer written (#3460): clubs type a
    * contact person there. Files published before then may still carry it
    * (#1789: scrubbed of emails, phones, URLs and meeting credentials only).
