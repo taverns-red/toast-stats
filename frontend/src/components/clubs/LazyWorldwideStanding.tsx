@@ -15,9 +15,11 @@ import { WorldwideStandingCard } from './WorldwideStandingCard'
    #3448 — until the read settles the slot holds an empty, hidden shell of
    the card with the same parts, so the card's arrival moves nothing below
    it ("More about this club", the mini-map). The CSS reserves the longest
-   wording's lines in both. An absent artifact or a failed read leaves the
-   slot empty, as before. A club that has reached a tier still grows by its
-   "Nth club in the world" line, which only the file can say. */
+   wording's lines in both. An absent artifact or a failed read keeps the box
+   and says no comparison is available. The shell is held only while a read
+   can start (a date, the read enabled), so it never sticks. A club that has
+   reached a tier still grows by its "Nth club in the world" line, which only
+   the file can say. */
 
 const PendingShell: React.FC = () => (
   <div
@@ -60,13 +62,13 @@ export const LazyWorldwideStanding: React.FC<LazyWorldwideStandingProps> = ({
     enabled: enabled && !!date && isNear,
   })
   const id = normalizeClubId(clubId)
-  const pending = snapshotDate === null && !isError
+  // Settled: the file answered (with or without a race) or the read failed.
+  const settled = snapshotDate !== null || isError
+  const canRead = enabled && !!date
 
   return (
     <div ref={setSlot} data-lazy="worldwide-standing">
-      {pending ? (
-        <PendingShell />
-      ) : (
+      {race || settled ? (
         <WorldwideStandingCard
           race={race}
           clubId={id}
@@ -74,7 +76,9 @@ export const LazyWorldwideStanding: React.FC<LazyWorldwideStandingProps> = ({
           members={members}
           reached={reachedById.get(id) ?? null}
         />
-      )}
+      ) : canRead ? (
+        <PendingShell />
+      ) : null}
     </div>
   )
 }
