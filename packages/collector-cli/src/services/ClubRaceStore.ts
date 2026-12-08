@@ -55,6 +55,7 @@ import {
   type ClubRaceStoreClub,
   type ClubRaceStoreData,
   type ClubRaceTier,
+  type ScrapedRecord,
 } from '@taverns-red/shared-contracts'
 import { readStoreFileText } from '../utils/gzipLayers.js'
 
@@ -72,6 +73,8 @@ export type {
 export interface ClubRaceDistrictObservation {
   readonly districtId: string
   readonly clubs: readonly ClubStatistics[]
+  /** `data.clubPerformance` raw rows; the race reads Level awards here (#3448). */
+  readonly clubPerformance?: readonly ScrapedRecord[]
 }
 
 /** What one upsert added, for the compute log. */

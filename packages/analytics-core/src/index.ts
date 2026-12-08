@@ -42,6 +42,7 @@ export {
   hasDcpGoalColumns,
   missingDcpGoalHeaders,
   readDcpGoalColumn,
+  readLevelAwards,
   isDcpGoalAchieved,
   computeDcpGoalsAchieved,
   suspectedDcpGoalHeaderRenames,
@@ -357,6 +358,7 @@ export {
 // Worldwide club race projection — snapshots/{date}/global-club-race.json (#1556)
 export {
   buildGlobalClubRace,
+  membershipKeptPercent,
   type GlobalClubRaceInput,
   type GlobalClubRaceDistrictInput,
 } from './rollup/globalClubRace.js'

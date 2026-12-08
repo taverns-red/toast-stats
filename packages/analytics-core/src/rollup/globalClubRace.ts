@@ -44,8 +44,11 @@ import {
   type GlobalClubRaceObservation,
   type GlobalClubRaceReached,
   type GlobalClubRaceTimelinePoint,
+  type GlobalClubRaceValueSpread,
+  type ScrapedRecord,
 } from '@taverns-red/shared-contracts'
 import type { ClubStatistics } from '../interfaces.js'
+import { readLevelAwards } from '../analytics/dcpGoalDefinitions.js'
 import {
   classifyDistinguishedTier,
   clubTiersForProgramYear,
@@ -64,6 +67,11 @@ import { normalizeClubId } from '@taverns-red/shared-contracts'
 export interface GlobalClubRaceDistrictInput {
   readonly districtId: string
   readonly clubs: readonly ClubStatistics[]
+  /**
+   * The file's raw `data.clubPerformance` rows, the only place the Level
+   * award columns live (#3448). Absent: every club has no Level-award value.
+   */
+  readonly clubPerformance?: readonly ScrapedRecord[]
 }
 
 export interface GlobalClubRaceInput {
@@ -103,6 +111,53 @@ function membershipBand(members: number): MembershipBand {
 }
 
 const emptyHistogram = (): number[] => Array.from({ length: 11 }, () => 0)
+
+/**
+ * Membership kept (#3448): active members ÷ the July 1 membership base, in
+ * whole percent. Our measure, not a TI renewal rate. Null for a zero base:
+ * a club chartered this year has nothing to keep yet.
+ */
+export function membershipKeptPercent(
+  activeMembers: number,
+  membershipBase: number
+): number | null {
+  if (!(membershipBase > 0)) return null
+  return Math.round((activeMembers / membershipBase) * 100)
+}
+
+/** Counts one measure's values; null is a club without a value. */
+class ValueSpread {
+  private readonly counts = new Map<number, number>()
+  private withoutValue = 0
+
+  add(value: number | null): void {
+    if (value === null) this.withoutValue += 1
+    else this.counts.set(value, (this.counts.get(value) ?? 0) + 1)
+  }
+
+  toJSON(): GlobalClubRaceValueSpread {
+    const values = [...this.counts.keys()].sort((a, b) => a - b)
+    return {
+      values,
+      counts: values.map(value => this.counts.get(value)!),
+      withoutValue: this.withoutValue,
+    }
+  }
+}
+
+/** Raw rows keyed on the canonical club id, as DataTransformer reads it. */
+function rawRowsByClub(
+  rows: readonly ScrapedRecord[] | undefined
+): Map<string, ScrapedRecord> {
+  const byClub = new Map<string, ScrapedRecord>()
+  for (const row of rows ?? []) {
+    const raw = row['Club Number'] ?? row['ClubId'] ?? row['Club']
+    if (raw === null || raw === undefined) continue
+    const clubId = normalizeClubId(String(raw))
+    if (clubId !== '') byClub.set(clubId, row)
+  }
+  return byClub
+}
 
 /** Goals-met index, clamped into the 0…10 buckets. */
 const goalsBucket = (goals: number): number =>
@@ -352,14 +407,14 @@ export function buildGlobalClubRace(
     inScope.set(canonicalDistrictId(row.districtId), row)
 
   const excludedDistricts: string[] = []
-  const filesByDistrict = new Map<string, readonly ClubStatistics[]>()
+  const filesByDistrict = new Map<string, GlobalClubRaceDistrictInput>()
   for (const district of input.districts) {
     const key = canonicalDistrictId(district.districtId)
     if (!inScope.has(key)) {
       excludedDistricts.push(district.districtId)
       continue
     }
-    filesByDistrict.set(key, district.clubs)
+    filesByDistrict.set(key, district)
   }
   const missingDistricts = rankings
     .filter(row => !filesByDistrict.has(canonicalDistrictId(row.districtId)))
@@ -386,14 +441,25 @@ export function buildGlobalClubRace(
       ge25: emptyHistogram(),
     },
   }
-  for (const [districtKey, clubs] of filesByDistrict) {
+  const membershipKept = new ValueSpread()
+  const netGrowth = new ValueSpread()
+  const levelAwards = new ValueSpread()
+  for (const [districtKey, district] of filesByDistrict) {
+    const rawRows = rawRowsByClub(district.clubPerformance)
     let counted = 0
-    for (const club of clubs) {
+    for (const club of district.clubs) {
       const clubId = normalizeClubId(club.clubId)
       if (clubId === '') continue
       counted += 1
       const current = currentFor(club, snapshotDate, programYear)
       today.set(clubId, current)
+
+      membershipKept.add(
+        membershipKeptPercent(current.members, current.membershipBase)
+      )
+      netGrowth.add(current.netGrowth)
+      const rawRow = rawRows.get(clubId)
+      levelAwards.add(rawRow ? readLevelAwards(rawRow) : null)
 
       const bucket = goalsBucket(current.goalsMet)
       const band = membershipBand(current.members)
@@ -411,6 +477,9 @@ export function buildGlobalClubRace(
     }
     clubsPerDistrict.set(districtKey, counted)
   }
+  distribution.membershipKeptPercent = membershipKept.toJSON()
+  distribution.netGrowth = netGrowth.toJSON()
+  distribution.levelAwards = levelAwards.toJSON()
 
   // ── Reached rows from the store, joined with today ──────────────────────
   const ranks = perTier(() => new Map<string, number>())
