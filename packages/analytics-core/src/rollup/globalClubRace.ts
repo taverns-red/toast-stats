@@ -122,7 +122,8 @@ export function membershipKeptPercent(
   membershipBase: number
 ): number | null {
   if (!(membershipBase > 0)) return null
-  return Math.round((activeMembers / membershipBase) * 100)
+  // Multiply first: 23 / 40 * 100 is 57.49999… and would round down.
+  return Math.round((activeMembers * 100) / membershipBase)
 }
 
 /** Counts one measure's values; null is a club without a value. */

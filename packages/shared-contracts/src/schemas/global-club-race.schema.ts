@@ -122,11 +122,31 @@ export const GlobalClubRaceMembershipBandsSchema = z.object({
  * the measure is counted in `withoutValue`, never as 0:
  * Σ counts + withoutValue = scope.clubsScanned.
  */
-export const GlobalClubRaceValueSpreadSchema = z.object({
-  values: z.array(z.number().int()),
-  counts: z.array(Count),
-  withoutValue: Count,
-})
+export const GlobalClubRaceValueSpreadSchema = z
+  .object({
+    values: z.array(z.number().int()),
+    counts: z.array(Count),
+    withoutValue: Count,
+  })
+  .superRefine((spread, ctx) => {
+    if (spread.counts.length !== spread.values.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['counts'],
+        message: 'counts must have one entry per value',
+      })
+    }
+    for (let i = 1; i < spread.values.length; i += 1) {
+      if (spread.values[i]! <= spread.values[i - 1]!) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['values', i],
+          message: 'values must be strictly ascending, with no repeats',
+        })
+        return
+      }
+    }
+  })
 
 export const GlobalClubRaceDistributionSchema = z.object({
   /** Σ = clubsScanned. */
