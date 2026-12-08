@@ -254,7 +254,7 @@ https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=
 ### Status / domain colors
 
 - **DCP tiers:** Smedley → `--maroon-500`; President's → `--loyal-500`; Select → `--loyal-400`; Distinguished → `--green-600`; Projected → striped yellow; Not yet → neutral surface-3.
-- **Health classifications:** Thriving (green), Healthy (loyal), Watch (yellow), At-risk (red). See methodology §05 for full definitions.
+- **Health classifications:** Thriving (green), Healthy (loyal), Watch (yellow), At-risk (red). See methodology §08 for full definitions.
 - **Deltas:** positive = `--green-600`, negative = `--red-600`. Always show the sign.
 
 ---
@@ -293,4 +293,4 @@ Open the HTML files directly in a browser (no build step). They are static and s
 - Build a shared `<AppShell>` component (top bar + footer + page container) to wrap all routes.
 - The District page is where most engineering effort lives — model its tabs as routed sub-paths (`/districts/57/overview`, `/districts/57/clubs`, etc.) so deep-links work.
 - Tables and charts dominate; budget time for the chart library and table component before sweating layout details. The visual layout matches the prototype 1:1 once those primitives exist.
-- Health classifications and DCP tier rules live in methodology §04–05; encode those thresholds as a single source of truth shared by every screen.
+- Health classifications and DCP tier rules live in methodology §07–08; encode those thresholds as a single source of truth shared by every screen.
