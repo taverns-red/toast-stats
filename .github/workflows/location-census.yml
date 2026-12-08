@@ -1,0 +1,127 @@
+# Location census (#3460): count where club `location` text is still
+# published, before the cleanup of past files is proposed.
+#
+# Read-only. It signs in as the read-only data reader (objectViewer only) and
+# reads objects through scripts/location-census.ts, whose only storage calls
+# are list and download. Output is counts and object paths, never a value: the
+# step summary and the artifact are the script's own files.
+# Pinned by scripts/lib/__tests__/locationCensusWorkflow.test.ts.
+#
+# Dispatch from main only: the reader's binding admits no other ref.
+
+name: Location Census
+
+on:
+  workflow_dispatch:
+    inputs:
+      bucket:
+        description: 'Bucket to read'
+        required: true
+        type: choice
+        options:
+          - staging
+          - prod
+        default: staging
+      scope:
+        description: 'targeted: the club-row files; all: every .json under snapshots/'
+        required: true
+        type: choice
+        options:
+          - targeted
+          - all
+        default: targeted
+
+permissions:
+  contents: read
+
+concurrency:
+  group: location-census
+  cancel-in-progress: false
+
+jobs:
+  census:
+    name: 'count published location text (#3460)'
+    runs-on: ubuntu-26.04
+    # id-token only to mint the read-only reader's token. No environment: it
+    # would change the OIDC subject the reader's binding admits.
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 120
+
+    steps:
+      - name: Refuse any ref but main
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "${REF}" != "refs/heads/main" ]; then
+            echo "::error title=Location census::dispatch from main; the reader's binding admits no other ref"
+            exit 1
+          fi
+
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # An empty reader variable must fail here, before auth: the auth action
+      # given no service account would fall back to direct workload identity
+      # (gcpIdentityMap.test.ts).
+      - name: Require the read-only data reader variable
+        env:
+          READER_SA: ${{ vars.GCP_DATA_READER_SA }}
+        run: |
+          if [ -z "${READER_SA}" ]; then
+            echo "::error title=Location census::the repository variable GCP_DATA_READER_SA is empty"
+            exit 1
+          fi
+
+      - name: Authenticate to GCP as the read-only data reader
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DATA_READER_SA }}
+
+      # READ-ONLY: list and download only (locationCensusWorkflow.test.ts).
+      - name: Count location text
+        id: count
+        env:
+          BUCKET: ${{ inputs.bucket }}
+          SCOPE: ${{ inputs.scope }}
+        run: |
+          OUT="${RUNNER_TEMP}/location-census"
+          npx tsx scripts/location-census.ts --bucket "${BUCKET}" --scope "${SCOPE}" --out-dir "${OUT}" > /dev/null
+
+      # Only after the count ran (it may exit 1 when an object failed to
+      # read); never after a failed guard, when there is nothing to report.
+      - name: Write the step summary
+        if: ${{ !cancelled() && (steps.count.outcome == 'success' || steps.count.outcome == 'failure') }}
+        run: |
+          OUT="${RUNNER_TEMP}/location-census"
+          if [ -f "${OUT}/location-census.md" ]; then
+            cat "${OUT}/location-census.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The census wrote no summary; see the Count location text step." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the census
+        if: ${{ !cancelled() && (steps.count.outcome == 'success' || steps.count.outcome == 'failure') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: location-census-${{ inputs.bucket }}-${{ inputs.scope }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/location-census/location-census.json
+            ${{ runner.temp }}/location-census/location-census.md
+            ${{ runner.temp }}/location-census/location-census-dates.csv
+            ${{ runner.temp }}/location-census/location-census-objects.csv
+          if-no-files-found: warn
+          retention-days: 90
