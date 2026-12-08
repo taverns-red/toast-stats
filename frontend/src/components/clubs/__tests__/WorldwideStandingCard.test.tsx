@@ -198,10 +198,14 @@ describe('WorldwideStandingCard (#1556)', () => {
     ).toHaveAttribute('href', '/clubs')
   })
 
-  it('renders nothing when the race is not available', () => {
+  // #3448 — the slot holds the card's box while the read is pending, so a
+  // missing file or a failed read keeps the box and says so (no collapse).
+  it('says no comparison is available when the race is not', () => {
     renderCard({ race: null })
-    expect(
-      screen.queryByRole('region', { name: 'Worldwide standing' })
-    ).toBeNull()
+    const card = screen.getByRole('region', { name: 'Worldwide standing' })
+    expect(card).toHaveTextContent(
+      'No worldwide comparison is available for this date.'
+    )
+    expect(card).not.toHaveTextContent(/Compared against/)
   })
 })

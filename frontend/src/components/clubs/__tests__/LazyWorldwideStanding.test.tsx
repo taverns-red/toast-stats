@@ -51,12 +51,14 @@ const read = (state: {
     refetch: vi.fn(),
   })
 
-const renderSlot = () =>
+const renderSlot = (
+  props: { date?: string | undefined; enabled?: boolean } = {}
+) =>
   render(
     <MemoryRouter>
       <LazyWorldwideStanding
-        date={'2026-09-11' as never}
-        enabled
+        date={('date' in props ? props.date : '2026-09-11') as never}
+        enabled={props.enabled ?? true}
         clubId="3045"
         goalsMet={5}
         members={22}
@@ -98,19 +100,38 @@ describe('LazyWorldwideStanding reserves its slot (#3448)', () => {
     ).toBeInTheDocument()
   })
 
-  it('leaves the slot empty when the file is not on the CDN', () => {
+  // Review of #3514: collapsing the held box was a new shift. A missing
+  // file (404) or a failed read keeps the box and says so.
+  it('keeps the box and says so when the file is not on the CDN', () => {
     read({ race: null, snapshotDate: '2026-09-11' })
     const { container } = renderSlot()
     expect(pending(container)).toBeNull()
+    expect(
+      screen.getByRole('region', { name: 'Worldwide standing' })
+    ).toHaveTextContent('No worldwide comparison is available for this date.')
+  })
+
+  it('keeps the box and says so when the read fails', () => {
+    read({ race: null, snapshotDate: null, isError: true })
+    const { container } = renderSlot()
+    expect(pending(container)).toBeNull()
+    expect(
+      screen.getByRole('region', { name: 'Worldwide standing' })
+    ).toHaveTextContent('No worldwide comparison is available for this date.')
+  })
+
+  // The shell must not stick forever when the read can never start.
+  it('holds nothing when the page has no date to read', () => {
+    read({ race: null, snapshotDate: null })
+    const { container } = renderSlot({ date: undefined })
     expect(
       container.querySelector('[data-lazy="worldwide-standing"]')
     ).toBeEmptyDOMElement()
   })
 
-  it('leaves the slot empty when the read fails', () => {
-    read({ race: null, snapshotDate: null, isError: true })
-    const { container } = renderSlot()
-    expect(pending(container)).toBeNull()
+  it('holds nothing while the read is not enabled', () => {
+    read({ race: null, snapshotDate: null })
+    const { container } = renderSlot({ enabled: false })
     expect(
       container.querySelector('[data-lazy="worldwide-standing"]')
     ).toBeEmptyDOMElement()
