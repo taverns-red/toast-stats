@@ -208,6 +208,14 @@ export const GLOBAL_CLUB_RACE: GlobalClubRace = {
       from20to24: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
       ge25: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     },
+    // #3448: the new-shape spreads, so the CDN compatibility gate parses them.
+    membershipKeptPercent: {
+      values: [50, 110],
+      counts: [1, 1],
+      withoutValue: 1,
+    },
+    netGrowth: { values: [-10, 0, 2], counts: [1, 1, 1], withoutValue: 0 },
+    levelAwards: { values: [0, 11], counts: [1, 1], withoutValue: 1 },
   },
   reached: [
     {

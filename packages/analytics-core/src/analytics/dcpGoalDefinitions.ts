@@ -440,6 +440,33 @@ export function readDcpGoalColumn(
   return 0
 }
 
+/** Goals 1–6's columns: Level 1s through the Add. Level 4s twin. */
+const EDUCATION_COLUMNS: readonly DcpGoalColumn[] = DCP_GOAL_DEFINITIONS.filter(
+  definition => definition.category === 'Education'
+).flatMap(definition =>
+  definition.requirements.flatMap(requirement => requirement.anyOf)
+)
+
+/**
+ * A club's Level awards this program year (#3448): the sum of the six
+ * education goal columns, read through the same aliases as the goals.
+ *
+ * All six, not four: TI caps `Level 2s` at 2 and `Level 4s…` at 1 and puts
+ * the rest in the `Add.` twin, so the base columns alone undercount.
+ *
+ * Null when any of the six is missing (pre-2020-07 exports have no
+ * additional-Level-4 column), so an unmeasured club never reads as 0.
+ */
+export function readLevelAwards(record: ScrapedRecord): number | null {
+  if (!EDUCATION_COLUMNS.every(column => columnIsPresent(record, column))) {
+    return null
+  }
+  return EDUCATION_COLUMNS.reduce(
+    (total, column) => total + readDcpGoalColumn(record, column),
+    0
+  )
+}
+
 /**
  * Evaluate one DCP goal against a raw club-performance CSV record.
  */

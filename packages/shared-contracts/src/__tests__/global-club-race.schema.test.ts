@@ -5,6 +5,7 @@ import {
   ClubRaceStoreSchema,
   GLOBAL_CLUB_RACE_FILE_NAME,
   GLOBAL_CLUB_RACE_FORMAT,
+  GlobalClubRaceReaderSchema,
   GlobalClubRaceSchema,
   type ClubRaceStoreData,
   type GlobalClubRace,
@@ -127,5 +128,88 @@ describe('GlobalClubRaceSchema (#1556)', () => {
       rank: 1,
     }
     expect(GlobalClubRaceSchema.safeParse(bad).success).toBe(false)
+  })
+})
+
+/**
+ * #3448: worldwide spreads for membership kept, net growth and Level awards.
+ * Additive only (ADR 0019 in taverns-red/ops): a file the current release
+ * wrote has none of the three and must still parse, in the writer and in
+ * every reader.
+ */
+describe('GlobalClubRaceSchema — worldwide value spreads (#3448)', () => {
+  const SPREADS = {
+    membershipKeptPercent: {
+      values: [50, 100, 125],
+      counts: [1, 2, 1],
+      withoutValue: 1,
+    },
+    netGrowth: { values: [-10, 0, 5], counts: [1, 3, 1], withoutValue: 0 },
+    levelAwards: { values: [0, 7], counts: [2, 1], withoutValue: 2 },
+  }
+  const withSpreads = (): GlobalClubRace => {
+    const artifact = structuredClone(ARTIFACT)
+    Object.assign(artifact.distribution, structuredClone(SPREADS))
+    return artifact
+  }
+
+  it('the shared reader fixture carries the new shape, so the CDN gate parses it', () => {
+    for (const key of Object.keys(SPREADS)) {
+      expect(ARTIFACT.distribution).toHaveProperty(key)
+    }
+    expect(GlobalClubRaceReaderSchema.safeParse(ARTIFACT).success).toBe(true)
+  })
+
+  it('an artifact without the spreads (the current release) still parses', () => {
+    const old = structuredClone(ARTIFACT) as unknown as {
+      distribution: Record<string, unknown>
+    }
+    for (const key of Object.keys(SPREADS)) delete old.distribution[key]
+    expect(GlobalClubRaceSchema.safeParse(old).success).toBe(true)
+    expect(GlobalClubRaceReaderSchema.safeParse(old).success).toBe(true)
+  })
+
+  it('rejects a spread whose counts and values differ in length', () => {
+    const bad = withSpreads() as unknown as {
+      distribution: { netGrowth: { counts: number[] } }
+    }
+    bad.distribution.netGrowth.counts.push(1)
+    expect(GlobalClubRaceSchema.safeParse(bad).success).toBe(false)
+  })
+
+  it('rejects values out of order or repeated', () => {
+    const unordered = withSpreads() as unknown as {
+      distribution: { levelAwards: { values: number[] } }
+    }
+    unordered.distribution.levelAwards.values = [7, 0]
+    expect(GlobalClubRaceSchema.safeParse(unordered).success).toBe(false)
+
+    const repeated = withSpreads() as unknown as {
+      distribution: { levelAwards: { values: number[] } }
+    }
+    repeated.distribution.levelAwards.values = [7, 7]
+    expect(GlobalClubRaceSchema.safeParse(repeated).success).toBe(false)
+  })
+
+  it('keeps all three spreads through the writer and the reader', () => {
+    const writer = GlobalClubRaceSchema.parse(withSpreads())
+    const reader = GlobalClubRaceReaderSchema.parse(withSpreads())
+    for (const parsed of [writer, reader]) {
+      expect(parsed.distribution).toMatchObject(SPREADS)
+    }
+  })
+
+  it('rejects a negative count or a fractional value', () => {
+    const negative = withSpreads() as unknown as {
+      distribution: { netGrowth: { counts: number[] } }
+    }
+    negative.distribution.netGrowth.counts[0] = -1
+    expect(GlobalClubRaceSchema.safeParse(negative).success).toBe(false)
+
+    const fractional = withSpreads() as unknown as {
+      distribution: { membershipKeptPercent: { values: number[] } }
+    }
+    fractional.distribution.membershipKeptPercent.values[0] = 50.5
+    expect(GlobalClubRaceSchema.safeParse(fractional).success).toBe(false)
   })
 })

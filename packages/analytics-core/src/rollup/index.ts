@@ -24,6 +24,7 @@ export {
 
 export {
   buildGlobalClubRace,
+  membershipKeptPercent,
   type GlobalClubRaceInput,
   type GlobalClubRaceDistrictInput,
 } from './globalClubRace.js'

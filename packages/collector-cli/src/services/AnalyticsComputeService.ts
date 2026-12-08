@@ -1811,8 +1811,17 @@ export class AnalyticsComputeService {
         }
         const parsed = JSON.parse(
           await fs.readFile(path.join(snapshotDir, fileName), 'utf-8')
-        ) as { data?: { clubs?: ClubStatistics[] } }
-        districts.push({ districtId, clubs: parsed.data?.clubs ?? [] })
+        ) as {
+          data?: {
+            clubs?: ClubStatistics[]
+            clubPerformance?: ScrapedRecord[]
+          }
+        }
+        districts.push({
+          districtId,
+          clubs: parsed.data?.clubs ?? [],
+          clubPerformance: parsed.data?.clubPerformance ?? [],
+        })
       }
 
       // Folding a subset would mark the date observed and project a race

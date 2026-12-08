@@ -16,6 +16,7 @@ import {
   isDcpGoalAchieved,
   computeDcpGoalsAchieved,
   suspectedDcpGoalHeaderRenames,
+  readLevelAwards,
 } from '../dcpGoalDefinitions.js'
 
 function goal(n: number) {
@@ -418,5 +419,53 @@ describe('DCP_GOAL_DEFINITIONS', () => {
       expect(achieved[9]).toBe(true)
       expect(achieved.slice(1, 9)).toEqual(Array(8).fill(false))
     })
+  })
+})
+
+/**
+ * #3448: Level awards this program year, for a club's worldwide standing.
+ * TI caps `Level 2s` at 2 and `Level 4s…` at 1 and puts the rest in the
+ * `Add.` twin (the D61 2026-06-09 capture: `Level 2s` never above 2,
+ * `Add. Level 2s` up to 10), so the total is all six education columns.
+ */
+describe('readLevelAwards (#3448)', () => {
+  it('sums the six education columns, base and Add. twins alike', () => {
+    expect(
+      readLevelAwards({
+        'Level 1s': '3',
+        'Level 2s or EOM': '2',
+        'Add. Level 2s or EOM': '4',
+        'Level 3s': '2',
+        'Level 4s, Path Completions, or DTM Awards': '1',
+        'Add. Level 4s, Path Completions, or DTM award': '5',
+      })
+    ).toBe(17)
+  })
+
+  it('reads the older header spellings through the same aliases', () => {
+    expect(
+      readLevelAwards({
+        'Level 1s': 1,
+        'Level 2s': 2,
+        'Add. Level 2s': 1,
+        'Level 3s': 0,
+        'Level 4s, Level 5s, or DTM award': 1,
+        'Add. Level 4s, Level 5s, or DTM award': 0,
+      })
+    ).toBe(5)
+  })
+
+  it('is null, never 0, when an education column is missing', () => {
+    // Pre-2020-07 exports carry no additional-Level-4 column at all.
+    expect(
+      readLevelAwards({
+        'Level 1s': '4',
+        'Level 2s': '2',
+        'Add. Level 2s': '0',
+        'Level 3s': '1',
+        'Level 4s': '1',
+      })
+    ).toBeNull()
+    expect(readLevelAwards({})).toBeNull()
   })
 })

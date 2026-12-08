@@ -115,6 +115,39 @@ export const GlobalClubRaceMembershipBandsSchema = z.object({
   ge25: Count,
 })
 
+/**
+ * One measure's worldwide spread (#3448): every distinct value, ascending,
+ * and how many clubs hold it. A club page finds its percentile from these
+ * two arrays alone, so no per-club list exists. A club with no value for
+ * the measure is counted in `withoutValue`, never as 0:
+ * Σ counts + withoutValue = scope.clubsScanned.
+ */
+export const GlobalClubRaceValueSpreadSchema = z
+  .object({
+    values: z.array(z.number().int()),
+    counts: z.array(Count),
+    withoutValue: Count,
+  })
+  .superRefine((spread, ctx) => {
+    if (spread.counts.length !== spread.values.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['counts'],
+        message: 'counts must have one entry per value',
+      })
+    }
+    for (let i = 1; i < spread.values.length; i += 1) {
+      if (spread.values[i]! <= spread.values[i - 1]!) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['values', i],
+          message: 'values must be strictly ascending, with no repeats',
+        })
+        return
+      }
+    }
+  })
+
 export const GlobalClubRaceDistributionSchema = z.object({
   /** Σ = clubsScanned. */
   goalsMet: GoalsHistogram,
@@ -142,6 +175,25 @@ export const GlobalClubRaceDistributionSchema = z.object({
     from20to24: GoalsHistogram,
     ge25: GoalsHistogram,
   }),
+  /*
+   * The three spreads below are optional because files written before
+   * #3448 lack them (ADR 0019 in taverns-red/ops: expand, never break).
+   * The writer always fills them.
+   */
+  /**
+   * Membership kept: active members ÷ the July 1 membership base, in whole
+   * percent (can pass 100). Our measure, not a TI renewal rate. A club with
+   * a base of 0 has no value.
+   */
+  membershipKeptPercent: GlobalClubRaceValueSpreadSchema.optional(),
+  /** Net growth: active members − membership base. Every club has one. */
+  netGrowth: GlobalClubRaceValueSpreadSchema.optional(),
+  /**
+   * Level awards this program year: the sum of TI's six per-club education
+   * columns (Level 1s through the Add. Level 4s twin). No value when the
+   * club's raw row is missing or lacks one of those columns.
+   */
+  levelAwards: GlobalClubRaceValueSpreadSchema.optional(),
 })
 
 export const GlobalClubRaceLevelSchema = z.enum([
@@ -264,6 +316,9 @@ export type GlobalClubRaceTimelinePoint = z.infer<
 >
 export type GlobalClubRaceMembershipBands = z.infer<
   typeof GlobalClubRaceMembershipBandsSchema
+>
+export type GlobalClubRaceValueSpread = z.infer<
+  typeof GlobalClubRaceValueSpreadSchema
 >
 export type GlobalClubRaceDistribution = z.infer<
   typeof GlobalClubRaceDistributionSchema
