@@ -345,6 +345,70 @@ describe('mergeFacIntoSnapshot — clubs[] propagation (#503)', () => {
   })
 })
 
+/**
+ * #3511 — Find-a-Club's `Restriction` flag: `[[]]` for a club with
+ * restricted membership, `[]` for one open to all. TI sends no detail with
+ * it. Missing or null means we don't know, so the key is left off.
+ */
+describe('mergeFacIntoSnapshot — restrictedMembership (#3511)', () => {
+  const parsedClub = {
+    clubId: '00000180',
+    clubName: 'Causeurs Ottawa Speakers Club',
+    divisionId: 'A',
+    divisionName: 'Division A',
+    areaId: 'A1',
+    areaName: 'Area A1',
+    membershipCount: 23,
+    membershipBase: 20,
+    paymentsCount: 5,
+    dcpGoals: 5,
+    status: 'Distinguished',
+    octoberRenewals: 3,
+    aprilRenewals: 2,
+    newMembers: 1,
+  }
+
+  function mergeWith(restriction: Record<string, unknown>) {
+    const { snapshot } = mergeFacIntoSnapshot(
+      {
+        districtId: '61',
+        data: { clubPerformance: [ottawaSnapshotRow], clubs: [parsedClub] },
+      },
+      { Clubs: [{ ...ottawaFacClub, ...restriction }] }
+    )
+    const club = (
+      snapshot.data?.['clubs'] as Array<Record<string, unknown>>
+    )[0]!
+    const row = snapshot.data?.clubPerformance?.[0] as Record<string, unknown>
+    return { club, row }
+  }
+
+  it.each([
+    ['[[]] (restricted)', true, [[]]],
+    ['[] (open to all)', false, []],
+  ])('Restriction %s gives restrictedMembership %s', (_label, want, value) => {
+    const { club, row } = mergeWith({ Restriction: value })
+    expect(club['restrictedMembership']).toBe(want)
+    expect(row['restrictedMembership']).toBe(want)
+    // The writer schemas keep it rather than silently stripping it.
+    const parsed = ClubStatisticsFileSchema.safeParse(club)
+    expect(parsed.success).toBe(true)
+    expect(
+      (parsed.data as Record<string, unknown>)['restrictedMembership']
+    ).toBe(want)
+    expect(ScrapedRecordSchema.safeParse(row).success).toBe(true)
+  })
+
+  it.each([
+    ['missing', {}],
+    ['null', { Restriction: null }],
+  ])('a %s Restriction leaves restrictedMembership undefined', (_l, extra) => {
+    const { club, row } = mergeWith(extra)
+    expect(club).not.toHaveProperty('restrictedMembership')
+    expect(row).not.toHaveProperty('restrictedMembership')
+  })
+})
+
 describe('mergeFacIntoSnapshot', () => {
   it('enriches a matched club with FAC fields without losing snapshot fields', () => {
     const result = mergeFacIntoSnapshot(

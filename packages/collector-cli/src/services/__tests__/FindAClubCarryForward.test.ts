@@ -191,6 +191,7 @@ describe('carryForwardFac', () => {
           Location: 'Library',
           AllowsVirtualAttendance: true,
           IsProspective: false,
+          Restriction: [[]],
         },
       ],
     }
