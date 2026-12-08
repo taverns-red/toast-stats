@@ -1290,9 +1290,12 @@ const MethodologyPage: React.FC = () => {
               There is <strong>no global list with a bottom</strong>. Every list
               on the clubs pages is a list of clubs that have reached a line; a
               club that has not reached anything appears nowhere on the global
-              surface. A club's own page shows a private, cohort-based
-              percentile ("top X % among clubs with 20–24 members"), never an
-              absolute rank.
+              surface. Only a club's own page shows where it stands. The
+              worldwide card gives a share among clubs of a similar size ("top X
+              % among clubs with 20–24 members"). The standing card gives the
+              club's place in its Area, Division and District, and a share of
+              clubs worldwide (§15). A club is never numbered among every club
+              in the world.
             </p>
 
             <p className="methodology-source">
@@ -1366,6 +1369,13 @@ const MethodologyPage: React.FC = () => {
               more than Level awards alone. A club with one of the six columns
               missing has no figure.
             </p>
+            <p>
+              Earlier program years used older names for some of these columns,
+              such as <code>Level 2s</code> and{' '}
+              <code>Level 4s, Level 5s, or DTM award</code>, and we read those
+              too. Files from before July 2020 have no additional Level 4
+              column, so clubs have no Level awards figure for those years.
+            </p>
 
             <h4>How ranks work</h4>
             <ul>
@@ -1378,10 +1388,12 @@ const MethodologyPage: React.FC = () => {
               <li>
                 <strong>Worldwide is a share</strong>, because the worldwide
                 file holds how many clubs have each figure, not a list of clubs.
-                A club in the upper half reads &quot;Top 20%&quot;. Below that
-                it reads &quot;Ahead of 20%&quot;, the share of clubs with a
-                lower figure. A club with no club below it reads &quot;Bottom
-                12%&quot;, the share of clubs at that lowest figure.
+                The share counts every club in the world with a figure, not only
+                clubs of a similar size. A club in the upper half reads
+                &quot;Top 20%&quot;. Below that it reads &quot;Ahead of
+                35%&quot;, the share of clubs with a lower figure. A club with
+                no club below it reads &quot;Bottom 12%&quot;, the share of
+                clubs at that lowest figure.
               </li>
               <li>
                 <strong>Clubs without a figure are left out</strong> of every
