@@ -105,10 +105,9 @@ async function main(): Promise<void> {
 }
 
 main().catch((err: unknown) => {
-  // Listing or setup only: no object text is read before runCensus, which
-  // catches its own read errors.
+  // Name only: a message can quote object text, which must not reach CI logs.
   console.error(
-    `[location-census] failed: ${err instanceof Error ? `${err.name}: ${err.message}` : String(err)}`
+    `[location-census] failed: ${err instanceof Error ? err.name : typeof err}`
   )
   process.exit(1)
 })
