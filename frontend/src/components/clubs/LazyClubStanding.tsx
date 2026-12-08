@@ -1,8 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import type { ScrapedRecord } from '@taverns-red/shared-contracts'
 import { useGlobalClubRace } from '../../hooks/useGlobalClubRace'
-import { useNearViewport } from '../../hooks/useNearViewport'
-import { usePrintRequested } from '../../hooks/usePrintRequested'
+import { useNearViewportOrPrint } from '../../hooks/useNearViewportOrPrint'
 import type { SnapshotDate } from '../../types/snapshotDate'
 import { buildLocalStanding, type StandingClub } from '../../utils/clubStanding'
 import { ClubStandingCard } from './ClubStandingCard'
@@ -35,10 +34,7 @@ export const LazyClubStanding: React.FC<LazyClubStandingProps> = ({
   clubPerformance,
 }) => {
   const [slot, setSlot] = useState<HTMLDivElement | null>(null)
-  const isNearViewport = useNearViewport(slot)
-  const printRequested = usePrintRequested()
-  const canObserve = typeof IntersectionObserver === 'function'
-  const isNear = isNearViewport || printRequested || !canObserve
+  const isNear = useNearViewportOrPrint(slot)
   const readEnabled = enabled && !!date && isNear
   const { race, isLoading, isError } = useGlobalClubRace(date, {
     enabled: readEnabled,

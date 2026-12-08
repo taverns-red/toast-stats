@@ -24,6 +24,7 @@ import {
 } from '@taverns-red/analytics-core'
 import {
   clubIdsMatch,
+  normalizeClubId,
   type GlobalClubRaceValueSpread,
   type ScrapedRecord,
 } from '@taverns-red/shared-contracts'
@@ -156,15 +157,18 @@ export function formatSpreadStanding(standing: SpreadStanding | null): string {
   return `Same as ${standing.samePercent}% of clubs`
 }
 
-function rawRowFor(
-  rows: readonly ScrapedRecord[],
-  clubId: string
-): ScrapedRecord | null {
-  return (
-    rows.find(row =>
-      clubIdsMatch(row['Club Number'] ?? row['ClubId'] ?? row['Club'], clubId)
-    ) ?? null
-  )
+/** Raw rows keyed on the canonical club id, as the pipeline reads them. */
+function rawRowsByClub(
+  rows: readonly ScrapedRecord[]
+): Map<string, ScrapedRecord> {
+  const byClub = new Map<string, ScrapedRecord>()
+  for (const row of rows) {
+    const id = normalizeClubId(
+      row['Club Number'] ?? row['ClubId'] ?? row['Club']
+    )
+    if (id !== '') byClub.set(id, row)
+  }
+  return byClub
 }
 
 function ranksWithin(
@@ -189,9 +193,10 @@ export function buildLocalStanding(
   const self = clubs.find(c => clubIdsMatch(c.clubId, clubId))
   if (!self) return null
 
+  const rowsById = rawRowsByClub(rawRows)
   const measured = clubs.map(c => ({
     club: c,
-    measures: clubMeasures(c, rawRowFor(rawRows, c.clubId)),
+    measures: clubMeasures(c, rowsById.get(normalizeClubId(c.clubId)) ?? null),
   }))
   const own = measured.find(m => m.club === self)!.measures
   // Area ids repeat across divisions in some districts, so an Area is the
