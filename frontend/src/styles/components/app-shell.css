@@ -3627,6 +3627,11 @@
   .club-standing__table {
     table-layout: fixed;
     width: 100%;
+    /* Below this the columns are too narrow for "Membership" and
+       "Worldwide" (they break under 286px with the phone widths below), so
+       a 320 or 360px phone scrolls the table in its box instead. A 375px
+       phone has a 305px table and does not scroll. */
+    min-width: 300px;
     border-collapse: collapse;
     font-family: var(--sans);
     font-size: 0.875rem;
@@ -3683,27 +3688,27 @@
 
     /* At 375px equal columns with 6px side padding left 64px of text, and
        "Worldwide" (65px) and "Membership" (75px) broke mid-word. Narrower
-       padding and a wider "Membership kept" column fit both, with about 3px
-       to spare (club-standing-card.smoke.ts). */
+       padding and a wider "Membership kept" column fit both down to a 286px
+       table; the min-width above keeps it wider (club-standing-card.smoke.ts). */
     .club-standing__table th,
     .club-standing__table td {
       padding: 8px 4px;
     }
 
     .club-standing__table col:nth-child(1) {
-      width: 25%;
+      width: 26%;
     }
 
     .club-standing__table col:nth-child(2) {
-      width: 28%;
+      width: 29%;
     }
 
     .club-standing__table col:nth-child(3) {
-      width: 23.5%;
+      width: 22.5%;
     }
 
     .club-standing__table col:nth-child(4) {
-      width: 23.5%;
+      width: 22.5%;
     }
   }
 
