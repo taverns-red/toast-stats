@@ -25,6 +25,8 @@ import {
   PREVIEW,
   RESTORE,
   RESTORE_ENVIRONMENT,
+  RESTORE_DRILL,
+  RESTORE_DRILL_ENVIRONMENT,
   KNOWN_IDENTITIES,
   READER_GUARD_EXEMPT,
   byEvent,
@@ -409,6 +411,42 @@ describe('data-reader jobs (#2872 B2)', () => {
       'data-pipeline.yml::data-auto-restore-execute',
       'gcp-identity-smoke.yml::restore',
     ])
+  })
+
+  it('checks the restore drill variable is non-empty before its auth step (#3080)', () => {
+    const drillJobs = Object.entries(EXPECTED).filter(
+      ([, id]) => id === RESTORE_DRILL
+    )
+    expect(drillJobs.map(([k]) => k)).toEqual([
+      'raw-csv-restore-drill.yml::drill',
+    ])
+    const missing: string[] = []
+    for (const [key] of drillJobs) {
+      const [file, job] = key.split('::')
+      const steps = wfOf(file!).jobs![job!]!.steps!
+      const authAt = steps.findIndex(s =>
+        /google-github-actions\/auth/.test(s.uses ?? '')
+      )
+      if (!hasGuard(steps, authAt, 'GCP_RESTORE_DRILL_SA')) missing.push(key)
+    }
+    expect(missing).toEqual([])
+  })
+
+  it('pairs the restore drill identity with the restore-drill environment, and nothing else uses either (#3080)', () => {
+    const envs = collectEnvironments(files)
+    const drillJobs = Object.entries(EXPECTED)
+      .filter(([, id]) => id === RESTORE_DRILL)
+      .map(([k]) => k)
+    const wrongEnv = drillJobs.filter(
+      k => envs[k] !== RESTORE_DRILL_ENVIRONMENT
+    )
+    const otherEnvUsers = Object.entries(envs)
+      .filter(([, e]) => e === RESTORE_DRILL_ENVIRONMENT)
+      .map(([k]) => k)
+      .filter(k => !drillJobs.includes(k))
+    expect(wrongEnv).toEqual([])
+    expect(otherEnvUsers).toEqual([])
+    expect(drillJobs).toEqual(['raw-csv-restore-drill.yml::drill'])
   })
 
   it('checks the media variable is non-empty before every media auth step (#2972)', () => {

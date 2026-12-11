@@ -8,6 +8,11 @@
  * backfill copies the rest. The offsite bucket is append-only: nothing in
  * the pipeline overwrites or deletes there.
  *
+ * #3080: after a date's copy, the daily checks every offsite object against
+ * staging (size, md5, crc32c) and only then creates
+ * `raw-csv-manifests/<date>.json` offsite, create only, as its last write
+ * for that date. A partial or mismatched copy gets no manifest.
+ *
  * Runs the REAL scripts against the gcloud shim (a temp directory standing in
  * for GCS).
  */
@@ -17,6 +22,7 @@ import { spawnSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
+import { parseManifest } from '../offsiteManifest.js'
 
 const REPO = process.cwd()
 const COPY = path.join(REPO, 'scripts/pipeline/offsite-raw-csv.sh')
@@ -49,16 +55,24 @@ function run(
       SHIM_LOG: shimLog,
       GITHUB_STEP_SUMMARY: summary,
       OFFSITE_RAW_CSV_BUCKET: OFFSITE,
+      // Listings carry generation, md5 and crc32c, as the real ones do.
+      SHIM_GENERATIONS: '1',
       ...env,
     },
   })
   return { status: r.status, stdout: r.stdout, stderr: r.stderr }
 }
 
+let seededGen = 1_700_000_000_000_000
+
+/** An object with a generation in its shim metadata, as a real write has. */
 function put(bucket: string, objectPath: string, content: string): void {
   const obj = path.join(root, bucket, objectPath)
   fs.mkdirSync(path.dirname(obj), { recursive: true })
   fs.writeFileSync(obj, content)
+  const meta = path.join(root, '.meta', bucket, objectPath)
+  fs.mkdirSync(path.dirname(meta), { recursive: true })
+  fs.writeFileSync(meta, `generation=${++seededGen}\n`)
 }
 
 function putRaw(date: string, bucket = STAGING): void {
@@ -131,10 +145,10 @@ describe('offsite-raw-csv.sh: the daily copy (#3478)', () => {
     putRaw('2026-12-05')
     const r = run(COPY, [STAGING, '2026-12-05'])
     expect(r.status, r.stderr).toBe(0)
-    expect(objects(OFFSITE)).toEqual([
-      'raw-csv/2026-12-05/all-districts.csv',
-      'raw-csv/2026-12-05/district-61/club-performance.csv',
-      'raw-csv/2026-12-05/metadata.json',
+    expect(objects(OFFSITE, 'raw-csv')).toEqual([
+      '2026-12-05/all-districts.csv',
+      '2026-12-05/district-61/club-performance.csv',
+      '2026-12-05/metadata.json',
     ])
     expect(summaryText()).toContain(
       `- **Offsite raw-csv copy** (#3478): raw-csv/2026-12-05/ copied to gs://${OFFSITE}`
@@ -277,6 +291,328 @@ describe('offsite-raw-csv.sh: the daily copy (#3478)', () => {
   })
 })
 
+describe('offsite-raw-csv.sh: the verified manifest (#3080)', () => {
+  const MANIFEST = 'raw-csv-manifests/2026-12-05.json'
+
+  interface Listed {
+    name: string
+    size: number
+    generation: string
+    md5_hash: string
+    crc32c_hash: string
+  }
+  /** What the shim lists for a prefix, as the real `objects list` does. */
+  function listed(bucket: string, prefix: string): Map<string, Listed> {
+    const r = spawnSync(
+      SHIM,
+      [
+        'storage',
+        'objects',
+        'list',
+        `gs://${bucket}/${prefix}**`,
+        '--format=json',
+      ],
+      {
+        encoding: 'utf-8',
+        env: { ...process.env, SHIM_ROOT: root, SHIM_GENERATIONS: '1' },
+      }
+    )
+    const rows = JSON.parse(r.stdout) as Listed[]
+    return new Map(rows.map(o => [o.name.slice(prefix.length), o]))
+  }
+  const manifest = () =>
+    JSON.parse(read(OFFSITE, MANIFEST)) as {
+      version: number
+      date: string
+      sourceBucket: string
+      offsiteBucket: string
+      prefix: string
+      createdAt: string
+      objectCount: number
+      totalBytes: number
+      objects: Array<Record<string, string>>
+    }
+
+  it('writes raw-csv-manifests/<date>.json after a verified copy, with every object pinned', () => {
+    putRaw('2026-12-05')
+    const r = run(COPY, [STAGING, '2026-12-05'])
+    expect(r.status, r.stderr).toBe(0)
+    expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual(['2026-12-05.json'])
+    const m = manifest()
+    const src = listed(STAGING, 'raw-csv/2026-12-05/')
+    const off = listed(OFFSITE, 'raw-csv/2026-12-05/')
+    expect(m).toMatchObject({
+      version: 1,
+      date: '2026-12-05',
+      sourceBucket: STAGING,
+      offsiteBucket: OFFSITE,
+      prefix: 'raw-csv/2026-12-05/',
+      objectCount: 3,
+      totalBytes: [...src.values()].reduce((n, o) => n + o.size, 0),
+    })
+    expect(m.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/)
+    expect(m.objects.map(o => o.name)).toEqual([
+      'all-districts.csv',
+      'district-61/club-performance.csv',
+      'metadata.json',
+    ])
+    for (const e of m.objects) {
+      const s = src.get(e.name!)!
+      const o = off.get(e.name!)!
+      expect(e).toEqual({
+        name: e.name,
+        size: String(s.size),
+        md5Hash: s.md5_hash,
+        crc32c: s.crc32c_hash,
+        sourceGeneration: s.generation,
+        offsiteGeneration: o.generation,
+      })
+      expect(o.md5_hash).toBe(s.md5_hash)
+    }
+    expect(summaryText()).toContain(
+      `- **Offsite raw-csv manifest** (#3080): raw-csv/2026-12-05/ verified (3 objects), raw-csv-manifests/2026-12-05.json written`
+    )
+  })
+
+  it('creates the manifest only (--no-clobber, so ifGenerationMatch=0) and as the last call for the date', () => {
+    putRaw('2026-12-05')
+    run(COPY, [STAGING, '2026-12-05'])
+    const calls = gcloudCalls()
+    const writes = calls.filter(
+      c => c.includes(MANIFEST) && /^storage cp /.test(c)
+    )
+    expect(writes).toHaveLength(1)
+    expect(writes[0]).toMatch(/--no-clobber/)
+    const at = calls.indexOf(writes[0]!)
+    expect(at).toBe(calls.length - 1)
+    const rsyncAt = calls.findIndex(c => /^storage rsync /.test(c))
+    const listAts = calls
+      .map((c, i) =>
+        /^storage objects list .*raw-csv\/2026-12-05\//.test(c) ? i : -1
+      )
+      .filter(i => i >= 0)
+    expect(listAts).toHaveLength(2)
+    for (const i of [rsyncAt, ...listAts]) expect(i).toBeLessThan(at)
+  })
+
+  it('writes a manifest the restore drill reads (parseManifest)', () => {
+    putRaw('2026-12-05')
+    run(COPY, [STAGING, '2026-12-05'])
+    expect(parseManifest(read(OFFSITE, MANIFEST), '2026-12-05')).toMatchObject({
+      ok: true,
+    })
+  })
+
+  it('keeps an existing manifest as it is and says so', () => {
+    putRaw('2026-12-05')
+    put(OFFSITE, MANIFEST, '{"first":true}\n')
+    const r = run(COPY, [STAGING, '2026-12-05'])
+    expect(r.status, r.stderr).toBe(0)
+    expect(read(OFFSITE, MANIFEST)).toBe('{"first":true}\n')
+    expect(gcloudCalls().some(c => /^storage cp /.test(c))).toBe(false)
+    expect(summaryText()).toContain(
+      '- **Offsite raw-csv manifest** (#3080): raw-csv-manifests/2026-12-05.json already there'
+    )
+  })
+
+  it('a partial copy gets no manifest: a warning with a count, never a failed exit', () => {
+    putRaw('2026-12-05')
+    const r = run(COPY, [STAGING, '2026-12-05'], {
+      SHIM_COPY_SKIP: '^metadata\\.json$',
+    })
+    expect(r.status, r.stderr).toBe(0)
+    expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
+    expect(r.stderr).toMatch(
+      /::warning::.*raw-csv\/2026-12-05\/.*not verified \(missing: 1\).*no manifest.*\(#3080\)/
+    )
+    expect(summaryText()).toContain(
+      '- **Offsite raw-csv manifest** (#3080): ⚠️ NOT WRITTEN for raw-csv/2026-12-05/ (missing: 1)'
+    )
+  })
+
+  it('an offsite object whose bytes differ from staging gets no manifest', () => {
+    putRaw('2026-12-05')
+    put(OFFSITE, 'raw-csv/2026-12-05/metadata.json', '{"older":1}\n')
+    const r = run(COPY, [STAGING, '2026-12-05'])
+    expect(r.status, r.stderr).toBe(0)
+    expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
+    expect(summaryText()).toContain(
+      'NOT WRITTEN for raw-csv/2026-12-05/ (mismatched: 1)'
+    )
+  })
+
+  it('an offsite object staging does not have gets no manifest', () => {
+    putRaw('2026-12-05')
+    put(OFFSITE, 'raw-csv/2026-12-05/stray.csv', 'x\n')
+    const r = run(COPY, [STAGING, '2026-12-05'])
+    expect(r.status, r.stderr).toBe(0)
+    expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
+    expect(summaryText()).toContain(
+      'NOT WRITTEN for raw-csv/2026-12-05/ (extra: 1)'
+    )
+  })
+
+  it('a listing without hashes or generations gets no manifest', () => {
+    putRaw('2026-12-05')
+    // No generation anywhere: the shim then lists no generation or hashes.
+    fs.rmSync(path.join(root, '.meta'), { recursive: true, force: true })
+    const r = run(COPY, [STAGING, '2026-12-05'], { SHIM_GENERATIONS: '0' })
+    expect(r.status, r.stderr).toBe(0)
+    expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
+    expect(summaryText()).toContain(
+      'NOT WRITTEN for raw-csv/2026-12-05/ (no-hash: '
+    )
+  })
+
+  it('a failed listing gets no manifest', () => {
+    putRaw('2026-12-05')
+    const r = run(COPY, [STAGING, '2026-12-05'], {
+      SHIM_FAIL_MATCH: '^objects list ',
+    })
+    expect(r.status, r.stderr).toBe(0)
+    expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
+    expect(summaryText()).toContain(
+      'NOT WRITTEN for raw-csv/2026-12-05/ (list-failed)'
+    )
+  })
+
+  it('a failed copy writes no manifest and lists nothing', () => {
+    putRaw('2026-12-05')
+    run(COPY, [STAGING, '2026-12-05'], { SHIM_FAIL_MATCH: '^rsync ' })
+    expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
+    expect(gcloudCalls().some(c => /objects list/.test(c))).toBe(false)
+  })
+
+  it('a failed manifest upload is a warning, never a failed exit', () => {
+    putRaw('2026-12-05')
+    const r = run(COPY, [STAGING, '2026-12-05'], {
+      SHIM_FAIL_MATCH: '^cp ',
+    })
+    expect(r.status, r.stderr).toBe(0)
+    expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
+    expect(summaryText()).toContain(
+      'NOT WRITTEN for raw-csv/2026-12-05/ (upload-failed)'
+    )
+  })
+
+  it('a hung manifest step stops at OFFSITE_MANIFEST_BUDGET for the date, keeps the copy, and exits 0', () => {
+    putRaw('2026-12-05')
+    const started = Date.now()
+    const r = run(COPY, [STAGING, '2026-12-05'], {
+      // Every manifest call hangs; the copy itself does not.
+      SHIM_SLEEP: '30',
+      SHIM_SLEEP_MATCH: '^(objects|cp) ',
+      OFFSITE_MANIFEST_BUDGET: '2',
+    })
+    expect(Date.now() - started).toBeLessThan(10_000)
+    expect(r.status, r.stderr).toBe(0)
+    expect(objects(OFFSITE, 'raw-csv/2026-12-05')).toHaveLength(3)
+    expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
+    expect(summaryText()).toContain(
+      'NOT WRITTEN for raw-csv/2026-12-05/ (timed-out)'
+    )
+  }, 30_000)
+
+  it('a hang after the existence check is cut off by the same budget', () => {
+    putRaw('2026-12-05')
+    const started = Date.now()
+    const r = run(COPY, [STAGING, '2026-12-05'], {
+      SHIM_SLEEP: '30',
+      SHIM_SLEEP_MATCH: '^objects list gs://[^ ]*/raw-csv/',
+      OFFSITE_MANIFEST_BUDGET: '2',
+    })
+    expect(Date.now() - started).toBeLessThan(10_000)
+    expect(r.status, r.stderr).toBe(0)
+    expect(summaryText()).toContain(
+      'NOT WRITTEN for raw-csv/2026-12-05/ (timed-out)'
+    )
+  }, 30_000)
+
+  it('a manifest another run created after the check is reported as already there, not written', () => {
+    putRaw('2026-12-05')
+    put(OFFSITE, MANIFEST, '{"other":1}\n')
+    const r = run(COPY, [STAGING, '2026-12-05'], {
+      SHIM_LIST_EMPTY_MATCH: 'raw-csv-manifests/',
+    })
+    expect(r.status, r.stderr).toBe(0)
+    expect(read(OFFSITE, MANIFEST)).toBe('{"other":1}\n')
+    expect(summaryText()).toContain(
+      '- **Offsite raw-csv manifest** (#3080): raw-csv-manifests/2026-12-05.json already there (created by another run during this one)'
+    )
+    expect(summaryText()).not.toContain('json written')
+  })
+
+  it('offsite-manifest.jq refuses a listing with two versions of one object', () => {
+    const tmpJ = path.join(tmp, 'versions')
+    fs.mkdirSync(tmpJ)
+    const o = {
+      name: 'raw-csv/2026-12-05/a.csv',
+      size: 1,
+      generation: '1',
+      md5_hash: 'm',
+      crc32c_hash: 'c',
+    }
+    fs.writeFileSync(path.join(tmpJ, 's.json'), JSON.stringify([o]))
+    fs.writeFileSync(
+      path.join(tmpJ, 'o.json'),
+      JSON.stringify([o, { ...o, generation: '2' }])
+    )
+    const r = spawnSync(
+      'jq',
+      [
+        '-n',
+        '--slurpfile',
+        's',
+        path.join(tmpJ, 's.json'),
+        '--slurpfile',
+        'o',
+        path.join(tmpJ, 'o.json'),
+        '--arg',
+        'd',
+        '2026-12-05',
+        '--arg',
+        'src',
+        STAGING,
+        '--arg',
+        'off',
+        OFFSITE,
+        '--arg',
+        'now',
+        '2026-12-05T10:00:00Z',
+        '-f',
+        path.join(REPO, 'scripts/pipeline/offsite-manifest.jq'),
+      ],
+      { encoding: 'utf-8' }
+    )
+    expect(JSON.parse(r.stdout)).toEqual({ error: 'versioned', count: 1 })
+  })
+
+  it('the manifest budget defaults to 90 s', () => {
+    expect(
+      fs.readFileSync(
+        path.join(REPO, 'scripts/pipeline/offsite-manifest.sh'),
+        'utf-8'
+      )
+    ).toMatch(/OFFSITE_MANIFEST_BUDGET:-90\b/)
+  })
+
+  it('a bad OFFSITE_MANIFEST_BUDGET is a usage error (exit 2), with no call', () => {
+    putRaw('2026-12-05')
+    for (const b of ['0', 'abc', '-5']) {
+      expect(
+        run(COPY, [STAGING, '2026-12-05'], { OFFSITE_MANIFEST_BUDGET: b })
+          .status
+      ).toBe(2)
+    }
+    expect(gcloudCalls()).toEqual([])
+  })
+
+  it('still prints nothing on stdout (R4)', () => {
+    putRaw('2026-12-05')
+    expect(run(COPY, [STAGING, '2026-12-05']).stdout).toBe('')
+  })
+})
+
 describe('backfill-raw-csv-offsite.sh: the one-time backfill (#3478)', () => {
   it('--dry-run writes nothing to the offsite bucket', () => {
     putRaw('2026-11-30')
@@ -293,11 +629,7 @@ describe('backfill-raw-csv-offsite.sh: the one-time backfill (#3478)', () => {
     put(STAGING, 'snapshots/2026-12-05/district_61.json', '{}')
     const r = run(BACKFILL, [STAGING])
     expect(r.status, r.stderr).toBe(0)
-    expect(objects(OFFSITE)).toEqual(
-      objects(STAGING, '')
-        .filter(p => p.startsWith('raw-csv/'))
-        .sort()
-    )
+    expect(objects(OFFSITE, 'raw-csv')).toEqual(objects(STAGING, 'raw-csv'))
     expect(r.stderr).toMatch(/staging raw-csv objects: 6/)
     expect(r.stderr).toMatch(
       /staging raw-csv objects present offsite \(names checked, not bytes\): 6 of 6/
@@ -332,7 +664,9 @@ describe('backfill-raw-csv-offsite.sh: the one-time backfill (#3478)', () => {
     put(OFFSITE, 'raw-csv/2026-12-05/metadata.json', 'first copy\n')
     put(OFFSITE, 'raw-csv/2020-01-01/gone-from-staging.csv', 'kept\n')
     const r = run(BACKFILL, [STAGING])
-    expect(r.status, r.stderr).toBe(0)
+    // The kept older copy differs from staging, so the date cannot get a
+    // manifest (#3080) and the backfill says so; nothing is overwritten.
+    expect(r.status, r.stderr).toBe(1)
     expect(read(OFFSITE, 'raw-csv/2026-12-05/metadata.json')).toBe(
       'first copy\n'
     )
@@ -362,6 +696,73 @@ describe('backfill-raw-csv-offsite.sh: the one-time backfill (#3478)', () => {
   it('needs the source bucket (exit 2)', () => {
     expect(run(BACKFILL, []).status).toBe(2)
     expect(run(BACKFILL, ['--dry-run']).status).toBe(2)
+  })
+})
+
+describe('backfill-raw-csv-offsite.sh: manifests for the dates it copies (#3080)', () => {
+  it('writes a verified manifest for every staging date, through offsite-manifest.sh', () => {
+    putRaw('2026-11-30')
+    putRaw('2026-12-05')
+    const r = run(BACKFILL, [STAGING])
+    expect(r.status, r.stderr).toBe(0)
+    expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([
+      '2026-11-30.json',
+      '2026-12-05.json',
+    ])
+    expect(
+      parseManifest(
+        read(OFFSITE, 'raw-csv-manifests/2026-12-05.json'),
+        '2026-12-05'
+      )
+    ).toMatchObject({ ok: true })
+    expect(r.stderr).toMatch(
+      /manifests: 2 written, 0 already there, 0 not written/
+    )
+    // Create only, the same call the daily makes.
+    const cps = gcloudCalls().filter(c => /^storage cp /.test(c))
+    expect(cps).toHaveLength(2)
+    for (const c of cps) expect(c).toContain('--no-clobber')
+  })
+
+  it('keeps a manifest that is already there and counts it', () => {
+    putRaw('2026-11-30')
+    putRaw('2026-12-05')
+    put(OFFSITE, 'raw-csv-manifests/2026-11-30.json', '{"kept":1}\n')
+    const r = run(BACKFILL, [STAGING])
+    expect(r.status, r.stderr).toBe(0)
+    expect(read(OFFSITE, 'raw-csv-manifests/2026-11-30.json')).toBe(
+      '{"kept":1}\n'
+    )
+    expect(r.stderr).toMatch(
+      /manifests: 1 written, 1 already there, 0 not written/
+    )
+  })
+
+  it('a date that does not verify fails the backfill and gets no manifest; the others still do', () => {
+    putRaw('2026-11-30')
+    putRaw('2026-12-05')
+    put(OFFSITE, 'raw-csv/2026-12-05/metadata.json', 'first copy\n')
+    const r = run(BACKFILL, [STAGING])
+    expect(r.status).toBe(1)
+    expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual(['2026-11-30.json'])
+    expect(r.stderr).toMatch(
+      /manifests: 1 written, 0 already there, 1 not written/
+    )
+    expect(r.stderr).toMatch(/::error::.*1 date\(s\) .*no manifest/)
+  })
+
+  it('--dry-run makes no manifest call', () => {
+    putRaw('2026-12-05')
+    const r = run(BACKFILL, ['--dry-run', STAGING])
+    expect(r.status, r.stderr).toBe(0)
+    expect(
+      gcloudCalls().filter(c => /objects list|^storage cp /.test(c))
+    ).toEqual([])
+  })
+
+  it('still prints nothing on stdout (R4)', () => {
+    putRaw('2026-12-05')
+    expect(run(BACKFILL, [STAGING]).stdout).toBe('')
   })
 })
 

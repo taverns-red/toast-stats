@@ -97,3 +97,64 @@ jobs:
         run: |
           echo "::error::Daily data pipeline manifest is stale — a pipeline-stale issue has been filed."
           exit 1
+
+  # ADR 0025 in taverns-red/ops: a restore drill that hasn't passed in 95
+  # days counts as failed (#3080). Reads the newest successful drill run on
+  # main; decision logic in scripts/lib/restoreDrillStaleness.ts.
+  restore-drill-stale:
+    name: Check the raw-CSV restore drill passed within 95 days
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check the last passing drill
+        id: drill
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          RUNS="repos/${GH_REPO}/actions/workflows/raw-csv-restore-drill.yml/runs"
+          LAST_PASS_AT=$(gh api "${RUNS}?branch=main&status=success&per_page=1" \
+            --jq '.workflow_runs[0].updated_at // ""')
+          export LAST_PASS_AT
+          npx tsx scripts/check-restore-drill-staleness.ts
+
+      - name: Open or update the restore-drill alert
+        if: steps.drill.outputs.stale == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: ${{ steps.drill.outputs.title }}
+          BODY_FILE: ${{ steps.drill.outputs.body_file }}
+        run: |
+          gh label create restore-drill --color B60205 \
+            --description "Raw-CSV restore drill failed or is overdue (#3080)" 2>/dev/null || true
+          EXISTING=$(gh issue list --label restore-drill --state open --json number --jq '.[0].number // empty')
+          if [ -n "${EXISTING}" ]; then
+            gh issue comment "${EXISTING}" --body-file "${BODY_FILE}"
+          else
+            gh issue create --title "${TITLE}" --label restore-drill --body-file "${BODY_FILE}"
+          fi
+
+      - name: Fail when the drill is overdue
+        if: steps.drill.outputs.stale == 'true'
+        run: |
+          echo "::error::No raw-CSV restore drill has passed in 95 days; see the restore-drill issue."
+          exit 1

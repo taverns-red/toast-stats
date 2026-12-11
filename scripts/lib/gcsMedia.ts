@@ -27,6 +27,8 @@ import type {
 } from './stripClubContact.js'
 import type { PruneIo } from './pruneGapDistricts.js'
 import type { RewriteIo } from './locationRewrite.js'
+import type { DrillIo } from './rawCsvRestoreDrill.js'
+import { manifestDateOf } from './offsiteManifest.js'
 
 type RequestOptions = Parameters<Storage['authClient']['request']>[0]
 
@@ -238,39 +240,199 @@ export function locationRewriteBucket(
     list,
     read,
     write,
-    backup: async (name, generation, backupName) => {
-      const url =
-        `${storage.apiEndpoint}/storage/v1/b/${encodeURIComponent(bucketName)}` +
-        `/o/${encodeURIComponent(name)}/rewriteTo/b/` +
-        `${encodeURIComponent(backupBucketName)}/o/${encodeURIComponent(backupName)}`
-      let token: string | undefined
-      for (let call = 0; call < 100; call++) {
-        let res: { data: RewriteResponse }
-        try {
-          res = await storage.authClient.request<RewriteResponse>({
-            url,
-            method: 'POST',
-            params: {
-              sourceGeneration: generation,
-              ifGenerationMatch: '0',
-              ...(token !== undefined ? { rewriteToken: token } : {}),
-            },
-            data: {},
-          } as RequestOptions)
-        } catch (err) {
-          const status = statusOf(err)
-          throw status === null
-            ? new Error('backup request failed')
-            : new HttpStatusError(status)
-        }
-        if (res.data.done && res.data.resource) {
-          return toStoredMeta(res.data.resource)
-        }
-        if (!res.data.rewriteToken)
-          throw new Error('backup rewrite gave no token')
-        token = res.data.rewriteToken
+    backup: (name, generation, backupName) =>
+      rewriteCreateOnly(
+        storage,
+        bucketName,
+        name,
+        generation,
+        backupBucketName,
+        backupName
+      ),
+  }
+}
+
+// ── #3080: the raw-CSV restore drill ─────────────────────
+
+/** Any JSON API failure, reduced to its status (or a fixed text). */
+const reduced = (err: unknown, what: string): Error => {
+  const status = statusOf(err)
+  return status === null
+    ? new Error(`${what} failed`)
+    : new HttpStatusError(status)
+}
+
+const objectUrl = (storage: Storage, bucketName: string, name: string) =>
+  `${storage.apiEndpoint}/storage/v1/b/${encodeURIComponent(bucketName)}` +
+  `/o/${encodeURIComponent(name)}`
+
+/**
+ * Server-side `rewriteTo` of one generation to `destName`, with
+ * ifGenerationMatch=0 on every call including continuations, so it can only
+ * create. Returns the copy's metadata from the response. Not retried: a lost
+ * response would retry into a 412.
+ */
+async function rewriteCreateOnly(
+  storage: Storage,
+  sourceBucket: string,
+  name: string,
+  generation: string,
+  destBucket: string,
+  destName: string
+): Promise<StoredObjectMeta> {
+  const url =
+    `${objectUrl(storage, sourceBucket, name)}/rewriteTo/b/` +
+    `${encodeURIComponent(destBucket)}/o/${encodeURIComponent(destName)}`
+  let token: string | undefined
+  for (let call = 0; call < 100; call++) {
+    let res: { data: RewriteResponse }
+    try {
+      res = await storage.authClient.request<RewriteResponse>({
+        url,
+        method: 'POST',
+        params: {
+          sourceGeneration: generation,
+          ifGenerationMatch: '0',
+          ...(token !== undefined ? { rewriteToken: token } : {}),
+        },
+        data: {},
+      } as RequestOptions)
+    } catch (err) {
+      throw reduced(err, 'copy')
+    }
+    if (res.data.done && res.data.resource) {
+      return toStoredMeta(res.data.resource)
+    }
+    if (!res.data.rewriteToken) throw new Error('copy gave no token')
+    token = res.data.rewriteToken
+  }
+  throw new Error('copy did not finish')
+}
+
+interface ListPage {
+  items?: Array<Record<string, unknown>>
+  prefixes?: string[]
+  nextPageToken?: string
+}
+
+/** Every object (or, with a delimiter, every folder) under `prefix`. */
+async function listAll(
+  storage: Storage,
+  bucketName: string,
+  prefix: string,
+  delimiter?: string
+): Promise<{ items: StoredObjectMeta[]; prefixes: string[] }> {
+  const items: StoredObjectMeta[] = []
+  const prefixes: string[] = []
+  let pageToken: string | undefined
+  do {
+    let res: { data: ListPage }
+    try {
+      res = await storage.authClient.request<ListPage>({
+        url: `${storage.apiEndpoint}/storage/v1/b/${encodeURIComponent(bucketName)}/o`,
+        params: {
+          prefix,
+          ...(delimiter !== undefined ? { delimiter } : {}),
+          ...(pageToken !== undefined ? { pageToken } : {}),
+        },
+        retry: true,
+      } as RequestOptions)
+    } catch (err) {
+      throw reduced(err, 'list')
+    }
+    for (const it of res.data.items ?? []) items.push(toStoredMeta(it))
+    prefixes.push(...(res.data.prefixes ?? []))
+    pageToken = res.data.nextPageToken
+  } while (pageToken)
+  return { items, prefixes }
+}
+
+/** The date folders under `prefix` (`raw-csv/2026-12-08/` -> `2026-12-08`). */
+const datesUnder = async (
+  storage: Storage,
+  bucketName: string,
+  prefix: string
+): Promise<string[]> =>
+  (await listAll(storage, bucketName, prefix, '/')).prefixes
+    .map(p => p.slice(prefix.length).replace(/\/$/, ''))
+    .filter(d => d !== '')
+    .sort()
+
+/** An object's bytes, or null on 404. */
+async function mediaOrNull(
+  storage: Storage,
+  bucketName: string,
+  name: string
+): Promise<Buffer | null> {
+  try {
+    return await readObjectMedia(storage, bucketName, name, {
+      decompress: true,
+    })
+  } catch (err) {
+    if (statusOf(err) === 404) return null
+    throw reduced(err, 'read')
+  }
+}
+
+/** The three buckets the restore drill touches. */
+export interface DrillBuckets {
+  /** Staging: listed for its `raw-csv/` date folders only. */
+  source: string
+  /** The offsite raw-csv bucket: manifests and objects, read only. */
+  offsite: string
+  /** The backup bucket: the drill creates, lists and deletes under `drill/`. */
+  backup: string
+}
+
+/**
+ * The restore drill (#3080): lists staging's `raw-csv/` dates, reads
+ * manifests and objects in the offsite bucket, and restores into `drill/`
+ * in the backup bucket. Every copy is create only; every delete is under
+ * `drill/` and conditional on the generation the drill restored.
+ */
+export function restoreDrillBucket(
+  storage: Storage,
+  buckets: DrillBuckets
+): DrillIo {
+  return {
+    listManifestDates: async () =>
+      (await listAll(storage, buckets.offsite, 'raw-csv-manifests/')).items
+        .map(o => manifestDateOf(o.name))
+        .filter((d): d is string => d !== null)
+        .sort(),
+    listSourceDates: () => datesUnder(storage, buckets.source, 'raw-csv/'),
+    readManifest: date =>
+      mediaOrNull(storage, buckets.offsite, `raw-csv-manifests/${date}.json`),
+    listOffsite: async date =>
+      (await listAll(storage, buckets.offsite, `raw-csv/${date}/`)).items,
+    restore: (offsiteName, generation, drillName) => {
+      if (!offsiteName.startsWith('raw-csv/'))
+        throw new Error('not a raw-csv object')
+      if (!drillName.startsWith('drill/')) throw new Error('not a drill object')
+      return rewriteCreateOnly(
+        storage,
+        buckets.offsite,
+        offsiteName,
+        generation,
+        buckets.backup,
+        drillName
+      )
+    },
+    remove: async (drillName, generation) => {
+      if (!drillName.startsWith('drill/')) throw new Error('not a drill object')
+      try {
+        await storage.authClient.request({
+          url: objectUrl(storage, buckets.backup, drillName),
+          method: 'DELETE',
+          params: { ifGenerationMatch: generation },
+        } as RequestOptions)
+      } catch (err) {
+        throw reduced(err, 'delete')
       }
-      throw new Error('backup rewrite did not finish')
+    },
+    listDrill: async prefix => {
+      if (!prefix.startsWith('drill/')) throw new Error('not a drill prefix')
+      return (await listAll(storage, buckets.backup, prefix)).items
     },
   }
 }

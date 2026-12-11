@@ -13,6 +13,10 @@
 # objects, which is never passed. Only the dates given are copied, never the
 # whole prefix (backfill-raw-csv-offsite.sh does that, once).
 #
+# After a date's copy succeeds, offsite-manifest.sh writes its verified
+# manifest, gs://$OFFSITE_RAW_CSV_BUCKET/raw-csv-manifests/<date>.json
+# (#3080), create only and best effort. See that script.
+#
 # Each date's copy is cut off after OFFSITE_RAW_CSV_TIMEOUT seconds (default
 # 300), so a stalled or endlessly retrying gcloud cannot hold the daily past
 # its 30-minute job limit.
@@ -26,7 +30,9 @@
 # Env: GCLOUD (default `gcloud`), GITHUB_STEP_SUMMARY (a line per date),
 #      OFFSITE_RAW_CSV_BUCKET (default in raw-source-config.sh),
 #      OFFSITE_RAW_CSV_TIMEOUT (seconds per date, default 300; a positive
-#      integer, else a usage error).
+#      integer, else a usage error),
+#      OFFSITE_MANIFEST_BUDGET (seconds for one date's manifest step,
+#      default 90; see offsite-manifest.sh).
 # Output: nothing on stdout (R4). Exit codes: 0 always, 2 usage.
 set -euo pipefail
 
@@ -44,6 +50,8 @@ done
 
 TIMEOUT="${OFFSITE_RAW_CSV_TIMEOUT:-300}"
 [[ "${TIMEOUT}" =~ ^[1-9][0-9]*$ ]] || usage
+# Checked here too, so a bad value fails before any copy (#3080).
+[[ "${OFFSITE_MANIFEST_BUDGET:-90}" =~ ^[1-9][0-9]*$ ]] || usage
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=raw-source-config.sh
@@ -64,50 +72,18 @@ if [ "${OFFSITE_BUCKET}" = "${SRC}" ]; then
   exit 0
 fi
 
-FLAG="$(mktemp)"
-rm -f "${FLAG}"
-cleanup() {
-  rm -f "${FLAG}"
-  return 0
-}
-trap cleanup EXIT
-
-# Run "$@", killing it after TIMEOUT seconds; 124 when it was killed, as
-# coreutils `timeout` returns. Pure bash, because macOS has no `timeout`.
-# The watchdog's stdio goes to /dev/null so no stray `sleep` holds the
-# caller's pipes open.
-with_timeout() {
-  local pid dog rc=0
-  "$@" &
-  pid=$!
-  (
-    sleep "${TIMEOUT}" &
-    s=$!
-    trap 'kill "${s}" 2>/dev/null; exit 0' TERM
-    wait "${s}"
-    : >"${FLAG}"
-    pkill -TERM -P "${pid}" 2>/dev/null || true
-    kill -TERM "${pid}" 2>/dev/null || true
-  ) </dev/null >/dev/null 2>&1 &
-  dog=$!
-  wait "${pid}" || rc=$?
-  kill -TERM "${dog}" 2>/dev/null || true
-  wait "${dog}" 2>/dev/null || true
-  # (A command that finished just as the watchdog fired keeps its status.)
-  if [ -e "${FLAG}" ] && [ "${rc}" != 0 ]; then
-    rm -f "${FLAG}"
-    return 124
-  fi
-  rm -f "${FLAG}"
-  return "${rc}"
-}
+# shellcheck source=with-timeout.sh
+source "${REPO}/scripts/pipeline/with-timeout.sh"
 
 for d in "$@"; do
   rc=0
-  with_timeout "${GCLOUD}" storage rsync -r --no-clobber \
+  with_timeout "${TIMEOUT}" "${GCLOUD}" storage rsync -r --no-clobber \
     "gs://${SRC}/raw-csv/${d}/" "gs://${OFFSITE_BUCKET}/raw-csv/${d}/" || rc=$?
   if [ "${rc}" = 0 ]; then
     echo "${LABEL} raw-csv/${d}/ copied to gs://${OFFSITE_BUCKET}" >>"${SUMMARY}"
+    OFFSITE_RAW_CSV_BUCKET="${OFFSITE_BUCKET}" GCLOUD="${GCLOUD}" \
+      GITHUB_STEP_SUMMARY="${SUMMARY}" \
+      bash "${REPO}/scripts/pipeline/offsite-manifest.sh" "${SRC}" "${d}" || true
     continue
   fi
   why="failed (exit ${rc})"
