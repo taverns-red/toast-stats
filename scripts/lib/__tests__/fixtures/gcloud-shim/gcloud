@@ -74,6 +74,8 @@
 #                          objects whose relative path matches (a short read)
 #   SHIM_DOWNLOAD_LOG      optional: every object a download reads is
 #                          appended as its path (bucket name stripped)
+#   SHIM_LIST_EMPTY_MATCH  optional: ERE; an `objects list` URL matching it
+#                          lists `[]` (a check that lost a race, #3080)
 #   SHIM_GENERATIONS       "1": track generations and soft delete (#2239)
 #   SHIM_UPLOAD_LOG        optional: every object an upload writes is appended
 #                          as `<object path>\t<sha256 of the uploaded,
@@ -664,6 +666,12 @@ case "${CMD}" in
     if [ "${sub}" != list ]; then
       echo "gcloud shim: unsupported: storage objects ${sub}" >&2
       exit 2
+    fi
+    # SHIM_LIST_EMPTY_MATCH: a listing whose URL matches lists nothing, as
+    # one taken just before another writer created the object (#3080).
+    if [ -n "${SHIM_LIST_EMPTY_MATCH:-}" ] && [[ "${url}" =~ ${SHIM_LIST_EMPTY_MATCH} ]]; then
+      echo '[]'
+      exit 0
     fi
     if [ ! -d "${SHIM_ROOT}/${b}" ]; then
       # Real 583 behaviour: the error on stderr AND `[]` on stdout, exit 1.

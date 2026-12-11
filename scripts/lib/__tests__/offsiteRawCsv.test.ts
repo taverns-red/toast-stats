@@ -528,6 +528,65 @@ describe('offsite-raw-csv.sh: the verified manifest (#3080)', () => {
     )
   }, 30_000)
 
+  it('a manifest another run created after the check is reported as already there, not written', () => {
+    putRaw('2026-12-05')
+    put(OFFSITE, MANIFEST, '{"other":1}\n')
+    const r = run(COPY, [STAGING, '2026-12-05'], {
+      SHIM_LIST_EMPTY_MATCH: 'raw-csv-manifests/',
+    })
+    expect(r.status, r.stderr).toBe(0)
+    expect(read(OFFSITE, MANIFEST)).toBe('{"other":1}\n')
+    expect(summaryText()).toContain(
+      '- **Offsite raw-csv manifest** (#3080): raw-csv-manifests/2026-12-05.json already there (created by another run during this one)'
+    )
+    expect(summaryText()).not.toContain('json written')
+  })
+
+  it('offsite-manifest.jq refuses a listing with two versions of one object', () => {
+    const tmpJ = path.join(tmp, 'versions')
+    fs.mkdirSync(tmpJ)
+    const o = {
+      name: 'raw-csv/2026-12-05/a.csv',
+      size: 1,
+      generation: '1',
+      md5_hash: 'm',
+      crc32c_hash: 'c',
+    }
+    fs.writeFileSync(path.join(tmpJ, 's.json'), JSON.stringify([o]))
+    fs.writeFileSync(
+      path.join(tmpJ, 'o.json'),
+      JSON.stringify([o, { ...o, generation: '2' }])
+    )
+    const r = spawnSync(
+      'jq',
+      [
+        '-n',
+        '--slurpfile',
+        's',
+        path.join(tmpJ, 's.json'),
+        '--slurpfile',
+        'o',
+        path.join(tmpJ, 'o.json'),
+        '--arg',
+        'd',
+        '2026-12-05',
+        '--arg',
+        'src',
+        STAGING,
+        '--arg',
+        'off',
+        OFFSITE,
+        '--arg',
+        'now',
+        '2026-12-05T10:00:00Z',
+        '-f',
+        path.join(REPO, 'scripts/pipeline/offsite-manifest.jq'),
+      ],
+      { encoding: 'utf-8' }
+    )
+    expect(JSON.parse(r.stdout)).toEqual({ error: 'versioned', count: 1 })
+  })
+
   it('the manifest budget defaults to 90 s', () => {
     expect(
       fs.readFileSync(
