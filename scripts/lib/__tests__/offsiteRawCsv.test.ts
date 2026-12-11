@@ -590,10 +590,15 @@ describe('offsite-raw-csv.sh: the verified manifest (#3080)', () => {
 
   describe('a rerun rewrote staging metadata.json, only its timestamp (#3538)', () => {
     // The offsite bucket is append-only, so a hand rerun's newer
-    // metadata.json can't replace the copy already there.
+    // metadata.json can't replace the copy already there. The collector
+    // writes it as JSON.stringify(metadata, null, 2), with no final newline
+    // (CollectorOrchestrator.ts), so the top-level timestamp is one line.
     const META = 'raw-csv/2026-12-05/metadata.json'
-    const OLD = '{"timestamp":1765000000000,"dates":{"a":1},"count":7}\n'
-    const NEW = '{"timestamp":1765000099999,"dates":{"a":1},"count":7}\n'
+    const BODY = '  "count": 7,\n  "dates": {\n    "a": 1\n  }'
+    const doc = (ts: string, body = BODY) =>
+      `{\n  "date": "2026-12-05",\n  "timestamp": ${ts},\n${body}\n}`
+    const OLD = doc('1765000000000')
+    const NEW = doc('1765000099999')
 
     /** Staging holds `stg` as metadata.json; offsite already holds `off`. */
     function rerun(off: string, stg: string): void {
@@ -602,14 +607,67 @@ describe('offsite-raw-csv.sh: the verified manifest (#3080)', () => {
       put(OFFSITE, META, off)
     }
 
-    function noManifestFor(off: string, stg: string, count = 1): void {
-      rerun(off, stg)
-      const r = run(COPY, [STAGING, '2026-12-05'])
+    /** Neither file's content reaches stdout, a log or the summary. */
+    function noLeak(r: { stdout: string; stderr: string }): void {
+      for (const out of [r.stdout, r.stderr, summaryText()]) {
+        expect(out).not.toContain('1765000')
+        expect(out).not.toContain('count')
+        expect(out).not.toContain('dates')
+      }
+    }
+
+    function noManifest(
+      r: { status: number | null; stdout: string; stderr: string },
+      reason: string
+    ): void {
       expect(r.status, r.stderr).toBe(0)
       expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
       expect(summaryText()).toContain(
-        `NOT WRITTEN for raw-csv/2026-12-05/ (mismatched: ${count})`
+        `NOT WRITTEN for raw-csv/2026-12-05/ (${reason})`
       )
+      noLeak(r)
+    }
+
+    function noManifestFor(off: string, stg: string, count = 1): void {
+      rerun(off, stg)
+      noManifest(run(COPY, [STAGING, '2026-12-05']), `mismatched: ${count}`)
+    }
+
+    /** Same size, so the check under test is not the size check. */
+    function sameSizeNoManifest(off: string, stg: string): void {
+      expect(stg.length).toBe(off.length)
+      noManifestFor(off, stg)
+    }
+
+    /**
+     * An executable for SHIM_BEFORE_CAT: before the first read of staging
+     * metadata.json it replaces the bytes with `bytes`, and, when
+     * `newGeneration`, gives the object a new generation as a real write
+     * would. A write that lands between the listing and the read.
+     */
+    function rewriteBeforeRead(bytes: string, newGeneration: boolean): string {
+      const hook = path.join(tmp, 'before-cat.sh')
+      const src = path.join(tmp, 'rewrite.json')
+      fs.writeFileSync(src, bytes)
+      const obj = path.join(root, STAGING, META)
+      const meta = path.join(root, '.meta', STAGING, META)
+      const mark = path.join(tmp, 'rewritten')
+      fs.writeFileSync(
+        hook,
+        [
+          '#!/usr/bin/env bash',
+          `[ "$1" = "gs://${STAGING}/${META}" ] || exit 0`,
+          `[ -e "${mark}" ] && exit 0`,
+          `: >"${mark}"`,
+          `cp "${src}" "${obj}"`,
+          newGeneration
+            ? `printf 'generation=%s\\n' 1799999999999999 >"${meta}"`
+            : ':',
+          '',
+        ].join('\n'),
+        { mode: 0o755 }
+      )
+      return hook
     }
 
     it('writes the manifest, pinning the offsite copy, with a toleratedDrift note', () => {
@@ -644,11 +702,19 @@ describe('offsite-raw-csv.sh: the verified manifest (#3080)', () => {
       expect(summaryText()).toContain(
         'raw-csv/2026-12-05/ verified (3 objects), raw-csv-manifests/2026-12-05.json written'
       )
-      // Content never reaches a log, stdout or the summary.
-      for (const out of [r.stdout, r.stderr, summaryText()]) {
-        expect(out).not.toContain('1765000')
-        expect(out).not.toContain('count')
-      }
+      noLeak(r)
+    })
+
+    it('reads each copy at the generation its listing gave', () => {
+      rerun(OLD, NEW)
+      run(COPY, [STAGING, '2026-12-05'])
+      const s = listed(STAGING, 'raw-csv/2026-12-05/').get('metadata.json')!
+      const o = listed(OFFSITE, 'raw-csv/2026-12-05/').get('metadata.json')!
+      const cats = gcloudCalls().filter(c => /^storage cat /.test(c))
+      expect(cats).toEqual([
+        `storage cat gs://${STAGING}/${META}#${s.generation}`,
+        `storage cat gs://${OFFSITE}/${META}#${o.generation}`,
+      ])
     })
 
     it('reads the two metadata.json objects only when their md5 differs', () => {
@@ -660,51 +726,101 @@ describe('offsite-raw-csv.sh: the verified manifest (#3080)', () => {
     })
 
     it('another top-level key differs: no manifest', () => {
-      noManifestFor(OLD, NEW.replace('"count":7', '"count":8'))
-    })
-
-    it('a nested timestamp differs: no manifest', () => {
-      noManifestFor(
-        '{"timestamp":1765000000000,"run":{"timestamp":1765000000000}}\n',
-        '{"timestamp":1765000099999,"run":{"timestamp":1765000099999}}\n'
+      sameSizeNoManifest(
+        OLD,
+        doc('1765000099999', BODY.replace('"count": 7', '"count": 8'))
       )
     })
 
+    it('a nested timestamp differs: no manifest', () => {
+      const nested = (ts: string) =>
+        doc(ts, `  "run": {\n    "timestamp": ${ts}\n  }`)
+      sameSizeNoManifest(nested('1765000000000'), nested('1765000099999'))
+    })
+
     it('the size differs, even when only the timestamp does: no manifest', () => {
-      noManifestFor(OLD, NEW.replace('1765000099999', '176500009999'))
+      noManifestFor(OLD, doc('176500009999'))
     })
 
     it('staging metadata.json is not JSON: no manifest', () => {
-      const broken = NEW.replace('7}', '7 ')
-      expect(broken.length).toBe(NEW.length)
-      noManifestFor(OLD, broken)
+      sameSizeNoManifest(OLD, NEW.replace('"a": 1', '"a": ,'))
     })
 
     it('offsite metadata.json is not JSON: no manifest', () => {
-      noManifestFor(OLD.replace('7}', '7 '), NEW)
+      sameSizeNoManifest(OLD.replace('"a": 1', '"a": ,'), NEW)
+    })
+
+    it('a duplicate key that parses to the same value: no manifest', () => {
+      const dup = (first: string) =>
+        BODY.replace('"count": 7,', `"count": ${first},\n  "count": 7,`)
+      sameSizeNoManifest(
+        doc('1765000000000', dup('7')),
+        doc('1765000099999', dup('8'))
+      )
+    })
+
+    it('the same keys in another order: no manifest', () => {
+      sameSizeNoManifest(
+        OLD,
+        doc('1765000099999', '  "dates": {\n    "a": 1\n  },\n  "count": 7')
+      )
+    })
+
+    it('a whitespace change: no manifest', () => {
+      // One more space, one fewer timestamp digit: the same size.
+      sameSizeNoManifest(
+        OLD,
+        doc('176500009999', BODY.replace('"count": 7', '"count":  7'))
+      )
+    })
+
+    it('1.0 where the offsite copy has 1: no manifest', () => {
+      // Two more characters, two fewer timestamp digits: the same size.
+      sameSizeNoManifest(
+        OLD,
+        doc('17650000999', BODY.replace('"a": 1', '"a": 1.0'))
+      )
+    })
+
+    it('a timestamp on the staging side only: no manifest', () => {
+      const line = '  "timestamp": 1765000000000,'
+      sameSizeNoManifest(OLD.replace(line, ' '.repeat(line.length)), NEW)
+    })
+
+    it('a timestamp on the offsite side only: no manifest', () => {
+      const line = '  "timestamp": 1765000099999,'
+      sameSizeNoManifest(OLD, NEW.replace(line, ' '.repeat(line.length)))
     })
 
     it('a CSV differs as well: no manifest', () => {
       rerun(OLD, NEW)
       put(OFFSITE, 'raw-csv/2026-12-05/all-districts.csv', 'Distric!\n')
-      const r = run(COPY, [STAGING, '2026-12-05'])
-      expect(r.status, r.stderr).toBe(0)
-      expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
-      expect(summaryText()).toContain(
-        'NOT WRITTEN for raw-csv/2026-12-05/ (mismatched: 2)'
-      )
+      noManifest(run(COPY, [STAGING, '2026-12-05']), 'mismatched: 2')
     })
 
     it('a metadata.json below the date folder gets no tolerance', () => {
       putRaw('2026-12-05')
       put(STAGING, 'raw-csv/2026-12-05/district-61/metadata.json', NEW)
       put(OFFSITE, 'raw-csv/2026-12-05/district-61/metadata.json', OLD)
-      const r = run(COPY, [STAGING, '2026-12-05'])
-      expect(r.status, r.stderr).toBe(0)
-      expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
-      expect(summaryText()).toContain(
-        'NOT WRITTEN for raw-csv/2026-12-05/ (mismatched: 1)'
-      )
+      noManifest(run(COPY, [STAGING, '2026-12-05']), 'mismatched: 1')
+    })
+
+    it('staging rewritten after the listing: the pinned read fails, no manifest', () => {
+      // Listed: another key differs. Read unpinned after the rewrite, it
+      // would differ only in its timestamp.
+      rerun(OLD, doc('1765000099999', BODY.replace('"count": 7', '"count": 8')))
+      const r = run(COPY, [STAGING, '2026-12-05'], {
+        SHIM_BEFORE_CAT: rewriteBeforeRead(NEW, true),
+      })
+      noManifest(r, 'read-failed')
+    })
+
+    it('bytes read that do not match the listed md5: no manifest', () => {
+      rerun(OLD, doc('1765000099999', BODY.replace('"count": 7', '"count": 8')))
+      const r = run(COPY, [STAGING, '2026-12-05'], {
+        SHIM_BEFORE_CAT: rewriteBeforeRead(NEW, false),
+      })
+      noManifest(r, 'read-failed')
     })
 
     it('a failed metadata.json read gets no manifest', () => {
@@ -712,11 +828,7 @@ describe('offsite-raw-csv.sh: the verified manifest (#3080)', () => {
       const r = run(COPY, [STAGING, '2026-12-05'], {
         SHIM_FAIL_MATCH: '^cat ',
       })
-      expect(r.status, r.stderr).toBe(0)
-      expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
-      expect(summaryText()).toContain(
-        'NOT WRITTEN for raw-csv/2026-12-05/ (read-failed)'
-      )
+      noManifest(r, 'read-failed')
     })
 
     it('the metadata.json reads share the date budget', () => {
@@ -728,11 +840,7 @@ describe('offsite-raw-csv.sh: the verified manifest (#3080)', () => {
         OFFSITE_MANIFEST_BUDGET: '2',
       })
       expect(Date.now() - started).toBeLessThan(10_000)
-      expect(r.status, r.stderr).toBe(0)
-      expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
-      expect(summaryText()).toContain(
-        'NOT WRITTEN for raw-csv/2026-12-05/ (timed-out)'
-      )
+      noManifest(r, 'timed-out')
     }, 30_000)
 
     /** The restore drill over the shim's offsite bucket. */
