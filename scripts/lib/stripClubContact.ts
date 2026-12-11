@@ -81,6 +81,8 @@ export interface StoredObjectMeta {
   name: string
   generation: string
   md5Hash?: string
+  /** Base64 CRC32C, as listed (#3460 verifies backups by it). */
+  crc32c?: string
   size?: string
   contentType?: string
   contentEncoding?: string

@@ -26,6 +26,7 @@ import type {
   WriteMetadata,
 } from './stripClubContact.js'
 import type { PruneIo } from './pruneGapDistricts.js'
+import type { RewriteIo } from './locationRewrite.js'
 
 type RequestOptions = Parameters<Storage['authClient']['request']>[0]
 
@@ -191,4 +192,13 @@ export function pruneBucket(storage: Storage, bucketName: string): PruneIo {
       await bucket.file(name).delete({ ifGenerationMatch })
     },
   }
+}
+
+/** The bucket the location rewrite (#3460) works through. Stub. */
+export function locationRewriteBucket(
+  _storage: Storage,
+  _bucketName: string,
+  _backupBucketName: string
+): RewriteIo {
+  throw new Error('not implemented')
 }
