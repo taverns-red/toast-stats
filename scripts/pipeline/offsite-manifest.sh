@@ -13,6 +13,11 @@
 # (copy_util.get_generation_match_value, Cloud SDK 583), so it can only
 # create. A manifest already there is kept.
 #
+# A time budget per date: every call for the date shares
+# OFFSITE_MANIFEST_BUDGET seconds (default 90), and each runs only for what
+# is left, so the step adds at most that to the daily (job limit 30 min,
+# data-pipeline.yml). A call cut off is a "timed-out" warning.
+#
 # Best effort: a date that does not verify, or a failed call, is a
 # `::warning::` and a summary line with a reason code and a count. The
 # quarterly restore drill (raw-csv-restore-drill.yml) fails on a recent
@@ -20,7 +25,8 @@
 #
 # Env: GCLOUD (default `gcloud`), GITHUB_STEP_SUMMARY (a line per date),
 #      OFFSITE_RAW_CSV_BUCKET (default in raw-source-config.sh),
-#      OFFSITE_RAW_CSV_TIMEOUT (seconds per call, default 300).
+#      OFFSITE_MANIFEST_BUDGET (seconds for all of one date's manifest
+#      calls together, default 90; a positive integer, else a usage error).
 # Output: nothing on stdout (R4). Exit codes: 0 always, 2 usage.
 set -euo pipefail
 
@@ -36,8 +42,8 @@ for d in "$@"; do
   [[ "${d}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || usage
 done
 
-TIMEOUT="${OFFSITE_RAW_CSV_TIMEOUT:-300}"
-[[ "${TIMEOUT}" =~ ^[1-9][0-9]*$ ]] || usage
+BUDGET="${OFFSITE_MANIFEST_BUDGET:-90}"
+[[ "${BUDGET}" =~ ^[1-9][0-9]*$ ]] || usage
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=raw-source-config.sh
@@ -61,6 +67,19 @@ cleanup() {
 }
 trap cleanup EXIT
 
+DEADLINE=0
+# Run a manifest call within what is left of the date's budget.
+call() {
+  local left=$((DEADLINE - SECONDS))
+  [ "${left}" -gt 0 ] || return 124
+  with_timeout "${left}" "$@"
+}
+
+# The reason code for a failed call: $1 is its exit status.
+why() {
+  if [ "$1" = 124 ]; then echo timed-out; else echo "$2"; fi
+}
+
 no_manifest() {
   echo "::warning::raw-csv/$1/ offsite is not verified ($2); no manifest written, so the restore drill will report the date (#3080)" >&2
   echo "${MLABEL} ⚠️ NOT WRITTEN for raw-csv/$1/ ($2)" >>"${SUMMARY}"
@@ -69,11 +88,13 @@ no_manifest() {
 write_manifest() {
   local d="$1" name="raw-csv-manifests/$1.json" verdict code
   local src_json="${WORK}/src.json" off_json="${WORK}/off.json"
-  local have="${WORK}/have.json" body="${WORK}/manifest.json"
+  local have="${WORK}/have.json" body="${WORK}/manifest.json" rc=0
+  DEADLINE=$((SECONDS + BUDGET))
   # Written once: a manifest already there is kept as it is.
-  if ! with_timeout "${TIMEOUT}" "${GCLOUD}" storage objects list \
-    "gs://${OFFSITE_BUCKET}/${name}" --format=json >"${have}"; then
-    no_manifest "${d}" "list-failed"
+  call "${GCLOUD}" storage objects list \
+    "gs://${OFFSITE_BUCKET}/${name}" --format=json >"${have}" || rc=$?
+  if [ "${rc}" != 0 ]; then
+    no_manifest "${d}" "$(why "${rc}" list-failed)"
     return 0
   fi
   case "$(jq 'length' "${have}" 2>/dev/null || echo unreadable)" in
@@ -87,11 +108,15 @@ write_manifest() {
       return 0
       ;;
   esac
-  if ! with_timeout "${TIMEOUT}" "${GCLOUD}" storage objects list \
-    "gs://${SRC}/raw-csv/${d}/**" --format=json >"${src_json}" ||
-    ! with_timeout "${TIMEOUT}" "${GCLOUD}" storage objects list \
-      "gs://${OFFSITE_BUCKET}/raw-csv/${d}/**" --format=json >"${off_json}"; then
-    no_manifest "${d}" "list-failed"
+  call "${GCLOUD}" storage objects list \
+    "gs://${SRC}/raw-csv/${d}/**" --format=json >"${src_json}" || rc=$?
+  if [ "${rc}" = 0 ]; then
+    call "${GCLOUD}" storage objects list \
+      "gs://${OFFSITE_BUCKET}/raw-csv/${d}/**" --format=json >"${off_json}" ||
+      rc=$?
+  fi
+  if [ "${rc}" != 0 ]; then
+    no_manifest "${d}" "$(why "${rc}" list-failed)"
     return 0
   fi
   if ! jq -n --slurpfile s "${src_json}" --slurpfile o "${off_json}" \
@@ -107,9 +132,11 @@ write_manifest() {
     return 0
   fi
   verdict="$(jq -r '.objectCount' "${body}")"
-  if ! with_timeout "${TIMEOUT}" "${GCLOUD}" storage cp --no-clobber \
-    --content-type=application/json "${body}" "gs://${OFFSITE_BUCKET}/${name}"; then
-    no_manifest "${d}" "upload-failed"
+  call "${GCLOUD}" storage cp --no-clobber \
+    --content-type=application/json "${body}" "gs://${OFFSITE_BUCKET}/${name}" ||
+    rc=$?
+  if [ "${rc}" != 0 ]; then
+    no_manifest "${d}" "$(why "${rc}" upload-failed)"
     return 0
   fi
   echo "${MLABEL} raw-csv/${d}/ verified (${verdict} objects), ${name} written" >>"${SUMMARY}"

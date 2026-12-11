@@ -30,7 +30,9 @@
 # Env: GCLOUD (default `gcloud`), GITHUB_STEP_SUMMARY (a line per date),
 #      OFFSITE_RAW_CSV_BUCKET (default in raw-source-config.sh),
 #      OFFSITE_RAW_CSV_TIMEOUT (seconds per date, default 300; a positive
-#      integer, else a usage error).
+#      integer, else a usage error),
+#      OFFSITE_MANIFEST_BUDGET (seconds for one date's manifest step,
+#      default 90; see offsite-manifest.sh).
 # Output: nothing on stdout (R4). Exit codes: 0 always, 2 usage.
 set -euo pipefail
 
@@ -48,6 +50,8 @@ done
 
 TIMEOUT="${OFFSITE_RAW_CSV_TIMEOUT:-300}"
 [[ "${TIMEOUT}" =~ ^[1-9][0-9]*$ ]] || usage
+# Checked here too, so a bad value fails before any copy (#3080).
+[[ "${OFFSITE_MANIFEST_BUDGET:-90}" =~ ^[1-9][0-9]*$ ]] || usage
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=raw-source-config.sh
