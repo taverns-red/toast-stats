@@ -94,6 +94,13 @@ const never: Record<BreakpointTier, boolean> = {
   wide: false,
 }
 
+/** What each officer training column counts (#3449): the Columns-menu hint,
+ *  the header's hover text and its screen-reader name. */
+export const TRAINED_COLUMN_HINT = {
+  1: 'Officers trained in Round 1 (Jun–Aug), out of 7',
+  2: 'Officers trained in Round 2 (Nov–Feb), out of 7',
+} as const
+
 export const columnMeta: Readonly<Record<string, ClubColumnMeta>> = {
   name: {
     group: 'club',
@@ -179,6 +186,21 @@ export const columnMeta: Readonly<Record<string, ClubColumnMeta>> = {
     size: 124,
     defaultVisible: from('tablet'),
   },
+  // Opt-in at every width (#3449): DCP goal 9's inputs, not a default view.
+  trainedR1: {
+    group: 'recognition',
+    label: 'Officers trained, Round 1',
+    hint: TRAINED_COLUMN_HINT[1],
+    size: 80,
+    defaultVisible: never,
+  },
+  trainedR2: {
+    group: 'recognition',
+    label: 'Officers trained, Round 2',
+    hint: TRAINED_COLUMN_HINT[2],
+    size: 80,
+    defaultVisible: never,
+  },
   clubStatus: {
     group: 'health',
     label: 'Club status',
@@ -246,7 +268,7 @@ export const columnMeta: Readonly<Record<string, ClubColumnMeta>> = {
   },
 }
 
-/** The 15 base columns, in table order. */
+/** The 17 base columns, in table order. */
 export const BASE_COLUMN_IDS: readonly string[] = [
   'name',
   'division',
@@ -260,6 +282,8 @@ export const BASE_COLUMN_IDS: readonly string[] = [
   'aprilRenewals',
   'dcpGoals',
   'distinguished',
+  'trainedR1',
+  'trainedR2',
   'clubStatus',
   'coach',
   'yearsChartered',

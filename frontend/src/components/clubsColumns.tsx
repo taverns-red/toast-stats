@@ -26,6 +26,7 @@ import React from 'react'
 import { Link } from 'react-router-dom'
 import { clubsColumnHelper as colHelper } from './clubsTableFeatures'
 import type { ClubsTableMeta } from './clubsTableFeatures'
+import { TRAINED_COLUMN_HINT } from './clubsColumnMeta'
 import type { ClubHealthStatus } from '../hooks/useDistrictAnalytics'
 import { isProvisionallyDistinguished } from '../utils/provisionalDistinguished'
 import { coachFilterValue, coachSortRank } from '../utils/clubCoach'
@@ -79,6 +80,8 @@ const TD_BASE_CLASS: Record<string, string> = {
   aprilRenewals: 'px-2 py-3 whitespace-nowrap text-sm tabular-nums text-center',
   dcpGoals: 'px-2 py-3 whitespace-nowrap text-center',
   distinguished: 'px-2 py-3 whitespace-nowrap text-center',
+  trainedR1: 'px-2 py-3 whitespace-nowrap text-sm tabular-nums text-center',
+  trainedR2: 'px-2 py-3 whitespace-nowrap text-sm tabular-nums text-center',
   clubStatus: 'px-2 py-3 whitespace-nowrap text-sm text-center',
   coach: 'px-2 py-3 whitespace-nowrap text-sm text-center',
   yearsChartered:
@@ -112,6 +115,21 @@ const OptionalCount: React.FC<{ value: number | undefined }> = ({ value }) =>
   ) : (
     <Dash />
   )
+
+/** "Trained R1" on screen; the full hint is the hover text and what a screen
+ *  reader hears (#3449). */
+// The accessible name starts with the visible words (WCAG 2.5.3), so a
+// voice user who says "Trained R1" reaches the sort button.
+const trainedHeader = (round: 1 | 2): React.ReactNode => {
+  const hint = TRAINED_COLUMN_HINT[round]
+  const detail = `: ${hint.charAt(0).toLowerCase()}${hint.slice(1)}`
+  return (
+    <span title={hint}>
+      Trained R{round}
+      <span className="sr-only">{detail}</span>
+    </span>
+  )
+}
 
 export const clubsColumns = colHelper.columns([
   colHelper.accessor(c => c.clubName.toLowerCase(), {
@@ -277,6 +295,26 @@ export const clubsColumns = colHelper.columns([
         />
       )
     },
+  }),
+  // Officers trained per round (#3449), from the pipeline's officersTrained.
+  // Snapshots built before it was written have no figure: a dash, sorted last.
+  colHelper.accessor(c => c.officersTrained?.round1, {
+    id: 'trainedR1',
+    header: () => trainedHeader(1),
+    sortFn: 'basic',
+    sortUndefined: 'last',
+    cell: info => (
+      <OptionalCount value={info.row.original.officersTrained?.round1} />
+    ),
+  }),
+  colHelper.accessor(c => c.officersTrained?.round2, {
+    id: 'trainedR2',
+    header: () => trainedHeader(2),
+    sortFn: 'basic',
+    sortUndefined: 'last',
+    cell: info => (
+      <OptionalCount value={info.row.original.officersTrained?.round2} />
+    ),
   }),
   colHelper.accessor(c => c.clubStatus?.toLowerCase(), {
     id: 'clubStatus',

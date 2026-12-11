@@ -42,12 +42,17 @@ const makeClub = (over: Partial<ClubTrend> = {}): ClubTrend => ({
 const renderTable = () =>
   render(<ClubsTable clubs={[makeClub()]} districtId="61" isLoading={false} />)
 
+/** Header labels as seen on screen (screen-reader-only text left out). */
 const headerLabels = () =>
   Array.from(
     document.querySelectorAll<HTMLElement>(
       '#clubs-table thead th .sortable-header__label'
     )
-  ).map(el => el.textContent?.trim() ?? '')
+  ).map(el => {
+    const copy = el.cloneNode(true) as HTMLElement
+    copy.querySelectorAll('.sr-only').forEach(n => n.remove())
+    return copy.textContent?.trim() ?? ''
+  })
 const firstRowCellCount = () =>
   document.querySelectorAll(
     '#clubs-table tbody tr:first-child th, #clubs-table tbody tr:first-child td'
@@ -83,6 +88,13 @@ const WIDE = [
   'Club Status',
   'Coach',
   'Years',
+]
+/** Every column, including the opt-in officer training pair (#3449). */
+const ALL = [
+  ...WIDE.slice(0, WIDE.indexOf('Tier') + 1),
+  'Trained R1',
+  'Trained R2',
+  ...WIDE.slice(WIDE.indexOf('Tier') + 1),
 ]
 
 beforeEach(() => {
@@ -129,17 +141,17 @@ describe('ClubsTable default columns per tier (#2676)', () => {
 })
 
 describe('Columns menu (#2676)', () => {
-  it('reads "Columns · 9 of 15" at 1024, with a matching accessible name', () => {
+  it('reads "Columns · 9 of 17" at 1024, with a matching accessible name', () => {
     stubViewportWidth(1024)
     renderTable()
-    expect(trigger()).toHaveTextContent('Columns · 9 of 15')
-    expect(trigger()).toHaveAccessibleName(/^Columns, 9 of 15 shown/)
+    expect(trigger()).toHaveTextContent('Columns · 9 of 17')
+    expect(trigger()).toHaveAccessibleName(/^Columns, 9 of 17 shown/)
   })
 
   it('is offered at 768, where a hidden column must stay one click away', () => {
     stubViewportWidth(768)
     renderTable()
-    expect(trigger()).toHaveTextContent('Columns · 5 of 15')
+    expect(trigger()).toHaveTextContent('Columns · 5 of 17')
   })
 
   it('turning on Years adds the Years column and it survives another tier', async () => {
@@ -150,7 +162,7 @@ describe('Columns menu (#2676)', () => {
     await user.click(screen.getByRole('checkbox', { name: /years/i }))
     expect(headerLabels()).toContain('Years')
     expect(firstRowCellCount()).toBe(LAPTOP.length + 1)
-    expect(trigger()).toHaveTextContent('Columns · 10 of 15')
+    expect(trigger()).toHaveTextContent('Columns · 10 of 17')
     expect(JSON.parse(localStorage.getItem(KEY) ?? 'null')).toEqual({
       schema: 2,
       overrides: { yearsChartered: true },
@@ -256,7 +268,7 @@ describe('Columns menu (#2676)', () => {
     renderTable()
     await user.click(trigger())
     await user.click(screen.getByRole('button', { name: /show all/i }))
-    expect(headerLabels()).toEqual(WIDE)
+    expect(headerLabels()).toEqual(ALL)
   })
 
   it('keeps the Club column when every other column is hidden', async () => {

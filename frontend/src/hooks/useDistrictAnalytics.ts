@@ -68,6 +68,11 @@ export interface ClubTrend {
   /** Club Success Plan submission status (2025-2026+). Undefined for pre-2025 data. */
   cspSubmitted?: boolean
   /**
+   * Officers trained in each round, out of the 7 officer roles (#3449,
+   * pipeline #3522). Absent on snapshots built before the pipeline wrote it.
+   */
+  officersTrained?: { round1: number; round2: number }
+  /**
    * Find-A-Club enrichment fields (#429 / #432 / #503). All optional.
    * Populated by FindAClubMerger from the public TI Find-A-Club Search
    * endpoint and propagated through ClubHealthAnalyticsModule onto

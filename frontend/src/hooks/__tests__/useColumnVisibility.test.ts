@@ -79,7 +79,7 @@ describe('useColumnVisibility: tier defaults (#2676)', () => {
     )
   })
 
-  it('1280 adds Club status and Coach (11 of 15)', () => {
+  it('1280 adds Club status and Coach (11 of 17)', () => {
     const { result } = renderHook(() => useColumnVisibility(opts('desktop')))
     const on = shown(result.current.visibility)
     expect(on).toHaveLength(11)
@@ -89,7 +89,7 @@ describe('useColumnVisibility: tier defaults (#2676)', () => {
     expect(on).not.toContain('newMembers')
   })
 
-  it('1600 shows all 15', () => {
+  it('1600 shows the 15 default columns, not the opt-in training pair', () => {
     const { result } = renderHook(() => useColumnVisibility(opts('wide')))
     expect(shown(result.current.visibility)).toHaveLength(15)
   })
@@ -184,7 +184,7 @@ describe('useColumnVisibility: overrides (#2676)', () => {
   it('showAll turns every offered column on', () => {
     const { result } = renderHook(() => useColumnVisibility(opts('tablet')))
     act(() => result.current.showAll())
-    expect(shown(result.current.visibility)).toHaveLength(15)
+    expect(shown(result.current.visibility)).toHaveLength(17)
     expect(result.current.isCustom).toBe(true)
   })
 
@@ -199,14 +199,14 @@ describe('useColumnVisibility: overrides (#2676)', () => {
 })
 
 describe('useColumnVisibility: counts (#2676)', () => {
-  it('counts 5 of 15 at 768 and 9 of 15 at 1024', () => {
+  it('counts 5 of 17 at 768 and 9 of 17 at 1024', () => {
     const a = renderHook(() => useColumnVisibility(opts('tablet')))
     expect([a.result.current.shownCount, a.result.current.totalCount]).toEqual([
-      5, 15,
+      5, 17,
     ])
     const b = renderHook(() => useColumnVisibility(opts('laptop')))
     expect([b.result.current.shownCount, b.result.current.totalCount]).toEqual([
-      9, 15,
+      9, 17,
     ])
   })
 
@@ -219,7 +219,7 @@ describe('useColumnVisibility: counts (#2676)', () => {
       })
     )
     const { result } = renderHook(() => useColumnVisibility(opts('wide')))
-    expect(result.current.totalCount).toBe(15)
+    expect(result.current.totalCount).toBe(17)
     expect(result.current.shownCount).toBe(15)
     for (const id of DELTAS) expect(result.current.visibility[id]).toBe(false)
   })
@@ -228,7 +228,7 @@ describe('useColumnVisibility: counts (#2676)', () => {
     const { result } = renderHook(() =>
       useColumnVisibility(opts('wide', { changesAvailable: true }))
     )
-    expect(result.current.totalCount).toBe(20)
+    expect(result.current.totalCount).toBe(22)
     expect(result.current.shownCount).toBe(15)
     act(() => result.current.toggle('deltaMembership'))
     expect(result.current.shownCount).toBe(16)
@@ -241,7 +241,7 @@ describe('useColumnVisibility: counts (#2676)', () => {
       useColumnVisibility(opts('tablet', { sinceActive: true }))
     )
     expect(on.result.current.visibility.sinceLastYear).toBe(true)
-    expect(on.result.current.totalCount).toBe(16)
+    expect(on.result.current.totalCount).toBe(18)
     expect(on.result.current.shownCount).toBe(6)
     expect(on.result.current.isCustom).toBe(false)
     expect(localStorage.getItem(KEY) ?? '').not.toContain('sinceLastYear')

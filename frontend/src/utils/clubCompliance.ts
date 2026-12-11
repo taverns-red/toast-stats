@@ -5,14 +5,22 @@ import {
   usDateToIso,
   type DistrictReportsDataset,
 } from '@taverns-red/shared-contracts'
-import { cspDueDate, isCspOverdue } from '@taverns-red/analytics-core'
-import { formatDisplayDate } from './dateFormatting'
+import {
+  cspDueDate,
+  getOfficerTrainingRounds,
+  isCspOverdue,
+  officersTrainedInRound,
+  OFFICER_TRAINING_DCP_THRESHOLD,
+  OFFICER_TRAINING_MAX_OFFICERS,
+  OFFICER_TRAINING_ROUND_COLUMNS,
+} from '@taverns-red/analytics-core'
+import { formatDisplayDate, formatShortDate } from './dateFormatting'
 import { formatCspDueDate } from './cspDeadlines'
 
 /**
  * #1790 — the club page's Compliance panel: officer list, October and
  * April dues, Club Success Plan (with its #1565 due date), round 1/2 club
- * visits, and the coach. Every row states its source and that source's
+ * visits, round 1/2 officer training (#3449), and the coach. Every row states its source and that source's
  * as-of date. A row whose source is absent for the viewed date says "Not
  * available for this date" rather than guessing.
  *
@@ -35,6 +43,8 @@ export interface ComplianceInput {
   clubId: string
   /** The club's raw `divisionPerformance` row from the dashboard snapshot. */
   divisionRecord: Record<string, string | number | null> | null
+  /** The club's raw `clubPerformance` row from the same snapshot (#3449). */
+  clubRecord: Record<string, string | number | null> | null
   charterDate: string | undefined
   /** "YYYY-YYYY", from the page's controls (R3). */
   programYear: string
@@ -218,6 +228,61 @@ function visitRow(input: ComplianceInput, round: 1 | 2): ComplianceRow {
     : { key, label, state: 'neutral', value: 'Not yet recorded', source: src }
 }
 
+const shortMonth = (iso: string): string =>
+  formatDisplayDate(iso, { month: 'short' })
+
+/** "Feb 28" with a non-breaking space, so a narrow row never wraps it as
+ *  "Feb / 28". */
+const trainingDate = (iso: string): string =>
+  formatShortDate(iso).replace(/\s/g, ' ')
+
+/**
+ * #3449 — officers trained in a round, from the club's clubPerformance row
+ * (`Off. Trained Round 1/2`, a count of the 7 officer roles). Information
+ * only: club health status does not read it (Methodology §08). The round's
+ * months and last day come from analytics-core's dated rules table for the
+ * page's program year, and "ended" is judged against the page's snapshot
+ * date, never a clock (R3). A record without the column is "not available",
+ * never 0 trained.
+ */
+function trainingRow(input: ComplianceInput, round: 1 | 2): ComplianceRow {
+  const key = `trainingR${round}`
+  const label = `Round ${round} officer training`
+  const rec = input.clubRecord
+  const column = OFFICER_TRAINING_ROUND_COLUMNS[round - 1]!
+  if (!rec || !column.aliases.some(alias => alias in rec)) {
+    return unavailable(key, label)
+  }
+  const window = getOfficerTrainingRounds(input.programYear)[round - 1]!
+  const src = `Dashboard · ${formatDisplayDate(input.snapshotDate)}`
+  // Before the round opens there is nothing to count yet: "0 of 7" would
+  // read as a club that has fallen behind.
+  if (input.snapshotDate < window.start) {
+    return {
+      key,
+      label,
+      state: 'neutral',
+      value: `Opens ${trainingDate(window.start)} · due ${trainingDate(window.end)}`,
+      source: src,
+    }
+  }
+  const trained = officersTrainedInRound(rec, round)
+  const months = `${shortMonth(window.start)}–${shortMonth(window.end)}`
+  const deadline =
+    input.snapshotDate > window.end
+      ? `ended ${trainingDate(window.end)}`
+      : `due ${trainingDate(window.end)}`
+  return {
+    key,
+    label,
+    state: trained >= OFFICER_TRAINING_DCP_THRESHOLD ? 'ok' : 'neutral',
+    value:
+      `${trained} of ${OFFICER_TRAINING_MAX_OFFICERS} trained ` +
+      `(DCP needs ${OFFICER_TRAINING_DCP_THRESHOLD}) · ${months}, ${deadline}`,
+    source: src,
+  }
+}
+
 export function summarizeClubCompliance(
   input: ComplianceInput
 ): ComplianceRow[] {
@@ -228,6 +293,8 @@ export function summarizeClubCompliance(
     cspRow(input),
     visitRow(input, 1),
     visitRow(input, 2),
+    trainingRow(input, 1),
+    trainingRow(input, 2),
   ]
 }
 

@@ -131,13 +131,17 @@ describe('Filter Component Consistency', () => {
         'octoberRenewals',
         'aprilRenewals',
         'dcpGoals',
+        // Officers trained per round (#3449): sort-only, like Years.
+        'trainedR1',
+        'trainedR2',
         'yearsChartered',
       ])
 
       // Each numeric column should be filterable, except the display-only
-      // yearsChartered column (#448).
+      // yearsChartered column (#448) and the sort-only ones.
+      const sortOnly = ['yearsChartered', 'netChange', 'trainedR1', 'trainedR2']
       numericColumns.forEach(column => {
-        if (column.field === 'yearsChartered' || column.field === 'netChange') {
+        if (sortOnly.includes(column.field)) {
           expect(column.filterable).toBe(false)
         } else {
           expect(column.filterable).toBe(true)

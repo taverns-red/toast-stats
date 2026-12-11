@@ -16,8 +16,9 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { useTable, type SortingState } from '@tanstack/react-table'
-import { renderHook } from '@testing-library/react'
+import React from 'react'
+import { flexRender, useTable, type SortingState } from '@tanstack/react-table'
+import { render, renderHook } from '@testing-library/react'
 import { clubsColumns, clubColumnStickyClass } from '../clubsColumns'
 import {
   clubsTableFeatures,
@@ -40,6 +41,9 @@ const EXPECTED_ID_ORDER = [
   'aprilRenewals',
   'dcpGoals',
   'distinguished',
+  // Officers trained per round (#3449), beside the DCP columns they feed.
+  'trainedR1',
+  'trainedR2',
   'clubStatus',
   // Coach (#1954): coach status joined from the daily Coaches report.
   'coach',
@@ -82,7 +86,7 @@ function sortedIds(clubs: ClubTrend[], sorting: SortingState): string[] {
 }
 
 describe('clubsColumns — TanStack column model (#835)', () => {
-  it('exposes the 15 columns in the HANDOFF SortField order', () => {
+  it('exposes the 17 columns in the HANDOFF SortField order', () => {
     expect(clubsColumns.map(c => c.id)).toEqual(EXPECTED_ID_ORDER)
   })
 
@@ -165,6 +169,101 @@ describe('clubsColumns — TanStack column model (#835)', () => {
       sortedIds(clubs, [{ id: 'octoberRenewals', desc: true }]).at(-1)
     ).toBe('undef')
   })
+
+  it.each(['trainedR1', 'trainedR2'])(
+    'sorts %s by officers trained, with clubs that have no figure last (#3449)',
+    id => {
+      const clubs = [
+        createMockClub({
+          clubId: 'five',
+          clubName: 'A',
+          officersTrained: { round1: 5, round2: 5 },
+        }),
+        createMockClub({ clubId: 'none', clubName: 'B' }),
+        createMockClub({
+          clubId: 'two',
+          clubName: 'C',
+          officersTrained: { round1: 2, round2: 2 },
+        }),
+      ]
+      expect(sortedIds(clubs, [{ id, desc: false }])).toEqual([
+        'two',
+        'five',
+        'none',
+      ])
+      expect(sortedIds(clubs, [{ id, desc: true }])).toEqual([
+        'five',
+        'two',
+        'none',
+      ])
+    }
+  )
+
+  it('shows each round’s count, or a dash when the club has no figure (#3449)', () => {
+    const { result } = renderHook(() =>
+      useTable<ClubsTableFeatures, ProcessedClubTrend>({
+        features: clubsTableFeatures,
+        data: processClubs([
+          createMockClub({
+            clubId: 'x',
+            clubName: 'A',
+            officersTrained: { round1: 5, round2: 0 },
+          }),
+          createMockClub({ clubId: 'y', clubName: 'B' }),
+        ]),
+        columns: clubsColumns,
+        state: { sorting: [] },
+        onSortingChange: () => {},
+      })
+    )
+    const text = (rowIndex: number, id: string): string => {
+      const cell = result.current
+        .getRowModel()
+        .rows[rowIndex]!.getAllCells()
+        .find(c => c.column.id === id)!
+      const { container } = render(
+        <>{flexRender(cell.column.columnDef.cell, cell.getContext())}</>
+      )
+      return container.textContent ?? ''
+    }
+    expect(text(0, 'trainedR1')).toBe('5')
+    expect(text(0, 'trainedR2')).toBe('0')
+    expect(text(1, 'trainedR1')).toBe('—')
+    expect(text(1, 'trainedR2')).toBe('—')
+  })
+
+  it.each([
+    [
+      'trainedR1',
+      'Trained R1',
+      'Officers trained in Round 1 (Jun–Aug), out of 7',
+    ],
+    [
+      'trainedR2',
+      'Trained R2',
+      'Officers trained in Round 2 (Nov–Feb), out of 7',
+    ],
+  ])(
+    '%s header reads "%s" and says what it counts (#3449)',
+    (id, short, full) => {
+      const column = clubsColumns.find(c => c.id === id)!
+      const header = column.header
+      // Rendered inside a button, as the sortable header renders it.
+      const { container, getByRole } = render(
+        <button type="button">
+          {typeof header === 'function'
+            ? (header as () => React.ReactNode)()
+            : header}
+        </button>
+      )
+      expect(container.querySelector(`[title="${full}"]`)).not.toBeNull()
+      // WCAG 2.5.3 Label in Name: the name starts with the visible words, so
+      // a voice user saying "Trained R1" reaches the button.
+      expect(getByRole('button')).toHaveAccessibleName(
+        `${short}: ${full.charAt(0).toLowerCase()}${full.slice(1)}`
+      )
+    }
+  )
 
   it('breaks ties with a stable name-ascending order even under desc primary', () => {
     // All same membership → ties fall back to the name-asc input order.

@@ -704,6 +704,29 @@ const MethodologyPage: React.FC = () => {
             sentence at all &mdash; never &ldquo;0 of N submitted&rdquo; for a
             year with no requirement.
           </p>
+          <p>
+            <strong>Officer training.</strong> The number of officers trained in
+            each round is on the club page, out of the 7 officer roles, with the
+            round&apos;s due date. DCP goal 9 needs 4 in each round (
+            <a
+              href="#officer-training"
+              className="methodology-link"
+              onClick={() => expand('officer-training')}
+            >
+              section 19
+            </a>
+            ). Training is not part of the health status: it never moves a club
+            between Thriving, Vulnerable and Intervention required (
+            <a
+              href="https://github.com/taverns-red/toast-stats/issues/3449"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="methodology-link"
+            >
+              #3449
+            </a>
+            ).
+          </p>
           <p className="methodology-source">
             Source:{' '}
             <code>

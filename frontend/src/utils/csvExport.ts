@@ -566,6 +566,7 @@ export const exportClubPerformance = (
     netChange?: number | null | undefined
     yearsChartered?: number | null | undefined
     isProvisionallyDistinguished?: boolean | undefined
+    officersTrained?: { round1: number; round2: number } | undefined
   }>,
   districtId: string
 ): void => {
@@ -591,6 +592,9 @@ export const exportClubPerformance = (
     `Net Change ${PROGRAM_YEAR_START_BASIS_TITLE}`,
     'Years Chartered',
     'Distinguished Confirmed',
+    // #3449: out of 7 officers; blank on snapshots without the figure.
+    'Officers Trained R1',
+    'Officers Trained R2',
   ]
 
   const rows = clubs.map(club => {
@@ -626,6 +630,8 @@ export const exportClubPerformance = (
       !club.isProvisionallyDistinguished
         ? 'Yes'
         : 'No',
+      club.officersTrained?.round1 ?? '',
+      club.officersTrained?.round2 ?? '',
     ]
   })
 
