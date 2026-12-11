@@ -3130,8 +3130,13 @@ describe('process-dates.sh daily: the raw goes up before enrich, compute and val
     expect(
       log.filter(l => l.endsWith(` gs://${BUCKET}/raw-csv/${DATE}/`))
     ).toHaveLength(1)
+    // One copy; the manifest step (#3080) only lists raw-csv/ offsite.
     expect(
-      log.filter(l => l.includes(`gs://${OFFSITE}/raw-csv/`))
+      log.filter(
+        l =>
+          l.includes(`gs://${OFFSITE}/raw-csv/`) &&
+          /^storage (rsync|cp) /.test(l)
+      )
     ).toHaveLength(1)
   })
 

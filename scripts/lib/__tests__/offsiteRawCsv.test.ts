@@ -445,6 +445,8 @@ describe('offsite-raw-csv.sh: the verified manifest (#3080)', () => {
 
   it('a listing without hashes or generations gets no manifest', () => {
     putRaw('2026-12-05')
+    // No generation anywhere: the shim then lists no generation or hashes.
+    fs.rmSync(path.join(root, '.meta'), { recursive: true, force: true })
     const r = run(COPY, [STAGING, '2026-12-05'], { SHIM_GENERATIONS: '0' })
     expect(r.status, r.stderr).toBe(0)
     expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
