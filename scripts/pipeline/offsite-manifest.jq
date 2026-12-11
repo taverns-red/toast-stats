@@ -9,8 +9,8 @@
 # Output: the manifest, or {"error": <code>, "count": <n>}. The manifest
 # exists only when the two lists hold the same names and every object has a
 # generation, md5 and crc32c, with the same size, md5 and crc32c on both
-# sides. Codes: source-empty, no-hash, missing, mismatched, extra. Nothing
-# here carries an object's content.
+# sides. Codes: versioned, source-empty, no-hash, missing, mismatched,
+# extra. Nothing here carries an object's content.
 
 ("raw-csv/" + $d + "/") as $p
 | def by_rel: [.[] | select(.name | startswith($p))
@@ -21,14 +21,21 @@
     and ((.crc32c_hash // "") != "");
   def same($a; $b): ($a.size == $b.size) and ($a.md5_hash == $b.md5_hash)
     and ($a.crc32c_hash == $b.crc32c_hash);
-  ($s[0] | by_rel) as $S
+  # Object versioning (#3080): neither bucket has it, and `objects list`
+  # without --all-versions lists live objects only. If a listing ever holds
+  # two entries for one name, refuse rather than pick one.
+  def versions: [.[] | select(.name | startswith($p)) | .name]
+    | group_by(.) | map(select(length > 1)) | length;
+  (($s[0] | versions) + ($o[0] | versions)) as $versioned
+| ($s[0] | by_rel) as $S
 | ($o[0] | by_rel) as $O
 | ([$S[], $O[]] | map(select(hashed | not)) | length) as $unhashed
 | ([$S | keys[] | select($O[.] == null)] | length) as $missing
 | ([$O | keys[] | select($S[.] == null)] | length) as $extra
 | ([$S | keys[] as $k | select($O[$k] != null and (same($S[$k]; $O[$k]) | not))]
     | length) as $mismatched
-| if ($S | length) == 0 then {error: "source-empty", count: 0}
+| if $versioned > 0 then {error: "versioned", count: $versioned}
+  elif ($S | length) == 0 then {error: "source-empty", count: 0}
   elif $unhashed > 0 then {error: "no-hash", count: $unhashed}
   elif $missing > 0 then {error: "missing", count: $missing}
   elif $mismatched > 0 then {error: "mismatched", count: $mismatched}

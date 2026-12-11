@@ -133,10 +133,18 @@ write_manifest() {
   fi
   verdict="$(jq -r '.objectCount' "${body}")"
   call "${GCLOUD}" storage cp --no-clobber \
-    --content-type=application/json "${body}" "gs://${OFFSITE_BUCKET}/${name}" ||
-    rc=$?
+    --content-type=application/json "${body}" "gs://${OFFSITE_BUCKET}/${name}" \
+    2>"${WORK}/cp.err" || rc=$?
+  cat "${WORK}/cp.err" >&2
   if [ "${rc}" != 0 ]; then
     no_manifest "${d}" "$(why "${rc}" upload-failed)"
+    return 0
+  fi
+  # --no-clobber skips an object that appeared after the check above and
+  # still exits 0; gcloud says so on stderr (copy_util.
+  # get_no_clobber_message, Cloud SDK 583).
+  if grep -q 'Skipping existing destination item (no-clobber)' "${WORK}/cp.err"; then
+    echo "${MLABEL} ${name} already there (created by another run during this one)" >>"${SUMMARY}"
     return 0
   fi
   echo "${MLABEL} raw-csv/${d}/ verified (${verdict} objects), ${name} written" >>"${SUMMARY}"
