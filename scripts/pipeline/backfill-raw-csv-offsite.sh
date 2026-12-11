@@ -16,8 +16,14 @@
 # Names only, not bytes: a --no-clobber copy keeps an older offsite object
 # of the same name. The counts go to stderr.
 #
-# Operator-run, so failures are loud: a failed copy or listing, or any
-# object missing offsite, is an `::error::` and exit 1.
+# Then every staging date gets its manifest (#3080) through
+# offsite-manifest.sh, the daily's create-only, verified step, which checks
+# the bytes (size, md5, crc32c). A manifest already there is kept. --dry-run
+# writes no manifest.
+#
+# Operator-run, so failures are loud: a failed copy or listing, any object
+# missing offsite, or any date left without a manifest is an `::error::`
+# and exit 1.
 # OFFSITE_RAW_CSV_BUCKET empty: a `::notice::`, nothing called, exit 0.
 #
 # Env: GCLOUD (default `gcloud`), OFFSITE_RAW_CSV_BUCKET (default in
@@ -90,5 +96,32 @@ echo "backfill: offsite raw-csv objects: $(wc -l <"${WORK}/dst.txt" | tr -d ' ')
 echo "backfill: staging raw-csv objects present offsite (names checked, not bytes): $((TOTAL - MISSING)) of ${TOTAL}" >&2
 if [ "${MISSING}" != 0 ]; then
   echo "::error::backfill: ${MISSING} staging raw-csv object(s) are not in gs://${OFFSITE_BUCKET} (#3478)" >&2
+  exit 1
+fi
+
+# Then a manifest for every staging date (#3080), through the daily's own
+# create-only, verified step (offsite-manifest.sh). This is the repair path
+# for a date the daily left without one. A manifest already there is kept.
+LC_ALL=C grep -oE '^raw-csv/[0-9]{4}-[0-9]{2}-[0-9]{2}/' "${WORK}/src.txt" |
+  sed 's|^raw-csv/||; s|/$||' | LC_ALL=C sort -u >"${WORK}/dates.txt" || true
+DATES=()
+while IFS= read -r d; do DATES+=("${d}"); done <"${WORK}/dates.txt"
+if [ "${#DATES[@]}" = 0 ]; then
+  echo "backfill: no dated raw-csv/ folders in staging; no manifest to write" >&2
+  exit 0
+fi
+: >"${WORK}/manifests.md"
+OFFSITE_RAW_CSV_BUCKET="${OFFSITE_BUCKET}" GCLOUD="${GCLOUD}" \
+  GITHUB_STEP_SUMMARY="${WORK}/manifests.md" \
+  bash "${REPO}/scripts/pipeline/offsite-manifest.sh" "${SRC}" "${DATES[@]}"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  cat "${WORK}/manifests.md" >>"${GITHUB_STEP_SUMMARY}"
+fi
+WRITTEN="$(grep -c ' written$' "${WORK}/manifests.md" || true)"
+THERE="$(grep -c ' already there' "${WORK}/manifests.md" || true)"
+NOT="$(grep -c 'NOT WRITTEN' "${WORK}/manifests.md" || true)"
+echo "backfill: manifests: ${WRITTEN} written, ${THERE} already there, ${NOT} not written (of ${#DATES[@]} dates)" >&2
+if [ "${NOT}" != 0 ]; then
+  echo "::error::backfill: ${NOT} date(s) have no manifest; the warnings above give each date and reason (#3080)" >&2
   exit 1
 fi
