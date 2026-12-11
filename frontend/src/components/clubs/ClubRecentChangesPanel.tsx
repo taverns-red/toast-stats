@@ -1,3 +1,11 @@
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ClubPanel } from './ClubPanel'
@@ -22,9 +30,9 @@ import { RENEWAL_DUES_FAQ_URL } from '../../utils/programYearDeadlines'
  * A window that bridges a missing snapshot says so on its line.
  *
  * While the snapshots load (or before the panel nears the viewport) the list
- * holds skeleton rows. The list and its notes sit in one fixed-height scroll
- * area and the link in a reserved footer, in every state, so the feed's
- * arrival shifts nothing below the panel (#3516).
+ * holds skeleton rows. Every state shares one clipped list height and the same
+ * reserved slots for the button, notes and link, so the feed's arrival moves
+ * nothing below the panel. club-changes-cls.smoke.ts enforces that.
  * Only an in-flight read sets aria-busy: a card that has not started reading
  * is not busy, or the page would never settle for a reader who stops above
  * it (PR #2446, the club-hero-cls smoke).
@@ -70,6 +78,29 @@ export function ClubRecentChangesPanel({
   clubId: string | undefined
 }) {
   const ready = !isLoading && feed !== null ? feed : null
+  const clipId = useId()
+  const clipRef = useRef<HTMLDivElement>(null)
+  const [expanded, setExpanded] = useState(false)
+  const [clipped, setClipped] = useState(false)
+  const entryCount = ready?.comparable ? ready.entries.length : 0
+
+  // Only a browser knows whether the list is taller than its clip. Measured
+  // while collapsed, so an open list keeps its button.
+  const measure = useCallback(() => {
+    const el = clipRef.current
+    if (el && !expanded) {
+      setClipped(
+        ready !== null &&
+          entryCount > 0 &&
+          el.scrollHeight > el.clientHeight + 1
+      )
+    }
+  }, [expanded, ready, entryCount])
+  useLayoutEffect(measure, [measure, ready])
+  useEffect(() => {
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [measure])
 
   let body: ReactNode
   if (!ready) {
@@ -146,22 +177,28 @@ export function ClubRecentChangesPanel({
       meta={`Last ${FEED_WINDOW_DAYS} days`}
       busy={isLoading}
     >
-      {/* #3516 — one fixed-height scroll area for the list and its notes, and
-          one reserved footer for the link, in every state. The loaded feed
-          (0 to 8 rows, any wrap) used to be up to 319px taller than its
-          skeleton and moved the page below it. A long feed scrolls inside
-          the area; a short one leaves it part empty. */}
       <div
-        className="club-changes__scroll"
-        {...(ready
-          ? {
-              role: 'region',
-              tabIndex: 0,
-              'aria-label': 'Latest changes, scrollable',
-            }
-          : {})}
+        id={clipId}
+        ref={clipRef}
+        className={`club-changes__clip${expanded ? ' club-changes__clip--open' : ''}`}
+        data-clipped={clipped ? 'true' : undefined}
       >
         {body}
+      </div>
+      <div className="club-changes__controls">
+        {clipped && (
+          <button
+            type="button"
+            className="club-changes__toggle"
+            aria-expanded={expanded}
+            aria-controls={clipId}
+            onClick={() => setExpanded(open => !open)}
+          >
+            {expanded ? 'Show fewer changes' : `Show all ${entryCount} changes`}
+          </button>
+        )}
+      </div>
+      <div className="club-changes__notes">
         {ready?.comparable && ready.truncated && (
           <p className="club-changes__note">
             Showing the latest {ready.entries.length} of {ready.totalEvents}{' '}
@@ -185,7 +222,7 @@ export function ClubRecentChangesPanel({
           </p>
         )}
       </div>
-      <div className="club-changes__foot">
+      <div className="club-changes__linkrow">
         {ready?.comparable &&
           districtId &&
           clubId &&
