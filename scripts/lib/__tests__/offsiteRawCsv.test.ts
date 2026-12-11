@@ -495,6 +495,59 @@ describe('offsite-raw-csv.sh: the verified manifest (#3080)', () => {
     )
   })
 
+  it('a hung manifest step stops at OFFSITE_MANIFEST_BUDGET for the date, keeps the copy, and exits 0', () => {
+    putRaw('2026-12-05')
+    const started = Date.now()
+    const r = run(COPY, [STAGING, '2026-12-05'], {
+      // Every manifest call hangs; the copy itself does not.
+      SHIM_SLEEP: '30',
+      SHIM_SLEEP_MATCH: '^(objects|cp) ',
+      OFFSITE_MANIFEST_BUDGET: '2',
+    })
+    expect(Date.now() - started).toBeLessThan(10_000)
+    expect(r.status, r.stderr).toBe(0)
+    expect(objects(OFFSITE, 'raw-csv/2026-12-05')).toHaveLength(3)
+    expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
+    expect(summaryText()).toContain(
+      'NOT WRITTEN for raw-csv/2026-12-05/ (timed-out)'
+    )
+  }, 30_000)
+
+  it('a hang after the existence check is cut off by the same budget', () => {
+    putRaw('2026-12-05')
+    const started = Date.now()
+    const r = run(COPY, [STAGING, '2026-12-05'], {
+      SHIM_SLEEP: '30',
+      SHIM_SLEEP_MATCH: '^objects list gs://[^ ]*/raw-csv/',
+      OFFSITE_MANIFEST_BUDGET: '2',
+    })
+    expect(Date.now() - started).toBeLessThan(10_000)
+    expect(r.status, r.stderr).toBe(0)
+    expect(summaryText()).toContain(
+      'NOT WRITTEN for raw-csv/2026-12-05/ (timed-out)'
+    )
+  }, 30_000)
+
+  it('the manifest budget defaults to 90 s', () => {
+    expect(
+      fs.readFileSync(
+        path.join(REPO, 'scripts/pipeline/offsite-manifest.sh'),
+        'utf-8'
+      )
+    ).toMatch(/OFFSITE_MANIFEST_BUDGET:-90\b/)
+  })
+
+  it('a bad OFFSITE_MANIFEST_BUDGET is a usage error (exit 2), with no call', () => {
+    putRaw('2026-12-05')
+    for (const b of ['0', 'abc', '-5']) {
+      expect(
+        run(COPY, [STAGING, '2026-12-05'], { OFFSITE_MANIFEST_BUDGET: b })
+          .status
+      ).toBe(2)
+    }
+    expect(gcloudCalls()).toEqual([])
+  })
+
   it('still prints nothing on stdout (R4)', () => {
     putRaw('2026-12-05')
     expect(run(COPY, [STAGING, '2026-12-05']).stdout).toBe('')
