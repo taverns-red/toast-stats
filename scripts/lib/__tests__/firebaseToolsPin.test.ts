@@ -97,8 +97,15 @@ describe('firebase-tools pin (#2551)', () => {
  *    `tools/firebase-tools/**`, each with a reason and an expiry no later
  *    than the cap. On 2026-12-07 the COO extended all four 30 days past
  *    the 2026-12-14 expiry (#2860), so the cap is 2027-01-14. Raise it only with a new decision.
+ * 3. Exception to rule 1: on 2026-12-10 the COO approved the cross-major
+ *    overrides below (#3530). Each is held to its exact approved version, so
+ *    a different version, or any other cross-major override, still fails.
  */
 const EXPIRY_CAP = '2027-01-14'
+const APPROVED_CROSS_MAJOR: Record<string, string> = {
+  uuid: '11.1.1', // gaxios declares ^9.0.1
+  '@opentelemetry/core': '2.12.1', // @google-cloud/pubsub declares ^1.30.1
+}
 const SCOPE = 'tools/firebase-tools/**'
 
 const toolPkg = JSON.parse(
@@ -136,8 +143,16 @@ describe('firebase-tools transitive alerts (#2551)', () => {
     expect(overrides.re2).toBe('1.27.1')
   })
 
-  it('every override stays inside its dependents declared range', () => {
-    const names = Object.keys(overrides)
+  it('holds each approved cross-major override to its exact version (#3530)', () => {
+    for (const [name, version] of Object.entries(APPROVED_CROSS_MAJOR)) {
+      expect(overrides[name], `${name} override`).toBe(version)
+    }
+  })
+
+  it('every other override stays inside its dependents declared range', () => {
+    const names = Object.keys(overrides).filter(
+      n => !(n in APPROVED_CROSS_MAJOR)
+    )
     expect(names.length).toBeGreaterThan(0)
     for (const name of names) {
       const declared: string[] = []
@@ -158,9 +173,9 @@ describe('firebase-tools transitive alerts (#2551)', () => {
   })
 
   const ignorePath = path.join(root, '.trivyignore.yaml')
+  // uuid (CVE-2026-41907) and @opentelemetry/core (CVE-2026-54285) left
+  // this list when their overrides landed (#3530).
   const ids = [
-    'CVE-2026-41907', // uuid 9.0.1: gaxios needs ^9.0.1, fixed in 11.1.1
-    'CVE-2026-54285', // @opentelemetry/core 1.30.1: pubsub needs ^1.30.1, fixed in 2.8.0
     'CVE-2026-118773', // glob 10.5.0: dependents need ^10, fixed in 14.0.2
     'CVE-2026-118764', // minimatch 9.0.9: glob needs ^9.0.4, fixed in 11.0.1
   ]
