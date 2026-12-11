@@ -55,6 +55,23 @@ describe('columnMeta (#2676)', () => {
     }
   })
 
+  // #3449: opt-in from the Columns menu, beside the other DCP columns.
+  it('keeps the officer training columns off by default at every tier', () => {
+    for (const id of ['trainedR1', 'trainedR2']) {
+      expect(columnMeta[id]?.group).toBe('recognition')
+      for (const t of TIERS)
+        expect(columnMeta[id]?.defaultVisible[t], `${id}@${t}`).toBe(false)
+    }
+    expect(columnMeta['trainedR1']?.label).toBe('Officers trained, Round 1')
+    expect(columnMeta['trainedR1']?.hint).toBe(
+      'Officers trained in Round 1 (Jun–Aug), out of 7'
+    )
+    expect(columnMeta['trainedR2']?.label).toBe('Officers trained, Round 2')
+    expect(columnMeta['trainedR2']?.hint).toBe(
+      'Officers trained in Round 2 (Nov–Feb), out of 7'
+    )
+  })
+
   it('shows Club at every tier', () => {
     for (const t of TIERS) expect(tierDefaults(t).name).toBe(true)
   })

@@ -106,6 +106,26 @@ describe('CSV Export - all table columns (#2676)', () => {
       'Net Change Since Start of Program Year',
       'Years Chartered',
       'Distinguished Confirmed',
+      'Officers Trained R1',
+      'Officers Trained R2',
+    ])
+  })
+
+  // #3449: per-round counts out of 7, blank until the pipeline carries them.
+  it('exports officers trained per round, blank when unknown', () => {
+    exportClubPerformance(
+      [
+        club({ clubId: '1', officersTrained: { round1: 5, round2: 0 } }),
+        club({ clubId: '2' }),
+      ],
+      '61'
+    )
+    const { headers, rows } = table()
+    const r1 = headers.indexOf('Officers Trained R1')
+    const r2 = headers.indexOf('Officers Trained R2')
+    expect(rows.map(r => [r[r1], r[r2]])).toEqual([
+      ['5', '0'],
+      ['', ''],
     ])
   })
 

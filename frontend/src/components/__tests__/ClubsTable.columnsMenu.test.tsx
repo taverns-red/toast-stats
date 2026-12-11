@@ -129,17 +129,17 @@ describe('ClubsTable default columns per tier (#2676)', () => {
 })
 
 describe('Columns menu (#2676)', () => {
-  it('reads "Columns · 9 of 15" at 1024, with a matching accessible name', () => {
+  it('reads "Columns · 9 of 17" at 1024, with a matching accessible name', () => {
     stubViewportWidth(1024)
     renderTable()
-    expect(trigger()).toHaveTextContent('Columns · 9 of 15')
-    expect(trigger()).toHaveAccessibleName(/^Columns, 9 of 15 shown/)
+    expect(trigger()).toHaveTextContent('Columns · 9 of 17')
+    expect(trigger()).toHaveAccessibleName(/^Columns, 9 of 17 shown/)
   })
 
   it('is offered at 768, where a hidden column must stay one click away', () => {
     stubViewportWidth(768)
     renderTable()
-    expect(trigger()).toHaveTextContent('Columns · 5 of 15')
+    expect(trigger()).toHaveTextContent('Columns · 5 of 17')
   })
 
   it('turning on Years adds the Years column and it survives another tier', async () => {
@@ -150,7 +150,7 @@ describe('Columns menu (#2676)', () => {
     await user.click(screen.getByRole('checkbox', { name: /years/i }))
     expect(headerLabels()).toContain('Years')
     expect(firstRowCellCount()).toBe(LAPTOP.length + 1)
-    expect(trigger()).toHaveTextContent('Columns · 10 of 15')
+    expect(trigger()).toHaveTextContent('Columns · 10 of 17')
     expect(JSON.parse(localStorage.getItem(KEY) ?? 'null')).toEqual({
       schema: 2,
       overrides: { yearsChartered: true },
