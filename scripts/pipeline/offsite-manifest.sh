@@ -13,6 +13,14 @@
 # (copy_util.get_generation_match_value, Cloud SDK 583), so it can only
 # create. A manifest already there is kept.
 #
+# One tolerance (#3538): a hand rerun of a past date rewrites staging
+# raw-csv/<date>/metadata.json with a new top-level "timestamp", and the
+# append-only offsite bucket keeps the first copy. When that object alone
+# differs, at the same size, both copies are read (two small objects, within
+# the budget below) and, if they are equal without that key, the manifest
+# pins the offsite copy and records "toleratedDrift". Anything else is
+# still a mismatch. Their content is never printed.
+#
 # A time budget per date: every call for the date shares
 # OFFSITE_MANIFEST_BUDGET seconds (default 90), and each runs only for what
 # is left, so the step adds at most that to the daily (job limit 30 min,
@@ -85,6 +93,43 @@ no_manifest() {
   echo "${MLABEL} ⚠️ NOT WRITTEN for raw-csv/$1/ ($2)" >>"${SUMMARY}"
 }
 
+# offsite-manifest.jq over the two listings of date $1; $2 the time, $3
+# whether metadata.json's timestamp drift is tolerated.
+verify() {
+  jq -n --slurpfile s "${WORK}/src.json" --slurpfile o "${WORK}/off.json" \
+    --arg d "$1" --arg src "${SRC}" --arg off "${OFFSITE_BUCKET}" \
+    --arg now "$2" --argjson tol "$3" \
+    -f "${REPO}/scripts/pipeline/offsite-manifest.jq"
+}
+
+# Whether staging and offsite raw-csv/<date $1>/metadata.json are the same
+# JSON object once the top-level "timestamp" key is removed (#3538). Reads
+# the two small objects into WORK within the date's budget. Neither their
+# content nor a parse error is printed. Returns 0 yes, 1 no (also for JSON
+# that does not parse, or that is not one object), else the failed read's
+# status (124 timed out).
+timestamp_only() {
+  local rel="raw-csv/$1/metadata.json" rc=0
+  call "${GCLOUD}" storage cat "gs://${SRC}/${rel}" \
+    >"${WORK}/meta-src" 2>/dev/null || rc=$?
+  if [ "${rc}" = 0 ]; then
+    call "${GCLOUD}" storage cat "gs://${OFFSITE_BUCKET}/${rel}" \
+      >"${WORK}/meta-off" 2>/dev/null || rc=$?
+  fi
+  if [ "${rc}" != 0 ]; then
+    [ "${rc}" = 1 ] && rc=2
+    return "${rc}"
+  fi
+  if jq -en --slurpfile a "${WORK}/meta-src" --slurpfile b "${WORK}/meta-off" '
+      ($a | length) == 1 and ($b | length) == 1
+      and ($a[0] | type) == "object" and ($b[0] | type) == "object"
+      and ($a[0] | del(.timestamp)) == ($b[0] | del(.timestamp))
+    ' >/dev/null 2>&1; then
+    return 0
+  fi
+  return 1
+}
+
 write_manifest() {
   local d="$1" name="raw-csv-manifests/$1.json" verdict code
   local src_json="${WORK}/src.json" off_json="${WORK}/off.json"
@@ -119,12 +164,28 @@ write_manifest() {
     no_manifest "${d}" "$(why "${rc}" list-failed)"
     return 0
   fi
-  if ! jq -n --slurpfile s "${src_json}" --slurpfile o "${off_json}" \
-    --arg d "${d}" --arg src "${SRC}" --arg off "${OFFSITE_BUCKET}" \
-    --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-    -f "${REPO}/scripts/pipeline/offsite-manifest.jq" >"${body}"; then
+  local now
+  now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  if ! verify "${d}" "${now}" false >"${body}"; then
     no_manifest "${d}" "verify-failed"
     return 0
+  fi
+  if [ "$(jq -r '.drift // ""' "${body}")" = metadata.json ]; then
+    # Only staging metadata.json differs, at the same size (#3538).
+    timestamp_only "${d}" || rc=$?
+    case "${rc}" in
+      0)
+        if ! verify "${d}" "${now}" true >"${body}"; then
+          no_manifest "${d}" "verify-failed"
+          return 0
+        fi
+        ;;
+      1) rc=0 ;;
+      *)
+        no_manifest "${d}" "$(why "${rc}" read-failed)"
+        return 0
+        ;;
+    esac
   fi
   code="$(jq -r '.error // ""' "${body}")"
   if [ -n "${code}" ]; then
