@@ -105,6 +105,8 @@ export type RewriteOutcome =
 
 /** The bucket operations the rewrite needs. */
 export interface RewriteIo {
+  /** The bucket this io reads and writes. */
+  readonly bucket?: string
   /** Every object under `prefix`, with generation, md5, crc32c and headers. */
   list(prefix: string): Promise<StoredObjectMeta[]>
   /** The stored bytes (gzip layer intact) of that exact generation. */

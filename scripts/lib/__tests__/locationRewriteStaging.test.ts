@@ -28,6 +28,8 @@ import {
   type RewriteIo,
 } from '../locationRewrite.js'
 import { parseRewriteArgs } from '../locationRewriteArgs.js'
+import { locationRewriteBucket } from '../gcsMedia.js'
+import type { Storage } from '@google-cloud/storage'
 
 const STAMP = '20261210T120000Z'
 const OUT = ['--out-dir', '/tmp/x']
@@ -86,37 +88,63 @@ describe('parseRewriteArgs: prod keeps its backup (#3529)', () => {
     expect(refused([...OUT, '--bucket', 'prod', '--no-backup'])).toMatch(
       /--no-backup/
     )
-    refused([
-      ...OUT,
-      '--bucket',
-      'prod',
-      '--no-backup',
-      '--execute',
-      '--confirm',
-      CONFIRM_PHRASE,
-      '--backup-stamp',
-      STAMP,
-    ])
+    expect(
+      refused([
+        ...OUT,
+        '--bucket',
+        'prod',
+        '--no-backup',
+        '--execute',
+        '--confirm',
+        CONFIRM_PHRASE,
+        '--backup-stamp',
+        STAMP,
+      ])
+    ).toMatch(/--no-backup/)
   })
 
-  it('refuses the staging phrase for prod', () => {
-    refused([
-      ...OUT,
-      '--execute',
-      '--confirm',
-      STAGING_CONFIRM_PHRASE,
-      '--backup-stamp',
-      STAMP,
-    ])
+  it('refuses the staging phrase for prod, naming the prod phrase', () => {
+    expect(
+      refused([
+        ...OUT,
+        '--execute',
+        '--confirm',
+        STAGING_CONFIRM_PHRASE,
+        '--backup-stamp',
+        STAMP,
+      ])
+    ).toMatch(/--execute on prod needs the confirmation phrase for prod/)
   })
 
   it('still needs a backup stamp to write prod', () => {
-    refused([...OUT, '--execute', '--confirm', CONFIRM_PHRASE])
+    expect(refused([...OUT, '--execute', '--confirm', CONFIRM_PHRASE])).toMatch(
+      /--execute needs --backup-stamp YYYYMMDDTHHMMSSZ/
+    )
+    expect(
+      refused([
+        ...OUT,
+        '--execute',
+        '--confirm',
+        CONFIRM_PHRASE,
+        '--backup-stamp',
+        '2026-12-10',
+      ])
+    ).toMatch(/--backup-stamp/)
   })
 
   it('refuses any other bucket name', () => {
-    refused([...OUT, '--bucket', 'toast-stats-data-ca'])
-    refused([...OUT, '--bucket', ''])
+    for (const name of [
+      'toast-stats-data-ca',
+      'toast-stats-data-staging',
+      '',
+    ]) {
+      expect(refused([...OUT, '--bucket', name]), name).toMatch(
+        /--bucket must be prod or staging/
+      )
+    }
+    expect(refused([...OUT, '--bucket'])).toMatch(
+      /--bucket must be prod or staging/
+    )
   })
 })
 
@@ -149,8 +177,8 @@ describe('parseRewriteArgs: staging runs with no backup (#3529)', () => {
     expect(a).toMatchObject({ execute: true, backup: false, backupStamp: null })
   })
 
-  it('refuses the prod phrase for staging', () => {
-    refused([
+  it('refuses the prod phrase for staging, naming the staging phrase', () => {
+    const usage = refused([
       ...OUT,
       '--bucket',
       'staging',
@@ -159,6 +187,9 @@ describe('parseRewriteArgs: staging runs with no backup (#3529)', () => {
       '--confirm',
       CONFIRM_PHRASE,
     ])
+    expect(usage).toMatch(
+      /--execute on staging needs the confirmation phrase for staging/
+    )
   })
 })
 
@@ -167,6 +198,7 @@ describe('parseRewriteArgs: staging runs with no backup (#3529)', () => {
 const md5 = (b: Buffer) => createHash('md5').update(b).digest('base64')
 
 class Bucket implements RewriteIo {
+  constructor(readonly bucket: string = STAGING_BUCKET) {}
   objects = new Map<string, { bytes: Buffer; generation: number }>()
   calls: string[] = []
   next = 500
@@ -226,8 +258,8 @@ class Bucket implements RewriteIo {
 }
 
 const DISTRICT = 'snapshots/2026-10-11/district_61.json'
-const seed = () => {
-  const b = new Bucket()
+const seed = (bucket: string = STAGING_BUCKET) => {
+  const b = new Bucket(bucket)
   b.put(DISTRICT, {
     data: { clubs: [{ clubId: '1', location: 'a person' }] },
   })
@@ -274,9 +306,9 @@ describe('runRewrite on staging: no backup (#3529)', () => {
     expect(lines[0]).toContain(`gs://${STAGING_BUCKET}`)
   })
 
-  it('refuses a run with no backup on prod or an unnamed bucket', async () => {
+  it('refuses a run with no backup on the prod io, labelled or not', async () => {
     for (const bucket of [PROD_BUCKET, undefined]) {
-      const b = seed()
+      const b = seed(PROD_BUCKET)
       await expect(
         runRewrite(b, {
           from: null,
@@ -291,5 +323,75 @@ describe('runRewrite on staging: no backup (#3529)', () => {
       ).rejects.toThrow()
       expect(b.calls).toEqual([])
     }
+  })
+})
+
+describe('runRewrite: the no-backup guard reads the io bucket (#3529)', () => {
+  it('refuses a staging-labelled run whose io points at prod, dry run or not', async () => {
+    for (const dryRun of [true, false]) {
+      const b = seed(PROD_BUCKET)
+      await expect(
+        runRewrite(b, {
+          from: null,
+          to: null,
+          families: ['district'],
+          dryRun,
+          backupStamp: null,
+          bucket: STAGING_BUCKET,
+          backup: false,
+          log,
+        }),
+        `dryRun=${dryRun}`
+      ).rejects.toThrow()
+      expect(b.calls, `dryRun=${dryRun}`).toEqual([])
+    }
+  })
+
+  it('refuses a run with no backup when the io names no bucket', async () => {
+    const b = seed()
+    const io: RewriteIo = {
+      list: p => b.list(p),
+      read: (n, g) => b.read(n, g),
+      backup: n => b.backup(n),
+      write: (n, x, m, g) => b.write(n, x, m, g),
+    }
+    for (const dryRun of [true, false]) {
+      await expect(
+        runRewrite(io, {
+          from: null,
+          to: null,
+          families: ['district'],
+          dryRun,
+          backupStamp: null,
+          backup: false,
+          log,
+        })
+      ).rejects.toThrow()
+    }
+    expect(b.calls).toEqual([])
+  })
+
+  it('takes the bucket from the io when the label is left out', async () => {
+    const { summary } = await runRewrite(seed(), {
+      from: null,
+      to: null,
+      families: ['district'],
+      dryRun: false,
+      backupStamp: null,
+      backup: false,
+      log,
+    })
+    expect(summary.bucket).toBe(STAGING_BUCKET)
+    expect(summary.total.rewritten).toBe(1)
+  })
+
+  it('the GCS io names the bucket it was built for', () => {
+    const storage = { bucket: () => ({}) } as unknown as Storage
+    expect(locationRewriteBucket(storage, STAGING_BUCKET, 'b').bucket).toBe(
+      STAGING_BUCKET
+    )
+    expect(locationRewriteBucket(storage, PROD_BUCKET, 'b').bucket).toBe(
+      PROD_BUCKET
+    )
   })
 })

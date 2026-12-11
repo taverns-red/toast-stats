@@ -208,6 +208,20 @@ describe('location-rewrite.yml: what each target runs (#3529)', () => {
     expect(runStep(census!, { FROM: '', TO: '', TARGET: 'x' }).status).toBe(1)
   })
 
+  it('passes the run dates through to the census, for both targets', () => {
+    for (const t of ['prod', 'staging']) {
+      const r = runStep(census!, {
+        FROM: '2026-10-11',
+        TO: '2026-10-12',
+        TARGET: t,
+      })
+      expect(r.status, t).toBe(0)
+      expect(r.calls, t).toEqual([
+        `npx tsx scripts/location-census.ts --bucket ${t} --scope targeted --from 2026-10-11 --to 2026-10-12 --out-dir ${r.out}`,
+      ])
+    }
+  })
+
   it('purges only the CDN that serves the bucket it rewrote', () => {
     const gcloud = (calls: string[]) =>
       calls.filter(c => c.startsWith('gcloud compute'))
