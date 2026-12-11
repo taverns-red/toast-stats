@@ -179,11 +179,25 @@ export function pickDrillDates(
 
 /** How fresh and complete the manifests are, from the two listings. */
 export function manifestCoverage(
-  _manifestDates: readonly string[],
-  _sourceDates: readonly string[],
-  _today: string
+  manifestDates: readonly string[],
+  sourceDates: readonly string[],
+  today: string
 ): ManifestCoverage {
-  throw new Error('not implemented')
+  const have = new Set(manifestDates.filter(isDate))
+  const sorted = [...have].sort()
+  const newest = sorted.length > 0 ? sorted[sorted.length - 1]! : null
+  const ageDays = newest === null ? null : daysBetween(newest, today)
+  const from = addDays(today, -(MANIFEST_LOOKBACK_DAYS - 1))
+  const recent = [...new Set(sourceDates)].filter(
+    d => isDate(d) && d >= from && d <= today
+  )
+  return {
+    newest,
+    ageDays,
+    stale: ageDays === null || ageDays > MANIFEST_MAX_AGE_DAYS,
+    recent: recent.length,
+    missing: recent.filter(d => !have.has(d)).length,
+  }
 }
 
 interface Restored {
@@ -191,11 +205,248 @@ interface Restored {
   generation: string
 }
 
+async function drillDate(
+  io: DrillIo,
+  date: string,
+  opts: DrillOptions,
+  restored: Restored[]
+): Promise<DrillDateRow> {
+  const row: DrillDateRow = {
+    date,
+    manifestObjects: 0,
+    offsiteObjects: 0,
+    restored: 0,
+    md5Matched: 0,
+    mismatched: 0,
+    missing: 0,
+    extra: 0,
+    passed: false,
+    reason: '',
+  }
+  let body: Buffer | null
+  try {
+    body = await io.readManifest(date)
+  } catch (err) {
+    row.reason = failure('manifest-read', err)
+    return row
+  }
+  if (body === null) {
+    row.reason = 'manifest-missing'
+    return row
+  }
+  const parsed = parseManifest(body, date)
+  if (!parsed.ok) {
+    row.reason = 'manifest-invalid'
+    return row
+  }
+  const entries = parsed.manifest.objects
+  row.manifestObjects = entries.length
+
+  let listed: ObjectMeta[]
+  try {
+    listed = await io.listOffsite(date)
+  } catch (err) {
+    row.reason = failure('list', err)
+    return row
+  }
+  const prefix = sourcePrefixOf(date)
+  const offsite = new Map(
+    listed
+      .filter(o => o.name.startsWith(prefix))
+      .map(o => [o.name.slice(prefix.length), o])
+  )
+  row.offsiteObjects = offsite.size
+  const wanted = new Set(entries.map(e => e.name))
+  row.extra = [...offsite.keys()].filter(k => !wanted.has(k)).length
+
+  const present: Array<{ entry: ManifestEntry; obj: ObjectMeta }> = []
+  for (const entry of entries) {
+    const obj = offsite.get(entry.name)
+    if (!obj) {
+      row.missing++
+      continue
+    }
+    if (
+      obj.generation !== entry.offsiteGeneration ||
+      obj.md5Hash !== entry.md5Hash ||
+      obj.crc32c !== entry.crc32c ||
+      obj.size !== entry.size
+    ) {
+      row.mismatched++
+      continue
+    }
+    present.push({ entry, obj })
+  }
+
+  const results = await pool(present, opts.concurrency ?? 8, async p => {
+    let target: string
+    try {
+      target = drillObjectName(opts.runId, date, p.entry.name)
+    } catch {
+      return 'bad-name'
+    }
+    try {
+      const copy = await io.restore(
+        p.obj.name,
+        p.entry.offsiteGeneration,
+        target
+      )
+      restored.push({ name: copy.name, generation: copy.generation })
+      return copy.md5Hash === p.entry.md5Hash && copy.size === p.entry.size
+        ? 'match'
+        : 'mismatch'
+    } catch (err) {
+      return failure('restore', err)
+    }
+  })
+  for (const r of results) {
+    if (r === 'match') {
+      row.restored++
+      row.md5Matched++
+    } else if (r === 'mismatch') {
+      row.restored++
+      row.mismatched++
+    } else if (row.reason === '') {
+      row.reason = r
+    }
+  }
+  row.passed =
+    row.reason === '' &&
+    row.missing === 0 &&
+    row.extra === 0 &&
+    row.mismatched === 0 &&
+    row.md5Matched === entries.length
+  if (!row.passed && row.reason === '') {
+    row.reason =
+      row.missing > 0
+        ? 'missing'
+        : row.extra > 0
+          ? 'extra'
+          : row.mismatched > 0
+            ? 'mismatch'
+            : 'incomplete'
+  }
+  return row
+}
+
+async function cleanup(
+  io: DrillIo,
+  runId: string,
+  restored: readonly Restored[],
+  opts: DrillOptions
+): Promise<{ left: number; reason: string }> {
+  let reason = ''
+  await pool(restored, opts.concurrency ?? 8, async r => {
+    try {
+      await io.remove(r.name, r.generation)
+    } catch (err) {
+      if (reason === '') reason = failure('cleanup', err)
+    }
+  })
+  try {
+    const left = await io.listDrill(`${DRILL_PREFIX}${runId}/`)
+    return { left: left.length, reason }
+  } catch (err) {
+    return { left: restored.length, reason: failure('cleanup-list', err) }
+  }
+}
+
 export async function runDrill(
-  _io: DrillIo,
-  _opts: DrillOptions
+  io: DrillIo,
+  opts: DrillOptions
 ): Promise<DrillResult> {
-  throw new Error('not implemented')
+  if (!RUN_ID_RE.test(opts.runId)) throw new Error('bad run id')
+  if (!isDate(opts.today)) throw new Error('bad today')
+  const failures: Record<string, number> = {}
+  const count = (reason: string, n = 1) => {
+    failures[reason] = (failures[reason] ?? 0) + n
+  }
+  const rows: DrillDateRow[] = []
+  const restored: Restored[] = []
+  const started = opts.clock()
+  let restoreSeconds = 0
+  let chosen: string[] = []
+  let cleanupLeft = 0
+  let coverage: ManifestCoverage = {
+    newest: null,
+    ageDays: null,
+    stale: true,
+    recent: 0,
+    missing: 0,
+  }
+
+  try {
+    let manifestDates: string[] = []
+    let manifestsListed = true
+    try {
+      manifestDates = await io.listManifestDates()
+    } catch (err) {
+      manifestsListed = false
+      count(failure('list-manifests', err))
+    }
+    let sourceDates: string[] = []
+    try {
+      sourceDates = await io.listSourceDates()
+    } catch (err) {
+      count(failure('list-source-dates', err))
+    }
+    coverage = manifestCoverage(manifestDates, sourceDates, opts.today)
+    if (manifestsListed && coverage.newest === null) count('no-manifest')
+    else if (manifestsListed && coverage.stale) count('manifest-stale')
+    if (coverage.missing > 0) count('manifests-missing', coverage.missing)
+    opts.log(
+      `[restore-drill] newest manifest ${coverage.newest ?? 'none'} (${coverage.ageDays ?? '-'} days old); ${coverage.missing} of ${coverage.recent} staging dates in the last ${MANIFEST_LOOKBACK_DAYS} days have no manifest`
+    )
+
+    chosen = pickDrillDates(manifestDates, opts.olderDates, opts.runId)
+    opts.log(
+      `[restore-drill] ${manifestDates.length} manifested dates; checking ${chosen.length}: ${chosen.join(', ')}`
+    )
+    for (const date of chosen) {
+      const row = await drillDate(io, date, opts, restored)
+      rows.push(row)
+      if (!row.passed) count(row.reason)
+      opts.log(
+        `[restore-drill] ${date}: ${row.passed ? 'pass' : `FAIL (${row.reason})`}, ${row.md5Matched}/${row.manifestObjects} md5 matched`
+      )
+    }
+    restoreSeconds = Math.round((opts.clock() - started) / 100) / 10
+  } finally {
+    const c = await cleanup(io, opts.runId, restored, opts)
+    cleanupLeft = c.left
+    if (c.reason !== '') count(c.reason)
+    if (c.left > 0) count('cleanup-left')
+    opts.log(
+      `[restore-drill] cleanup: removed ${restored.length - c.left}, left ${c.left}`
+    )
+  }
+
+  const sum = (k: keyof DrillDateRow) =>
+    rows.reduce((n, r) => n + Number(r[k]), 0)
+  const summary: DrillSummary = {
+    runId: opts.runId,
+    passed:
+      rows.length > 0 &&
+      rows.every(r => r.passed) &&
+      cleanupLeft === 0 &&
+      Object.keys(failures).length === 0,
+    today: opts.today,
+    newestManifest: coverage.newest,
+    newestManifestAgeDays: coverage.ageDays,
+    recentSourceDates: coverage.recent,
+    missingManifests: coverage.missing,
+    datesChecked: rows.length,
+    dates: chosen,
+    objectsRestored: sum('restored'),
+    md5Matched: sum('md5Matched'),
+    mismatched: sum('mismatched'),
+    missing: sum('missing'),
+    extra: sum('extra'),
+    restoreSeconds,
+    cleanupLeft,
+    failures,
+  }
+  return { rows, summary, markdown: renderDrillMarkdown(summary, rows) }
 }
 
 export function renderDrillMarkdown(

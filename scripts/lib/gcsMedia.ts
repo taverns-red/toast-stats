@@ -28,6 +28,7 @@ import type {
 import type { PruneIo } from './pruneGapDistricts.js'
 import type { RewriteIo } from './locationRewrite.js'
 import type { DrillIo } from './rawCsvRestoreDrill.js'
+import { manifestDateOf } from './offsiteManifest.js'
 
 type RequestOptions = Parameters<Storage['authClient']['request']>[0]
 
@@ -383,19 +384,55 @@ export interface DrillBuckets {
   backup: string
 }
 
-/** The restore drill (#3080). Not implemented yet. */
+/**
+ * The restore drill (#3080): lists staging's `raw-csv/` dates, reads
+ * manifests and objects in the offsite bucket, and restores into `drill/`
+ * in the backup bucket. Every copy is create only; every delete is under
+ * `drill/` and conditional on the generation the drill restored.
+ */
 export function restoreDrillBucket(
-  _storage: Storage,
-  _buckets: DrillBuckets
+  storage: Storage,
+  buckets: DrillBuckets
 ): DrillIo {
-  const no = () => Promise.reject(new Error('not implemented'))
   return {
-    listManifestDates: no,
-    listSourceDates: no,
-    readManifest: no,
-    listOffsite: no,
-    restore: no,
-    remove: no,
-    listDrill: no,
+    listManifestDates: async () =>
+      (await listAll(storage, buckets.offsite, 'raw-csv-manifests/')).items
+        .map(o => manifestDateOf(o.name))
+        .filter((d): d is string => d !== null)
+        .sort(),
+    listSourceDates: () => datesUnder(storage, buckets.source, 'raw-csv/'),
+    readManifest: date =>
+      mediaOrNull(storage, buckets.offsite, `raw-csv-manifests/${date}.json`),
+    listOffsite: async date =>
+      (await listAll(storage, buckets.offsite, `raw-csv/${date}/`)).items,
+    restore: (offsiteName, generation, drillName) => {
+      if (!offsiteName.startsWith('raw-csv/'))
+        throw new Error('not a raw-csv object')
+      if (!drillName.startsWith('drill/')) throw new Error('not a drill object')
+      return rewriteCreateOnly(
+        storage,
+        buckets.offsite,
+        offsiteName,
+        generation,
+        buckets.backup,
+        drillName
+      )
+    },
+    remove: async (drillName, generation) => {
+      if (!drillName.startsWith('drill/')) throw new Error('not a drill object')
+      try {
+        await storage.authClient.request({
+          url: objectUrl(storage, buckets.backup, drillName),
+          method: 'DELETE',
+          params: { ifGenerationMatch: generation },
+        } as RequestOptions)
+      } catch (err) {
+        throw reduced(err, 'delete')
+      }
+    },
+    listDrill: async prefix => {
+      if (!prefix.startsWith('drill/')) throw new Error('not a drill prefix')
+      return (await listAll(storage, buckets.backup, prefix)).items
+    },
   }
 }

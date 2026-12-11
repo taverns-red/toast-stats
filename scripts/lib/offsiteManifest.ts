@@ -85,8 +85,10 @@ export const manifestNameOf = (date: string): string =>
   `${MANIFEST_PREFIX}${date}.json`
 
 /** The date of a manifest object name, or null for anything else. */
-export function manifestDateOf(_name: string): string | null {
-  throw new Error('not implemented')
+export function manifestDateOf(name: string): string | null {
+  if (!name.startsWith(MANIFEST_PREFIX) || !name.endsWith('.json')) return null
+  const d = name.slice(MANIFEST_PREFIX.length, -'.json'.length)
+  return isDate(d) ? d : null
 }
 
 // ── Manifest ─────────────────────────────────────────────────────────────
@@ -102,10 +104,43 @@ const ENTRY_KEYS = [
 ]
 
 export function parseManifest(
-  _bytes: Buffer | string,
-  _date: string
+  bytes: Buffer | string,
+  date: string
 ): ParsedManifest {
-  return { ok: false, reason: 'not-implemented' }
+  let v: unknown
+  try {
+    v = JSON.parse(bytes.toString())
+  } catch {
+    return { ok: false, reason: 'not-json' }
+  }
+  if (typeof v !== 'object' || v === null) return { ok: false, reason: 'shape' }
+  const m = v as Record<string, unknown>
+  if (m.version !== 1) return { ok: false, reason: 'version' }
+  if (m.date !== date) return { ok: false, reason: 'date' }
+  for (const k of ['sourceBucket', 'offsiteBucket', 'prefix', 'createdAt']) {
+    if (!isStr(m[k])) return { ok: false, reason: 'shape' }
+  }
+  if (m.prefix !== sourcePrefixOf(date)) return { ok: false, reason: 'prefix' }
+  if (!Array.isArray(m.objects)) return { ok: false, reason: 'shape' }
+  const objects = m.objects as unknown[]
+  for (const o of objects) {
+    if (typeof o !== 'object' || o === null) {
+      return { ok: false, reason: 'entry' }
+    }
+    const e = o as Record<string, unknown>
+    if (!ENTRY_KEYS.every(k => isStr(e[k]) && e[k] !== '')) {
+      return { ok: false, reason: 'entry' }
+    }
+  }
+  const entries = objects as ManifestEntry[]
+  if (entries.length === 0) return { ok: false, reason: 'empty' }
+  if (m.objectCount !== entries.length) return { ok: false, reason: 'count' }
+  if (new Set(entries.map(e => e.name)).size !== entries.length) {
+    return { ok: false, reason: 'duplicate' }
+  }
+  const total = entries.reduce((n, e) => n + Number(e.size), 0)
+  if (m.totalBytes !== total) return { ok: false, reason: 'bytes' }
+  return { ok: true, manifest: m as unknown as OffsiteManifest }
 }
 
 // ── Helpers shared with the drill ────────────────────────────────────────

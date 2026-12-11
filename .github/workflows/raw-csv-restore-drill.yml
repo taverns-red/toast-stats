@@ -1,20 +1,27 @@
 # Raw-CSV restore drill (#3080, ADR 0025 in taverns-red/ops): quarterly.
 #
-# Restores the newest archived date and 2 older ones (picked by run id)
-# from gs://toast-stats-backups-ca/raw-csv-archive/ into
-# drill/<run id>/ in the same bucket, server side. It passes when the
-# archive holds exactly each manifest's objects and every restored copy
-# reports the manifest's md5 and size. Then it deletes the copy, even after
-# a failure, and fails if anything is left. The restore time is in the
+# The daily offsite copy (launchd on the Mac, 05:00 Toronto; #3478) copies
+# each raw-csv/<date>/ to gs://toast-stats-raw-csv-offsite and writes
+# raw-csv-manifests/<date>.json there once the copy checks out. This drill
+# restores the newest manifested date and 2 older ones (picked by run id)
+# from the offsite bucket into drill/<run id>/ in gs://toast-stats-backups-ca,
+# server side, at the generations the manifests pin. It passes when the
+# offsite bucket holds exactly each manifest's objects and every restored
+# copy reports the manifest's md5 and size. Then it deletes the copy, even
+# after a failure, and fails if anything is left. The restore time is in the
 # summary.
+#
+# It also fails when the newest manifest is more than 7 days old, or when a
+# staging date from the last 14 days has no manifest (a count, no dates).
 #
 # A failed drill opens or updates a `restore-drill` issue. The daily
 # freshness monitor alerts the same way when no drill has passed in 95 days.
 #
 # Signs in as its own identity (vars.GCP_RESTORE_DRILL_SA) from the
-# restore-drill environment only. It can read raw-csv-archive/ and list the
-# bucket, and create, read and delete under drill/; nothing else, and no
-# prod or staging access. Outputs are counts, never a value.
+# restore-drill environment only. It can read the offsite bucket, list
+# staging's object names (no reads), and create, read and delete under
+# drill/ in the backup bucket; nothing else, and no prod access. Outputs are
+# counts, never a value.
 #
 # Pinned by scripts/lib/__tests__/rawCsvRestoreDrillWorkflow.test.ts.
 
@@ -22,7 +29,9 @@ name: Raw-CSV Restore Drill
 
 on:
   schedule:
-    # The 15th of January, April, July and October, 16:00 UTC.
+    # The 15th of January, April, July and October, 16:00 UTC: well after
+    # that day's offsite copy, which runs in the daily (launchd on the Mac,
+    # 05:00 Toronto time), not in a GitHub schedule.
     - cron: '0 16 15 1,4,7,10 *'
   workflow_dispatch:
 

@@ -28,9 +28,10 @@
  *   and prod data buckets, and read objects under those prefixes on staging.
  * - RESTORE_DRILL: `vars.GCP_RESTORE_DRILL_SA`, the raw-CSV restore drill
  *   identity (#3080, ADR 0025 in taverns-red/ops). It signs in only from the
- *   `restore-drill` environment: read on `raw-csv-archive/` in the backups
- *   bucket, listing of that bucket, and create, read and delete under its
- *   `drill/` prefix. No access to the prod or staging data buckets.
+ *   `restore-drill` environment: read on the offsite raw-csv bucket, a
+ *   bucket-level list (names only, no object reads) on the staging data
+ *   bucket, and create, read, list and delete under `drill/` in the backups
+ *   bucket. No access to the prod data bucket.
  */
 import * as fs from 'node:fs'
 import * as path from 'node:path'
