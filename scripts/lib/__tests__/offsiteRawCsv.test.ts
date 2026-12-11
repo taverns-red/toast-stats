@@ -24,6 +24,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { parseManifest, type ObjectMeta } from '../offsiteManifest.js'
 import { runDrill, type DrillIo } from '../rawCsvRestoreDrill.js'
+import { writeStubExecutable } from './stubExecutable.js'
 
 const REPO = process.cwd()
 const COPY = path.join(REPO, 'scripts/pipeline/offsite-raw-csv.sh')
@@ -652,10 +653,9 @@ describe('offsite-raw-csv.sh: the verified manifest (#3080)', () => {
       const obj = path.join(root, STAGING, META)
       const meta = path.join(root, '.meta', STAGING, META)
       const mark = path.join(tmp, 'rewritten')
-      fs.writeFileSync(
+      writeStubExecutable(
         hook,
         [
-          '#!/usr/bin/env bash',
           `[ "$1" = "gs://${STAGING}/${META}" ] || exit 0`,
           `[ -e "${mark}" ] && exit 0`,
           `: >"${mark}"`,
@@ -665,7 +665,7 @@ describe('offsite-raw-csv.sh: the verified manifest (#3080)', () => {
             : ':',
           '',
         ].join('\n'),
-        { mode: 0o755 }
+        '#!/usr/bin/env bash'
       )
       return hook
     }
