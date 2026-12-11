@@ -155,7 +155,7 @@ function rangeViolations(
 ): string[] {
   const out: string[] = []
   for (const name of Object.keys(overrides)) {
-    if (name in approved) continue
+    if (Object.hasOwn(approved, name)) continue
     const declared: string[] = []
     for (const pkg of Object.values(packages)) {
       const r = pkg.dependencies?.[name] ?? pkg.optionalDependencies?.[name]
@@ -183,7 +183,7 @@ describe('firebase-tools transitive alerts (#2551)', () => {
 
   it('every other override stays inside its dependents declared range', () => {
     const others = Object.keys(overrides).filter(
-      n => !(n in APPROVED_CROSS_MAJOR)
+      n => !Object.hasOwn(APPROVED_CROSS_MAJOR, n)
     )
     expect(others.length).toBeGreaterThan(0)
     expect(
