@@ -197,13 +197,17 @@ describe('keeperDatesForPrefix', () => {
     s.monthResults.map(r => monthEndDate(r.dataMonth))
   )
 
+  /** What the script does for the snapshots target. */
+  function classifyFolders(
+    folders: string[],
+    sums = summaries
+  ): ReturnType<typeof classifySnapshotDates> {
+    const keepers = keeperDatesForPrefix('snapshots', sums, {}, folders)
+    return classifySnapshotDates(folders, keepers, AFTER)
+  }
+
   it('keeps month-end snapshot folders whose source raw is a keeper', () => {
-    const keepers = keeperDatesForPrefix('snapshots', summaries)
-    const { toKeep, toDelete } = classifySnapshotDates(
-      ['2024-11-30', '2024-11-15'],
-      keepers,
-      AFTER
-    )
+    const { toKeep, toDelete } = classifyFolders(['2024-11-30', '2024-11-15'])
     expect(toKeep).toContain('2024-11-30')
     expect(toDelete).toEqual(['2024-11-15'])
   })
@@ -211,14 +215,48 @@ describe('keeperDatesForPrefix', () => {
   it('lists no month-end folder for deletion across three completed years', () => {
     expect(monthEndFolders).toHaveLength(36)
     const dailies = ['2023-01-10', '2024-03-20', '2025-05-02']
-    const keepers = keeperDatesForPrefix('snapshots', summaries)
-    const { toDelete } = classifySnapshotDates(
-      [...monthEndFolders, ...dailies],
-      keepers,
-      AFTER
-    )
+    const { toDelete } = classifyFolders([...monthEndFolders, ...dailies])
     expect(toDelete.filter(d => monthEndFolders.includes(d))).toEqual([])
     expect(toDelete).toEqual(dailies)
+  })
+
+  it('keeps month-end folders of a month with no closing raw metadata', () => {
+    // 2023-03 has no closing entry, so it lands in missingMonths and has no
+    // monthResults (docs/month-end-closing-dates.json lists such outages).
+    const gap = closingEntries('2022-07', 36).filter(
+      e => e.dataMonth !== '2023-03'
+    )
+    const sums = buildMonthEndSummary(gap, AFTER)
+    expect(sums.flatMap(s => s.missingMonths)).toContain('2023-03')
+    const { toDelete } = classifyFolders(['2023-03-31', '2023-03-14'], sums)
+    expect(toDelete).toEqual(['2023-03-14'])
+  })
+
+  it('keeps month-end folders of a program year with no raw-csv entries', () => {
+    // summaries cover 2022-2025 only; 2019-2020 has folders but no raws.
+    const old = ['2019-07-31', '2019-12-31', '2020-02-29', '2020-06-30']
+    const { toDelete } = classifyFolders([...old, '2019-10-09'])
+    expect(toDelete).toEqual(['2019-10-09'])
+  })
+
+  it('keeps the first post-close daily folder of a checkpoint month', () => {
+    // September closes on 2024-10-05; the next daily, 2024-10-06, is the
+    // Club Growth post-close file the raw-csv target keeps (#3452).
+    const entries: RawCSVEntry[] = [
+      ...closingEntries('2022-07', 36),
+      {
+        collectionDate: '2024-10-06',
+        isClosingPeriod: false,
+        dataMonth: undefined,
+      },
+    ]
+    const sums = buildMonthEndSummary(entries, AFTER)
+    const { toKeep, toDelete } = classifyFolders(
+      ['2024-10-06', '2024-10-07'],
+      sums
+    )
+    expect(toKeep).toContain('2024-10-06')
+    expect(toDelete).toEqual(['2024-10-07'])
   })
 
   it('still keeps raw collection dates for the raw-csv prefix', () => {

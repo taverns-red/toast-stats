@@ -29,8 +29,10 @@ import {
 export function keeperDatesForPrefix(
   prefix: 'snapshots' | 'raw-csv',
   summaries: ProgramYearSummary[],
-  options: MonthEndKeeperOptions = {}
+  options: MonthEndKeeperOptions = {},
+  folderDates: string[] = []
 ): Set<string> {
+  void folderDates
   if (prefix === 'raw-csv')
     return collectMonthEndKeeperDates(summaries, options)
 
