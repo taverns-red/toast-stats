@@ -28,7 +28,7 @@ import {
   pool,
   type ManifestEntry,
   type ObjectMeta,
-} from './rawCsvArchive.js'
+} from './offsiteManifest.js'
 
 export const DRILL_PREFIX = 'drill/'
 export const DEFAULT_OLDER_DATES = 2

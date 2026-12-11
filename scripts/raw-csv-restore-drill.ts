@@ -16,7 +16,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import * as path from 'node:path'
 import { Storage } from '@google-cloud/storage'
 import { restoreDrillBucket } from './lib/gcsMedia.js'
-import { BACKUP_BUCKET, RUN_ID_RE } from './lib/rawCsvArchive.js'
+import { BACKUP_BUCKET, RUN_ID_RE } from './lib/offsiteManifest.js'
 import { DEFAULT_OLDER_DATES, runDrill } from './lib/rawCsvRestoreDrill.js'
 
 const USAGE =

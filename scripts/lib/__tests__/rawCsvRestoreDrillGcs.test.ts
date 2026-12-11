@@ -15,7 +15,7 @@ import type { AddressInfo } from 'node:net'
 import { createHash } from 'node:crypto'
 import { Storage } from '@google-cloud/storage'
 import { OAuth2Client } from 'google-auth-library'
-import { rawCsvArchiveBucket, restoreDrillBucket } from '../gcsMedia.js'
+import { restoreDrillBucket } from '../gcsMedia.js'
 
 const SRC = 'staging-bucket'
 const DST = 'backup-bucket'
@@ -192,113 +192,6 @@ beforeEach(() => {
   put(SRC, 'raw-csv/2026-12-08/metadata.json', '{}')
   put(SRC, 'raw-csv/2026-12-09/all-districts.csv', 'a,b\n3,4\n')
   put(SRC, 'snapshots/2026-12-09/x.json', '{}')
-})
-
-describe('rawCsvArchiveBucket (real SDK transport, local JSON API)', () => {
-  it('lists the raw-csv date folders across pages', async () => {
-    const io = rawCsvArchiveBucket(storage, SRC, DST)
-    expect(await io.listSourceDates()).toEqual(['2026-12-08', '2026-12-09'])
-  })
-
-  it('lists one date folder with generation, size, md5 and crc32c, across pages', async () => {
-    const io = rawCsvArchiveBucket(storage, SRC, DST)
-    const got = await io.listSource('2026-12-08')
-    expect(got.map(o => o.name)).toEqual([
-      'raw-csv/2026-12-08/all-districts.csv',
-      'raw-csv/2026-12-08/metadata.json',
-    ])
-    expect(got[0]).toMatchObject({
-      size: '8',
-      md5Hash: md5(Buffer.from('a,b\n1,2\n')),
-    })
-    expect(got[0]!.crc32c).toBeDefined()
-    expect(got[0]!.generation).toMatch(/^\d+$/)
-  })
-
-  it('copies server side, pinned to the source generation, create only, also on a continued rewrite', async () => {
-    tokenFirst = true
-    const io = rawCsvArchiveBucket(storage, SRC, DST)
-    const src = bucket(SRC).get('raw-csv/2026-12-08/all-districts.csv')!
-    const copy = await io.copy(
-      'raw-csv/2026-12-08/all-districts.csv',
-      String(src.generation),
-      'raw-csv-archive/2026-12-08/all-districts.csv'
-    )
-    const rewrites = requests.filter(r => r.path.includes('/rewriteTo/'))
-    expect(rewrites).toHaveLength(2)
-    for (const r of rewrites) {
-      expect(r.query).toMatchObject({
-        sourceGeneration: String(src.generation),
-        ifGenerationMatch: '0',
-      })
-    }
-    expect(rewrites[0]!.path).toBe(
-      `/storage/v1/b/${SRC}/o/${encodeURIComponent('raw-csv/2026-12-08/all-districts.csv')}/rewriteTo/b/${DST}/o/${encodeURIComponent('raw-csv-archive/2026-12-08/all-districts.csv')}`
-    )
-    expect(copy).toMatchObject({
-      name: 'raw-csv-archive/2026-12-08/all-districts.csv',
-      md5Hash: md5(src.bytes),
-      size: '8',
-    })
-  })
-
-  it('fails a copy onto an existing name with 412, without overwriting, and no message', async () => {
-    put(DST, 'raw-csv-archive/2026-12-08/all-districts.csv', 'old')
-    const io = rawCsvArchiveBucket(storage, SRC, DST)
-    const src = bucket(SRC).get('raw-csv/2026-12-08/all-districts.csv')!
-    const e: { code?: number; message?: string } = await io
-      .copy(
-        'raw-csv/2026-12-08/all-districts.csv',
-        String(src.generation),
-        'raw-csv-archive/2026-12-08/all-districts.csv'
-      )
-      .then(() => ({}))
-      .catch((x: unknown) => x as { code?: number; message?: string })
-    expect(e).toMatchObject({ code: 412 })
-    expect(String(e?.message)).not.toContain('Jane')
-    expect(
-      bucket(DST)
-        .get('raw-csv-archive/2026-12-08/all-districts.csv')!
-        .bytes.toString()
-    ).toBe('old')
-  })
-
-  it('creates the manifest create-only, as JSON, under raw-csv-archive/<date>/', async () => {
-    const io = rawCsvArchiveBucket(storage, SRC, DST)
-    await io.writeManifest('2026-12-08', Buffer.from('{"version":1}'))
-    const up = requests.find(r => r.path.startsWith('/upload/'))!
-    expect(up.query).toMatchObject({
-      name: 'raw-csv-archive/2026-12-08/manifest.json',
-      ifGenerationMatch: '0',
-    })
-    await expect(
-      io.writeManifest('2026-12-08', Buffer.from('{}'))
-    ).rejects.toMatchObject({ code: 412 })
-    expect(
-      bucket(DST)
-        .get('raw-csv-archive/2026-12-08/manifest.json')!
-        .bytes.toString()
-    ).toBe('{"version":1}')
-  })
-
-  it('reads a manifest, or null when there is none', async () => {
-    const io = rawCsvArchiveBucket(storage, SRC, DST)
-    expect(await io.readManifest('2026-12-08')).toBeNull()
-    put(DST, 'raw-csv-archive/2026-12-08/manifest.json', '{"a":1}')
-    expect((await io.readManifest('2026-12-08'))!.toString()).toBe('{"a":1}')
-  })
-
-  it("reads an archive object's metadata, or null", async () => {
-    const io = rawCsvArchiveBucket(storage, SRC, DST)
-    expect(await io.archivedObject('raw-csv-archive/x/a.csv')).toBeNull()
-    put(DST, 'raw-csv-archive/x/a.csv', 'zz')
-    expect(await io.archivedObject('raw-csv-archive/x/a.csv')).toMatchObject({
-      size: '2',
-      md5Hash: md5(Buffer.from('zz')),
-    })
-    const media = requests.filter(r => r.query.alt === 'media')
-    expect(media).toEqual([])
-  })
 })
 
 describe('restoreDrillBucket (real SDK transport, local JSON API)', () => {

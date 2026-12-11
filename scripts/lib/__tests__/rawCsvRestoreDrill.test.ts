@@ -16,7 +16,7 @@ import {
   buildManifest,
   manifestNameOf,
   type ObjectMeta,
-} from '../rawCsvArchive.js'
+} from '../offsiteManifest.js'
 import {
   drillObjectName,
   pickDrillDates,

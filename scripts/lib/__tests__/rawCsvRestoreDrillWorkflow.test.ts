@@ -1,23 +1,13 @@
 /**
- * Workflow contracts for #3080: the weekly raw-CSV archive, the restore
- * drill, and the drill's staleness alert. Sourced from the YAML so the
- * guards can't drift.
- *
- * raw-csv-archive.yml
- * - weekly schedule plus dispatch, from main only, never overlapping a
- *   pipeline run (it reads what the pipeline writes);
- * - a dry run unless a dispatch sets dry_run=false, or the repository
- *   variable RAW_CSV_ARCHIVE_MODE is `write` on a scheduled run; decided
- *   before sign-in;
- * - signs in once, as the pipeline identity, with no environment.
+ * Workflow contracts for #3080: the restore drill and its staleness alert.
+ * Sourced from the YAML so the guards can't drift.
  *
  * raw-csv-restore-drill.yml
  * - quarterly schedule plus dispatch, from main only;
  * - its own identity, in the restore-drill environment;
- * - a failed drill opens or updates a restore-drill issue and fails.
- *
- * Both: no input in a script, no gcloud/gsutil storage call, the scripts'
- * stdout goes nowhere, and the summary and artifact are count files only.
+ * - a failed drill opens or updates a restore-drill issue and fails;
+ * - no input in a script, no gcloud/gsutil storage call, the script's
+ *   stdout goes nowhere, and the summary and artifact are count files only.
  */
 
 import { describe, it, expect } from 'vitest'
@@ -26,7 +16,6 @@ import * as path from 'node:path'
 import { parse } from 'yaml'
 import {
   EXPECTED,
-  PIPELINE,
   RESTORE_DRILL,
   RESTORE_DRILL_ENVIRONMENT,
 } from '../gcpIdentityMap.js'
@@ -153,124 +142,6 @@ const commonOutputRules = (
     })
   })
 }
-
-// ── raw-csv-archive.yml ──────────────────────────────────────────────────
-
-const archive = load('.github/workflows/raw-csv-archive.yml')
-const aSteps = stepsOf(archive.wf, 'archive')
-const aJob = archive.wf.jobs?.['archive']
-
-describe('raw-csv-archive.yml: triggers (#3080)', () => {
-  it('exists', () => {
-    expect(archive.source).not.toBe('')
-  })
-
-  it('runs on one weekly schedule and by dispatch, nothing else', () => {
-    expect(Object.keys(archive.wf.on ?? {}).sort()).toEqual([
-      'schedule',
-      'workflow_dispatch',
-    ])
-    const crons = archive.wf.on?.schedule ?? []
-    expect(crons).toHaveLength(1)
-    const fields = String(crons[0]!.cron).trim().split(/\s+/)
-    expect(fields).toHaveLength(5)
-    // Weekly: a fixed weekday, any day of month and month.
-    expect(fields[2]).toBe('*')
-    expect(fields[3]).toBe('*')
-    expect(fields[4]).toMatch(/^[0-6]$/)
-  })
-
-  it('takes dry_run (default true) and optional from/to dates', () => {
-    const inputs = archive.wf.on?.workflow_dispatch?.inputs ?? {}
-    expect(inputs['dry_run']).toMatchObject({ type: 'boolean', default: true })
-    expect(inputs['from']).toMatchObject({ type: 'string', default: '' })
-    expect(inputs['to']).toMatchObject({ type: 'string', default: '' })
-  })
-
-  it('shares the data-pipeline concurrency group and never cancels it', () => {
-    expect(archive.wf.concurrency).toEqual({
-      group: 'data-pipeline',
-      'cancel-in-progress': false,
-    })
-  })
-
-  it('has one job, bounded in time', () => {
-    expect(Object.keys(archive.wf.jobs ?? {})).toEqual(['archive'])
-    expect(Number(aJob?.['timeout-minutes'])).toBeGreaterThan(0)
-    expect(Number(aJob?.['timeout-minutes'])).toBeLessThanOrEqual(120)
-  })
-})
-
-describe('raw-csv-archive.yml: dry run unless chosen (#3080)', () => {
-  const mode = aSteps.find(s => s.id === 'mode')
-
-  it('decides the mode in the second step, before signing in', () => {
-    expect(mode).toBeDefined()
-    expect(aSteps.indexOf(mode!)).toBe(1)
-    const authAt = aSteps.indexOf(authSteps(aSteps)[0]!)
-    expect(aSteps.indexOf(mode!)).toBeLessThan(authAt)
-  })
-
-  it('writes on a dispatch only with dry_run=false, compared as a string', () => {
-    expect(mode!.env?.['DRY_RUN']).toBe('${{ inputs.dry_run }}')
-    expect(mode!.env?.['EVENT']).toBe('${{ github.event_name }}')
-    const run = mode!.run ?? ''
-    expect(run).toMatch(/"\$\{DRY_RUN\}" = "false"/)
-    expect(run).toMatch(/write=true/)
-    expect(run).toMatch(/write=false/)
-    expect(archive.source).not.toMatch(/inputs\.dry_run\s*[!=]=\s*'/)
-  })
-
-  it('writes on a schedule only when RAW_CSV_ARCHIVE_MODE is exactly write', () => {
-    expect(mode!.env?.['ARCHIVE_MODE']).toBe('${{ vars.RAW_CSV_ARCHIVE_MODE }}')
-    const run = mode!.run ?? ''
-    expect(run).toMatch(/"\$\{EVENT\}" = "schedule"/)
-    expect(run).toMatch(/"\$\{ARCHIVE_MODE\}" = "write"/)
-  })
-
-  it('passes --execute only on a writing run, and the run id and dates always', () => {
-    const calls = aSteps.filter(s =>
-      /npx tsx scripts\/raw-csv-archive\.ts/.test(s.run ?? '')
-    )
-    expect(calls).toHaveLength(1)
-    const step = calls[0]!
-    expect(step.env?.['WRITE']).toBe('${{ steps.mode.outputs.write }}')
-    expect(step.env?.['FROM']).toBe('${{ inputs.from }}')
-    expect(step.env?.['TO']).toBe('${{ inputs.to }}')
-    const run = step.run ?? ''
-    expect(run).toMatch(/if \[ "\$\{WRITE\}" = "true" \]; then[\s\S]*--execute/)
-    expect(run).toContain('--run-id')
-    expect(run.match(/--execute/g)).toHaveLength(1)
-  })
-})
-
-describe('raw-csv-archive.yml: identity (#3080)', () => {
-  it('asks for contents read and id-token, with no environment', () => {
-    expect(archive.wf.permissions).toEqual({ contents: 'read' })
-    expect(aJob?.permissions).toEqual({
-      contents: 'read',
-      'id-token': 'write',
-    })
-    expect(aJob?.environment).toBeUndefined()
-  })
-
-  it('signs in once, as the pipeline identity', () => {
-    const auth = authSteps(aSteps)
-    expect(auth).toHaveLength(1)
-    expect(auth[0]!.with?.['service_account']).toBe(
-      '${{ vars.GCP_PIPELINE_SA }}'
-    )
-    expect(EXPECTED['raw-csv-archive.yml::archive']).toBe(PIPELINE)
-  })
-})
-
-commonOutputRules(
-  'raw-csv-archive.yml',
-  aSteps,
-  /npx tsx scripts\/raw-csv-archive\.ts/,
-  'raw-csv-archive',
-  ['raw-csv-archive.json', 'raw-csv-archive.md', 'raw-csv-archive-dates.csv']
-)
 
 // ── raw-csv-restore-drill.yml ────────────────────────────────────────────
 

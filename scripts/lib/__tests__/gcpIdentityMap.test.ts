@@ -360,7 +360,6 @@ describe('data-reader jobs (#2872 B2)', () => {
       'education-timeline-backfill.yml::backfill',
       'gap-district-prune.yml::prune',
       'location-rewrite.yml::rewrite',
-      'raw-csv-archive.yml::archive',
     ])
     const missing: string[] = []
     for (const [key] of pipelineJobs) {

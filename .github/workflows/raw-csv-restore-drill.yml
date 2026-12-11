@@ -16,7 +16,7 @@
 # bucket, and create, read and delete under drill/; nothing else, and no
 # prod or staging access. Outputs are counts, never a value.
 #
-# Pinned by scripts/lib/__tests__/rawCsvArchiveWorkflow.test.ts.
+# Pinned by scripts/lib/__tests__/rawCsvRestoreDrillWorkflow.test.ts.
 
 name: Raw-CSV Restore Drill
 

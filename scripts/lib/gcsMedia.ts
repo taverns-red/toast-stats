@@ -27,7 +27,6 @@ import type {
 } from './stripClubContact.js'
 import type { PruneIo } from './pruneGapDistricts.js'
 import type { RewriteIo } from './locationRewrite.js'
-import type { ArchiveIo } from './rawCsvArchive.js'
 import type { DrillIo } from './rawCsvRestoreDrill.js'
 
 type RequestOptions = Parameters<Storage['authClient']['request']>[0]
@@ -252,7 +251,7 @@ export function locationRewriteBucket(
   }
 }
 
-// ── #3080: the raw-CSV archive and its restore drill ─────────────────────
+// ── #3080: the raw-CSV restore drill ─────────────────────
 
 /** Any JSON API failure, reduced to its status (or a fixed text). */
 const reduced = (err: unknown, what: string): Error => {
@@ -358,24 +357,6 @@ const datesUnder = async (
     .filter(d => d !== '')
     .sort()
 
-/** An object's metadata, or null on 404. */
-async function objectMeta(
-  storage: Storage,
-  bucketName: string,
-  name: string
-): Promise<StoredObjectMeta | null> {
-  try {
-    const res = await storage.authClient.request<Record<string, unknown>>({
-      url: objectUrl(storage, bucketName, name),
-      retry: true,
-    } as RequestOptions)
-    return toStoredMeta(res.data)
-  } catch (err) {
-    if (statusOf(err) === 404) return null
-    throw reduced(err, 'metadata')
-  }
-}
-
 /** An object's bytes, or null on 404. */
 async function mediaOrNull(
   storage: Storage,
@@ -389,59 +370,6 @@ async function mediaOrNull(
   } catch (err) {
     if (statusOf(err) === 404) return null
     throw reduced(err, 'read')
-  }
-}
-
-/**
- * The weekly raw-CSV archive (#3080): staging listings, and create-only
- * copies and manifests under `raw-csv-archive/` in the backup bucket. The
- * writer's grant there is create plus object read under that prefix: it
- * reads manifests, and the metadata of an object an unfinished earlier run
- * copied. A fresh copy is checked by its rewrite response.
- */
-export function rawCsvArchiveBucket(
-  storage: Storage,
-  sourceBucketName: string,
-  backupBucketName: string
-): ArchiveIo {
-  return {
-    listSourceDates: () => datesUnder(storage, sourceBucketName, 'raw-csv/'),
-    listSource: async date =>
-      (await listAll(storage, sourceBucketName, `raw-csv/${date}/`)).items,
-    readManifest: date =>
-      mediaOrNull(
-        storage,
-        backupBucketName,
-        `raw-csv-archive/${date}/manifest.json`
-      ),
-    archivedObject: name => objectMeta(storage, backupBucketName, name),
-    copy: (sourceName, generation, archiveName) =>
-      rewriteCreateOnly(
-        storage,
-        sourceBucketName,
-        sourceName,
-        generation,
-        backupBucketName,
-        archiveName
-      ),
-    writeManifest: async (date, body) => {
-      try {
-        const res = await storage.authClient.request<Record<string, unknown>>({
-          url: `${storage.apiEndpoint}/upload/storage/v1/b/${encodeURIComponent(backupBucketName)}/o`,
-          method: 'POST',
-          params: {
-            uploadType: 'media',
-            name: `raw-csv-archive/${date}/manifest.json`,
-            ifGenerationMatch: '0',
-          },
-          headers: { 'Content-Type': 'application/json' },
-          data: body,
-        } as RequestOptions)
-        return toStoredMeta(res.data)
-      } catch (err) {
-        throw reduced(err, 'manifest')
-      }
-    },
   }
 }
 
