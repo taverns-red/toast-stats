@@ -111,29 +111,63 @@ const SCOPE = 'tools/firebase-tools/**'
 const toolPkg = JSON.parse(
   readFileSync(path.join(toolDir, 'package.json'), 'utf-8')
 )
+type LockPackages = Record<
+  string,
+  {
+    dependencies?: Record<string, string>
+    optionalDependencies?: Record<string, string>
+  }
+>
 const lock = JSON.parse(
   readFileSync(path.join(toolDir, 'package-lock.json'), 'utf-8')
-) as {
-  packages: Record<
-    string,
-    {
-      dependencies?: Record<string, string>
-      optionalDependencies?: Record<string, string>
-    }
-  >
+) as { packages: LockPackages }
+
+// ^X.Y.Z with X >= 1 only (all that firebase-tools' dependents use for the
+// overridden packages). Anything else is reported, not guessed at.
+function caretViolation(version: string, range: string): string | null {
+  const m = /^\^(\d+)\.(\d+)\.(\d+)$/.exec(range)
+  if (!m) return `unsupported range ${range}`
+  const [maj, min, pat] = m.slice(1).map(Number)
+  if (maj < 1) return `caret check only supports major >= 1: ${range}`
+  const [vMaj, vMin, vPat] = version.split('.').map(Number)
+  const inside = vMaj === maj && (vMin !== min ? vMin > min : vPat >= pat)
+  return inside ? null : `is outside ${range}`
 }
 
-// ^X.Y.Z only (all that firebase-tools' dependents use for the overridden
-// packages); anything else fails loudly rather than being guessed at.
-function satisfiesCaret(version: string, range: string): boolean {
-  const m = /^\^(\d+)\.(\d+)\.(\d+)$/.exec(range)
-  expect(m, `unsupported range ${range}`).not.toBeNull()
-  const [maj, min, pat] = m!.slice(1).map(Number)
-  const [vMaj, vMin, vPat] = version.split('.').map(Number)
-  expect(maj, 'caret check only supports major >= 1').toBeGreaterThan(0)
-  if (vMaj !== maj) return false
-  if (vMin !== min) return vMin > min
-  return vPat >= pat
+/** Approved cross-major overrides that are missing or at another version. */
+function approvedViolations(
+  overrides: Record<string, string>,
+  approved: Record<string, string>
+): string[] {
+  return Object.entries(approved)
+    .filter(([name, version]) => overrides[name] !== version)
+    .map(
+      ([name, version]) =>
+        `${name} override is ${overrides[name] ?? 'missing'}, approved is ${version}`
+    )
+}
+
+/** Unapproved overrides outside the range a dependent declares. */
+function rangeViolations(
+  overrides: Record<string, string>,
+  packages: LockPackages,
+  approved: Record<string, string>
+): string[] {
+  const out: string[] = []
+  for (const name of Object.keys(overrides)) {
+    if (name in approved) continue
+    const declared: string[] = []
+    for (const pkg of Object.values(packages)) {
+      const r = pkg.dependencies?.[name] ?? pkg.optionalDependencies?.[name]
+      if (r) declared.push(r)
+    }
+    if (declared.length === 0) out.push(`no dependent declares ${name}`)
+    for (const range of declared) {
+      const v = caretViolation(overrides[name], range)
+      if (v) out.push(`${name}@${overrides[name]} ${v}`)
+    }
+  }
+  return out
 }
 
 describe('firebase-tools transitive alerts (#2551)', () => {
@@ -144,32 +178,17 @@ describe('firebase-tools transitive alerts (#2551)', () => {
   })
 
   it('holds each approved cross-major override to its exact version (#3530)', () => {
-    for (const [name, version] of Object.entries(APPROVED_CROSS_MAJOR)) {
-      expect(overrides[name], `${name} override`).toBe(version)
-    }
+    expect(approvedViolations(overrides, APPROVED_CROSS_MAJOR)).toEqual([])
   })
 
   it('every other override stays inside its dependents declared range', () => {
-    const names = Object.keys(overrides).filter(
+    const others = Object.keys(overrides).filter(
       n => !(n in APPROVED_CROSS_MAJOR)
     )
-    expect(names.length).toBeGreaterThan(0)
-    for (const name of names) {
-      const declared: string[] = []
-      for (const pkg of Object.values(lock.packages)) {
-        const r = pkg.dependencies?.[name] ?? pkg.optionalDependencies?.[name]
-        if (r) declared.push(r)
-      }
-      expect(declared.length, `no dependent declares ${name}`).toBeGreaterThan(
-        0
-      )
-      for (const range of declared) {
-        expect(
-          satisfiesCaret(overrides[name], range),
-          `${name}@${overrides[name]} is outside ${range}`
-        ).toBe(true)
-      }
-    }
+    expect(others.length).toBeGreaterThan(0)
+    expect(
+      rangeViolations(overrides, lock.packages, APPROVED_CROSS_MAJOR)
+    ).toEqual([])
   })
 
   const ignorePath = path.join(root, '.trivyignore.yaml')
