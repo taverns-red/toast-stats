@@ -140,7 +140,8 @@ export interface JsonFormat {
 
 const INDENTS = [2, 0, 4] as const
 
-const serialize = (value: unknown, format: JsonFormat): string =>
+/** `value` in `format`; with detectJsonFormat, reproduces the original. */
+export const serialize = (value: unknown, format: JsonFormat): string =>
   (format.indent === 0
     ? JSON.stringify(value)
     : JSON.stringify(value, null, format.indent)) +
@@ -554,7 +555,7 @@ function decode(stored: Buffer): { text: string; layers: number } {
  * maximum compression, which `gcloud storage cp -Z` writes; 4 is fastest.
  * Matching it keeps a rewritten object the size of the original.
  */
-function gzipLevel(stored: Buffer): number {
+export function gzipLevel(stored: Buffer): number {
   const xfl = stored.length > 9 ? stored[8] : undefined
   if (xfl === 2) return 9
   if (xfl === 4) return 1

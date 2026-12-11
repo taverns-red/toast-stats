@@ -177,7 +177,10 @@ jobs:
       # READ-ONLY: the census only lists and downloads.
       - name: Census after the rewrite
         id: census
-        if: ${{ !cancelled() && steps.mode.outputs.write == 'true' && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure') }}
+        if: >-
+          !cancelled()
+          && steps.mode.outputs.write == 'true'
+          && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure')
         env:
           FROM: ${{ inputs.from }}
           TO: ${{ inputs.to }}
@@ -186,7 +189,10 @@ jobs:
           npx tsx scripts/location-census.ts --bucket prod --scope targeted --from "${FROM}" --to "${TO}" --out-dir "${OUT}" > /dev/null
 
       - name: Require 0 objects with location text
-        if: ${{ !cancelled() && steps.mode.outputs.write == 'true' && (steps.census.outcome == 'success' || steps.census.outcome == 'failure') }}
+        if: >-
+          !cancelled()
+          && steps.mode.outputs.write == 'true'
+          && (steps.census.outcome == 'success' || steps.census.outcome == 'failure')
         env:
           FAMILIES: ${{ inputs.families }}
         run: |
@@ -201,7 +207,10 @@ jobs:
           exit "${STATUS}"
 
       - name: Set up Cloud SDK
-        if: ${{ !cancelled() && steps.mode.outputs.write == 'true' && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure') }}
+        if: >-
+          !cancelled()
+          && steps.mode.outputs.write == 'true'
+          && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure')
         uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
         with:
           # Exact pin (#1720), as in data-pipeline.yml.
@@ -212,7 +221,10 @@ jobs:
       # served from the edge. A failed purge fails the job, so the operator
       # purges by hand.
       - name: Purge the CDN edge
-        if: ${{ !cancelled() && steps.mode.outputs.write == 'true' && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure') }}
+        if: >-
+          !cancelled()
+          && steps.mode.outputs.write == 'true'
+          && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure')
         run: |
           gcloud version
           gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*' --async

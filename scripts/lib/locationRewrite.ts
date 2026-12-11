@@ -59,8 +59,9 @@ import {
 } from './locationCensus.js'
 import {
   detectJsonFormat,
+  gzipLevel,
   preservedWriteMetadata,
-  type JsonFormat,
+  serialize,
   type StoredObjectMeta,
   type WriteMetadata,
 } from './stripClubContact.js'
@@ -352,20 +353,6 @@ function newSchemaIssues(
   const old = issueKeys(schema.safeParse(before))
   return [...issueKeys(schema.safeParse(after))].filter(k => !old.has(k)).length
 }
-
-/** The deflate level matching a gzip member's XFL byte (RFC 1952). */
-function gzipLevel(stored: Buffer): number {
-  const xfl = stored.length > 9 ? stored[8] : undefined
-  if (xfl === 2) return 9
-  if (xfl === 4) return 1
-  return 6
-}
-
-const serialize = (value: unknown, format: JsonFormat): string =>
-  (format.indent === 0
-    ? JSON.stringify(value)
-    : JSON.stringify(value, null, format.indent)) +
-  (format.trailingNewline ? '\n' : '')
 
 type Decoded = { text: string; layers: number } | null
 
