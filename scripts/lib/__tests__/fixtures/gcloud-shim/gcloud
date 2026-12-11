@@ -35,7 +35,8 @@
 #
 # Generations and soft delete (#2239), only with SHIM_GENERATIONS=1: every
 # write gives the object a new generation (`generation=` in its meta), and
-# `objects list`/`describe` then report `generation` and `md5_hash`. A
+# `objects list`/`describe` then report `generation`, `md5_hash` and a
+# `crc32c_hash` stand-in (#3080). A
 # soft-deleted generation lives at $SHIM_ROOT/.soft/<bucket>/<path>#<gen>
 # (meta in .soft-meta/, with its `soft-delete-time=`), never readable: only
 # listed (`--soft-deleted`) or restored. A restore copies the soft-deleted
@@ -209,6 +210,11 @@ stamp_generation() {
 # Base64 MD5 of a stored object's bytes (the API's md5Hash).
 md5_b64() { openssl dgst -md5 -binary <"$1" | base64; }
 
+# A stand-in for the API's crc32c (#3080): 4 bytes, base64, the same for the
+# same bytes, as the real one is. Not CRC32C itself: OpenSSL has no
+# Castagnoli CRC, and the scripts only compare the value, never compute it.
+crc32c_standin_b64() { openssl dgst -sha256 -binary <"$1" | head -c 4 | base64; }
+
 soft_of() { echo "${SHIM_ROOT}/.soft/${1#gs://}#$2"; }
 soft_meta_of() { echo "${SHIM_ROOT}/.soft-meta/${1#gs://}#$2"; }
 
@@ -304,7 +310,8 @@ object_json() {
   [ -n "${ctype}" ] && printf ', "content_type": "%s"' "${ctype}"
   [ -n "${custom}" ] && printf ', "custom_fields": {%s}' "${custom}"
   if [ -n "${gen}" ]; then
-    printf ', "generation": "%s", "md5_hash": "%s"' "${gen}" "$(md5_b64 "${f}")"
+    printf ', "crc32c_hash": "%s", "generation": "%s", "md5_hash": "%s"' \
+      "$(crc32c_standin_b64 "${f}")" "${gen}" "$(md5_b64 "${f}")"
   fi
   [ -n "${sdt}" ] && printf ', "soft_delete_time": "%s"' "${sdt}"
   printf '}'
