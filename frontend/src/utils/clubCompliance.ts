@@ -14,7 +14,7 @@ import {
   OFFICER_TRAINING_MAX_OFFICERS,
   OFFICER_TRAINING_ROUND_COLUMNS,
 } from '@taverns-red/analytics-core'
-import { formatDisplayDate } from './dateFormatting'
+import { formatDisplayDate, formatShortDate } from './dateFormatting'
 import { formatCspDueDate } from './cspDeadlines'
 
 /**
@@ -228,27 +228,8 @@ function visitRow(input: ComplianceInput, round: 1 | 2): ComplianceRow {
     : { key, label, state: 'neutral', value: 'Not yet recorded', source: src }
 }
 
-const SHORT_MONTHS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-] as const
-
 const shortMonth = (iso: string): string =>
-  SHORT_MONTHS[Number.parseInt(iso.slice(5, 7), 10) - 1] ?? ''
-
-/** `2027-02-28` → "Feb 28". String arithmetic only, no Date or timezone. */
-const shortDay = (iso: string): string =>
-  `${shortMonth(iso)} ${Number.parseInt(iso.slice(8, 10), 10)}`
+  formatDisplayDate(iso, { month: 'short' })
 
 /**
  * #3449 — officers trained in a round, from the club's clubPerformance row
@@ -272,8 +253,8 @@ function trainingRow(input: ComplianceInput, round: 1 | 2): ComplianceRow {
   const months = `${shortMonth(window.start)}–${shortMonth(window.end)}`
   const deadline =
     input.snapshotDate > window.end
-      ? `ended ${shortDay(window.end)}`
-      : `due ${shortDay(window.end)}`
+      ? `ended ${formatShortDate(window.end)}`
+      : `due ${formatShortDate(window.end)}`
   return {
     key,
     label,
