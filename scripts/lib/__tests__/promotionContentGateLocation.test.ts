@@ -2,9 +2,10 @@
  * The content gate refuses a free-text club `location` in files the run
  * wrote (#3472). Clubs type a contact person into TI's Location, and #3471
  * (#3460) stopped the collector writing it; this keeps a regression from
- * reaching the public CDN. Only dates written in the current run are
- * checked: a check with `expectedSha256` is a run-manifest object. Past
- * dates stay as they are until the cleanup in #3460 runs.
+ * reaching the public CDN. The gate checks the objects this run promotes:
+ * a check with `expectedSha256` is a run-manifest object, carried sidecars
+ * included. Any non-empty location value, in any key casing at any depth,
+ * is refused; an empty one leaks nothing and passes.
  *
  * The failure names the date, file and club id, and never the text.
  */
@@ -95,10 +96,81 @@ describe('checkObject — no free-text location in files written this run (#3472
     expect(failure).not.toContain(TEXT)
   })
 
-  it('holds a clubs[] row that has the key even when it is empty', () => {
+  it('passes a clubs[] row whose location is empty: it leaks nothing', () => {
     expect(
       gate(SNAPSHOT, snapshot({ clubId: '1234', location: '' }), true)
-    ).toMatch(/#3472/)
+    ).toBeNull()
+    expect(
+      gate(SNAPSHOT, snapshot({ clubId: '1234', location: '  ' }), true)
+    ).toBeNull()
+  })
+
+  it.each(['Location', 'LOCATION', 'location'])(
+    'holds a non-empty %s key in any casing',
+    key => {
+      const failure = gate(
+        SNAPSHOT,
+        snapshot({ clubId: '1234', [key]: TEXT }),
+        true
+      )
+      expect(failure).toMatch(/#3472/)
+      expect(failure).toContain('1234')
+      expect(failure).not.toContain('Pat')
+    }
+  )
+
+  it('holds a nested address.location and a meetingSchedule[].location', () => {
+    const a = gate(
+      SNAPSHOT,
+      snapshot({ clubId: '1234', address: { city: 'X', location: TEXT } }),
+      true
+    )
+    expect(a).toMatch(/#3472/)
+    expect(a).toContain('1234')
+    expect(a).not.toContain('Pat')
+    const b = gate(
+      SNAPSHOT,
+      snapshot({ clubId: '1234', meetingSchedule: [{ location: TEXT }] }),
+      true
+    )
+    expect(b).toMatch(/#3472/)
+    expect(b).not.toContain('Pat')
+  })
+
+  it('holds a location in prospectiveClubs[] and clubPerformance[]', () => {
+    const prospective = {
+      districtId: '61',
+      data: { clubs: [], prospectiveClubs: [{ clubId: '88', Location: TEXT }] },
+    }
+    const f1 = gate(SNAPSHOT, prospective, true)
+    expect(f1).toMatch(/#3472/)
+    expect(f1).toContain('88')
+    expect(f1).not.toContain('Pat')
+    const perf = {
+      districtId: '61',
+      data: {
+        clubPerformance: [{ 'Club Number': '00000180', location: TEXT }],
+      },
+    }
+    const f2 = gate(SNAPSHOT, perf, true)
+    expect(f2).toMatch(/#3472/)
+    expect(f2).toContain('00000180')
+    expect(f2).not.toContain('Pat')
+  })
+
+  it('holds a location in an analytics vulnerableClubs[] row', () => {
+    const value = {
+      ...analytics({ clubId: '2' }),
+      data: {
+        districtId: '61',
+        allClubs: [{ clubId: '2' }],
+        vulnerableClubs: [{ clubId: '77', location: TEXT }],
+      },
+    }
+    const failure = gate(ANALYTICS, value, true)
+    expect(failure).toMatch(/#3472/)
+    expect(failure).toContain('77')
+    expect(failure).not.toContain('Pat')
   })
 
   it('holds an analytics file whose allClubs[] carry a location', () => {
@@ -133,12 +205,22 @@ describe('checkObject — no free-text location in files written this run (#3472
     expect(gate(REPORTS, v, true)).toBeNull()
   })
 
+  it('holds a location in a clubs-by-region shard', () => {
+    const failure = gate(
+      'snapshots/2026-10-08/clubs-by-region/05.json',
+      { rows: [{ clubId: '5', location: TEXT }] },
+      true
+    )
+    expect(failure).toMatch(/#3472/)
+    expect(failure).not.toContain('Pat')
+  })
+
   it('passes clubs[] and allClubs[] with no location key', () => {
     expect(gate(SNAPSHOT, snapshot({ clubId: '2' }), true)).toBeNull()
     expect(gate(ANALYTICS, analytics({ clubId: '2' }), true)).toBeNull()
   })
 
-  it('does not check a file the run did not write (past dates)', () => {
+  it('does not check an object the run did not promote', () => {
     expect(
       gate(SNAPSHOT, snapshot({ clubId: '2', location: TEXT }), false)
     ).toBeNull()

@@ -295,6 +295,25 @@ describe('mergeFacIntoSnapshot — clubs[] propagation (#503)', () => {
     expect(club).toHaveProperty('charterDate')
   })
 
+  it('drops a stale location from unmatched rows in clubs[] and clubPerformance[] (#3472)', () => {
+    const result = mergeFacIntoSnapshot(
+      {
+        districtId: '61',
+        data: {
+          clubPerformance: [
+            { ...suspendedSnapshotOnly, location: 'Stale text' },
+          ],
+          clubs: [{ clubId: '00099999', location: 'Stale text' }],
+        },
+      },
+      { Clubs: [ottawaFacClub] }
+    )
+    expect(result.snapshot.data?.['clubs']?.[0]).not.toHaveProperty('location')
+    expect(result.snapshot.data?.clubPerformance?.[0]).not.toHaveProperty(
+      'location'
+    )
+  })
+
   it('leaves .data.clubs[] alone for snapshot-only clubs (no FAC match)', () => {
     const result = mergeFacIntoSnapshot(
       {
