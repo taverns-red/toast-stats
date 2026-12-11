@@ -1,16 +1,22 @@
 /**
- * Blank club `location` text in past published prod files (#3460).
+ * Blank club `location` text in past published files (#3460): prod, or
+ * staging with no backup (#3529).
  *
  * Usage:
  *   npx tsx scripts/location-rewrite.ts --out-dir <dir> \
  *     [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--families all|district,...] \
  *     [--execute --confirm "blank location in prod" --backup-stamp YYYYMMDDTHHMMSSZ]
  *
+ *   npx tsx scripts/location-rewrite.ts --bucket staging --no-backup --out-dir <dir> \
+ *     [--from ...] [--to ...] [--families ...] \
+ *     [--execute --confirm "blank location in staging"]
+ *
  *   npx tsx scripts/location-rewrite.ts --check-census <location-census.json> \
  *     --families all --out-dir <dir>
  *
- * Dry run unless --execute, and --execute also needs the confirmation
- * phrase and a backup stamp. See scripts/lib/locationRewrite.ts for the
+ * Dry run unless --execute, and --execute also needs the target's
+ * confirmation phrase and, on prod, a backup stamp. The arguments are
+ * checked in scripts/lib/locationRewriteArgs.ts. See scripts/lib/locationRewrite.ts for the
  * per-object order (back up, then rewrite with ifGenerationMatch) and the
  * byte-level contract.
  *
@@ -31,25 +37,13 @@ import { locationRewriteBucket } from './lib/gcsMedia.js'
 import type { CensusSummary } from './lib/locationCensus.js'
 import {
   BACKUP_BUCKET,
-  CONFIRM_PHRASE,
-  PROD_BUCKET,
   censusRemaining,
-  parseFamilies,
   runRewrite,
-  type RewriteFamily,
 } from './lib/locationRewrite.js'
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/
-
-interface Args {
-  from: string | null
-  to: string | null
-  families: RewriteFamily[]
-  execute: boolean
-  backupStamp: string | null
-  outDir: string
-  checkCensus: string | null
-}
+import {
+  parseRewriteArgs,
+  type RewriteArgs,
+} from './lib/locationRewriteArgs.js'
 
 /** A usage error: our own text, then exit 2. */
 function usage(text: string): never {
@@ -57,52 +51,13 @@ function usage(text: string): never {
   process.exit(2)
 }
 
-function families(input: string): RewriteFamily[] {
-  try {
-    return parseFamilies(input)
-  } catch {
-    return usage(
-      '--families must be all or district, analytics, revisions, reports'
-    )
-  }
-}
-
-function parseArgs(argv: string[]): Args {
-  const value = (flag: string): string | undefined => {
-    const i = argv.indexOf(flag)
-    return i === -1 ? undefined : argv[i + 1]
-  }
-  const from = value('--from') || null
-  const to = value('--to') || null
-  for (const d of [from, to]) {
-    if (d !== null && !DATE.test(d)) usage('dates must be YYYY-MM-DD')
-  }
-  if (from !== null && to !== null && from > to) {
-    usage('--from is after --to')
-  }
-  const outDir = value('--out-dir')
-  if (!outDir) usage('--out-dir is required')
-  const execute = argv.includes('--execute')
-  if (execute && value('--confirm') !== CONFIRM_PHRASE) {
-    usage('--execute needs the confirmation phrase')
-  }
-  const stamp = value('--backup-stamp') ?? ''
-  if (execute && !/^\d{8}T\d{6}Z$/.test(stamp)) {
-    usage('--execute needs --backup-stamp YYYYMMDDTHHMMSSZ (UTC)')
-  }
-  return {
-    from,
-    to,
-    families: families(value('--families') || 'all'),
-    execute,
-    backupStamp: execute ? stamp : null,
-    outDir,
-    checkCensus: value('--check-census') ?? null,
-  }
+function parseArgs(argv: string[]): RewriteArgs {
+  const parsed = parseRewriteArgs(argv)
+  return parsed.ok ? parsed.args : usage(parsed.usage)
 }
 
 /** Census after-check: fail when location text remains in scope. */
-async function checkCensus(args: Args, file: string): Promise<void> {
+async function checkCensus(args: RewriteArgs, file: string): Promise<void> {
   const census = JSON.parse(await readFile(file, 'utf-8')) as CensusSummary
   const left = censusRemaining(census, args.families)
   const lines = [
@@ -133,13 +88,15 @@ async function main(): Promise<void> {
     await checkCensus(args, args.checkCensus)
     return
   }
-  const io = locationRewriteBucket(new Storage(), PROD_BUCKET, BACKUP_BUCKET)
+  const io = locationRewriteBucket(new Storage(), args.bucket, BACKUP_BUCKET)
   const result = await runRewrite(io, {
     from: args.from,
     to: args.to,
     families: args.families,
     dryRun: !args.execute,
     backupStamp: args.backupStamp,
+    bucket: args.bucket,
+    backup: args.backup,
     concurrency: 16,
     log: line => console.error(line),
   })
