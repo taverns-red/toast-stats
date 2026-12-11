@@ -27,6 +27,8 @@ import type {
 } from './stripClubContact.js'
 import type { PruneIo } from './pruneGapDistricts.js'
 import type { RewriteIo } from './locationRewrite.js'
+import type { ArchiveIo } from './rawCsvArchive.js'
+import type { DrillIo } from './rawCsvRestoreDrill.js'
 
 type RequestOptions = Parameters<Storage['authClient']['request']>[0]
 
@@ -273,4 +275,26 @@ export function locationRewriteBucket(
       throw new Error('backup rewrite did not finish')
     },
   }
+}
+
+/** #3080: the weekly raw-CSV archive's bucket operations. Not built yet. */
+export function rawCsvArchiveBucket(
+  storage: Storage,
+  sourceBucketName: string,
+  backupBucketName: string
+): ArchiveIo {
+  void storage
+  void sourceBucketName
+  void backupBucketName
+  throw new Error('not implemented (#3080)')
+}
+
+/** #3080: the restore drill's bucket operations. Not built yet. */
+export function restoreDrillBucket(
+  storage: Storage,
+  backupBucketName: string
+): DrillIo {
+  void storage
+  void backupBucketName
+  throw new Error('not implemented (#3080)')
 }

@@ -26,6 +26,11 @@
  *   (#2972). It signs in from main only and can create (never overwrite or
  *   delete) objects under the `videos/` and `basemap/` prefixes of the staging
  *   and prod data buckets, and read objects under those prefixes on staging.
+ * - RESTORE_DRILL: `vars.GCP_RESTORE_DRILL_SA`, the raw-CSV restore drill
+ *   identity (#3080, ADR 0025 in taverns-red/ops). It signs in only from the
+ *   `restore-drill` environment: read on `raw-csv-archive/` in the backups
+ *   bucket, listing of that bucket, and create, read and delete under its
+ *   `drill/` prefix. No access to the prod or staging data buckets.
  */
 import * as fs from 'node:fs'
 import * as path from 'node:path'
@@ -37,6 +42,10 @@ export const PIPELINE = 'vars.GCP_PIPELINE_SA'
 export const RESTORE = 'vars.GCP_RESTORE_SA'
 export const MEDIA = 'vars.GCP_MEDIA_SA'
 export const HOSTING_DEPLOY = 'vars.GCP_HOSTING_DEPLOY_SA'
+export const RESTORE_DRILL = 'vars.GCP_RESTORE_DRILL_SA'
+
+/** The one environment the restore drill identity's binding admits (#3080). */
+export const RESTORE_DRILL_ENVIRONMENT = 'restore-drill'
 
 /** The one environment the restore identity's WIF binding admits (#2964). */
 export const RESTORE_ENVIRONMENT = 'data-restore'
@@ -76,6 +85,7 @@ export const KNOWN_IDENTITIES = [
   RESTORE,
   MEDIA,
   HOSTING_DEPLOY,
+  RESTORE_DRILL,
 ]
 
 /** Every job that runs google-github-actions/auth -> its one identity. */
