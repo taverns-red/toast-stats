@@ -8,7 +8,12 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { classifySnapshotDates } from '../pruneClassifier'
+import { classifySnapshotDates, keeperDatesForPrefix } from '../pruneClassifier'
+import {
+  buildMonthEndSummary,
+  monthEndDate,
+  type RawCSVEntry,
+} from '../monthEndDates'
 
 // Reference today: Feb 27 2026 (mid 2025-2026 program year)
 const TODAY = new Date(Date.UTC(2026, 1, 27))
@@ -158,5 +163,67 @@ describe('classifySnapshotDates', () => {
       '2026-02-01',
     ])
     expect(result.guardViolations).toHaveLength(0)
+  })
+})
+
+// ── keeperDatesForPrefix (#3487) ────────────────────────────────────────
+
+describe('keeperDatesForPrefix', () => {
+  // After every fixture program year has ended.
+  const AFTER = new Date(Date.UTC(2026, 11, 6))
+
+  /** One closing daily on the 5th of the month after each data month. */
+  function closingEntries(firstMonth: string, count: number): RawCSVEntry[] {
+    const entries: RawCSVEntry[] = []
+    let [y, m] = firstMonth.split('-').map(Number) as [number, number]
+    for (let i = 0; i < count; i++) {
+      const dataMonth = `${y}-${String(m).padStart(2, '0')}`
+      const ny = m === 12 ? y + 1 : y
+      const nm = m === 12 ? 1 : m + 1
+      entries.push({
+        collectionDate: `${ny}-${String(nm).padStart(2, '0')}-05`,
+        isClosingPeriod: true,
+        dataMonth,
+      })
+      y = ny
+      m = nm
+    }
+    return entries
+  }
+
+  // Three completed program years: 2022-07 .. 2025-06 (36 months).
+  const summaries = buildMonthEndSummary(closingEntries('2022-07', 36), AFTER)
+  const monthEndFolders = summaries.flatMap(s =>
+    s.monthResults.map(r => monthEndDate(r.dataMonth))
+  )
+
+  it('keeps month-end snapshot folders whose source raw is a keeper', () => {
+    const keepers = keeperDatesForPrefix('snapshots', summaries)
+    const { toKeep, toDelete } = classifySnapshotDates(
+      ['2024-11-30', '2024-11-15'],
+      keepers,
+      AFTER
+    )
+    expect(toKeep).toContain('2024-11-30')
+    expect(toDelete).toEqual(['2024-11-15'])
+  })
+
+  it('lists no month-end folder for deletion across three completed years', () => {
+    expect(monthEndFolders).toHaveLength(36)
+    const dailies = ['2023-01-10', '2024-03-20', '2025-05-02']
+    const keepers = keeperDatesForPrefix('snapshots', summaries)
+    const { toDelete } = classifySnapshotDates(
+      [...monthEndFolders, ...dailies],
+      keepers,
+      AFTER
+    )
+    expect(toDelete.filter(d => monthEndFolders.includes(d))).toEqual([])
+    expect(toDelete).toEqual(dailies)
+  })
+
+  it('still keeps raw collection dates for the raw-csv prefix', () => {
+    const keepers = keeperDatesForPrefix('raw-csv', summaries)
+    expect(keepers.has('2022-08-05')).toBe(true)
+    expect(keepers.has('2022-07-31')).toBe(false)
   })
 })

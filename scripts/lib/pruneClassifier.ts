@@ -7,7 +7,25 @@
  * All functions are pure (no GCS I/O) to enable unit testing.
  */
 
-import { isProgramYearComplete } from './monthEndDates.js'
+import {
+  collectMonthEndKeeperDates,
+  isProgramYearComplete,
+  type MonthEndKeeperOptions,
+  type ProgramYearSummary,
+} from './monthEndDates.js'
+
+/**
+ * The keeper dates for one GCS prefix. Placeholder: returns raw collection
+ * dates for every prefix (#3487).
+ */
+export function keeperDatesForPrefix(
+  prefix: 'snapshots' | 'raw-csv',
+  summaries: ProgramYearSummary[],
+  options: MonthEndKeeperOptions = {}
+): Set<string> {
+  void prefix
+  return collectMonthEndKeeperDates(summaries, options)
+}
 
 export interface ClassificationResult {
   /** Snapshot dates that will be kept */
