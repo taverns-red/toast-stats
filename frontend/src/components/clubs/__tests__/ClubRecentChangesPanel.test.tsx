@@ -197,4 +197,56 @@ describe('ClubRecentChangesPanel (#2430)', () => {
       region.querySelectorAll('.club-changes__row--skeleton').length
     ).toBeGreaterThan(0)
   })
+
+  // #3516: the loaded feed ran 199px to 518px taller than its skeleton and
+  // moved the page below it. The skeleton and every loaded state share one
+  // fixed-height scroll area and one reserved footer, which the stylesheet
+  // sizes (jsdom cannot measure it; club-changes-cls.smoke.ts does).
+  describe('reserves the loaded height (#3516)', () => {
+    const states: [
+      string,
+      Partial<React.ComponentProps<typeof ClubRecentChangesPanel>>,
+    ][] = [
+      ['loading', { feed: null, isLoading: true }],
+      ['waiting', { feed: null, isLoading: false }],
+      ['loaded', {}],
+      [
+        'no changes',
+        {
+          feed: { ...FEED, entries: [], truncated: false, hasReasons: false },
+        },
+      ],
+      [
+        'too little data',
+        { feed: { ...FEED, entries: [], comparable: false } },
+      ],
+    ]
+
+    it.each(states)('%s: one scroll area and one footer slot', (_n, props) => {
+      const { container } = renderPanel(props)
+      expect(container.querySelectorAll('.club-changes__scroll')).toHaveLength(
+        1
+      )
+      expect(container.querySelectorAll('.club-changes__foot')).toHaveLength(1)
+    })
+
+    it('only a loaded list scrolls by keyboard, and it is named', () => {
+      const { container, unmount } = renderPanel()
+      const area = container.querySelector('.club-changes__scroll')!
+      expect(area).toHaveAttribute('tabindex', '0')
+      expect(area).toHaveAttribute('role', 'region')
+      expect(area).toHaveAttribute('aria-label', 'Recent changes list')
+      unmount()
+      const loading = renderPanel({ feed: null, isLoading: true })
+      const skeleton = loading.container.querySelector('.club-changes__scroll')!
+      expect(skeleton).not.toHaveAttribute('tabindex')
+      expect(skeleton).not.toHaveAttribute('role')
+    })
+
+    it('keeps the What Changed link in the footer slot', () => {
+      const { container } = renderPanel()
+      const foot = container.querySelector('.club-changes__foot')!
+      expect(foot.querySelector('a[href*="/changes?"]')).not.toBeNull()
+    })
+  })
 })
