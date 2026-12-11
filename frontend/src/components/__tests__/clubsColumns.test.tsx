@@ -248,18 +248,20 @@ describe('clubsColumns — TanStack column model (#835)', () => {
     (id, short, full) => {
       const column = clubsColumns.find(c => c.id === id)!
       const header = column.header
-      const { container } = render(
-        <>
+      // Rendered inside a button, as the sortable header renders it.
+      const { container, getByRole } = render(
+        <button type="button">
           {typeof header === 'function'
             ? (header as () => React.ReactNode)()
             : header}
-        </>
+        </button>
       )
       expect(container.querySelector(`[title="${full}"]`)).not.toBeNull()
-      expect(container.querySelector('[aria-hidden="true"]')?.textContent).toBe(
-        short
+      // WCAG 2.5.3 Label in Name: the name starts with the visible words, so
+      // a voice user saying "Trained R1" reaches the button.
+      expect(getByRole('button')).toHaveAccessibleName(
+        `${short}: ${full.charAt(0).toLowerCase()}${full.slice(1)}`
       )
-      expect(container.querySelector('.sr-only')?.textContent).toBe(full)
     }
   )
 
