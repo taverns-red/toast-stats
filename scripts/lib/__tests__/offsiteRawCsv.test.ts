@@ -22,7 +22,8 @@ import { spawnSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { parseManifest } from '../offsiteManifest.js'
+import { parseManifest, type ObjectMeta } from '../offsiteManifest.js'
+import { runDrill, type DrillIo } from '../rawCsvRestoreDrill.js'
 
 const REPO = process.cwd()
 const COPY = path.join(REPO, 'scripts/pipeline/offsite-raw-csv.sh')
@@ -585,6 +586,206 @@ describe('offsite-raw-csv.sh: the verified manifest (#3080)', () => {
       { encoding: 'utf-8' }
     )
     expect(JSON.parse(r.stdout)).toEqual({ error: 'versioned', count: 1 })
+  })
+
+  describe('a rerun rewrote staging metadata.json, only its timestamp (#3538)', () => {
+    // The offsite bucket is append-only, so a hand rerun's newer
+    // metadata.json can't replace the copy already there.
+    const META = 'raw-csv/2026-12-05/metadata.json'
+    const OLD = '{"timestamp":1765000000000,"dates":{"a":1},"count":7}\n'
+    const NEW = '{"timestamp":1765000099999,"dates":{"a":1},"count":7}\n'
+
+    /** Staging holds `stg` as metadata.json; offsite already holds `off`. */
+    function rerun(off: string, stg: string): void {
+      putRaw('2026-12-05')
+      put(STAGING, META, stg)
+      put(OFFSITE, META, off)
+    }
+
+    function noManifestFor(off: string, stg: string, count = 1): void {
+      rerun(off, stg)
+      const r = run(COPY, [STAGING, '2026-12-05'])
+      expect(r.status, r.stderr).toBe(0)
+      expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
+      expect(summaryText()).toContain(
+        `NOT WRITTEN for raw-csv/2026-12-05/ (mismatched: ${count})`
+      )
+    }
+
+    it('writes the manifest, pinning the offsite copy, with a toleratedDrift note', () => {
+      expect(OLD.length).toBe(NEW.length)
+      rerun(OLD, NEW)
+      const r = run(COPY, [STAGING, '2026-12-05'])
+      expect(r.status, r.stderr).toBe(0)
+      expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual(['2026-12-05.json'])
+      const m = manifest() as ReturnType<typeof manifest> & {
+        toleratedDrift?: unknown
+      }
+      const src = listed(STAGING, 'raw-csv/2026-12-05/')
+      const off = listed(OFFSITE, 'raw-csv/2026-12-05/')
+      const s = src.get('metadata.json')!
+      const o = off.get('metadata.json')!
+      expect(s.md5_hash).not.toBe(o.md5_hash)
+      expect(m.objects.find(e => e.name === 'metadata.json')).toEqual({
+        name: 'metadata.json',
+        size: String(o.size),
+        md5Hash: o.md5_hash,
+        crc32c: o.crc32c_hash,
+        sourceGeneration: s.generation,
+        offsiteGeneration: o.generation,
+      })
+      expect(m.toleratedDrift).toEqual({
+        object: META,
+        field: 'timestamp',
+        stagingMd5: s.md5_hash,
+        stagingGeneration: s.generation,
+      })
+      expect(parseManifest(read(OFFSITE, MANIFEST), '2026-12-05').ok).toBe(true)
+      expect(summaryText()).toContain(
+        'raw-csv/2026-12-05/ verified (3 objects), raw-csv-manifests/2026-12-05.json written'
+      )
+      // Content never reaches a log, stdout or the summary.
+      for (const out of [r.stdout, r.stderr, summaryText()]) {
+        expect(out).not.toContain('1765000')
+        expect(out).not.toContain('count')
+      }
+    })
+
+    it('reads the two metadata.json objects only when their md5 differs', () => {
+      putRaw('2026-12-05')
+      run(COPY, [STAGING, '2026-12-05'])
+      expect(gcloudCalls().some(c => /^storage cat /.test(c))).toBe(false)
+      expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual(['2026-12-05.json'])
+      expect(manifest()).not.toHaveProperty('toleratedDrift')
+    })
+
+    it('another top-level key differs: no manifest', () => {
+      noManifestFor(OLD, NEW.replace('"count":7', '"count":8'))
+    })
+
+    it('a nested timestamp differs: no manifest', () => {
+      noManifestFor(
+        '{"timestamp":1765000000000,"run":{"timestamp":1765000000000}}\n',
+        '{"timestamp":1765000099999,"run":{"timestamp":1765000099999}}\n'
+      )
+    })
+
+    it('the size differs, even when only the timestamp does: no manifest', () => {
+      noManifestFor(OLD, NEW.replace('1765000099999', '176500009999'))
+    })
+
+    it('staging metadata.json is not JSON: no manifest', () => {
+      const broken = NEW.replace('7}', '7 ')
+      expect(broken.length).toBe(NEW.length)
+      noManifestFor(OLD, broken)
+    })
+
+    it('offsite metadata.json is not JSON: no manifest', () => {
+      noManifestFor(OLD.replace('7}', '7 '), NEW)
+    })
+
+    it('a CSV differs as well: no manifest', () => {
+      rerun(OLD, NEW)
+      put(OFFSITE, 'raw-csv/2026-12-05/all-districts.csv', 'Distric!\n')
+      const r = run(COPY, [STAGING, '2026-12-05'])
+      expect(r.status, r.stderr).toBe(0)
+      expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
+      expect(summaryText()).toContain(
+        'NOT WRITTEN for raw-csv/2026-12-05/ (mismatched: 2)'
+      )
+    })
+
+    it('a metadata.json below the date folder gets no tolerance', () => {
+      putRaw('2026-12-05')
+      put(STAGING, 'raw-csv/2026-12-05/district-61/metadata.json', NEW)
+      put(OFFSITE, 'raw-csv/2026-12-05/district-61/metadata.json', OLD)
+      const r = run(COPY, [STAGING, '2026-12-05'])
+      expect(r.status, r.stderr).toBe(0)
+      expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
+      expect(summaryText()).toContain(
+        'NOT WRITTEN for raw-csv/2026-12-05/ (mismatched: 1)'
+      )
+    })
+
+    it('a failed metadata.json read gets no manifest', () => {
+      rerun(OLD, NEW)
+      const r = run(COPY, [STAGING, '2026-12-05'], {
+        SHIM_FAIL_MATCH: '^cat ',
+      })
+      expect(r.status, r.stderr).toBe(0)
+      expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
+      expect(summaryText()).toContain(
+        'NOT WRITTEN for raw-csv/2026-12-05/ (read-failed)'
+      )
+    })
+
+    it('the metadata.json reads share the date budget', () => {
+      rerun(OLD, NEW)
+      const started = Date.now()
+      const r = run(COPY, [STAGING, '2026-12-05'], {
+        SHIM_SLEEP: '30',
+        SHIM_SLEEP_MATCH: '^cat ',
+        OFFSITE_MANIFEST_BUDGET: '2',
+      })
+      expect(Date.now() - started).toBeLessThan(10_000)
+      expect(r.status, r.stderr).toBe(0)
+      expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([])
+      expect(summaryText()).toContain(
+        'NOT WRITTEN for raw-csv/2026-12-05/ (timed-out)'
+      )
+    }, 30_000)
+
+    /** The restore drill over the shim's offsite bucket. */
+    function drillIo(): DrillIo {
+      const p = 'raw-csv/2026-12-05/'
+      const meta = (): ObjectMeta[] =>
+        [...listed(OFFSITE, p).values()].map(o => ({
+          name: o.name,
+          generation: o.generation,
+          size: String(o.size),
+          md5Hash: o.md5_hash,
+          crc32c: o.crc32c_hash,
+        }))
+      return {
+        listManifestDates: async () => ['2026-12-05'],
+        listSourceDates: async () => ['2026-12-05'],
+        readManifest: async () => Buffer.from(read(OFFSITE, MANIFEST)),
+        listOffsite: async () => meta(),
+        restore: async (name, generation, target) => {
+          const o = meta().find(m => m.name === name)!
+          expect(generation).toBe(o.generation)
+          return { ...o, name: target }
+        },
+        remove: async () => {},
+        listDrill: async () => [],
+      }
+    }
+    const drill = (io: DrillIo) =>
+      runDrill(io, {
+        runId: '1',
+        olderDates: 0,
+        today: '2026-12-05',
+        clock: () => 0,
+        log: () => {},
+      })
+
+    it('the restore drill passes for a tolerated date', async () => {
+      rerun(OLD, NEW)
+      run(COPY, [STAGING, '2026-12-05'])
+      const r = await drill(drillIo())
+      expect(r.summary.passed).toBe(true)
+      expect(r.rows[0]).toMatchObject({ md5Matched: 3, mismatched: 0 })
+    })
+
+    it('the restore drill fails if offsite metadata.json drifts from the manifest', async () => {
+      rerun(OLD, NEW)
+      run(COPY, [STAGING, '2026-12-05'])
+      // A later write offsite (which IAM forbids) would show as drift.
+      put(OFFSITE, META, NEW)
+      const r = await drill(drillIo())
+      expect(r.summary.passed).toBe(false)
+      expect(r.rows[0]).toMatchObject({ reason: 'mismatch', mismatched: 1 })
+    })
   })
 
   it('the manifest budget defaults to 90 s', () => {
