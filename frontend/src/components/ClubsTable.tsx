@@ -986,6 +986,7 @@ export const ClubsTable: React.FC<ClubsTableProps> = ({
               netChange: club.netChange,
               yearsChartered: club.yearsChartered,
               isProvisionallyDistinguished: isProvisionallyDistinguished(club),
+              officersTrained: club.officersTrained,
             })),
             districtId
           )

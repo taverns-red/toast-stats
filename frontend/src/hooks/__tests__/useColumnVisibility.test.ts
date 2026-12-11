@@ -241,7 +241,7 @@ describe('useColumnVisibility: counts (#2676)', () => {
       useColumnVisibility(opts('tablet', { sinceActive: true }))
     )
     expect(on.result.current.visibility.sinceLastYear).toBe(true)
-    expect(on.result.current.totalCount).toBe(16)
+    expect(on.result.current.totalCount).toBe(18)
     expect(on.result.current.shownCount).toBe(6)
     expect(on.result.current.isCustom).toBe(false)
     expect(localStorage.getItem(KEY) ?? '').not.toContain('sinceLastYear')

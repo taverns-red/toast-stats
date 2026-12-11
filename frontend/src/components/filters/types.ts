@@ -24,6 +24,8 @@ export type SortField =
   | 'membersNeeded'
   | 'yearsChartered'
   | 'netChange'
+  | 'trainedR1'
+  | 'trainedR2'
 
 /**
  * Sort direction types
@@ -247,6 +249,23 @@ export const COLUMN_CONFIGS: ColumnConfig[] = [
       const bValue = b as keyof typeof order
       return (order[aValue] || 999) - (order[bValue] || 999)
     },
+  },
+  {
+    // Officers trained per round (#3449): sort-only, like Years.
+    field: 'trainedR1',
+    label: 'Trained R1',
+    sortLabel: 'Officers trained, Round 1',
+    sortable: true,
+    filterable: false,
+    filterType: 'numeric',
+  },
+  {
+    field: 'trainedR2',
+    label: 'Trained R2',
+    sortLabel: 'Officers trained, Round 2',
+    sortable: true,
+    filterable: false,
+    filterType: 'numeric',
   },
   {
     field: 'clubStatus',
