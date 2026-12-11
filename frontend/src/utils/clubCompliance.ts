@@ -248,8 +248,20 @@ function trainingRow(input: ComplianceInput, round: 1 | 2): ComplianceRow {
   if (!rec || !column.aliases.some(alias => alias in rec)) {
     return unavailable(key, label)
   }
-  const trained = officersTrainedInRound(rec, round)
   const window = getOfficerTrainingRounds(input.programYear)[round - 1]!
+  const src = `Dashboard · ${formatDisplayDate(input.snapshotDate)}`
+  // Before the round opens there is nothing to count yet: "0 of 7" would
+  // read as a club that has fallen behind.
+  if (input.snapshotDate < window.start) {
+    return {
+      key,
+      label,
+      state: 'neutral',
+      value: `Opens ${formatShortDate(window.start)} · due ${formatShortDate(window.end)}`,
+      source: src,
+    }
+  }
+  const trained = officersTrainedInRound(rec, round)
   const months = `${shortMonth(window.start)}–${shortMonth(window.end)}`
   const deadline =
     input.snapshotDate > window.end
@@ -262,7 +274,7 @@ function trainingRow(input: ComplianceInput, round: 1 | 2): ComplianceRow {
     value:
       `${trained} of ${OFFICER_TRAINING_MAX_OFFICERS} trained ` +
       `(DCP needs ${OFFICER_TRAINING_DCP_THRESHOLD}) · ${months}, ${deadline}`,
-    source: `Dashboard · ${formatDisplayDate(input.snapshotDate)}`,
+    source: src,
   }
 }
 
