@@ -105,7 +105,11 @@ export type RewriteOutcome =
 
 /** The bucket operations the rewrite needs. */
 export interface RewriteIo {
-  /** The bucket this io reads and writes. */
+  /**
+   * The bucket this io reads and writes. runRewrite's no-backup guard reads
+   * this, never a label, so the guard checks the bucket actually written.
+   * Prod when absent.
+   */
   readonly bucket?: string
   /** Every object under `prefix`, with generation, md5, crc32c and headers. */
   list(prefix: string): Promise<StoredObjectMeta[]>
@@ -137,7 +141,7 @@ export interface RewriteOptions {
   dryRun: boolean
   /** UTC stamp `YYYYMMDDTHHMMSSZ` for the backup prefix; required to write. */
   backupStamp: string | null
-  /** The bucket the io works on; prod when omitted. */
+  /** Expected bucket; must match the io's when given. */
   bucket?: string
   /** False skips the backup; allowed only on staging (#3529). */
   backup?: boolean
@@ -660,9 +664,13 @@ export async function runRewrite(
   io: RewriteIo,
   opts: RewriteOptions
 ): Promise<RewriteResult> {
-  const bucket = opts.bucket ?? PROD_BUCKET
+  const bucket = io.bucket ?? PROD_BUCKET
+  if (opts.bucket !== undefined && opts.bucket !== bucket) {
+    throw new Error('the io bucket does not match the expected bucket')
+  }
   const backup = opts.backup !== false
-  // Staging only: prod's backup holds the originals (#3529).
+  // Staging only: prod's backup holds the originals (#3529). Checked on
+  // the io's own bucket, for dry runs too.
   if (!backup && bucket !== STAGING_BUCKET) {
     throw new Error('only the staging bucket may run without a backup')
   }

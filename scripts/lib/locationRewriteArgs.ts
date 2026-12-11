@@ -85,7 +85,9 @@ export function parseRewriteArgs(argv: readonly string[]): ParsedArgs {
 
   const execute = argv.includes('--execute')
   if (execute && value('--confirm') !== target.confirm) {
-    return refuse('--execute needs the confirmation phrase')
+    return refuse(
+      `--execute on ${name} needs the confirmation phrase for ${name}`
+    )
   }
   const stamp = value('--backup-stamp') ?? ''
   if (execute && target.backup && !STAMP.test(stamp)) {

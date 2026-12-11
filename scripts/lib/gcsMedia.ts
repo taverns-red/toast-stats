@@ -234,6 +234,7 @@ export function locationRewriteBucket(
 ): RewriteIo {
   const { list, read, write } = stripBucket(storage, bucketName)
   return {
+    bucket: bucketName,
     list,
     read,
     write,
