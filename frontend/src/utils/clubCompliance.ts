@@ -231,6 +231,11 @@ function visitRow(input: ComplianceInput, round: 1 | 2): ComplianceRow {
 const shortMonth = (iso: string): string =>
   formatDisplayDate(iso, { month: 'short' })
 
+/** "Feb 28" with a non-breaking space, so a narrow row never wraps it as
+ *  "Feb / 28". */
+const trainingDate = (iso: string): string =>
+  formatShortDate(iso).replace(/\s/g, ' ')
+
 /**
  * #3449 — officers trained in a round, from the club's clubPerformance row
  * (`Off. Trained Round 1/2`, a count of the 7 officer roles). Information
@@ -257,7 +262,7 @@ function trainingRow(input: ComplianceInput, round: 1 | 2): ComplianceRow {
       key,
       label,
       state: 'neutral',
-      value: `Opens ${formatShortDate(window.start)} · due ${formatShortDate(window.end)}`,
+      value: `Opens ${trainingDate(window.start)} · due ${trainingDate(window.end)}`,
       source: src,
     }
   }
@@ -265,8 +270,8 @@ function trainingRow(input: ComplianceInput, round: 1 | 2): ComplianceRow {
   const months = `${shortMonth(window.start)}–${shortMonth(window.end)}`
   const deadline =
     input.snapshotDate > window.end
-      ? `ended ${formatShortDate(window.end)}`
-      : `due ${formatShortDate(window.end)}`
+      ? `ended ${trainingDate(window.end)}`
+      : `due ${trainingDate(window.end)}`
   return {
     key,
     label,
