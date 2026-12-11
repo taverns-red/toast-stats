@@ -86,6 +86,13 @@ export interface ClubTrend {
   aprilRenewals?: number
   newMembers?: number
 
+  /**
+   * Officers trained in each round, from TI's `Off. Trained Round 1/2`
+   * cells as DCP goal 9 reads them (0–7) (#3449). Absent when the export
+   * lacks either column: "not measured", never zeros.
+   */
+  officersTrained?: { round1: number; round2: number }
+
   // Club operational status (Requirement 1.8)
   clubStatus?: string
 

@@ -881,6 +881,92 @@ describe('ClubHealthAnalyticsModule', () => {
     })
   })
 
+  describe('Officers trained per round (#3449)', () => {
+    const withPerformance = (
+      club: ClubStatistics,
+      rows: Array<Record<string, string>>
+    ): DistrictStatistics => ({
+      ...createMockSnapshot('2026-12-01', [club]),
+      clubPerformance: rows,
+    })
+
+    it('reads both rounds from the club performance row, joined on the canonical id', () => {
+      const module = new ClubHealthAnalyticsModule()
+      const snapshot = withPerformance(createMockClub({ clubId: '1234' }), [
+        {
+          'Club Number': '00001234',
+          'Off. Trained Round 1': '4',
+          'Off. Trained Round 2': '2',
+        },
+      ])
+
+      const result = module.generateClubHealthData([snapshot])
+
+      expect(result.allClubs[0]?.officersTrained).toEqual({
+        round1: 4,
+        round2: 2,
+      })
+    })
+
+    it('reads the cells as DCP goal 9 does: blank is 0, values clamp into 0–7', () => {
+      const module = new ClubHealthAnalyticsModule()
+      const snapshot = withPerformance(createMockClub({ clubId: '1234' }), [
+        {
+          'Club Number': '1234',
+          'Off. Trained Round 1': '',
+          'Off. Trained Round 2': '9',
+        },
+      ])
+
+      const result = module.generateClubHealthData([snapshot])
+
+      expect(result.allClubs[0]?.officersTrained).toEqual({
+        round1: 0,
+        round2: 7,
+      })
+    })
+
+    it('leaves the field out when a round column is missing', () => {
+      const module = new ClubHealthAnalyticsModule()
+      const snapshot = withPerformance(createMockClub({ clubId: '1234' }), [
+        { 'Club Number': '1234', 'Off. Trained Round 1': '4' },
+      ])
+
+      const result = module.generateClubHealthData([snapshot])
+
+      expect(result.allClubs[0]).toBeDefined()
+      expect(result.allClubs[0]).not.toHaveProperty('officersTrained')
+    })
+
+    it('leaves the field out when the club has no performance row', () => {
+      const module = new ClubHealthAnalyticsModule()
+      const snapshot = withPerformance(createMockClub({ clubId: '1234' }), [
+        {
+          'Club Number': '5678',
+          'Off. Trained Round 1': '4',
+          'Off. Trained Round 2': '4',
+        },
+      ])
+
+      const result = module.generateClubHealthData([snapshot])
+
+      expect(result.allClubs[0]).toBeDefined()
+      expect(result.allClubs[0]).not.toHaveProperty('officersTrained')
+    })
+
+    it('leaves the field out when the snapshot carries no raw rows', () => {
+      const module = new ClubHealthAnalyticsModule()
+      const snapshot = createMockSnapshot('2026-12-01', [
+        createMockClub({ clubId: '1234' }),
+      ])
+
+      const result = module.generateClubHealthData([snapshot])
+
+      expect(result.allClubs[0]).toBeDefined()
+      expect(result.allClubs[0]).not.toHaveProperty('officersTrained')
+    })
+  })
+
   describe('CSP Submission Status (#290)', () => {
     it('should default cspSubmitted to true when undefined (pre-2025)', () => {
       const module = new ClubHealthAnalyticsModule()

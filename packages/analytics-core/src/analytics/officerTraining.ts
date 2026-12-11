@@ -54,6 +54,27 @@ export function officersTrainedInRound(
 }
 
 /**
+ * One club's officers trained in both rounds (#3449). Undefined when the
+ * record lacks either round's column, so an export without them reads as
+ * "not measured" rather than as zeros.
+ */
+export function clubOfficersTrained(
+  record: ScrapedRecord | undefined
+): { round1: number; round2: number } | undefined {
+  if (
+    !record ||
+    !carriesColumn(record, OFFICER_TRAINING_ROUND_COLUMNS[0]) ||
+    !carriesColumn(record, OFFICER_TRAINING_ROUND_COLUMNS[1])
+  ) {
+    return undefined
+  }
+  return {
+    round1: officersTrainedInRound(record, 1),
+    round2: officersTrainedInRound(record, 2),
+  }
+}
+
+/**
  * Clubs by officers trained in each round. A club is counted in a round when
  * its record carries that round's column (a blank cell reads 0, as goal 9
  * reads it). Undefined when no record carries either column: an export from
