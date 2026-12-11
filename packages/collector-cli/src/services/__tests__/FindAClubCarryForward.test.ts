@@ -269,6 +269,26 @@ describe('carryForwardFac — carried text is scrubbed like fresh FAC (#2157, #2
   })
 })
 
+describe('carryForwardFac — a stale location on the rebuilt row is dropped (#3472)', () => {
+  it('drops it from a row that receives FAC fields and from one that does not', () => {
+    const rebuilt = stripped(ENRICHED)
+    const clubs = rows(rebuilt, 'clubs')
+    clubs[0]!['location'] = 'Stale text'
+    clubs[clubs.length - 1]!['location'] = 'Other stale text'
+    const prior = clone(ENRICHED)
+    // The last club gets nothing carried: drop its FAC fields in the prior.
+    const lastId = clubs[clubs.length - 1]!['clubId']
+    const priorLast = rows(prior, 'clubs').find(r => r['clubId'] === lastId)
+    for (const k of [...FAC_ROW_FIELDS, ...FAC_PARSED_ONLY_FIELDS]) {
+      delete priorLast?.[k]
+    }
+    const out = carryForwardFac(rebuilt, prior).snapshot
+    for (const club of rows(out, 'clubs')) {
+      expect(club).not.toHaveProperty('location')
+    }
+  })
+})
+
 describe('carryForwardFac — prospectiveClubs against the rebuilt club set', () => {
   it('drops a prospective club the rebuild now has as a chartered club', () => {
     const rebuilt = stripped(ENRICHED)

@@ -277,6 +277,24 @@ describe('mergeFacIntoSnapshot — clubs[] propagation (#503)', () => {
     expect(ScrapedRecordSchema.safeParse(row).success).toBe(true)
   })
 
+  // #3472 — defence in depth: a stale location already on the target row
+  // (an older writer, a hand-edited file) is dropped by the merge.
+  it('drops a stale location from a matched row in .clubs[] (#3472)', () => {
+    const result = mergeFacIntoSnapshot(
+      {
+        districtId: '61',
+        data: {
+          clubPerformance: [ottawaSnapshotRow],
+          clubs: [{ clubId: '00000180', location: 'Stale text' }],
+        },
+      },
+      { Clubs: [ottawaFacClub] }
+    )
+    const club = (result.snapshot.data?.['clubs'] as unknown[])[0]
+    expect(club).not.toHaveProperty('location')
+    expect(club).toHaveProperty('charterDate')
+  })
+
   it('leaves .data.clubs[] alone for snapshot-only clubs (no FAC match)', () => {
     const result = mergeFacIntoSnapshot(
       {
