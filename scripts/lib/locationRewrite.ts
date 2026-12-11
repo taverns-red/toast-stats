@@ -72,6 +72,9 @@ export const BACKUP_BUCKET = 'toast-stats-backups-ca'
 export const BACKUP_PREFIX = 'location-3460-'
 /** What the operator types to let a dispatch write. */
 export const CONFIRM_PHRASE = 'blank location in prod'
+/** Staging is served at cdn-staging.taverns.red (#3529). */
+export const STAGING_BUCKET = 'toast-stats-data-staging'
+export const STAGING_CONFIRM_PHRASE = ''
 
 export const FAMILIES = [
   'district',
@@ -128,6 +131,10 @@ export interface RewriteOptions {
   dryRun: boolean
   /** UTC stamp `YYYYMMDDTHHMMSSZ` for the backup prefix; required to write. */
   backupStamp: string | null
+  /** The bucket the io works on; prod when omitted. */
+  bucket?: string
+  /** False skips the backup; allowed only on staging (#3529). */
+  backup?: boolean
   concurrency?: number
   log: (line: string) => void
 }
