@@ -1,6 +1,8 @@
 /**
- * Restore a sample of raw-csv-archive/ into drill/<run id>/, check it
- * against the manifests, and delete it (#3080, ADR 0025 in taverns-red/ops).
+ * Restore a sample of the offsite raw-csv copy into drill/<run id>/ in the
+ * backup bucket, check it against the offsite manifests, and delete it
+ * (#3080, ADR 0025 in taverns-red/ops). Also fails when the newest manifest
+ * is over 7 days old or a staging date from the last 14 days has none.
  *
  * Usage:
  *   npx tsx scripts/raw-csv-restore-drill.ts --out-dir <dir> --run-id <id> \
@@ -16,7 +18,12 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import * as path from 'node:path'
 import { Storage } from '@google-cloud/storage'
 import { restoreDrillBucket } from './lib/gcsMedia.js'
-import { BACKUP_BUCKET, RUN_ID_RE } from './lib/offsiteManifest.js'
+import {
+  BACKUP_BUCKET,
+  OFFSITE_BUCKET,
+  RUN_ID_RE,
+  STAGING_BUCKET,
+} from './lib/offsiteManifest.js'
 import { DEFAULT_OLDER_DATES, runDrill } from './lib/rawCsvRestoreDrill.js'
 
 const USAGE =
@@ -56,10 +63,15 @@ async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2))
   await mkdir(args.outDir, { recursive: true })
   const result = await runDrill(
-    restoreDrillBucket(new Storage(), BACKUP_BUCKET),
+    restoreDrillBucket(new Storage(), {
+      source: STAGING_BUCKET,
+      offsite: OFFSITE_BUCKET,
+      backup: BACKUP_BUCKET,
+    }),
     {
       runId: args.runId,
       olderDates: args.olderDates,
+      today: new Date().toISOString().slice(0, 10),
       clock: () => Date.now(),
       concurrency: 16,
       log: line => console.error(line),

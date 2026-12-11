@@ -373,51 +373,29 @@ async function mediaOrNull(
   }
 }
 
-/**
- * The restore drill (#3080): reads `raw-csv-archive/`, and creates, lists
- * and deletes under `drill/` in the same bucket. Deletes are conditional on
- * the generation the drill restored.
- */
+/** The three buckets the restore drill touches. */
+export interface DrillBuckets {
+  /** Staging: listed for its `raw-csv/` date folders only. */
+  source: string
+  /** The offsite raw-csv bucket: manifests and objects, read only. */
+  offsite: string
+  /** The backup bucket: the drill creates, lists and deletes under `drill/`. */
+  backup: string
+}
+
+/** The restore drill (#3080). Not implemented yet. */
 export function restoreDrillBucket(
-  storage: Storage,
-  backupBucketName: string
+  _storage: Storage,
+  _buckets: DrillBuckets
 ): DrillIo {
+  const no = () => Promise.reject(new Error('not implemented'))
   return {
-    listArchiveDates: () =>
-      datesUnder(storage, backupBucketName, 'raw-csv-archive/'),
-    readManifest: date =>
-      mediaOrNull(
-        storage,
-        backupBucketName,
-        `raw-csv-archive/${date}/manifest.json`
-      ),
-    listArchive: async date =>
-      (await listAll(storage, backupBucketName, `raw-csv-archive/${date}/`))
-        .items,
-    restore: (archiveName, generation, drillName) =>
-      rewriteCreateOnly(
-        storage,
-        backupBucketName,
-        archiveName,
-        generation,
-        backupBucketName,
-        drillName
-      ),
-    remove: async (drillName, generation) => {
-      if (!drillName.startsWith('drill/')) throw new Error('not a drill object')
-      try {
-        await storage.authClient.request({
-          url: objectUrl(storage, backupBucketName, drillName),
-          method: 'DELETE',
-          params: { ifGenerationMatch: generation },
-        } as RequestOptions)
-      } catch (err) {
-        throw reduced(err, 'delete')
-      }
-    },
-    listDrill: async prefix => {
-      if (!prefix.startsWith('drill/')) throw new Error('not a drill prefix')
-      return (await listAll(storage, backupBucketName, prefix)).items
-    },
+    listManifestDates: no,
+    listSourceDates: no,
+    readManifest: no,
+    listOffsite: no,
+    restore: no,
+    remove: no,
+    listDrill: no,
   }
 }

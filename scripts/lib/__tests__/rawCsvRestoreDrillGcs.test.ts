@@ -1,12 +1,12 @@
 /**
- * #3080: the archive's and the drill's bucket operations, through the REAL
- * SDK transport against a local server speaking the JSON API. Nothing leaves
+ * #3080: the restore drill's bucket operations, through the REAL SDK
+ * transport against a local server speaking the JSON API. Nothing leaves
  * the machine.
  *
- * The writer's grant is create only under raw-csv-archive/, so every copy
- * and the manifest carry ifGenerationMatch=0 (a continued rewrite included),
- * and a copy hands back its own hashes from the response. The drill deletes
- * only at the generation it restored.
+ * The drill reads staging's date folders and the offsite bucket, and writes
+ * only under drill/ in the backup bucket: every restore carries
+ * ifGenerationMatch=0 (a continued rewrite included) and hands back its own
+ * hashes, and every delete is at the generation it restored.
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
@@ -194,34 +194,117 @@ beforeEach(() => {
   put(SRC, 'snapshots/2026-12-09/x.json', '{}')
 })
 
+const OFF = 'offsite-bucket'
+const BUCKETS = { source: SRC, offsite: OFF, backup: DST }
+
 describe('restoreDrillBucket (real SDK transport, local JSON API)', () => {
   beforeEach(() => {
-    put(DST, 'raw-csv-archive/2026-12-08/all-districts.csv', 'a,b\n1,2\n')
-    put(DST, 'raw-csv-archive/2026-12-08/manifest.json', '{}')
-    put(DST, 'raw-csv-archive/2026-12-09/all-districts.csv', 'a,b\n3,4\n')
+    put(OFF, 'raw-csv/2026-12-08/all-districts.csv', 'a,b\n1,2\n')
+    put(OFF, 'raw-csv/2026-12-08/metadata.json', '{}')
+    put(OFF, 'raw-csv-manifests/2026-12-08.json', '{"m":8}')
+    put(OFF, 'raw-csv-manifests/2026-12-09.json', '{"m":9}')
+    put(OFF, 'raw-csv-manifests/notes.txt', 'x')
     put(DST, 'location-3460-x/prod/a.json', '{}')
   })
 
-  it('lists the archive date folders', async () => {
-    const io = restoreDrillBucket(storage, DST)
-    expect(await io.listArchiveDates()).toEqual(['2026-12-08', '2026-12-09'])
+  it('lists the manifest dates in the offsite bucket across pages, and nothing else', async () => {
+    const io = restoreDrillBucket(storage, BUCKETS)
+    expect(await io.listManifestDates()).toEqual(['2026-12-08', '2026-12-09'])
+    const lists = requests.filter(
+      r => r.method === 'GET' && r.path === `/storage/v1/b/${OFF}/o`
+    )
+    expect(lists.length).toBeGreaterThan(1)
+    expect(lists[0]!.query.prefix).toBe('raw-csv-manifests/')
   })
 
-  it('restores inside the bucket, create only, and deletes only at that generation', async () => {
-    const io = restoreDrillBucket(storage, DST)
-    const src = bucket(DST).get('raw-csv-archive/2026-12-08/all-districts.csv')!
+  it('lists the staging raw-csv date folders across pages', async () => {
+    const io = restoreDrillBucket(storage, BUCKETS)
+    expect(await io.listSourceDates()).toEqual(['2026-12-08', '2026-12-09'])
+    const lists = requests.filter(r => r.path === `/storage/v1/b/${SRC}/o`)
+    expect(lists.length).toBeGreaterThan(1)
+    for (const l of lists) {
+      expect(l.query).toMatchObject({ prefix: 'raw-csv/', delimiter: '/' })
+    }
+  })
+
+  it('reads a manifest from the offsite bucket, or null when there is none', async () => {
+    const io = restoreDrillBucket(storage, BUCKETS)
+    expect((await io.readManifest('2026-12-08'))!.toString()).toBe('{"m":8}')
+    expect(await io.readManifest('2026-12-07')).toBeNull()
+  })
+
+  it('lists one offsite date with generation, size, md5 and crc32c', async () => {
+    const io = restoreDrillBucket(storage, BUCKETS)
+    const got = await io.listOffsite('2026-12-08')
+    expect(got.map(o => o.name)).toEqual([
+      'raw-csv/2026-12-08/all-districts.csv',
+      'raw-csv/2026-12-08/metadata.json',
+    ])
+    expect(got[0]).toMatchObject({
+      size: '8',
+      md5Hash: md5(Buffer.from('a,b\n1,2\n')),
+    })
+    expect(got[0]!.crc32c).toBeDefined()
+    expect(got[0]!.generation).toMatch(/^\d+$/)
+  })
+
+  it('restores from the offsite bucket into the backup bucket at the pinned generation, create only, also on a continued rewrite', async () => {
+    tokenFirst = true
+    const io = restoreDrillBucket(storage, BUCKETS)
+    const src = bucket(OFF).get('raw-csv/2026-12-08/all-districts.csv')!
     const copy = await io.restore(
-      'raw-csv-archive/2026-12-08/all-districts.csv',
+      'raw-csv/2026-12-08/all-districts.csv',
       String(src.generation),
       'drill/9-1/2026-12-08/all-districts.csv'
     )
-    const rw = requests.find(r => r.path.includes('/rewriteTo/'))!
-    expect(rw.query).toMatchObject({ ifGenerationMatch: '0' })
-    expect(rw.path).toContain(`/rewriteTo/b/${DST}/o/`)
+    const rewrites = requests.filter(r => r.path.includes('/rewriteTo/'))
+    expect(rewrites).toHaveLength(2)
+    for (const r of rewrites) {
+      expect(r.query).toMatchObject({
+        sourceGeneration: String(src.generation),
+        ifGenerationMatch: '0',
+      })
+      expect(r.path).toBe(
+        `/storage/v1/b/${OFF}/o/${encodeURIComponent('raw-csv/2026-12-08/all-districts.csv')}/rewriteTo/b/${DST}/o/${encodeURIComponent('drill/9-1/2026-12-08/all-districts.csv')}`
+      )
+    }
+    expect(copy).toMatchObject({ md5Hash: md5(src.bytes), size: '8' })
     expect(await io.listDrill('drill/9-1/')).toHaveLength(1)
     await io.remove(copy.name, copy.generation)
     const del = requests.find(r => r.method === 'DELETE')!
+    expect(del.path.startsWith(`/storage/v1/b/${DST}/o/`)).toBe(true)
     expect(del.query).toMatchObject({ ifGenerationMatch: copy.generation })
     expect(await io.listDrill('drill/9-1/')).toEqual([])
+  })
+
+  it('fails a restore onto an existing drill name with 412 and no message', async () => {
+    put(DST, 'drill/9-1/2026-12-08/all-districts.csv', 'old')
+    const io = restoreDrillBucket(storage, BUCKETS)
+    const src = bucket(OFF).get('raw-csv/2026-12-08/all-districts.csv')!
+    const e: { code?: number; message?: string } = await io
+      .restore(
+        'raw-csv/2026-12-08/all-districts.csv',
+        String(src.generation),
+        'drill/9-1/2026-12-08/all-districts.csv'
+      )
+      .then(() => ({}))
+      .catch((x: unknown) => x as { code?: number; message?: string })
+    expect(e).toMatchObject({ code: 412 })
+    expect(String(e.message)).not.toContain('Jane')
+  })
+
+  it('refuses to restore anything but raw-csv/, into anything but drill/, or to delete or list outside drill/', async () => {
+    const io = restoreDrillBucket(storage, BUCKETS)
+    expect(() =>
+      io.restore('raw-csv-manifests/2026-12-08.json', '1', 'drill/9-1/x')
+    ).toThrow()
+    expect(() =>
+      io.restore('raw-csv/2026-12-08/metadata.json', '1', 'raw-csv/x')
+    ).toThrow()
+    await expect(
+      io.remove('location-3460-x/prod/a.json', '1')
+    ).rejects.toThrow()
+    await expect(io.listDrill('raw-csv/')).rejects.toThrow()
+    expect(requests).toEqual([])
   })
 })

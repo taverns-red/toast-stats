@@ -1,18 +1,22 @@
 /**
- * #3080: the raw-CSV manifest and the helpers the restore drill shares.
+ * #3080: the offsite raw-CSV manifest, and the helpers the restore drill
+ * shares.
  *
- * A manifest lists every object of one date with its size, md5, crc32c and
- * generation. The drill checks a restored copy against it.
+ * The daily offsite copy (scripts/pipeline/offsite-raw-csv.sh, #3478)
+ * writes `raw-csv-manifests/<date>.json` in the offsite bucket once every
+ * object of the date checks out against staging. scripts/pipeline/
+ * offsite-manifest.jq builds it; this file reads it. Each entry pins the
+ * staging and the offsite generation of one object.
  *
  * Nothing here reads a CSV or logs a value. Errors are reduced to an HTTP
  * status, because a server message can quote anything.
  */
 
 export const STAGING_BUCKET = 'toast-stats-data-staging'
+export const OFFSITE_BUCKET = 'toast-stats-raw-csv-offsite'
 export const BACKUP_BUCKET = 'toast-stats-backups-ca'
 export const SOURCE_PREFIX = 'raw-csv/'
-export const ARCHIVE_PREFIX = 'raw-csv-archive/'
-export const MANIFEST_FILE = 'manifest.json'
+export const MANIFEST_PREFIX = 'raw-csv-manifests/'
 
 /** One object's listed metadata, as strings. */
 export interface ObjectMeta {
@@ -30,23 +34,24 @@ export interface ManifestEntry {
   md5Hash: string
   crc32c: string
   sourceGeneration: string
+  offsiteGeneration: string
 }
 
-export interface ArchiveManifest {
+export interface OffsiteManifest {
   version: 1
   date: string
   sourceBucket: string
-  sourcePrefix: string
-  archivePrefix: string
+  offsiteBucket: string
+  /** `raw-csv/<date>/`, the same key in both buckets. */
+  prefix: string
   createdAt: string
-  runId: string
   objectCount: number
   totalBytes: number
   objects: ManifestEntry[]
 }
 
 export type ParsedManifest =
-  { ok: true; manifest: ArchiveManifest } | { ok: false; reason: string }
+  { ok: true; manifest: OffsiteManifest } | { ok: false; reason: string }
 
 // ── Names and dates ──────────────────────────────────────────────────────
 
@@ -61,104 +66,46 @@ export function isDate(s: string): boolean {
   return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === s
 }
 
+/** `date` moved by `days` (negative for earlier). */
+export const addDays = (date: string, days: number): string =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000)
+    .toISOString()
+    .slice(0, 10)
+
+/** Whole days from `from` to `to`. */
+export const daysBetween = (from: string, to: string): number =>
+  Math.round(
+    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
+      86_400_000
+  )
+
 export const sourcePrefixOf = (date: string): string =>
   `${SOURCE_PREFIX}${date}/`
-export const archivePrefixOf = (date: string): string =>
-  `${ARCHIVE_PREFIX}${date}/`
 export const manifestNameOf = (date: string): string =>
-  `${archivePrefixOf(date)}${MANIFEST_FILE}`
+  `${MANIFEST_PREFIX}${date}.json`
+
+/** The date of a manifest object name, or null for anything else. */
+export function manifestDateOf(_name: string): string | null {
+  throw new Error('not implemented')
+}
 
 // ── Manifest ─────────────────────────────────────────────────────────────
 
-const relName = (date: string, name: string): string => {
-  const prefix = sourcePrefixOf(date)
-  if (!name.startsWith(prefix) || name.length === prefix.length) {
-    throw new Error('object outside its date folder')
-  }
-  return name.slice(prefix.length)
-}
-
-export function buildManifest(
-  date: string,
-  source: readonly ObjectMeta[],
-  meta: { runId: string; createdAt: string }
-): ArchiveManifest {
-  const objects: ManifestEntry[] = source
-    .map(o => {
-      if (o.md5Hash === undefined) throw new Error('object has no md5')
-      if (o.crc32c === undefined) throw new Error('object has no crc32c')
-      if (o.size === undefined) throw new Error('object has no size')
-      return {
-        name: relName(date, o.name),
-        size: o.size,
-        md5Hash: o.md5Hash,
-        crc32c: o.crc32c,
-        sourceGeneration: o.generation,
-      }
-    })
-    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-  return {
-    version: 1,
-    date,
-    sourceBucket: STAGING_BUCKET,
-    sourcePrefix: sourcePrefixOf(date),
-    archivePrefix: archivePrefixOf(date),
-    createdAt: meta.createdAt,
-    runId: meta.runId,
-    objectCount: objects.length,
-    totalBytes: objects.reduce((n, o) => n + Number(o.size), 0),
-    objects,
-  }
-}
-
 const isStr = (v: unknown): v is string => typeof v === 'string'
-const ENTRY_KEYS = ['name', 'size', 'md5Hash', 'crc32c', 'sourceGeneration']
+const ENTRY_KEYS = [
+  'name',
+  'size',
+  'md5Hash',
+  'crc32c',
+  'sourceGeneration',
+  'offsiteGeneration',
+]
 
 export function parseManifest(
-  bytes: Buffer | string,
-  date: string
+  _bytes: Buffer | string,
+  _date: string
 ): ParsedManifest {
-  let v: unknown
-  try {
-    v = JSON.parse(bytes.toString())
-  } catch {
-    return { ok: false, reason: 'not-json' }
-  }
-  if (typeof v !== 'object' || v === null) return { ok: false, reason: 'shape' }
-  const m = v as Record<string, unknown>
-  if (m.version !== 1) return { ok: false, reason: 'version' }
-  if (m.date !== date) return { ok: false, reason: 'date' }
-  for (const k of [
-    'sourceBucket',
-    'sourcePrefix',
-    'archivePrefix',
-    'createdAt',
-    'runId',
-  ]) {
-    if (!isStr(m[k])) return { ok: false, reason: 'shape' }
-  }
-  if (m.archivePrefix !== archivePrefixOf(date)) {
-    return { ok: false, reason: 'prefix' }
-  }
-  if (!Array.isArray(m.objects)) return { ok: false, reason: 'shape' }
-  const objects = m.objects as unknown[]
-  for (const o of objects) {
-    if (typeof o !== 'object' || o === null) {
-      return { ok: false, reason: 'entry' }
-    }
-    const e = o as Record<string, unknown>
-    if (!ENTRY_KEYS.every(k => isStr(e[k]) && e[k] !== '')) {
-      return { ok: false, reason: 'entry' }
-    }
-  }
-  const entries = objects as ManifestEntry[]
-  if (m.objectCount !== entries.length) return { ok: false, reason: 'count' }
-  if (new Set(entries.map(e => e.name)).size !== entries.length) {
-    return { ok: false, reason: 'duplicate' }
-  }
-  const total = entries.reduce((n, e) => n + Number(e.size), 0)
-  if (m.totalBytes !== total) return { ok: false, reason: 'bytes' }
-  return { ok: true, manifest: m as unknown as ArchiveManifest }
+  return { ok: false, reason: 'not-implemented' }
 }
 
 // ── Helpers shared with the drill ────────────────────────────────────────

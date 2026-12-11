@@ -22,6 +22,7 @@ import { spawnSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
+import { parseManifest } from '../offsiteManifest.js'
 
 const REPO = process.cwd()
 const COPY = path.join(REPO, 'scripts/pipeline/offsite-raw-csv.sh')
@@ -392,6 +393,14 @@ describe('offsite-raw-csv.sh: the verified manifest (#3080)', () => {
       .filter(i => i >= 0)
     expect(listAts).toHaveLength(2)
     for (const i of [rsyncAt, ...listAts]) expect(i).toBeLessThan(at)
+  })
+
+  it('writes a manifest the restore drill reads (parseManifest)', () => {
+    putRaw('2026-12-05')
+    run(COPY, [STAGING, '2026-12-05'])
+    expect(parseManifest(read(OFFSITE, MANIFEST), '2026-12-05')).toMatchObject({
+      ok: true,
+    })
   })
 
   it('keeps an existing manifest as it is and says so', () => {
