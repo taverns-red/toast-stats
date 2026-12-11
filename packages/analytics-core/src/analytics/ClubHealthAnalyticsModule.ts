@@ -22,6 +22,7 @@ import type { ClubTrend, ClubHealthData } from '../types.js'
 import {
   normalizeClubId,
   parseCoordinates,
+  type ScrapedRecord,
 } from '@taverns-red/shared-contracts'
 import {
   getCurrentProgramMonth,
@@ -36,6 +37,26 @@ import {
   isDistinguishedProvisional,
 } from './ClubEligibilityUtils.js'
 import { RISK_FACTOR_MESSAGES } from './riskFactorMessages.js'
+import { clubOfficersTrained } from './officerTraining.js'
+
+/**
+ * The snapshot's raw club performance rows keyed by canonical club id, read
+ * with the same id columns as DataTransformer. Older test fixtures and
+ * callers may omit the raw rows, so a missing array is an empty map.
+ */
+function clubPerformanceById(
+  snapshot: DistrictStatistics
+): Map<string, ScrapedRecord> {
+  const rows = new Map<string, ScrapedRecord>()
+  for (const record of snapshot.clubPerformance ?? []) {
+    const rawId = ['Club Number', 'ClubId', 'Club']
+      .map(column => record[column])
+      .find(value => value != null && String(value).trim() !== '')
+    if (rawId == null) continue
+    rows.set(normalizeClubId(String(rawId).trim()), record)
+  }
+  return rows
+}
 
 /**
  * Simple logger interface for compatibility.
@@ -197,6 +218,7 @@ export class ClubHealthAnalyticsModule {
     }
 
     const clubMap = new Map<string, ClubTrend>()
+    const performanceRows = clubPerformanceById(latestSnapshot)
 
     // Initialize club trends from latest data
     for (const club of latestSnapshot.clubs) {
@@ -207,6 +229,9 @@ export class ClubHealthAnalyticsModule {
         preloadedTrends?.[normalizeClubId(club.clubId)]
       // #2153 — never forward FAC's (0, 0) ungeocoded sentinel.
       const coordinates = parseCoordinates(club.coordinates)
+      const officersTrained = clubOfficersTrained(
+        performanceRows.get(normalizeClubId(club.clubId))
+      )
 
       clubMap.set(club.clubId, {
         clubId: club.clubId,
@@ -230,6 +255,8 @@ export class ClubHealthAnalyticsModule {
         octoberRenewals: club.octoberRenewals ?? 0,
         aprilRenewals: club.aprilRenewals ?? 0,
         newMembers: club.newMembers ?? 0,
+        // #3449 — absent when the export lacks either round's column.
+        ...(officersTrained && { officersTrained }),
         // Club operational status from Toastmasters dashboard (Requirements 2.2)
         clubStatus: club.clubStatus,
         // CSP submission status — use getCSPStatus() to normalize undefined → true for pre-2025
