@@ -2,16 +2,15 @@ import { test, expect, type Page } from './fixtures/test'
 import { relayCdnRead } from './helpers/cdnFixtures'
 import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
 
-/* "Recent changes" on a club page holds its height while its feed loads
- * (#3516).
+/* "Recent changes" on a club page holds its height while its feed loads.
  *
  * The panel swaps three skeleton rows for the club's change feed when it nears
- * the viewport. The feed read is held here, the reader scrolls past the panel
- * to the standing card below it, and only then is the read released. Whatever
- * height the loaded feed takes, nothing below the panel may move: page CLS
+ * the viewport. The feed's reads are held here, the reader scrolls past the
+ * panel to the standing card below it, and only then are the reads released.
+ * Whatever the loaded feed holds, nothing below the panel may move: page CLS
  * from release on stays within the budget, at 360, 768 and 1280px, in light
- * and dark. (Before the fix the panel grew 199px to 518px at 360px, and the
- * card below it moved 319px whenever scroll anchoring missed it, CLS 0.017.)
+ * and dark. Opening "Show all" is the reader's own action and is not tested
+ * here.
  *
  * `layout-shift` is Chromium-only, so WebKit skips the CLS checks. Shifts
  * whose every moving node sits inside the mini-map panel are left out: its
@@ -19,7 +18,7 @@ import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
  */
 
 const CLUB = '/district/61/club/7238597'
-const WIDTHS = [360, 768, 1280] as const
+const WIDTHS = [320, 360, 768, 1280] as const
 const SCHEMES = ['light', 'dark'] as const
 const CLS_BUDGET = 0.01
 const CHANGES = '.club-changes'
@@ -77,19 +76,31 @@ const INSTALL_PROBE = ({ minimap }: { minimap: string }) => {
   }
 }
 
-/** Holds the feed's snapshot reads until `release()`. The page reads the
- *  district snapshot for its own date first (the feed waits for the hero), so
- *  that one passes; every other dated snapshot is the feed's. */
+const FEED_WINDOW_DAYS = 90
+const DAY_MS = 86_400_000
+
+/** Holds only the feed's reads until `release()`: dated snapshots in the 90
+ *  days before the page's own date. The page reads its own date first (the
+ *  feed waits for the hero), so the newest date seen is the page's. The page
+ *  date itself, and the older year-end snapshots the history panel reads from
+ *  768px up, pass. */
 async function holdFeedReads(page: Page): Promise<{ release: () => void }> {
   let release = () => {}
   const gate = new Promise<void>(resolve => {
     release = resolve
   })
-  let pageRead: string | null = null
+  let pageDate = 0
   await page.route('**/snapshots/*/district_61.json', async route => {
-    const url = route.request().url()
-    pageRead ??= url
-    if (url !== pageRead) await gate
+    const m = /\/snapshots\/(\d{4}-\d{2}-\d{2})\/district_61\.json/.exec(
+      route.request().url()
+    )
+    const date = m ? Date.parse(`${m[1]}T00:00:00Z`) : NaN
+    if (!Number.isNaN(date)) pageDate = Math.max(pageDate, date)
+    const inFeedWindow =
+      !Number.isNaN(date) &&
+      date < pageDate &&
+      date >= pageDate - FEED_WINDOW_DAYS * DAY_MS
+    if (inFeedWindow) await gate
     await relayCdnRead(route)
   })
   return { release: () => release() }
