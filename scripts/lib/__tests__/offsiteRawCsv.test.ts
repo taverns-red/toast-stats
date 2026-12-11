@@ -629,11 +629,7 @@ describe('backfill-raw-csv-offsite.sh: the one-time backfill (#3478)', () => {
     put(STAGING, 'snapshots/2026-12-05/district_61.json', '{}')
     const r = run(BACKFILL, [STAGING])
     expect(r.status, r.stderr).toBe(0)
-    expect(objects(OFFSITE)).toEqual(
-      objects(STAGING, '')
-        .filter(p => p.startsWith('raw-csv/'))
-        .sort()
-    )
+    expect(objects(OFFSITE, 'raw-csv')).toEqual(objects(STAGING, 'raw-csv'))
     expect(r.stderr).toMatch(/staging raw-csv objects: 6/)
     expect(r.stderr).toMatch(
       /staging raw-csv objects present offsite \(names checked, not bytes\): 6 of 6/
@@ -668,7 +664,9 @@ describe('backfill-raw-csv-offsite.sh: the one-time backfill (#3478)', () => {
     put(OFFSITE, 'raw-csv/2026-12-05/metadata.json', 'first copy\n')
     put(OFFSITE, 'raw-csv/2020-01-01/gone-from-staging.csv', 'kept\n')
     const r = run(BACKFILL, [STAGING])
-    expect(r.status, r.stderr).toBe(0)
+    // The kept older copy differs from staging, so the date cannot get a
+    // manifest (#3080) and the backfill says so; nothing is overwritten.
+    expect(r.status, r.stderr).toBe(1)
     expect(read(OFFSITE, 'raw-csv/2026-12-05/metadata.json')).toBe(
       'first copy\n'
     )
@@ -698,6 +696,73 @@ describe('backfill-raw-csv-offsite.sh: the one-time backfill (#3478)', () => {
   it('needs the source bucket (exit 2)', () => {
     expect(run(BACKFILL, []).status).toBe(2)
     expect(run(BACKFILL, ['--dry-run']).status).toBe(2)
+  })
+})
+
+describe('backfill-raw-csv-offsite.sh: manifests for the dates it copies (#3080)', () => {
+  it('writes a verified manifest for every staging date, through offsite-manifest.sh', () => {
+    putRaw('2026-11-30')
+    putRaw('2026-12-05')
+    const r = run(BACKFILL, [STAGING])
+    expect(r.status, r.stderr).toBe(0)
+    expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual([
+      '2026-11-30.json',
+      '2026-12-05.json',
+    ])
+    expect(
+      parseManifest(
+        read(OFFSITE, 'raw-csv-manifests/2026-12-05.json'),
+        '2026-12-05'
+      )
+    ).toMatchObject({ ok: true })
+    expect(r.stderr).toMatch(
+      /manifests: 2 written, 0 already there, 0 not written/
+    )
+    // Create only, the same call the daily makes.
+    const cps = gcloudCalls().filter(c => /^storage cp /.test(c))
+    expect(cps).toHaveLength(2)
+    for (const c of cps) expect(c).toContain('--no-clobber')
+  })
+
+  it('keeps a manifest that is already there and counts it', () => {
+    putRaw('2026-11-30')
+    putRaw('2026-12-05')
+    put(OFFSITE, 'raw-csv-manifests/2026-11-30.json', '{"kept":1}\n')
+    const r = run(BACKFILL, [STAGING])
+    expect(r.status, r.stderr).toBe(0)
+    expect(read(OFFSITE, 'raw-csv-manifests/2026-11-30.json')).toBe(
+      '{"kept":1}\n'
+    )
+    expect(r.stderr).toMatch(
+      /manifests: 1 written, 1 already there, 0 not written/
+    )
+  })
+
+  it('a date that does not verify fails the backfill and gets no manifest; the others still do', () => {
+    putRaw('2026-11-30')
+    putRaw('2026-12-05')
+    put(OFFSITE, 'raw-csv/2026-12-05/metadata.json', 'first copy\n')
+    const r = run(BACKFILL, [STAGING])
+    expect(r.status).toBe(1)
+    expect(objects(OFFSITE, 'raw-csv-manifests')).toEqual(['2026-11-30.json'])
+    expect(r.stderr).toMatch(
+      /manifests: 1 written, 0 already there, 1 not written/
+    )
+    expect(r.stderr).toMatch(/::error::.*1 date\(s\) .*no manifest/)
+  })
+
+  it('--dry-run makes no manifest call', () => {
+    putRaw('2026-12-05')
+    const r = run(BACKFILL, ['--dry-run', STAGING])
+    expect(r.status, r.stderr).toBe(0)
+    expect(
+      gcloudCalls().filter(c => /objects list|^storage cp /.test(c))
+    ).toEqual([])
+  })
+
+  it('still prints nothing on stdout (R4)', () => {
+    putRaw('2026-12-05')
+    expect(run(BACKFILL, [STAGING]).stdout).toBe('')
   })
 })
 
