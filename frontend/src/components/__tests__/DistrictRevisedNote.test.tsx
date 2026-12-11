@@ -72,6 +72,23 @@ describe('DistrictRevisedNote (#2475)', () => {
       expect(rule).not.toMatch(/min-height/)
   })
 
+  // #3474: side by side (980px+), a page with no lede has an intro of about
+  // 66px, shorter than the action column once the note fills (44 + 8 + 20 =
+  // 72px), so the section bar dropped 6px when the revision index landed.
+  it('the intro is at least as tall as the filled action column at 980px+', () => {
+    const css = appShellCss()
+    const wide = [
+      ...css.matchAll(
+        /@media \(min-width: 980px\)\s*\{\s*\.district-detail-page-header__intro\s*\{([^}]*)\}/g
+      ),
+    ].map(m => m[1] ?? '')
+    const heights = wide.flatMap(r =>
+      [...r.matchAll(/min-height:\s*(\d+)px/g)].map(m => Number(m[1]))
+    )
+    expect(heights.length).toBeGreaterThan(0)
+    expect(Math.max(...heights)).toBeGreaterThanOrEqual(72)
+  })
+
   it('renders nothing on a date that is not a month end', () => {
     mockHook.mockReturnValue(LINK)
     renderNote({ viewedDate: '2026-11-12', latestSnapshotDate: '2026-11-12' })

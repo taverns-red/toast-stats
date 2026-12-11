@@ -454,6 +454,73 @@ test.describe('district subpages CLS at 1024px (#3400)', () => {
   }
 })
 
+/* The month-end revised note on a page with no lede (#3474). Side by side
+ * (980px+) the intro is taller than the action column only when a lede
+ * renders. `growth/survival` has none, so filling the note (the action column
+ * grows from 52px to 72px) moved the section bar down about 6px. The CLS
+ * budgets above are far too loose to see that, so this holds the revisions
+ * index, notes where the section bar sits, releases the index and checks the
+ * bar did not move. */
+test.describe('revised note on a page with no lede (#3474)', () => {
+  test.skip(
+    ({ browserName }) => browserName !== 'chromium',
+    'measured in Chromium, like the CLS budgets above'
+  )
+
+  for (const width of [1024, 1280]) {
+    test(`/district/61/growth/survival at ${width}px keeps the section bar in place when the note fills`, async ({
+      page,
+    }) => {
+      test.setTimeout(180_000)
+      await page.setViewportSize({ width, height: 900 })
+      const held: Route[] = []
+      await page.route('**/revisions/index.json', route => {
+        held.push(route)
+      })
+      await page.goto('/district/61/growth/survival', {
+        waitUntil: 'domcontentloaded',
+        timeout: 120_000,
+      })
+      await page.locator('.district-detail-page').waitFor({
+        state: 'attached',
+        timeout: 60_000,
+      })
+      await page.waitForFunction(
+        sel => document.querySelector(sel) === null,
+        PENDING_SELECTOR,
+        { timeout: 120_000 }
+      )
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
+      await page.waitForTimeout(3_000)
+      test.skip(
+        held.length === 0,
+        'the page asked for no revisions index: the viewed date is not the newest month end'
+      )
+      const barY = () =>
+        page.evaluate(
+          () =>
+            document
+              .querySelector('[data-testid="district-section-bar"]')
+              ?.getBoundingClientRect().y ?? -1
+        )
+      const before = await barY()
+      expect(before, 'the section bar never rendered').toBeGreaterThan(0)
+
+      await page.unroute('**/revisions/index.json')
+      await Promise.all(held.map(route => route.fallback()))
+      await page
+        .locator('[data-testid="district-revised-note"] a')
+        .waitFor({ state: 'visible', timeout: 30_000 })
+      await page.waitForTimeout(500)
+
+      expect(
+        await barY(),
+        `The section bar moved when the revised note filled on ${page.url()}`
+      ).toBe(before)
+    })
+  }
+})
+
 test.describe('division and area entity pages CLS (#1896)', () => {
   test.skip(
     ({ browserName }) => browserName !== 'chromium',
