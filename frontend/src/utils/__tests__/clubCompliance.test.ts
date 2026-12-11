@@ -323,7 +323,7 @@ describe('summarizeClubCompliance', () => {
         key: 'trainingR1',
         label: 'Round 1 officer training',
         state: 'ok',
-        value: '5 of 7 trained (DCP needs 4) · Jun–Aug, ended Aug 31',
+        value: '5 of 7 trained (DCP needs 4) · Jun–Aug, ended Aug\u00a031',
         source: 'Dashboard · Oct 10, 2026',
       })
     })
@@ -335,7 +335,7 @@ describe('summarizeClubCompliance', () => {
         key: 'trainingR2',
         label: 'Round 2 officer training',
         state: 'neutral',
-        value: '2 of 7 trained (DCP needs 4) · Nov–Feb, due Feb 28',
+        value: '2 of 7 trained (DCP needs 4) · Nov–Feb, due Feb\u00a028',
         source: 'Dashboard · Dec 1, 2026',
       })
     })
@@ -345,7 +345,7 @@ describe('summarizeClubCompliance', () => {
         key: 'trainingR2',
         label: 'Round 2 officer training',
         state: 'neutral',
-        value: 'Opens Nov 1 · due Feb 28',
+        value: 'Opens Nov\u00a01 · due Feb\u00a028',
         source: 'Dashboard · Oct 10, 2026',
       })
     })
@@ -353,19 +353,19 @@ describe('summarizeClubCompliance', () => {
     it('Round 2 opens on Nov 1: the count shows from that day', () => {
       expect(
         row({ ...base, snapshotDate: '2026-10-31' }, 'trainingR2')?.value
-      ).toBe('Opens Nov 1 · due Feb 28')
+      ).toBe('Opens Nov\u00a01 · due Feb\u00a028')
       expect(
         row({ ...base, snapshotDate: '2026-11-01' }, 'trainingR2')?.value
-      ).toBe('2 of 7 trained (DCP needs 4) · Nov–Feb, due Feb 28')
+      ).toBe('2 of 7 trained (DCP needs 4) · Nov–Feb, due Feb\u00a028')
     })
 
     it('is still due on the last day of the round, and ended the day after', () => {
       expect(
         row({ ...base, snapshotDate: '2027-02-28' }, 'trainingR2')?.value
-      ).toBe('2 of 7 trained (DCP needs 4) · Nov–Feb, due Feb 28')
+      ).toBe('2 of 7 trained (DCP needs 4) · Nov–Feb, due Feb\u00a028')
       expect(
         row({ ...base, snapshotDate: '2027-03-01' }, 'trainingR2')?.value
-      ).toBe('2 of 7 trained (DCP needs 4) · Nov–Feb, ended Feb 28')
+      ).toBe('2 of 7 trained (DCP needs 4) · Nov–Feb, ended Feb\u00a028')
     })
 
     it('Round 2 ends on Feb 29 in a leap year', () => {
@@ -374,7 +374,7 @@ describe('summarizeClubCompliance', () => {
           { ...base, programYear: '2027-2028', snapshotDate: '2027-12-01' },
           'trainingR2'
         )?.value
-      ).toBe('2 of 7 trained (DCP needs 4) · Nov–Feb, due Feb 29')
+      ).toBe('2 of 7 trained (DCP needs 4) · Nov–Feb, due Feb\u00a029')
     })
 
     it.each([
@@ -390,9 +390,22 @@ describe('summarizeClubCompliance', () => {
         )
       ).toMatchObject({
         state,
-        value: `${count} of 7 trained (DCP needs 4) · Jun–Aug, ended Aug 31`,
+        value: `${count} of 7 trained (DCP needs 4) · Jun–Aug, ended Aug\u00a031`,
       })
     })
+
+    // At 375px and 768px "due Feb 28" wrapped as "due Feb / 28". A
+    // non-breaking space keeps each date's month and day on one line.
+    it.each(['2026-10-10', '2026-12-01', '2027-03-15'])(
+      'on %s no training date can break between month and day',
+      snapshotDate => {
+        for (const key of ['trainingR1', 'trainingR2']) {
+          const value = row({ ...base, snapshotDate }, key)?.value ?? ''
+          expect(value).toMatch(/[A-Z][a-z]{2}\u00a0\d/)
+          expect(value).not.toMatch(/\b[A-Z][a-z]{2} \d/)
+        }
+      }
+    )
 
     it('a missing column is "not available", never 0 trained', () => {
       const input = {
