@@ -22,7 +22,9 @@ import { RENEWAL_DUES_FAQ_URL } from '../../utils/programYearDeadlines'
  * A window that bridges a missing snapshot says so on its line.
  *
  * While the snapshots load (or before the panel nears the viewport) the list
- * holds skeleton rows of the real row height, so nothing below it shifts.
+ * holds skeleton rows. The list and its notes sit in one fixed-height scroll
+ * area and the link in a reserved footer, in every state, so the feed's
+ * arrival shifts nothing below the panel (#3516).
  * Only an in-flight read sets aria-busy: a card that has not started reading
  * is not busy, or the page would never settle for a reader who stops above
  * it (PR #2446, the club-hero-cls smoke).
@@ -144,42 +146,61 @@ export function ClubRecentChangesPanel({
       meta={`Last ${FEED_WINDOW_DAYS} days`}
       busy={isLoading}
     >
-      {body}
-      {ready?.comparable && ready.truncated && (
-        <p className="club-changes__note">
-          Showing the latest {ready.entries.length} of {ready.totalEvents}{' '}
-          changes.
-        </p>
-      )}
-      {ready?.comparable && missing > 0 && (
-        <p className="club-changes__note">
-          No data for {plural(missing, 'date', 'dates')} in this period; changes
-          across {missing === 1 ? 'it are' : 'them are'} shown combined.
-        </p>
-      )}
-      {ready?.hasReasons && (
-        <p className="club-changes__note">
-          Dues are due April 1 and October 1. Source:{' '}
-          <a href={RENEWAL_DUES_FAQ_URL} target="_blank" rel="noreferrer">
-            Toastmasters Renewal Dues FAQ
-          </a>
-          ; Distinguished Club Program (Item 1111), p. 8.
-        </p>
-      )}
-      {ready?.comparable &&
-        districtId &&
-        clubId &&
-        ready.windowStart &&
-        ready.windowEnd && (
-          <p className="club-changes__more">
-            <Link
-              to={`/district/${districtId}/changes?from=${ready.windowStart}&to=${ready.windowEnd}&club=${encodeURIComponent(clubId)}`}
-            >
-              All this club’s changes in What Changed,{' '}
-              {formatFeedWindow(ready.windowStart, ready.windowEnd)}
-            </Link>
+      {/* #3516 — one fixed-height scroll area for the list and its notes, and
+          one reserved footer for the link, in every state. The loaded feed
+          (0 to 8 rows, any wrap) used to be up to 319px taller than its
+          skeleton and moved the page below it. A long feed scrolls inside
+          the area; a short one leaves it part empty. */}
+      <div
+        className="club-changes__scroll"
+        {...(ready
+          ? {
+              role: 'region',
+              tabIndex: 0,
+              'aria-label': 'Latest changes, scrollable',
+            }
+          : {})}
+      >
+        {body}
+        {ready?.comparable && ready.truncated && (
+          <p className="club-changes__note">
+            Showing the latest {ready.entries.length} of {ready.totalEvents}{' '}
+            changes.
           </p>
         )}
+        {ready?.comparable && missing > 0 && (
+          <p className="club-changes__note">
+            No data for {plural(missing, 'date', 'dates')} in this period;
+            changes across {missing === 1 ? 'it are' : 'them are'} shown
+            combined.
+          </p>
+        )}
+        {ready?.hasReasons && (
+          <p className="club-changes__note">
+            Dues are due April 1 and October 1. Source:{' '}
+            <a href={RENEWAL_DUES_FAQ_URL} target="_blank" rel="noreferrer">
+              Toastmasters Renewal Dues FAQ
+            </a>
+            ; Distinguished Club Program (Item 1111), p. 8.
+          </p>
+        )}
+      </div>
+      <div className="club-changes__foot">
+        {ready?.comparable &&
+          districtId &&
+          clubId &&
+          ready.windowStart &&
+          ready.windowEnd && (
+            <p className="club-changes__more">
+              <Link
+                to={`/district/${districtId}/changes?from=${ready.windowStart}&to=${ready.windowEnd}&club=${encodeURIComponent(clubId)}`}
+              >
+                All this club’s changes in What Changed,{' '}
+                {formatFeedWindow(ready.windowStart, ready.windowEnd)}
+              </Link>
+            </p>
+          )}
+      </div>
     </ClubPanel>
   )
 }

@@ -235,7 +235,7 @@ describe('ClubRecentChangesPanel (#2430)', () => {
       const area = container.querySelector('.club-changes__scroll')!
       expect(area).toHaveAttribute('tabindex', '0')
       expect(area).toHaveAttribute('role', 'region')
-      expect(area).toHaveAttribute('aria-label', 'Recent changes list')
+      expect(area).toHaveAttribute('aria-label', 'Latest changes, scrollable')
       unmount()
       const loading = renderPanel({ feed: null, isLoading: true })
       const skeleton = loading.container.querySelector('.club-changes__scroll')!

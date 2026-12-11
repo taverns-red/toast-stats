@@ -3287,6 +3287,27 @@
     margin-bottom: var(--rt-space-4);
   }
 
+  /* #3516 — the list and its notes live in a fixed-height area, skeleton and
+     loaded alike, so the feed's arrival moves nothing below the panel. 16rem
+     shows about four wrapped rows on a phone and six one-line rows on a
+     desktop; the rest scrolls inside (the area is a focusable region). The
+     foot reserves the "All this club's changes" link's 44px target whether
+     or not the link shows. */
+  .club-changes__scroll {
+    height: 16rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .club-changes__scroll:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .club-changes__foot {
+    min-height: calc(44px + var(--rt-space-3));
+  }
+
   .club-changes__list {
     list-style: none;
     margin: 0;
