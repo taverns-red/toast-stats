@@ -67,26 +67,45 @@ describe('DistrictRevisedNote (#2475)', () => {
     for (const px of sizes) expect(px).toBeGreaterThanOrEqual(14)
   })
 
-  it('the stylesheet reserves no line of its own for the note', () => {
-    for (const rule of noteRules(appShellCss()))
-      expect(rule).not.toMatch(/min-height/)
+  // The 980px+ rule block that holds the note's side-by-side layout.
+  const WIDE_NOTE_BLOCK =
+    /@media \(min-width: 980px\)\s*\{\s*\.district-revised-note\s*\{[^}]*\}\s*\}/g
+  const outsideWide = (css: string) => css.replace(WIDE_NOTE_BLOCK, '')
+  const wideRules = (css: string) =>
+    noteRules((css.match(WIDE_NOTE_BLOCK) ?? []).join('\n'))
+
+  // #3466 -> #3474: phones and 768-979px keep the note off its own line (the
+  // phone budgets); the one reserve is the 980px+ rule below.
+  it('the stylesheet reserves no line of its own for the note below 980px', () => {
+    const rules = noteRules(outsideWide(appShellCss()))
+    expect(rules.length).toBeGreaterThan(0)
+    for (const rule of rules) expect(rule).not.toMatch(/min-height/)
   })
 
-  // #3474: side by side (980px+), a page with no lede has an intro of about
-  // 66px, shorter than the action column once the note fills (44 + 8 + 20 =
-  // 72px), so the section bar dropped 6px when the revision index landed.
-  it('the intro is at least as tall as the filled action column at 980px+', () => {
+  // #3474: side by side, the note sits on its own row under the controls, and
+  // an empty row is 0px tall while a filled one is a line, so the action
+  // column grew and the section bar moved on pages whose intro is no taller.
+  // The reserve is the note's own line height, read from the stylesheet so a
+  // later line-height change cannot bring the shift back.
+  it('at 980px+ the note reserves exactly one line of its own', () => {
     const css = appShellCss()
-    const wide = [
-      ...css.matchAll(
-        /@media \(min-width: 980px\)\s*\{\s*\.district-detail-page-header__intro\s*\{([^}]*)\}/g
-      ),
-    ].map(m => m[1] ?? '')
-    const heights = wide.flatMap(r =>
-      [...r.matchAll(/min-height:\s*(\d+)px/g)].map(m => Number(m[1]))
+    const lineHeight = Number(
+      noteRules(outsideWide(css))
+        .map(r => r.match(/line-height:\s*(\d+)px/)?.[1])
+        .find(Boolean)
     )
-    expect(heights.length).toBeGreaterThan(0)
-    expect(Math.max(...heights)).toBeGreaterThanOrEqual(72)
+    const reserved = wideRules(css)
+      .map(r => r.match(/min-height:\s*(\d+)px/)?.[1])
+      .filter(Boolean)
+      .map(Number)
+    expect(lineHeight).toBeGreaterThan(0)
+    expect(reserved).toEqual([lineHeight])
+  })
+
+  it('the intro keeps no fixed height for the note', () => {
+    expect(appShellCss()).not.toMatch(
+      /@media \(min-width: 980px\)\s*\{\s*\.district-detail-page-header__intro/
+    )
   })
 
   it('renders nothing on a date that is not a month end', () => {

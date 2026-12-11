@@ -1,5 +1,7 @@
 import { test, expect, type Page, type Route } from './fixtures/test'
 import { reportCls } from './helpers/clsReport'
+import { fixtureFetch } from './helpers/cdnFixtures'
+import { newestMonthEndOnOrBefore } from '../src/utils/snapshotPoints'
 
 /* CLS budget for the routed district subpages `/district/:id/*` (#1837).
  *
@@ -454,18 +456,22 @@ test.describe('district subpages CLS at 1024px (#3400)', () => {
   }
 })
 
-/* The month-end revised note on a page with no lede (#3474). Side by side
- * (980px+) the intro is taller than the action column only when a lede
- * renders. `growth/survival` has none, so filling the note (the action column
- * grows from 52px to 72px) moved the section bar down about 6px. The CLS
- * budgets above are far too loose to see that, so this holds the revisions
- * index, notes where the section bar sits, releases the index and checks the
- * bar did not move. */
+/* Side by side (980px+) the note's row is empty until the revisions index
+ * lands, then one line tall; on a page with no lede (growth/survival) the
+ * header follows the action column, so the section bar dropped about 6px. The
+ * CLS budgets are too loose to see it, so this compares the bar's y before
+ * and after the note fills. */
 test.describe('revised note on a page with no lede (#3474)', () => {
   test.skip(
     ({ browserName }) => browserName !== 'chromium',
     'measured in Chromium, like the CLS budgets above'
   )
+
+  const CORS = { 'access-control-allow-origin': '*' }
+  const nextDay = (iso: string) =>
+    new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000)
+      .toISOString()
+      .slice(0, 10)
 
   for (const width of [1024, 1280]) {
     test(`/district/61/growth/survival at ${width}px keeps the section bar in place when the note fills`, async ({
@@ -473,11 +479,62 @@ test.describe('revised note on a page with no lede (#3474)', () => {
     }) => {
       test.setTimeout(180_000)
       await page.setViewportSize({ width, height: 900 })
-      const held: Route[] = []
-      await page.route('**/revisions/index.json', route => {
-        held.push(route)
+
+      // The newest month end: the only date the header asks revisions for.
+      let latest = ''
+      await page.route('**/v1/latest.json', async route => {
+        const res = await fixtureFetch(route)
+        const body = (await res.json()) as { latestSnapshotDate: string }
+        latest = body.latestSnapshotDate
+        await route.fulfill({ status: res.status(), json: body, headers: CORS })
       })
-      await page.goto('/district/61/growth/survival', {
+      await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 120_000 })
+      await expect
+        .poll(() => latest, { timeout: 60_000, message: 'no latest.json read' })
+        .not.toBe('')
+      const monthEnd = newestMonthEndOnOrBefore(latest)
+
+      // Hold the index, then answer it with a district 61 revision.
+      let requested = false
+      let release: () => void = () => undefined
+      const gate = new Promise<void>(resolve => (release = resolve))
+      const revisedOn = nextDay(monthEnd)
+      await page.route(
+        `**/snapshots/${monthEnd}/revisions/index.json`,
+        async route => {
+          requested = true
+          await gate
+          const revision = (asOf: string, closing: boolean) => ({
+            asOf,
+            collectedAt: `${asOf}T06:00:00.000Z`,
+            closing,
+            successfulDistricts: ['61'],
+          })
+          await route.fulfill({
+            status: 200,
+            headers: CORS,
+            json: {
+              schemaVersion: 1,
+              monthEnd,
+              dataMonth: monthEnd.slice(0, 7),
+              revisions: [revision(monthEnd, false), revision(revisedOn, true)],
+              final: null,
+            },
+          })
+        }
+      )
+      await page.route(
+        `**/snapshots/${monthEnd}/metadata.json`,
+        async route => {
+          await route.fulfill({
+            status: 200,
+            headers: CORS,
+            json: { collectionDate: revisedOn },
+          })
+        }
+      )
+
+      await page.goto(`/district/61/growth/survival?date=${monthEnd}`, {
         waitUntil: 'domcontentloaded',
         timeout: 120_000,
       })
@@ -492,10 +549,11 @@ test.describe('revised note on a page with no lede (#3474)', () => {
       )
       await page.evaluate(() => document.fonts.ready.then(() => undefined))
       await page.waitForTimeout(3_000)
-      test.skip(
-        held.length === 0,
-        'the page asked for no revisions index: the viewed date is not the newest month end'
-      )
+      expect(
+        requested,
+        `The page never asked for ${monthEnd}'s revisions index on ${page.url()}`
+      ).toBe(true)
+
       const barY = () =>
         page.evaluate(
           () =>
@@ -506,8 +564,7 @@ test.describe('revised note on a page with no lede (#3474)', () => {
       const before = await barY()
       expect(before, 'the section bar never rendered').toBeGreaterThan(0)
 
-      await page.unroute('**/revisions/index.json')
-      await Promise.all(held.map(route => route.fallback()))
+      release()
       await page
         .locator('[data-testid="district-revised-note"] a')
         .waitFor({ state: 'visible', timeout: 30_000 })
