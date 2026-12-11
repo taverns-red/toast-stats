@@ -896,6 +896,29 @@ offsite generations.
   for every staging date, through the same step, but running it needs its
   own COO approval.
 
+One difference is tolerated (#3538). Rerunning a past date by hand
+rewrites staging `raw-csv/<date>/metadata.json`, and the only change is its
+top-level `timestamp`, the time it was written. The offsite bucket is
+append-only, so the rerun's newer file can't replace the first copy, and
+without this rule that date could never get a manifest. When that one
+object is the only one that differs and both copies are the same size, the
+step reads the two (about 12 KB each; counts and dates, no member data),
+within the date's time budget, each at the generation its listing gave,
+and checks the bytes against the listed md5. Each copy must have exactly
+one top-level `timestamp` line holding only digits, the two must be
+byte-identical without that line, and they must also be the same JSON
+once the `timestamp` key is removed. Only then is the manifest written. Its entry
+for `metadata.json` pins the offsite copy (its md5, crc32c and generation),
+which is the one the drill restores and checks, and the manifest gets
+`"toleratedDrift": {"object": "raw-csv/<date>/metadata.json", "field":
+"timestamp", "stagingMd5": …, "stagingGeneration": …}`, so
+`grep toleratedDrift` finds every such date. Any other difference (another
+key, a nested `timestamp`, a size change, key order, whitespace, `1.0` for
+`1`, a duplicate key, a `timestamp` on one side only, JSON that doesn't
+parse, or any other object) is still `mismatched`. A failed read, or bytes
+that are not the listed generation, gives `read-failed`. The content of
+either file is never printed.
+
 **Write a missing manifest for one date** (WRITE to the offsite bucket,
 needs approval). Run it with the pipeline identity, which already has
 create on the offsite bucket:
@@ -910,7 +933,7 @@ missing, run `scripts/pipeline/offsite-raw-csv.sh toast-stats-data-staging
 <date>` instead, which copies (create only) and then writes the manifest.
 Both print one summary line per date with the outcome or a reason code
 (`missing`, `mismatched`, `extra`, `no-hash`, `source-empty`, `versioned`,
-`list-failed`, `upload-failed`, `timed-out`).
+`list-failed`, `read-failed`, `upload-failed`, `timed-out`).
 
 The pipeline identity already holds `roles/storage.objectCreator` and
 `roles/storage.objectViewer` on the offsite bucket (read from

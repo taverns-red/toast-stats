@@ -77,6 +77,9 @@
 #   SHIM_LIST_EMPTY_MATCH  optional: ERE; an `objects list` URL matching it
 #                          lists `[]` (a check that lost a race, #3080)
 #   SHIM_GENERATIONS       "1": track generations and soft delete (#2239)
+#   SHIM_BEFORE_CAT        optional: an executable run with the URL before
+#                          each `cat` reads it (a write that lands between a
+#                          caller's listing and its read, #3538)
 #   SHIM_UPLOAD_LOG        optional: every object an upload writes is appended
 #                          as `<object path>\t<sha256 of the uploaded,
 #                          uncompressed bytes>` (bucket name stripped), so a
@@ -573,10 +576,25 @@ case "${CMD}" in
 
   cat)
     url="${1:?}"
+    # `<url>#<generation>` reads only that live generation (#3538). A
+    # generation that is no longer live is not readable here: soft-deleted
+    # ones never are, and neither bucket keeps noncurrent versions.
+    want_gen=""
+    if [[ "${url}" =~ ^(gs://.+)#([0-9]+)$ ]]; then
+      url="${BASH_REMATCH[1]}"
+      want_gen="${BASH_REMATCH[2]}"
+    fi
     require_bucket "${url}"
-    if [ ! -f "$(local_of "${url}")" ]; then
+    # A write between a caller's listing and its read (#3538).
+    [ -n "${SHIM_BEFORE_CAT:-}" ] && "${SHIM_BEFORE_CAT}" "${url}"
+    live_gen=""
+    if [ -f "$(meta_of "${url}")" ]; then
+      live_gen="$(sed -n 's/^generation=//p' "$(meta_of "${url}")" | tail -1)"
+    fi
+    if [ ! -f "$(local_of "${url}")" ] ||
+      { [ -n "${want_gen}" ] && [ "${want_gen}" != "${live_gen}" ]; }; then
       echo "ERROR: (gcloud.storage.cat) The following URLs matched no objects or files:" >&2
-      echo "${url}" >&2
+      echo "${url}${want_gen:+#${want_gen}}" >&2
       exit 1
     fi
     # The stored bytes, whatever SHIM_DOWNLOAD_DECOMPRESS says: gcloud 588's
