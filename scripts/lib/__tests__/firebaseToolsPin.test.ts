@@ -102,9 +102,23 @@ describe('firebase-tools pin (#2551)', () => {
  *    a different version, or any other cross-major override, still fails.
  */
 const EXPIRY_CAP = '2027-01-14'
-const APPROVED_CROSS_MAJOR: Record<string, string> = {
-  uuid: '11.1.1', // gaxios declares ^9.0.1
-  '@opentelemetry/core': '2.12.1', // @google-cloud/pubsub declares ^1.30.1
+// `recheck` says when an entry can go: once firebase-tools' own tree asks for
+// the fixed major, the override is no longer cross-major and is removed.
+type ApprovedOverride = { version: string; recheck: string }
+const APPROVED_CROSS_MAJOR: Record<string, ApprovedOverride> = {
+  // gaxios declares ^9.0.1.
+  // Re-check: drop when firebase-tools itself depends on uuid >=11.
+  uuid: {
+    version: '11.1.1',
+    recheck: 'drop when firebase-tools itself depends on uuid >=11',
+  },
+  // @google-cloud/pubsub declares ^1.30.1.
+  // Re-check: drop when firebase-tools itself depends on @opentelemetry/core >=2.
+  '@opentelemetry/core': {
+    version: '2.12.1',
+    recheck:
+      'drop when firebase-tools itself depends on @opentelemetry/core >=2',
+  },
 }
 const SCOPE = 'tools/firebase-tools/**'
 
@@ -137,12 +151,12 @@ function caretViolation(version: string, range: string): string | null {
 /** Approved cross-major overrides that are missing or at another version. */
 function approvedViolations(
   overrides: Record<string, string>,
-  approved: Record<string, string>
+  approved: Record<string, ApprovedOverride>
 ): string[] {
   return Object.entries(approved)
-    .filter(([name, version]) => overrides[name] !== version)
+    .filter(([name, { version }]) => overrides[name] !== version)
     .map(
-      ([name, version]) =>
+      ([name, { version }]) =>
         `${name} override is ${overrides[name] ?? 'missing'}, approved is ${version}`
     )
 }
@@ -151,7 +165,7 @@ function approvedViolations(
 function rangeViolations(
   overrides: Record<string, string>,
   packages: LockPackages,
-  approved: Record<string, string>
+  approved: Record<string, ApprovedOverride>
 ): string[] {
   const out: string[] = []
   for (const name of Object.keys(overrides)) {
@@ -179,6 +193,16 @@ describe('firebase-tools transitive alerts (#2551)', () => {
 
   it('holds each approved cross-major override to its exact version (#3530)', () => {
     expect(approvedViolations(overrides, APPROVED_CROSS_MAJOR)).toEqual([])
+  })
+
+  it('gives each approved cross-major override a re-check trigger (#3530)', () => {
+    for (const [name, { recheck }] of Object.entries(APPROVED_CROSS_MAJOR)) {
+      expect(recheck, `${name} recheck`).toMatch(
+        new RegExp(
+          `^drop when firebase-tools itself depends on ${name} >=\\d+$`
+        )
+      )
+    }
   })
 
   it('every other override stays inside its dependents declared range', () => {
@@ -225,7 +249,7 @@ describe('firebase-tools transitive alerts (#2551)', () => {
     it('a listed package at a different version', () => {
       expect(
         approvedViolations(
-          { ...APPROVED_CROSS_MAJOR, uuid: '11.1.2' },
+          { uuid: '11.1.2', '@opentelemetry/core': '2.12.1' },
           APPROVED_CROSS_MAJOR
         )
       ).toEqual(['uuid override is 11.1.2, approved is 11.1.1'])
