@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.0](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.30.0...analytics-core-v1.31.0) (2026-12-11)
+
+
+### Features
+
+* **pipeline:** officers trained per round on each club's trend ([#3449](https://github.com/taverns-red/toast-stats/issues/3449)) ([#3522](https://github.com/taverns-red/toast-stats/issues/3522)) ([55d69c6](https://github.com/taverns-red/toast-stats/commit/55d69c6f703be370bf13a65487c05d9789f1055f))
+
 ## [1.30.0](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.29.3...analytics-core-v1.30.0) (2026-12-08)
 
 

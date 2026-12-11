@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.106.0](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.105.0...toast-stats-v2.106.0) (2026-12-11)
+
+
+### Features
+
+* **club:** officers trained per round on the club page ([#3449](https://github.com/taverns-red/toast-stats/issues/3449)) ([#3524](https://github.com/taverns-red/toast-stats/issues/3524)) ([ffa27e0](https://github.com/taverns-red/toast-stats/commit/ffa27e0fb715f7610810e26fab89411474479546))
+* **collector:** keep Find-a-Club's restricted-membership flag ([#3511](https://github.com/taverns-red/toast-stats/issues/3511)) ([#3519](https://github.com/taverns-red/toast-stats/issues/3519)) ([7ebc74e](https://github.com/taverns-red/toast-stats/commit/7ebc74e4d47668282a51709067153688521dfc1c))
+* **pipeline:** officers trained per round on each club's trend ([#3449](https://github.com/taverns-red/toast-stats/issues/3449)) ([#3522](https://github.com/taverns-red/toast-stats/issues/3522)) ([55d69c6](https://github.com/taverns-red/toast-stats/commit/55d69c6f703be370bf13a65487c05d9789f1055f))
+
 ## [2.105.0](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.104.5...toast-stats-v2.105.0) (2026-12-08)
 
 

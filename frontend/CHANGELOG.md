@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.82.0](https://github.com/taverns-red/toast-stats/compare/frontend-v3.81.0...frontend-v3.82.0) (2026-12-11)
+
+
+### Features
+
+* **club:** officers trained per round on the club page ([#3449](https://github.com/taverns-red/toast-stats/issues/3449)) ([#3524](https://github.com/taverns-red/toast-stats/issues/3524)) ([ffa27e0](https://github.com/taverns-red/toast-stats/commit/ffa27e0fb715f7610810e26fab89411474479546))
+
 ## [3.81.0](https://github.com/taverns-red/toast-stats/compare/frontend-v3.80.5...frontend-v3.81.0) (2026-12-08)
 
 
