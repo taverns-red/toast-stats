@@ -139,6 +139,9 @@ export interface ClubTrend {
   aprilRenewals?: number
   newMembers?: number
 
+  /** Officers trained per round, 0–7; absent = not measured (#3449). */
+  officersTrained?: { round1: number; round2: number }
+
   // Club operational status (Requirement 1.8)
   clubStatus?: string
 
