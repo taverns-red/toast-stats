@@ -903,16 +903,21 @@ append-only, so the rerun's newer file can't replace the first copy, and
 without this rule that date could never get a manifest. When that one
 object is the only one that differs and both copies are the same size, the
 step reads the two (about 12 KB each; counts and dates, no member data),
-within the date's time budget. If they are the same JSON once the
-top-level `timestamp` key is removed, the manifest is written. Its entry
+within the date's time budget, each at the generation its listing gave,
+and checks the bytes against the listed md5. Each copy must have exactly
+one top-level `timestamp` line holding only digits, the two must be
+byte-identical without that line, and they must also be the same JSON
+once the `timestamp` key is removed. Only then is the manifest written. Its entry
 for `metadata.json` pins the offsite copy (its md5, crc32c and generation),
 which is the one the drill restores and checks, and the manifest gets
 `"toleratedDrift": {"object": "raw-csv/<date>/metadata.json", "field":
 "timestamp", "stagingMd5": …, "stagingGeneration": …}`, so
 `grep toleratedDrift` finds every such date. Any other difference (another
-key, a nested `timestamp`, a size change, JSON that doesn't parse, or any
-other object) is still `mismatched`. A failed read gives `read-failed`. The
-content of either file is never printed.
+key, a nested `timestamp`, a size change, key order, whitespace, `1.0` for
+`1`, a duplicate key, a `timestamp` on one side only, JSON that doesn't
+parse, or any other object) is still `mismatched`. A failed read, or bytes
+that are not the listed generation, gives `read-failed`. The content of
+either file is never printed.
 
 **Write a missing manifest for one date** (WRITE to the offsite bucket,
 needs approval). Run it with the pipeline identity, which already has
