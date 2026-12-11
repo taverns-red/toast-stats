@@ -240,40 +240,15 @@ export function locationRewriteBucket(
     list,
     read,
     write,
-    backup: async (name, generation, backupName) => {
-      const url =
-        `${storage.apiEndpoint}/storage/v1/b/${encodeURIComponent(bucketName)}` +
-        `/o/${encodeURIComponent(name)}/rewriteTo/b/` +
-        `${encodeURIComponent(backupBucketName)}/o/${encodeURIComponent(backupName)}`
-      let token: string | undefined
-      for (let call = 0; call < 100; call++) {
-        let res: { data: RewriteResponse }
-        try {
-          res = await storage.authClient.request<RewriteResponse>({
-            url,
-            method: 'POST',
-            params: {
-              sourceGeneration: generation,
-              ifGenerationMatch: '0',
-              ...(token !== undefined ? { rewriteToken: token } : {}),
-            },
-            data: {},
-          } as RequestOptions)
-        } catch (err) {
-          const status = statusOf(err)
-          throw status === null
-            ? new Error('backup request failed')
-            : new HttpStatusError(status)
-        }
-        if (res.data.done && res.data.resource) {
-          return toStoredMeta(res.data.resource)
-        }
-        if (!res.data.rewriteToken)
-          throw new Error('backup rewrite gave no token')
-        token = res.data.rewriteToken
-      }
-      throw new Error('backup rewrite did not finish')
-    },
+    backup: (name, generation, backupName) =>
+      rewriteCreateOnly(
+        storage,
+        bucketName,
+        name,
+        generation,
+        backupBucketName,
+        backupName
+      ),
   }
 }
 
