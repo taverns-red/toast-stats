@@ -455,11 +455,20 @@ const ClubDetailPage: React.FC = () => {
         reports: analytics?.districtReports,
         clubId: clubId ?? '',
         divisionRecord: clubDivisionRecord,
+        clubRecord: clubRawRecord,
         charterDate: club?.charterDate,
         programYear: programYear.label,
         snapshotDate: effectiveEndDate ?? programYear.endDate,
       }),
-    [analytics, clubId, clubDivisionRecord, club, programYear, effectiveEndDate]
+    [
+      analytics,
+      clubId,
+      clubDivisionRecord,
+      clubRawRecord,
+      club,
+      programYear,
+      effectiveEndDate,
+    ]
   )
   const coachSummary = useMemo(
     () => summarizeClubCoach(analytics?.districtReports, clubId ?? ''),

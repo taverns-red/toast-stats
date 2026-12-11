@@ -100,6 +100,7 @@ const base: ComplianceInput = {
   reports: dataset(),
   clubId: '01009147',
   divisionRecord: { 'Nov Visit award': '1', 'May Visit award': '0' },
+  clubRecord: { 'Off. Trained Round 1': '5', 'Off. Trained Round 2': '2' },
   charterDate: '2009-01-01',
   programYear: '2026-2027',
   snapshotDate: '2026-10-10',
@@ -109,7 +110,7 @@ const row = (input: ComplianceInput, key: string) =>
   summarizeClubCompliance(input).find(r => r.key === key)
 
 describe('summarizeClubCompliance', () => {
-  it('lists officer list, dues, CSP and visits in a fixed order', () => {
+  it('lists officer list, dues, CSP, visits and officer training in a fixed order', () => {
     expect(summarizeClubCompliance(base).map(r => r.key)).toEqual([
       'officerList',
       'octoberDues',
@@ -117,6 +118,8 @@ describe('summarizeClubCompliance', () => {
       'csp',
       'visitR1',
       'visitR2',
+      'trainingR1',
+      'trainingR2',
     ])
   })
 
@@ -307,13 +310,93 @@ describe('summarizeClubCompliance', () => {
     ).toMatchObject({ state: 'ok', value: 'Completed' })
   })
 
+  /**
+   * #3449 — officers trained per round, from the club's clubPerformance row
+   * (`Off. Trained Round 1/2`, a count of the 7 officer roles). Information
+   * only: the club health status does not read it. The round windows come
+   * from analytics-core's dated rules table, keyed off the page's program
+   * year and snapshot date.
+   */
+  describe('officer training (#3449)', () => {
+    it('Round 1 after its window: the count, the DCP goal and the ended date', () => {
+      expect(row(base, 'trainingR1')).toEqual({
+        key: 'trainingR1',
+        label: 'Round 1 officer training',
+        state: 'ok',
+        value: '5 of 7 trained (DCP needs 4) · Jun–Aug, ended Aug 31',
+        source: 'Dashboard · Oct 10, 2026',
+      })
+    })
+
+    it('Round 2 before its window ends: neutral below 4, with the due date', () => {
+      expect(row(base, 'trainingR2')).toEqual({
+        key: 'trainingR2',
+        label: 'Round 2 officer training',
+        state: 'neutral',
+        value: '2 of 7 trained (DCP needs 4) · Nov–Feb, due Feb 28',
+        source: 'Dashboard · Oct 10, 2026',
+      })
+    })
+
+    it('is still due on the last day of the round, and ended the day after', () => {
+      expect(
+        row({ ...base, snapshotDate: '2027-02-28' }, 'trainingR2')?.value
+      ).toBe('2 of 7 trained (DCP needs 4) · Nov–Feb, due Feb 28')
+      expect(
+        row({ ...base, snapshotDate: '2027-03-01' }, 'trainingR2')?.value
+      ).toBe('2 of 7 trained (DCP needs 4) · Nov–Feb, ended Feb 28')
+    })
+
+    it('Round 2 ends on Feb 29 in a leap year', () => {
+      expect(
+        row(
+          { ...base, programYear: '2027-2028', snapshotDate: '2027-12-01' },
+          'trainingR2'
+        )?.value
+      ).toBe('2 of 7 trained (DCP needs 4) · Nov–Feb, due Feb 29')
+    })
+
+    it.each([
+      ['4', 'ok'],
+      ['3', 'neutral'],
+      ['7', 'ok'],
+      ['0', 'neutral'],
+    ])('%s trained → %s (DCP goal 9 needs 4)', (count, state) => {
+      expect(
+        row(
+          { ...base, clubRecord: { 'Off. Trained Round 1': count } },
+          'trainingR1'
+        )
+      ).toMatchObject({
+        state,
+        value: `${count} of 7 trained (DCP needs 4) · Jun–Aug, ended Aug 31`,
+      })
+    })
+
+    it('a missing column is "not available", never 0 trained', () => {
+      const input = {
+        ...base,
+        clubRecord: { 'Off. Trained Round 1': '6' },
+      }
+      expect(row(input, 'trainingR1')).toMatchObject({ state: 'ok' })
+      expect(row(input, 'trainingR2')).toEqual({
+        key: 'trainingR2',
+        label: 'Round 2 officer training',
+        state: 'unknown',
+        value: 'Not available for this date',
+        source: '',
+      })
+    })
+  })
+
   it('every row says "not available" — never a guess — when its source is absent', () => {
     const rows = summarizeClubCompliance({
       ...base,
       reports: null,
       divisionRecord: null,
+      clubRecord: null,
     })
-    expect(rows).toHaveLength(6)
+    expect(rows).toHaveLength(8)
     for (const r of rows) {
       expect(r).toMatchObject({
         state: 'unknown',

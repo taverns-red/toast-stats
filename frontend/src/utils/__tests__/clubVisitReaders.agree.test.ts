@@ -34,6 +34,7 @@ function complianceState(raw: string | number | null): string | undefined {
     reports: null,
     clubId: '1234',
     divisionRecord: { 'Nov Visit award': raw },
+    clubRecord: null,
     charterDate: undefined,
     programYear: '2026-2027',
     snapshotDate: '2026-12-01',
