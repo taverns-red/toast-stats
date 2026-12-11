@@ -3336,9 +3336,8 @@
     outline-offset: 2px;
   }
 
-  .club-changes__notes {
+  .club-changes__content {
     display: flow-root;
-    min-height: 4rem;
   }
 
   .club-changes__linkrow {
