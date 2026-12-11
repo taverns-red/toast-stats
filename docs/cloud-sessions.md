@@ -41,7 +41,8 @@ A draft PR deploys the preview channel but skips the heavy PR Preview smokes and
 
 1. Make sure the issue has a description, acceptance criteria and, for a sprint, a `## Relevant lessons` list.
 2. Start a session at claude.ai/code on `taverns-red/toast-stats` with that environment. Prompt, for example:
-   > Work issue #NNNN. Follow CLAUDE.md. Branch from `origin/main`, TDD with separate red and green commits, then open a PR with `gh api` that references #NNNN plainly. Don't merge.
+   > Work issue #NNNN. Follow CLAUDE.md and `docs/agents/builder-brief.md`. Branch from `origin/main`, TDD with separate red and green commits, then open a PR with `gh api` that references #NNNN plainly. Don't merge.
+   > Every worker prompt names `docs/agents/builder-brief.md`. It holds the code-comments rules (#3542) that CLAUDE.md doesn't carry, and it points cloud workers to the `gh api` forms in CLAUDE.md.
 3. Wait for the setup hook to finish (a few minutes on a fresh VM) before the first test run.
 4. The worker reports through the PR and issue comments. Review and merge from the local session as usual.
 
