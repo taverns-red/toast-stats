@@ -1551,89 +1551,85 @@ function checkMeetingTimes(path: string, value: unknown): string | null {
 }
 
 /**
- * The files that can carry a club's free-text `location` (#3472), and where
- * the club rows sit: district snapshots and month-end revisions
- * (`data.clubs[]`), analytics (`data.allClubs[]`) and the reports sidecars
- * (`sections.*.records[]`). The same families the #3460 rewrite cleans.
+ * The families that can carry a club's free-text `location`: district
+ * snapshots and month-end revisions, analytics, reports sidecars and the
+ * clubs-by-region files. The same families the #3460 rewrite cleaned.
  */
-const LOCATION_FAMILIES: ReadonlyArray<{
-  pattern: RegExp
-  rows: 'clubs' | 'allClubs' | 'reports'
-}> = [
-  {
-    pattern: /^snapshots\/(\d{4}-\d{2}-\d{2})\/district_[A-Za-z0-9]+\.json$/,
-    rows: 'clubs',
-  },
-  {
-    pattern:
-      /^snapshots\/(\d{4}-\d{2}-\d{2})\/revisions\/\d{4}-\d{2}-\d{2}\/district_[A-Za-z0-9]+\.json$/,
-    rows: 'clubs',
-  },
-  {
-    pattern:
-      /^snapshots\/(\d{4}-\d{2}-\d{2})\/analytics\/district_[A-Za-z0-9]+_[a-z-]+\.json$/,
-    rows: 'allClubs',
-  },
-  { pattern: DISTRICT_REPORTS, rows: 'reports' },
+const LOCATION_FAMILIES: readonly RegExp[] = [
+  /^snapshots\/(\d{4}-\d{2}-\d{2})\/district_[A-Za-z0-9]+\.json$/,
+  /^snapshots\/(\d{4}-\d{2}-\d{2})\/revisions\/\d{4}-\d{2}-\d{2}\/district_[A-Za-z0-9]+\.json$/,
+  /^snapshots\/(\d{4}-\d{2}-\d{2})\/analytics\/district_[A-Za-z0-9]+_[a-z-]+\.json$/,
+  DISTRICT_REPORTS,
+  /^snapshots\/(\d{4}-\d{2}-\d{2})\/clubs-by-region\/[A-Za-z0-9-]+\.json$/,
 ]
 
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v)
+const SAFE_WORD = /^[A-Za-z0-9_]{1,40}$/
 
-/** A club id that is safe to print: digits and letters only, else "?". */
-function printableClubId(row: Record<string, unknown>): string {
-  for (const key of ['clubId', 'club', 'clubNumber']) {
-    const id = row[key]
-    if (
-      (typeof id === 'string' || typeof id === 'number') &&
-      /^[A-Za-z0-9]{1,12}$/.test(String(id))
-    ) {
-      return String(id)
+/**
+ * Where the first non-empty `location` value is, or null. The key matches in
+ * any casing at any depth; an empty or missing one passes, since it leaks
+ * nothing. Returns only a path of safe key names and the nearest club id,
+ * never the value: the step summary goes to CI logs.
+ */
+function findNonEmptyLocation(
+  value: unknown
+): { path: string; club: string } | null {
+  const walk = (
+    node: unknown,
+    path: string,
+    club: string
+  ): { path: string; club: string } | null => {
+    if (Array.isArray(node)) {
+      for (let i = 0; i < node.length; i++) {
+        const hit = walk(node[i], `${path}[${i}]`, club)
+        if (hit) return hit
+      }
+      return null
     }
+    if (typeof node !== 'object' || node === null) return null
+    const row = node as Record<string, unknown>
+    let here = club
+    for (const key of ['clubId', 'club', 'clubNumber', 'Club Number']) {
+      const id = row[key]
+      if (
+        (typeof id === 'string' || typeof id === 'number') &&
+        /^[A-Za-z0-9]{1,12}$/.test(String(id))
+      ) {
+        here = String(id)
+        break
+      }
+    }
+    for (const [key, child] of Object.entries(row)) {
+      const name = SAFE_WORD.test(key) ? key : '?'
+      const at = path ? `${path}.${name}` : name
+      if (
+        key.toLowerCase() === 'location' &&
+        typeof child === 'string' &&
+        child.trim() !== ''
+      ) {
+        return { path: at, club: here }
+      }
+      const hit = walk(child, at, here)
+      if (hit) return hit
+    }
+    return null
   }
-  return '?'
+  return walk(value, '', '?')
 }
 
 /**
- * #3472: a file the run wrote must carry no club `location`. Clubs type a
+ * A promoted object must carry no non-empty club `location`: clubs type a
  * contact person into TI's Location (#3460), so it must not reach the public
- * CDN. `clubs[]` and `allClubs[]` rows must not have the key at all; a reports
- * record keeps it as '' (the contract requires the key, #2097) and holds only
- * when it is non-empty. Names the date, file and club id, never the text:
- * the step summary goes to CI logs.
+ * CDN. Enforced by promotionContentGateLocation.test.ts.
  */
 function checkNoClubLocation(path: string, value: unknown): string | null {
-  const family = LOCATION_FAMILIES.find(f => f.pattern.test(path))
-  if (!family || !isObject(value)) return null
-  const lists: Array<{ label: string; rows: unknown[] }> = []
-  if (family.rows === 'reports') {
-    const sections = value['sections']
-    if (isObject(sections)) {
-      for (const [name, body] of Object.entries(sections)) {
-        const records = isObject(body) ? body['records'] : undefined
-        if (Array.isArray(records)) {
-          lists.push({ label: `sections.${name}.records`, rows: records })
-        }
-      }
-    }
-  } else {
-    const data = value['data']
-    const rows = isObject(data) ? data[family.rows] : undefined
-    if (Array.isArray(rows)) {
-      lists.push({ label: `data.${family.rows}`, rows })
-    }
-  }
-  for (const { label, rows } of lists) {
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i]
-      if (!isObject(row) || !Object.hasOwn(row, 'location')) continue
-      if (family.rows === 'reports' && row['location'] === '') continue
-      const date = family.pattern.exec(path)![1]
-      const file = path.slice(path.lastIndexOf('/') + 1)
-      return `${date} ${file}: club ${printableClubId(row)} (${label}[${i}]) carries a free-text location; it can hold people's names and is never promoted (#3472, #3460)`
-    }
-  }
-  return null
+  const family = LOCATION_FAMILIES.find(f => f.test(path))
+  if (!family) return null
+  const hit = findNonEmptyLocation(value)
+  if (!hit) return null
+  const date = family.exec(path)![1]
+  const file = path.slice(path.lastIndexOf('/') + 1)
+  return `${date} ${file}: club ${hit.club} (${hit.path}) carries a free-text location; it can hold people's names and is never promoted (#3472, #3460)`
 }
 
 function checkLatest(value: unknown): string | null {
@@ -1666,8 +1662,9 @@ export function checkObject(
     return `${contact} is a non-empty club contact field; email/phone are never promoted (#2026)`
   }
 
-  // #3472: only objects the run wrote (they carry a manifest hash). Past
-  // dates stay as published until the #3460 cleanup, so they don't hold runs.
+  // The objects this run promotes carry a manifest hash, carried sidecars
+  // included; sampled objects do not. Enforced by
+  // promotionContentGateLocation.test.ts.
   if (check.expectedSha256 !== undefined) {
     const location = checkNoClubLocation(check.path, value)
     if (location !== null) return location
