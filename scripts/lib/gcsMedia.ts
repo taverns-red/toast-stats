@@ -118,6 +118,7 @@ function toStoredMeta(m: Record<string, unknown>): StoredObjectMeta {
   }
   for (const key of [
     'md5Hash',
+    'crc32c',
     'size',
     'contentType',
     'contentEncoding',
@@ -194,11 +195,81 @@ export function pruneBucket(storage: Storage, bucketName: string): PruneIo {
   }
 }
 
-/** The bucket the location rewrite (#3460) works through. Stub. */
+/** An HTTP failure reduced to its status: GCS messages can quote names. */
+class HttpStatusError extends Error {
+  constructor(readonly code: number) {
+    super(`HTTP ${code}`)
+    this.name = 'HttpStatusError'
+  }
+}
+
+const statusOf = (err: unknown): number | null => {
+  const e = err as { status?: unknown; response?: { status?: unknown } }
+  if (typeof e?.status === 'number') return e.status
+  return typeof e?.response?.status === 'number' ? e.response.status : null
+}
+
+interface RewriteResponse {
+  done?: boolean
+  rewriteToken?: string
+  resource?: Record<string, unknown>
+}
+
+/**
+ * The bucket the location rewrite (#3460) works through: the contact
+ * strip's listing (now with crc32c), generation-pinned reads and
+ * conditional writes, plus a create-only backup.
+ *
+ * The backup is a server-side `rewriteTo` of the listed generation into the
+ * backup bucket with `ifGenerationMatch=0`, sent on every call including
+ * continuations (the SDK's `copy` drops the precondition when it follows a
+ * rewriteToken). The grant there is objectCreator only, so the copy is
+ * checked by the hashes in the rewrite response, never read back. Not
+ * retried: a lost response would retry into a 412, which the run reports.
+ */
 export function locationRewriteBucket(
-  _storage: Storage,
-  _bucketName: string,
-  _backupBucketName: string
+  storage: Storage,
+  bucketName: string,
+  backupBucketName: string
 ): RewriteIo {
-  throw new Error('not implemented')
+  const { list, read, write } = stripBucket(storage, bucketName)
+  return {
+    list,
+    read,
+    write,
+    backup: async (name, generation, backupName) => {
+      const url =
+        `${storage.apiEndpoint}/storage/v1/b/${encodeURIComponent(bucketName)}` +
+        `/o/${encodeURIComponent(name)}/rewriteTo/b/` +
+        `${encodeURIComponent(backupBucketName)}/o/${encodeURIComponent(backupName)}`
+      let token: string | undefined
+      for (let call = 0; call < 100; call++) {
+        let res: { data: RewriteResponse }
+        try {
+          res = await storage.authClient.request<RewriteResponse>({
+            url,
+            method: 'POST',
+            params: {
+              sourceGeneration: generation,
+              ifGenerationMatch: '0',
+              ...(token !== undefined ? { rewriteToken: token } : {}),
+            },
+            data: {},
+          } as RequestOptions)
+        } catch (err) {
+          const status = statusOf(err)
+          throw status === null
+            ? new Error('backup request failed')
+            : new HttpStatusError(status)
+        }
+        if (res.data.done && res.data.resource) {
+          return toStoredMeta(res.data.resource)
+        }
+        if (!res.data.rewriteToken)
+          throw new Error('backup rewrite gave no token')
+        token = res.data.rewriteToken
+      }
+      throw new Error('backup rewrite did not finish')
+    },
+  }
 }
