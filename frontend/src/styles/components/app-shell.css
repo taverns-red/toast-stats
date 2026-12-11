@@ -5327,17 +5327,6 @@
     min-width: 0;
   }
 
-  /* Side by side, a page with no lede has an intro of about 66px, shorter than
-     the action column once the revised note fills it: 44px row + 8px gap +
-     20px note line. Reserve that height so the section bar stays put when the
-     revision index lands. Enforced by DistrictRevisedNote.test.tsx and the
-     "revised note on a page with no lede" smoke (#3474). */
-  @media (min-width: 980px) {
-    .district-detail-page-header__intro {
-      min-height: 72px;
-    }
-  }
-
   .district-detail-page-header__eyebrow {
     margin: 0;
     font-family: var(--serif);
@@ -5371,15 +5360,17 @@
     text-align: right;
   }
 
-  /* Side by side (980px+), the intro reserves the filled column's height (see
-     its min-height), so the note gets its own row under the controls at no
-     cost to the page.
-     `contain: inline-size` keeps the sentence out of the column's width, so
-     the column stays as wide as its controls and the intro keeps its room. */
+  /* Side by side (980px+), the note gets its own row under the controls. The
+     row reserves the note's one line, so the action column is 72px before
+     and after the revision index lands and the section bar never moves.
+     `contain: inline-size` keeps the sentence out of the column's width.
+     Tested in DistrictRevisedNote.test.tsx; the smoke in
+     district-subpages-cls.smoke.ts (#3474) measures the bar. */
   @media (min-width: 980px) {
     .district-revised-note {
       flex-basis: 100%;
       contain: inline-size;
+      min-height: 20px;
     }
   }
 
