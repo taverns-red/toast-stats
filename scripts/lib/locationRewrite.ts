@@ -35,6 +35,10 @@
  *      generation. A changed generation is counted, never retried.
  * A dry run does steps 1 and the rewrite in memory, and writes nothing.
  *
+ * Staging (#3529) runs the same steps without step 2: prod's backup already
+ * holds the originals and staging is derived. runRewrite refuses a run
+ * without a backup on any other bucket.
+ *
  * Nothing here logs or returns a value: rows hold paths, generations,
  * counts and reason codes built in this file. Errors are reduced to a
  * numeric HTTP status, because a parser's or server's message can quote the
@@ -72,6 +76,9 @@ export const BACKUP_BUCKET = 'toast-stats-backups-ca'
 export const BACKUP_PREFIX = 'location-3460-'
 /** What the operator types to let a dispatch write. */
 export const CONFIRM_PHRASE = 'blank location in prod'
+/** Staging is served at cdn-staging.taverns.red (#3529). */
+export const STAGING_BUCKET = 'toast-stats-data-staging'
+export const STAGING_CONFIRM_PHRASE = 'blank location in staging'
 
 export const FAMILIES = [
   'district',
@@ -98,6 +105,12 @@ export type RewriteOutcome =
 
 /** The bucket operations the rewrite needs. */
 export interface RewriteIo {
+  /**
+   * The bucket this io reads and writes. runRewrite's no-backup guard reads
+   * this, never a label, so the guard checks the bucket actually written.
+   * Prod when absent.
+   */
+  readonly bucket?: string
   /** Every object under `prefix`, with generation, md5, crc32c and headers. */
   list(prefix: string): Promise<StoredObjectMeta[]>
   /** The stored bytes (gzip layer intact) of that exact generation. */
@@ -128,6 +141,10 @@ export interface RewriteOptions {
   dryRun: boolean
   /** UTC stamp `YYYYMMDDTHHMMSSZ` for the backup prefix; required to write. */
   backupStamp: string | null
+  /** Expected bucket; must match the io's when given. */
+  bucket?: string
+  /** False skips the backup; allowed only on staging (#3529). */
+  backup?: boolean
   concurrency?: number
   log: (line: string) => void
 }
@@ -527,22 +544,25 @@ async function rewriteOne(
     return row
   }
 
-  // 1. Back up, create only, and verify by the copy's own hashes.
-  const backupName = backupObjectName(opts.backupStamp!, meta.name)
-  row.backupObject = backupName
-  let copy: StoredObjectMeta
-  try {
-    copy = await io.backup(meta.name, meta.generation, backupName)
-  } catch (err) {
-    row.action = 'backup-failed'
-    row.reason =
-      httpStatus(err) === 412 ? 'backup-exists' : failure('backup', err)
-    return row
-  }
-  if (!backupMatches(meta, readMd5, copy)) {
-    row.action = 'backup-failed'
-    row.reason = 'backup-hash-mismatch'
-    return row
+  // 1. Back up, create only, and verify by the copy's own hashes. Staging
+  //    skips this; runRewrite allows that on staging only (#3529).
+  if (opts.backup !== false) {
+    const backupName = backupObjectName(opts.backupStamp!, meta.name)
+    row.backupObject = backupName
+    let copy: StoredObjectMeta
+    try {
+      copy = await io.backup(meta.name, meta.generation, backupName)
+    } catch (err) {
+      row.action = 'backup-failed'
+      row.reason =
+        httpStatus(err) === 412 ? 'backup-exists' : failure('backup', err)
+      return row
+    }
+    if (!backupMatches(meta, readMd5, copy)) {
+      row.action = 'backup-failed'
+      row.reason = 'backup-hash-mismatch'
+      return row
+    }
   }
 
   // 2. Rewrite, conditional on the generation that was backed up.
@@ -644,7 +664,17 @@ export async function runRewrite(
   io: RewriteIo,
   opts: RewriteOptions
 ): Promise<RewriteResult> {
-  if (!opts.dryRun) {
+  const bucket = io.bucket ?? PROD_BUCKET
+  if (opts.bucket !== undefined && opts.bucket !== bucket) {
+    throw new Error('the io bucket does not match the expected bucket')
+  }
+  const backup = opts.backup !== false
+  // Staging only: prod's backup holds the originals (#3529). Checked on
+  // the io's own bucket, for dry runs too.
+  if (!backup && bucket !== STAGING_BUCKET) {
+    throw new Error('only the staging bucket may run without a backup')
+  }
+  if (!opts.dryRun && backup) {
     if (opts.backupStamp === null || !STAMP.test(opts.backupStamp)) {
       throw new Error('a writing run needs a backup stamp YYYYMMDDTHHMMSSZ')
     }
@@ -654,7 +684,7 @@ export async function runRewrite(
       ? `snapshots/${opts.from}/`
       : 'snapshots/'
   opts.log(
-    `[location-rewrite] ${opts.dryRun ? 'dry run' : 'WRITING RUN'} on gs://${PROD_BUCKET}, ` +
+    `[location-rewrite] ${opts.dryRun ? 'dry run' : 'WRITING RUN'} on gs://${bucket}, ` +
       `dates ${opts.from ?? 'start'} to ${opts.to ?? 'end'}, families ${opts.families.join(',')}`
   )
   const listed = await io.list(prefix)
@@ -696,14 +726,15 @@ export async function runRewrite(
     if (fr.length > 0) byFamily[family] = summarize(fr)
   }
   const summary: RewriteSummary = {
-    bucket: PROD_BUCKET,
+    bucket,
     dryRun: opts.dryRun,
     from: opts.from,
     to: opts.to,
     families: [...opts.families],
-    backupPrefix: opts.dryRun
-      ? null
-      : `${BACKUP_PREFIX}${opts.backupStamp}/prod/`,
+    backupPrefix:
+      opts.dryRun || !backup
+        ? null
+        : `${BACKUP_PREFIX}${opts.backupStamp}/prod/`,
     objectsInScope: scoped.length,
     byFamily,
     total: summarize(rows),
@@ -755,7 +786,9 @@ export function renderMarkdown(s: RewriteSummary): string {
       `${s.objectsInScope} objects in scope. Counts only; no value is shown.`,
     s.backupPrefix
       ? `Backups: \`gs://${BACKUP_BUCKET}/${s.backupPrefix}\``
-      : 'Backups: none (dry run).',
+      : s.dryRun
+        ? 'Backups: none (dry run).'
+        : "Backups: none. No backup on staging; prod's backup holds the originals (#3529).",
     '',
     '| Family | Objects | Clean | Would change | Rewritten | Values blanked | Bytes | Dates | Skipped | Backup failed | Generation changed | Errors |',
     '|---|---|---|---|---|---|---|---|---|---|---|---|',

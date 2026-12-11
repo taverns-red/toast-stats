@@ -25,13 +25,30 @@
 # Its backup grant expires 2027-01-31. It shares the data-pipeline
 # concurrency group, so it never overlaps a pipeline run. Outputs are counts
 # and object paths, never a value.
-# Pinned by scripts/lib/__tests__/locationRewriteWorkflow.test.ts.
+#
+# target=staging (#3529) runs the same job on toast-stats-data-staging,
+# which cdn-staging.taverns.red serves publicly. The COO chose no backup
+# there: prod's backup holds the originals and staging is derived. It has its
+# own confirm phrase, "blank location in staging", and neither phrase works
+# for the other target. The census checks staging, and the purge targets the
+# staging CDN url map (toast-stats-cdn-staging-url-map, ADR-007 addendum).
+#
+# Pinned by scripts/lib/__tests__/locationRewriteWorkflow.test.ts and
+# locationRewriteStagingWorkflow.test.ts.
 
 name: Location Rewrite
 
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: 'Bucket to clean: prod, or staging (no backup)'
+        required: true
+        type: choice
+        options:
+          - prod
+          - staging
+        default: prod
       from:
         description: 'First snapshot date (YYYY-MM-DD); empty for the earliest'
         required: false
@@ -59,7 +76,7 @@ on:
         type: boolean
         default: true
       confirm:
-        description: 'To write (dry_run off), type exactly: blank location in prod'
+        description: 'To write (dry_run off), type exactly: blank location in prod (or in staging)'
         required: false
         type: string
         default: ''
@@ -97,18 +114,28 @@ jobs:
       - name: Decide dry run or write
         id: mode
         env:
+          TARGET: ${{ inputs.target }}
           DRY_RUN: ${{ inputs.dry_run }}
           CONFIRM: ${{ inputs.confirm }}
         run: |
+          case "${TARGET}" in
+            prod) PHRASE="blank location in prod" ;;
+            staging) PHRASE="blank location in staging" ;;
+            *)
+              echo "::error title=Location rewrite::target must be prod or staging; nothing was done"
+              exit 1
+              ;;
+          esac
           if [ "${DRY_RUN}" = "false" ]; then
-            if [ "${CONFIRM}" != "blank location in prod" ]; then
-              echo "::error title=Location rewrite::dry_run is off but confirm is not the phrase; nothing was done"
+            if [ "${CONFIRM}" != "${PHRASE}" ]; then
+              echo "::error title=Location rewrite::dry_run is off but confirm is not the phrase for this target; nothing was done"
               exit 1
             fi
             echo "write=true" >> "$GITHUB_OUTPUT"
           else
             echo "write=false" >> "$GITHUB_OUTPUT"
           fi
+          echo "target=${TARGET}" >> "$GITHUB_OUTPUT"
           echo "stamp=$(date -u +%Y%m%dT%H%M%SZ)" >> "$GITHUB_OUTPUT"
 
       - name: Checkout code
@@ -147,10 +174,12 @@ jobs:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_PIPELINE_SA }}
 
-      # Dry run: read and count. Writing run: back up, then rewrite.
+      # Dry run: read and count. Writing run: back up (prod only), then
+      # rewrite. A prod run passes the same arguments as before #3529.
       - name: Blank location text
         id: rewrite
         env:
+          TARGET: ${{ steps.mode.outputs.target }}
           FROM: ${{ inputs.from }}
           TO: ${{ inputs.to }}
           FAMILIES: ${{ inputs.families }}
@@ -158,10 +187,21 @@ jobs:
           STAMP: ${{ steps.mode.outputs.stamp }}
         run: |
           OUT="${RUNNER_TEMP}/location-rewrite"
-          ARGS=(--from "${FROM}" --to "${TO}" --families "${FAMILIES}" --out-dir "${OUT}")
-          if [ "${WRITE}" = "true" ]; then
-            ARGS+=(--execute --confirm "blank location in prod" --backup-stamp "${STAMP}")
-          fi
+          case "${TARGET}" in
+            prod)
+              ARGS=(--from "${FROM}" --to "${TO}" --families "${FAMILIES}" --out-dir "${OUT}")
+              if [ "${WRITE}" = "true" ]; then
+                ARGS+=(--execute --confirm "blank location in prod" --backup-stamp "${STAMP}")
+              fi
+              ;;
+            staging)
+              ARGS=(--bucket staging --no-backup --from "${FROM}" --to "${TO}" --families "${FAMILIES}" --out-dir "${OUT}")
+              if [ "${WRITE}" = "true" ]; then
+                ARGS+=(--execute --confirm "blank location in staging")
+              fi
+              ;;
+            *) exit 1 ;;
+          esac
           npx tsx scripts/location-rewrite.ts "${ARGS[@]}" > /dev/null
 
       - name: Write the step summary
@@ -182,11 +222,20 @@ jobs:
           && steps.mode.outputs.write == 'true'
           && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure')
         env:
+          TARGET: ${{ steps.mode.outputs.target }}
           FROM: ${{ inputs.from }}
           TO: ${{ inputs.to }}
         run: |
           OUT="${RUNNER_TEMP}/location-rewrite"
-          npx tsx scripts/location-census.ts --bucket prod --scope targeted --from "${FROM}" --to "${TO}" --out-dir "${OUT}" > /dev/null
+          case "${TARGET}" in
+            prod)
+              npx tsx scripts/location-census.ts --bucket prod --scope targeted --from "${FROM}" --to "${TO}" --out-dir "${OUT}" > /dev/null
+              ;;
+            staging)
+              npx tsx scripts/location-census.ts --bucket staging --scope targeted --from "${FROM}" --to "${TO}" --out-dir "${OUT}" > /dev/null
+              ;;
+            *) exit 1 ;;
+          esac
 
       - name: Require 0 objects with location text
         if: >-
@@ -219,16 +268,28 @@ jobs:
       # Purge after any writing run that reached the rewrite, even a partial
       # one or one the census refused: rewritten objects must stop being
       # served from the edge. A failed purge fails the job, so the operator
-      # purges by hand.
+      # purges by hand. Each target purges only the url map serving its
+      # bucket; staging's is toast-stats-cdn-staging-url-map (ADR-007).
       - name: Purge the CDN edge
         if: >-
           !cancelled()
           && steps.mode.outputs.write == 'true'
           && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure')
+        env:
+          TARGET: ${{ steps.mode.outputs.target }}
         run: |
           gcloud version
-          gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*' --async
-          echo "Purged the Cloud CDN edge (toast-stats-cdn-url-map, path /*)." >> "$GITHUB_STEP_SUMMARY"
+          case "${TARGET}" in
+            prod)
+              gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*' --async
+              echo "Purged the Cloud CDN edge (toast-stats-cdn-url-map, path /*)." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            staging)
+              gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-staging-url-map --path '/*' --async
+              echo "Purged the staging Cloud CDN edge (toast-stats-cdn-staging-url-map, path /*)." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *) exit 1 ;;
+          esac
 
       - name: Upload the counts
         if: ${{ !cancelled() && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure') }}
