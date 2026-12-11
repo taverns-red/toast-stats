@@ -876,12 +876,41 @@ offsite generations.
   or a failed listing or upload gives no manifest. The run shows a warning
   and an "Offsite raw-csv manifest ... NOT WRITTEN" summary line with a
   reason code and a count. The daily stays green; the drill reports it.
+- A time budget: all of one date's manifest calls share
+  `OFFSITE_MANIFEST_BUDGET` seconds (default 90), and each call gets only
+  what is left. A call cut off gives the reason `timed-out`. The step never
+  fails the daily and never holds it longer than that per date.
+- A race: if another run creates the manifest between the existence check
+  and the upload, gcloud skips the upload and says so on stderr. The
+  summary then says "already there (created by another run during this
+  one)", not "written".
+- Object versioning: neither bucket has it, and the listings show live
+  objects only. If a listing ever holds two entries for one name, the
+  check refuses with the reason `versioned` rather than pick one.
 - A date rescraped after its offsite copy never gets a manifest: the
   offsite bucket keeps the first copy, so it no longer matches staging. The
   drill counts it as missing. Decide case by case whether the first copy is
   the one to keep.
-- Dates copied before this change have no manifest. Writing manifests for
-  them is a backfill and needs its own COO approval.
+- Dates copied before this change have no manifest. The backfill
+  (`scripts/pipeline/backfill-raw-csv-offsite.sh`) now writes manifests
+  for every staging date, through the same step, but running it needs its
+  own COO approval.
+
+**Write a missing manifest for one date** (WRITE to the offsite bucket,
+needs approval). Run it with the pipeline identity, which already has
+create on the offsite bucket:
+
+```bash
+scripts/pipeline/offsite-manifest.sh toast-stats-data-staging <date>
+```
+
+It lists both buckets for that date, checks them, and creates the manifest
+only if they match; it never overwrites one. If the date's copy itself is
+missing, run `scripts/pipeline/offsite-raw-csv.sh toast-stats-data-staging
+<date>` instead, which copies (create only) and then writes the manifest.
+Both print one summary line per date with the outcome or a reason code
+(`missing`, `mismatched`, `extra`, `no-hash`, `source-empty`, `versioned`,
+`list-failed`, `upload-failed`, `timed-out`).
 
 The pipeline identity already holds `roles/storage.objectCreator` and
 `roles/storage.objectViewer` on the offsite bucket (read from
@@ -966,15 +995,25 @@ gcloud storage buckets add-iam-policy-binding gs://toast-stats-backups-ca \
   --member="serviceAccount:${DRILL_SA}" \
   --role=roles/storage.objectUser --condition-from-file=drill-scratch.json
 
-# (e) List staging's object names, nothing more: the 14-day check.
+# (e) List staging's objects (object metadata, no content): the 14-day check.
 cat > drill-staging-list.json <<'EOF'
 {"title": "restore-drill-staging-list",
- "description": "Restore drill: list staging raw-csv/ dates, no object reads (#3080)",
+ "description": "Restore drill: list staging raw-csv/ dates; object metadata, no content (#3080)",
  "expression": "resource.name == \"projects/_/buckets/toast-stats-data-staging\""}
 EOF
 gcloud storage buckets add-iam-policy-binding gs://toast-stats-data-staging \
   --member="serviceAccount:${DRILL_SA}" \
   --role=roles/storage.objectViewer --condition-from-file=drill-staging-list.json
+
+# Before (f), check (read only) that the repo's OIDC subject is the default
+# one, so the subject in (f) is what GitHub sends. Expect {"use_default":true}.
+gh api "repos/${REPO}/actions/oidc/customization/sub"
+# And compare with the binding that already works for data-restore. Expect a
+# roles/iam.workloadIdentityUser member ending in
+# subject/repo:taverns-red/toast-stats:environment:data-restore, the same
+# form as (f). If either differs, stop: (f) would never match.
+gcloud iam service-accounts get-iam-policy \
+  "$(gh variable get GCP_RESTORE_SA --repo "$REPO")" --project "$PROJECT" --format=json
 
 # (f) Sign-in from the restore-drill environment only.
 gcloud iam service-accounts add-iam-policy-binding "$DRILL_SA" --project "$PROJECT" \
@@ -996,10 +1035,13 @@ form of `resource.name` is
 - In (d), the `drill/` prefix grants get, create and delete on drill
   objects only, never a listing. The drill lists `drill/<run id>/` to prove
   its cleanup, so the binding also matches the bucket's own name. That
-  lets it list every object name in the backup bucket, never read one.
+  lets it list every object in the backup bucket (object metadata, no
+  content), never read one outside `drill/`.
 - In (e), matching only the bucket's name grants the bucket-level
   permissions of `objectViewer` (the listing) and none of the object-level
-  ones, so the drill sees staging's object names and can read no object.
+  ones. A listing carries each object's metadata (name, size, hashes,
+  content type, custom metadata), so the drill sees that, and can read no
+  object's content.
 - Conditions need uniform bucket-level access, which all three buckets
   have, and cannot be used with the legacy basic roles.
 
@@ -1012,8 +1054,13 @@ partial or mismatched copy but not a date whose copy never ran.
 
 1. Ron applies (a) to (g).
 2. Run the drill once by hand: `gh workflow run raw-csv-restore-drill.yml --ref main`.
-   Until 7 days of manifests exist, expect it to fail on the 14-day check.
    Post its summary on #3080.
+
+A drill dispatched in the first 14 days after merge fails with
+`manifests-missing`: staging dates from before the merge have no manifest
+until the daily writes them (only for new dates) or an approved backfill
+does. That failure is expected, not a defect. From the 15th day the daily's
+manifests cover the whole window.
 
 ### Put a date back (WRITE, needs approval)
 

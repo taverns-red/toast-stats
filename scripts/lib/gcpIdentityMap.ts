@@ -29,7 +29,7 @@
  * - RESTORE_DRILL: `vars.GCP_RESTORE_DRILL_SA`, the raw-CSV restore drill
  *   identity (#3080, ADR 0025 in taverns-red/ops). It signs in only from the
  *   `restore-drill` environment: read on the offsite raw-csv bucket, a
- *   bucket-level list (names only, no object reads) on the staging data
+ *   bucket-level list (object metadata, no content) on the staging data
  *   bucket, and create, read, list and delete under `drill/` in the backups
  *   bucket. No access to the prod data bucket.
  */

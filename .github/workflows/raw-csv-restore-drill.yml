@@ -19,7 +19,7 @@
 #
 # Signs in as its own identity (vars.GCP_RESTORE_DRILL_SA) from the
 # restore-drill environment only. It can read the offsite bucket, list
-# staging's object names (no reads), and create, read and delete under
+# staging's objects (object metadata, no content), and create, read and delete under
 # drill/ in the backup bucket; nothing else, and no prod access. Outputs are
 # counts, never a value.
 #
