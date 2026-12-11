@@ -169,7 +169,9 @@ export function mergeFacIntoSnapshot(
     // Snapshot fields win on collision — TI dashboard is canonical for
     // DCP / payments / status; FAC is only authoritative for the
     // optional enrichment fields it adds.
-    return withoutStalePoint({ ...row, ...enrichment }, enrichment)
+    return withoutLocation(
+      withoutStalePoint({ ...row, ...enrichment }, enrichment)
+    )
   })
 
   // Also enrich the parsed .data.clubs[] array if present. This is the
@@ -190,7 +192,9 @@ export function mergeFacIntoSnapshot(
       if (!clubId) return raw
       const enrichment = parsedEnrichmentByClubId.get(clubId)
       return enrichment
-        ? withoutStalePoint({ ...parsed, ...enrichment }, enrichment)
+        ? withoutLocation(
+            withoutStalePoint({ ...parsed, ...enrichment }, enrichment)
+          )
         : raw
     })
   }
@@ -250,6 +254,17 @@ function withoutStalePoint<T extends Record<string, unknown>>(
   if ('coordinates' in enrichment || !('coordinates' in merged)) return merged
   const rest: Record<string, unknown> = { ...merged }
   delete rest['coordinates']
+  return rest as T
+}
+
+/**
+ * The row without a free-text `location` (#3472, #3460). The merge writes
+ * none, so one on the target row is stale: published text can name people.
+ */
+function withoutLocation<T extends Record<string, unknown>>(row: T): T {
+  if (!('location' in row)) return row
+  const rest: Record<string, unknown> = { ...row }
+  delete rest['location']
   return rest as T
 }
 

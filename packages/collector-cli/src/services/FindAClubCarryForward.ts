@@ -146,6 +146,14 @@ function scrubProspective(club: Row): Row {
   return omitClubContactFields(out)
 }
 
+/** The row without a free-text `location` (#3472, #3460). */
+function omitLocation(row: Row): Row {
+  if (!('location' in row)) return row
+  const rest: Row = { ...row }
+  delete rest['location']
+  return rest
+}
+
 /** The FAC fields of each prior row, by canonical club id. */
 function facFieldsById(
   rows: Row[],
@@ -208,9 +216,12 @@ export function carryForwardFac(
       const row = raw as Row
       const id = normalizeClubId(row[idKey])
       const picked = id ? fac.get(id) : undefined
-      if (!picked) return omitClubContactFields(row)
+      // A `location` already on the rebuilt row is stale too (#3472).
+      if (!picked) return omitLocation(omitClubContactFields(row))
       carried += 1
-      return omitClubContactFields({ ...row, ...scrubCarried(picked) })
+      return omitLocation(
+        omitClubContactFields({ ...row, ...scrubCarried(picked) })
+      )
     })
   }
 
