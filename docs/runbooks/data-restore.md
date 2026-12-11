@@ -129,6 +129,9 @@ step 4, not set up yet).
   daily that fails later still keeps its raw in both places (#3480). A copy that fails, or runs past
   `OFFSITE_RAW_CSV_TIMEOUT` (300 s), shows as a warning and an "Offsite
   raw-csv copy" line in the run summary; the daily stays green.
+- After a date's copy checks out against staging, the daily writes
+  `raw-csv-manifests/<date>.json` in the same bucket (#3080). The quarterly
+  restore drill reads those; see "Raw-CSV restore drill (#3080)" below.
 - To catch up, run the backfill. It is safe to repeat; try `--dry-run`
   first:
 
@@ -848,52 +851,66 @@ the names from the promote step's log, back each one up to the same
 `prod-backup-a<attempt>/` folder, then `gcloud storage rm` each exact
 object. Note the run and the names in the alert issue.
 
-## Raw-CSV archive and restore drill (#3080)
+## Raw-CSV restore drill (#3080)
 
-Status: **built, not switched on.** Both jobs need the grants and the
-lifecycle change below first. ADR 0025 in taverns-red/ops sets the drill
-rules; the COO approved this design and its cost on 2026-12-10.
+Status: **built, not switched on.** The drill needs the grants below
+first. ADR 0025 in taverns-red/ops sets the drill rules. The COO changed
+the design on 2026-12-11: no second copy in the backup bucket. The drill
+reads the offsite copy that the daily already makes (#3478, above).
 
-### The weekly archive
+### The manifests
 
-`.github/workflows/raw-csv-archive.yml` runs on Mondays at 16:30 UTC and by
-dispatch, from main, in the `data-pipeline` concurrency group. It copies
-each staging `raw-csv/<date>/` from the last 14 days (or a `from`/`to`
-range) into `gs://toast-stats-backups-ca/raw-csv-archive/<date>/`, server
-side, then writes `raw-csv-archive/<date>/manifest.json`: every object's
-path, size, md5, crc32c and source generation.
+The daily copy writes a manifest per date (`scripts/pipeline/offsite-raw-csv.sh`
+and `offsite-manifest.jq`). The daily runs from launchd on the Mac at 05:00
+Toronto time, not from a GitHub schedule. After `raw-csv/<date>/` is copied,
+it lists both buckets and checks that the offsite bucket holds exactly
+staging's objects with the same size, md5 and crc32c. Only then does it
+create `gs://toast-stats-raw-csv-offsite/raw-csv-manifests/<date>.json`,
+its last write for that date. Each entry pins the object's staging and
+offsite generations.
 
-- Create only: every copy and the manifest use `ifGenerationMatch=0`. A
-  fresh copy is checked by the hashes in its copy response.
-- A date whose manifest exists and matches staging is skipped. A date
-  staging changed after it was archived is reported as `source-changed`;
-  the archive keeps the first copy. A date with no `metadata.json` yet is
-  left for the next run.
-- An object an unfinished earlier run copied is checked by its archive
-  metadata, then the manifest is written.
-- Dry run unless chosen. A dispatch writes only with `dry_run=false`. A
-  scheduled run writes only when the repository variable
-  `RAW_CSV_ARCHIVE_MODE` is `write`.
-- The step summary and the `raw-csv-archive-<run id>` artifact hold counts
-  and paths. Nothing reads a CSV.
+- Create only: the upload uses `--no-clobber`, which makes gcloud send
+  `ifGenerationMatch=0` (`copy_util.get_generation_match_value`, Cloud SDK
+  583). A manifest already there is kept.
+- A partial copy, a mismatched or extra object, a listing without hashes,
+  or a failed listing or upload gives no manifest. The run shows a warning
+  and an "Offsite raw-csv manifest ... NOT WRITTEN" summary line with a
+  reason code and a count. The daily stays green; the drill reports it.
+- A date rescraped after its offsite copy never gets a manifest: the
+  offsite bucket keeps the first copy, so it no longer matches staging. The
+  drill counts it as missing. Decide case by case whether the first copy is
+  the one to keep.
+- Dates copied before this change have no manifest. Writing manifests for
+  them is a backfill and needs its own COO approval.
 
-The archive is kept indefinitely. The daily copy to
-`gs://toast-stats-raw-csv-offsite` (above) also keeps every date; this
-archive adds a manifest per date and a tested restore.
+The pipeline identity already holds `roles/storage.objectCreator` and
+`roles/storage.objectViewer` on the offsite bucket (read from
+`gcloud storage buckets get-iam-policy gs://toast-stats-raw-csv-offsite`,
+2026-12-11), so the manifests need no new grant.
+
+**Check on the first daily after merge** whether that run's identity gets
+a 412 (the object exists) or a 403 for an existing manifest. The script
+reads first and skips a manifest that is there, so the upload should only
+meet a 412 in a race. A 403 would mean the identity is not the pipeline
+service account.
 
 ### The quarterly drill
 
 `.github/workflows/raw-csv-restore-drill.yml` runs on the 15th of January,
-April, July and October at 16:00 UTC, and by dispatch. It restores the
-newest archived date and 2 older ones (picked from the run id) into
-`drill/<run id>/<date>/` in the same bucket, server side. A pass needs:
+April, July and October at 16:00 UTC, and by dispatch from main. It
+restores the newest manifested date and 2 older ones (picked from the run
+id) from the offsite bucket into `drill/<run id>/<date>/` in
+`gs://toast-stats-backups-ca`, server side, at the pinned generations. It
+fails when:
 
-- each manifest to parse;
-- the archive to hold exactly the manifest's objects, each with its size
-  and md5;
-- every restored copy to report the manifest's md5 and size;
-- nothing left under `drill/<run id>/` after the cleanup, which runs even
-  after a failure.
+- the newest manifest is more than 7 days old;
+- a staging date from the last 14 days has no manifest. The summary gives
+  a count only, never the dates;
+- a manifest does not parse, or the offsite bucket does not hold exactly
+  its objects with the same generation, size, md5 and crc32c;
+- a restored copy reports a different md5 or size;
+- anything is left under `drill/<run id>/` after the cleanup, which runs
+  even after a failure.
 
 The summary records the restore time. A failed drill opens or updates a
 `restore-drill` issue. The daily freshness monitor
@@ -901,139 +918,111 @@ The summary records the restore time. A failed drill opens or updates a
 when no drill has passed in 95 days, counting from 2026-12-11 until the
 first pass.
 
-### Grants and settings (Ron applies these once)
+`drill/` needs no lifecycle change: the bucket's 90-day `Delete` rule
+(`infra/gcs-lifecycle/toast-stats-backups-ca.json`) already covers it.
 
-The archive runs as the pipeline identity, which already reads staging.
-The drill needs a new service account, `toast-stats-restore-drill`, used for
-nothing else. The commands read the addresses from the repository
-variables, so no address is written here.
+To find which dates are missing after a failed drill, compare the two
+listings by hand (read only):
+
+```bash
+gcloud storage ls gs://toast-stats-raw-csv-offsite/raw-csv-manifests/
+gcloud storage ls gs://toast-stats-data-staging/raw-csv/
+```
+
+### Grants and settings (Ron applies these once, in this order)
+
+The drill runs as a new service account, `toast-stats-restore-drill`, used
+for nothing else. Create the environment first, so the identity binding
+never admits a job from an environment without the main-only rule.
 
 ```bash
 PROJECT=toast-stats-prod-6d64a
-BUCKET=gs://toast-stats-backups-ca
-PIPELINE_SA=$(gh variable get GCP_PIPELINE_SA --repo taverns-red/toast-stats)
+REPO=taverns-red/toast-stats
 PROJECT_NUMBER=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
+DRILL_SA="toast-stats-restore-drill@${PROJECT}.iam.gserviceaccount.com"
 
-# (a) The archive writer: create, and read, under raw-csv-archive/ only.
-cat > archive-create.json <<'EOF'
-{"title": "raw-csv-archive-create",
- "description": "Weekly raw-CSV archive: create only under raw-csv-archive/ (#3080)",
- "expression": "resource.name.startsWith(\"projects/_/buckets/toast-stats-backups-ca/objects/raw-csv-archive/\")"}
-EOF
-cat > archive-read.json <<'EOF'
-{"title": "raw-csv-archive-read",
- "description": "Weekly raw-CSV archive: read manifests and object metadata under raw-csv-archive/ (#3080)",
- "expression": "resource.name.startsWith(\"projects/_/buckets/toast-stats-backups-ca/objects/raw-csv-archive/\")"}
-EOF
-gcloud storage buckets add-iam-policy-binding "$BUCKET" \
-  --member="serviceAccount:${PIPELINE_SA}" \
-  --role=roles/storage.objectCreator --condition-from-file=archive-create.json
-gcloud storage buckets add-iam-policy-binding "$BUCKET" \
-  --member="serviceAccount:${PIPELINE_SA}" \
-  --role=roles/storage.objectViewer --condition-from-file=archive-read.json
+# (a) The restore-drill environment, deployable from main only.
+gh api -X PUT "repos/${REPO}/environments/restore-drill" \
+  -F 'deployment_branch_policy[protected_branches]=false' \
+  -F 'deployment_branch_policy[custom_branch_policies]=true'
+gh api -X POST "repos/${REPO}/environments/restore-drill/deployment-branch-policies" \
+  -f name=main -f type=branch
 
-# (b) The drill: a new identity, reading raw-csv-archive/ and listing the
-#     bucket, and creating, reading and deleting under drill/ only.
+# (b) The identity.
 gcloud iam service-accounts create toast-stats-restore-drill --project "$PROJECT" \
   --display-name="Toast Stats raw-CSV restore drill (#3080)"
-DRILL_SA="toast-stats-restore-drill@${PROJECT}.iam.gserviceaccount.com"
-cat > drill-read.json <<'EOF'
-{"title": "restore-drill-read-archive",
- "description": "Restore drill: list the bucket and read raw-csv-archive/ (#3080)",
- "expression": "resource.name == \"projects/_/buckets/toast-stats-backups-ca\" || resource.name.startsWith(\"projects/_/buckets/toast-stats-backups-ca/objects/raw-csv-archive/\")"}
-EOF
+
+# (c) Read the offsite copy and its manifests.
+gcloud storage buckets add-iam-policy-binding gs://toast-stats-raw-csv-offsite \
+  --member="serviceAccount:${DRILL_SA}" --role=roles/storage.objectViewer
+
+# (d) Create, read and delete under drill/ in the backup bucket, and list it.
 cat > drill-scratch.json <<'EOF'
 {"title": "restore-drill-scratch",
- "description": "Restore drill: create and delete its copy under drill/ (#3080)",
- "expression": "resource.name.startsWith(\"projects/_/buckets/toast-stats-backups-ca/objects/drill/\")"}
+ "description": "Restore drill: its copy under drill/, and a bucket listing (#3080)",
+ "expression": "resource.name == \"projects/_/buckets/toast-stats-backups-ca\" || resource.name.startsWith(\"projects/_/buckets/toast-stats-backups-ca/objects/drill/\")"}
 EOF
-gcloud storage buckets add-iam-policy-binding "$BUCKET" \
-  --member="serviceAccount:${DRILL_SA}" \
-  --role=roles/storage.objectViewer --condition-from-file=drill-read.json
-gcloud storage buckets add-iam-policy-binding "$BUCKET" \
+gcloud storage buckets add-iam-policy-binding gs://toast-stats-backups-ca \
   --member="serviceAccount:${DRILL_SA}" \
   --role=roles/storage.objectUser --condition-from-file=drill-scratch.json
+
+# (e) List staging's object names, nothing more: the 14-day check.
+cat > drill-staging-list.json <<'EOF'
+{"title": "restore-drill-staging-list",
+ "description": "Restore drill: list staging raw-csv/ dates, no object reads (#3080)",
+ "expression": "resource.name == \"projects/_/buckets/toast-stats-data-staging\""}
+EOF
+gcloud storage buckets add-iam-policy-binding gs://toast-stats-data-staging \
+  --member="serviceAccount:${DRILL_SA}" \
+  --role=roles/storage.objectViewer --condition-from-file=drill-staging-list.json
+
+# (f) Sign-in from the restore-drill environment only.
 gcloud iam service-accounts add-iam-policy-binding "$DRILL_SA" --project "$PROJECT" \
   --role=roles/iam.workloadIdentityUser \
   --member="principal://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github-actions-pool/subject/repo:taverns-red/toast-stats:environment:restore-drill"
-gh variable set GCP_RESTORE_DRILL_SA --repo taverns-red/toast-stats --body "$DRILL_SA"
+
+# (g) The variable the workflow signs in with.
+gh variable set GCP_RESTORE_DRILL_SA --repo "$REPO" --body "$DRILL_SA"
 ```
 
-Then, in GitHub (Settings, Environments), create the `restore-drill`
-environment with no reviewers and deployments from `main` only.
-
-Why the conditions look like this (Google's Cloud Storage IAM page):
+Why the conditions look like this. Google's Cloud Storage IAM page says:
 "Since the `storage.objects.list` permission is granted at the bucket
 level, you cannot use the `resource.name` condition attribute to restrict
-object listing access to a subset of objects in the bucket." So a prefix
-condition grants get, create and delete on matching objects but never a
-listing. The drill lists, so its read binding also matches the bucket's
-own name. The archive writer doesn't list the backup bucket.
+object listing access to a subset of objects in the bucket." The object
+form of `resource.name` is
+`projects/_/buckets/BUCKET/objects/OBJECT`; the bucket's own is
+`projects/_/buckets/BUCKET`. So:
 
-### The lifecycle change (COO and Ron, before the first writing run)
+- In (d), the `drill/` prefix grants get, create and delete on drill
+  objects only, never a listing. The drill lists `drill/<run id>/` to prove
+  its cleanup, so the binding also matches the bucket's own name. That
+  lets it list every object name in the backup bucket, never read one.
+- In (e), matching only the bucket's name grants the bucket-level
+  permissions of `objectViewer` (the listing) and none of the object-level
+  ones, so the drill sees staging's object names and can read no object.
+- Conditions need uniform bucket-level access, which all three buckets
+  have, and cannot be used with the legacy basic roles.
 
-Lifecycle rules can't exclude a prefix, so the 90-day `Delete` rule must
-list the prefixes it applies to. Everything in the bucket today starts
-with one of these (`gcloud storage ls gs://toast-stats-backups-ca/`,
-2026-12-11). A prefix added later is kept until it's added here. `drill/`
-gets 7 days, as a net under a drill that stops before its cleanup.
-
-```json
-{
-  "rule": [
-    {
-      "action": { "type": "Delete" },
-      "condition": {
-        "age": 90,
-        "matchesPrefix": [
-          "b7-",
-          "drill-",
-          "location-",
-          "orphans-",
-          "rebuild-",
-          "restore-"
-        ]
-      }
-    },
-    {
-      "action": { "type": "Delete" },
-      "condition": { "age": 7, "matchesPrefix": ["drill/"] }
-    },
-    {
-      "action": { "type": "AbortIncompleteMultipartUpload" },
-      "condition": { "age": 7 }
-    }
-  ]
-}
-```
-
-Apply it with
-`gcloud storage buckets update gs://toast-stats-backups-ca --lifecycle-file=infra/gcs-lifecycle/toast-stats-backups-ca.json`
-after replacing that file's contents with the JSON above in a PR (the
-shape test in `infraCostPolicies.test.ts` reads it).
+If Ron would rather the drill not list staging at all, drop (e). The
+14-day check then fails with `list-source-dates-http-403` until the code
+compares the offsite `raw-csv/` dates instead, which still catches a
+partial or mismatched copy but not a date whose copy never ran.
 
 ### Switching on
 
-1. Ron applies the grants and the lifecycle change.
-2. Dispatch a dry run and read its summary:
-   `gh workflow run raw-csv-archive.yml --ref main`.
-3. Dispatch a writing run: `gh workflow run raw-csv-archive.yml --ref main -f dry_run=false`.
-4. Run the drill once by hand: `gh workflow run raw-csv-restore-drill.yml --ref main`.
+1. Ron applies (a) to (g).
+2. Run the drill once by hand: `gh workflow run raw-csv-restore-drill.yml --ref main`.
+   Until 7 days of manifests exist, expect it to fail on the 14-day check.
    Post its summary on #3080.
-5. Set `RAW_CSV_ARCHIVE_MODE` to `write` so the weekly runs write:
-   `gh variable set RAW_CSV_ARCHIVE_MODE --repo taverns-red/toast-stats --body write`.
 
-### Put an archived date back (WRITE, needs approval)
+### Put a date back (WRITE, needs approval)
+
+The offsite copy is the source; see "The offsite copy of `raw-csv/`"
+above. Check the manifest first:
 
 ```bash
-gcloud storage cat gs://toast-stats-backups-ca/raw-csv-archive/<date>/manifest.json | jq '.objectCount, .totalBytes'
-gcloud storage rsync -r --no-clobber -x 'manifest\.json$' \
-  gs://toast-stats-backups-ca/raw-csv-archive/<date>/ \
-  gs://toast-stats-data-staging/raw-csv/<date>/
+gcloud storage cat gs://toast-stats-raw-csv-offsite/raw-csv-manifests/<date>.json | jq '.objectCount, .totalBytes'
 ```
-
-Then rebuild the date. Check which copy is newer first, as for the offsite
-copy above.
 
 ## Open questions
 
