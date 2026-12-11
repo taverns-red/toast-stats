@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.34.0](https://github.com/taverns-red/toast-stats/compare/collector-cli-v1.33.0...collector-cli-v1.34.0) (2026-12-11)
+
+
+### Features
+
+* **collector:** keep Find-a-Club's restricted-membership flag ([#3511](https://github.com/taverns-red/toast-stats/issues/3511)) ([#3519](https://github.com/taverns-red/toast-stats/issues/3519)) ([7ebc74e](https://github.com/taverns-red/toast-stats/commit/7ebc74e4d47668282a51709067153688521dfc1c))
+
 ## [1.33.0](https://github.com/taverns-red/toast-stats/compare/collector-cli-v1.32.1...collector-cli-v1.33.0) (2026-12-08)
 
 

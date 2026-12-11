@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.35.0](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.34.0...shared-contracts-v1.35.0) (2026-12-11)
+
+
+### Features
+
+* **collector:** keep Find-a-Club's restricted-membership flag ([#3511](https://github.com/taverns-red/toast-stats/issues/3511)) ([#3519](https://github.com/taverns-red/toast-stats/issues/3519)) ([7ebc74e](https://github.com/taverns-red/toast-stats/commit/7ebc74e4d47668282a51709067153688521dfc1c))
+
 ## [1.34.0](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.33.4...shared-contracts-v1.34.0) (2026-12-08)
 
 
