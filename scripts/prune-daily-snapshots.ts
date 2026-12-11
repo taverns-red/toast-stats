@@ -21,9 +21,11 @@
  *   npx ts-node scripts/prune-daily-snapshots.ts --execute --target raw-csv
  *   npx ts-node scripts/prune-daily-snapshots.ts --program-year 2024-2025
  *
- * --execute accepts only --target raw-csv, named on the command line
- * (#3487): the 'snapshots' target would delete month-end snapshots until
- * #3487 is fixed. Dry runs accept any target.
+ * --execute accepts only --target raw-csv, named on the command line.
+ * The snapshots target now keeps month-end folders (#3487: keepers are
+ * mapped to monthEndDate(dataMonth)); the execute restriction stays as a
+ * second guard until a real dry run of that target has been reviewed.
+ * Dry runs accept any target.
  *
  * Bucket (#2286): pass --bucket <name> or set GCS_BUCKET; there is no
  * default. Naming the prod bucket (toast-stats-data-ca) also needs
@@ -42,7 +44,10 @@ import {
   readMetadataForDates,
   readSnapshotSourceCsvDate,
 } from './lib/gcsHelpers.js'
-import { classifySnapshotDates } from './lib/pruneClassifier.js'
+import {
+  classifySnapshotDates,
+  keeperDatesForPrefix,
+} from './lib/pruneClassifier.js'
 import {
   assertPruneDeletionScope,
   formatPruneLayerScopeNote,
@@ -239,9 +244,15 @@ async function main(): Promise<void> {
 
   for (const { prefix, label, dates } of targetsToProcess) {
     // Step 3: Classify using pure classifier
+    // Each prefix names its folders differently (#3487).
+    const prefixKeepers = keeperDatesForPrefix(
+      prefix === SNAPSHOT_PREFIX ? 'snapshots' : 'raw-csv',
+      summaries,
+      { programYear, publishedSourceByMonth }
+    )
     const { toKeep, toDelete, guardViolations } = classifySnapshotDates(
       dates,
-      keeperDates,
+      prefixKeepers,
       today,
       programYear
     )
@@ -274,7 +285,7 @@ async function main(): Promise<void> {
 
     console.log()
     console.log(`Keeper dates (will NOT be deleted):`)
-    for (const date of [...keeperDates].sort()) {
+    for (const date of [...prefixKeepers].sort()) {
       console.log(`  KEEP    gs://${bucket}/${prefix}/${date}/`)
     }
     console.log()

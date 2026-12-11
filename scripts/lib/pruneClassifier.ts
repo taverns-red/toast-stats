@@ -10,21 +10,37 @@
 import {
   collectMonthEndKeeperDates,
   isProgramYearComplete,
+  monthEndDate,
   type MonthEndKeeperOptions,
   type ProgramYearSummary,
 } from './monthEndDates.js'
 
 /**
- * The keeper dates for one GCS prefix. Placeholder: returns raw collection
- * dates for every prefix (#3487).
+ * The keeper dates for one GCS prefix (#3487).
+ *
+ * The two prefixes name their folders differently. raw-csv/ folders are raw
+ * collection dates (a November close is collected 2025-12-04), so the
+ * keepers are the closing collection dates. snapshots/ folders are named by
+ * month-end (2025-11-30), the same `monthEndDate(dataMonth)` the generator
+ * writes, so the keepers are one month-end per month of each completed
+ * program year in scope. Comparing raw dates to snapshot folder names matches
+ * nothing and classes every month-end folder for deletion.
  */
 export function keeperDatesForPrefix(
   prefix: 'snapshots' | 'raw-csv',
   summaries: ProgramYearSummary[],
   options: MonthEndKeeperOptions = {}
 ): Set<string> {
-  void prefix
-  return collectMonthEndKeeperDates(summaries, options)
+  if (prefix === 'raw-csv')
+    return collectMonthEndKeeperDates(summaries, options)
+
+  const keepers = new Set<string>()
+  for (const s of summaries) {
+    if (!s.isComplete) continue
+    if (options.programYear && s.year !== options.programYear) continue
+    for (const r of s.monthResults) keepers.add(monthEndDate(r.dataMonth))
+  }
+  return keepers
 }
 
 export interface ClassificationResult {
