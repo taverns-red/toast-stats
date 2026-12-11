@@ -328,14 +328,35 @@ describe('summarizeClubCompliance', () => {
       })
     })
 
-    it('Round 2 before its window ends: neutral below 4, with the due date', () => {
-      expect(row(base, 'trainingR2')).toEqual({
+    it('Round 2 while it is open: neutral below 4, with the due date', () => {
+      expect(
+        row({ ...base, snapshotDate: '2026-12-01' }, 'trainingR2')
+      ).toEqual({
         key: 'trainingR2',
         label: 'Round 2 officer training',
         state: 'neutral',
         value: '2 of 7 trained (DCP needs 4) · Nov–Feb, due Feb 28',
+        source: 'Dashboard · Dec 1, 2026',
+      })
+    })
+
+    it('Round 2 before it opens: no count, just when it opens and is due', () => {
+      expect(row(base, 'trainingR2')).toEqual({
+        key: 'trainingR2',
+        label: 'Round 2 officer training',
+        state: 'neutral',
+        value: 'Opens Nov 1 · due Feb 28',
         source: 'Dashboard · Oct 10, 2026',
       })
+    })
+
+    it('Round 2 opens on Nov 1: the count shows from that day', () => {
+      expect(
+        row({ ...base, snapshotDate: '2026-10-31' }, 'trainingR2')?.value
+      ).toBe('Opens Nov 1 · due Feb 28')
+      expect(
+        row({ ...base, snapshotDate: '2026-11-01' }, 'trainingR2')?.value
+      ).toBe('2 of 7 trained (DCP needs 4) · Nov–Feb, due Feb 28')
     })
 
     it('is still due on the last day of the round, and ended the day after', () => {
