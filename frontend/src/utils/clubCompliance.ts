@@ -5,14 +5,22 @@ import {
   usDateToIso,
   type DistrictReportsDataset,
 } from '@taverns-red/shared-contracts'
-import { cspDueDate, isCspOverdue } from '@taverns-red/analytics-core'
+import {
+  cspDueDate,
+  getOfficerTrainingRounds,
+  isCspOverdue,
+  officersTrainedInRound,
+  OFFICER_TRAINING_DCP_THRESHOLD,
+  OFFICER_TRAINING_MAX_OFFICERS,
+  OFFICER_TRAINING_ROUND_COLUMNS,
+} from '@taverns-red/analytics-core'
 import { formatDisplayDate } from './dateFormatting'
 import { formatCspDueDate } from './cspDeadlines'
 
 /**
  * #1790 — the club page's Compliance panel: officer list, October and
  * April dues, Club Success Plan (with its #1565 due date), round 1/2 club
- * visits, and the coach. Every row states its source and that source's
+ * visits, round 1/2 officer training (#3449), and the coach. Every row states its source and that source's
  * as-of date. A row whose source is absent for the viewed date says "Not
  * available for this date" rather than guessing.
  *
@@ -220,6 +228,63 @@ function visitRow(input: ComplianceInput, round: 1 | 2): ComplianceRow {
     : { key, label, state: 'neutral', value: 'Not yet recorded', source: src }
 }
 
+const SHORT_MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const
+
+const shortMonth = (iso: string): string =>
+  SHORT_MONTHS[Number.parseInt(iso.slice(5, 7), 10) - 1] ?? ''
+
+/** `2027-02-28` → "Feb 28". String arithmetic only, no Date or timezone. */
+const shortDay = (iso: string): string =>
+  `${shortMonth(iso)} ${Number.parseInt(iso.slice(8, 10), 10)}`
+
+/**
+ * #3449 — officers trained in a round, from the club's clubPerformance row
+ * (`Off. Trained Round 1/2`, a count of the 7 officer roles). Information
+ * only: club health status does not read it (Methodology §08). The round's
+ * months and last day come from analytics-core's dated rules table for the
+ * page's program year, and "ended" is judged against the page's snapshot
+ * date, never a clock (R3). A record without the column is "not available",
+ * never 0 trained.
+ */
+function trainingRow(input: ComplianceInput, round: 1 | 2): ComplianceRow {
+  const key = `trainingR${round}`
+  const label = `Round ${round} officer training`
+  const rec = input.clubRecord
+  const column = OFFICER_TRAINING_ROUND_COLUMNS[round - 1]!
+  if (!rec || !column.aliases.some(alias => alias in rec)) {
+    return unavailable(key, label)
+  }
+  const trained = officersTrainedInRound(rec, round)
+  const window = getOfficerTrainingRounds(input.programYear)[round - 1]!
+  const months = `${shortMonth(window.start)}–${shortMonth(window.end)}`
+  const deadline =
+    input.snapshotDate > window.end
+      ? `ended ${shortDay(window.end)}`
+      : `due ${shortDay(window.end)}`
+  return {
+    key,
+    label,
+    state: trained >= OFFICER_TRAINING_DCP_THRESHOLD ? 'ok' : 'neutral',
+    value:
+      `${trained} of ${OFFICER_TRAINING_MAX_OFFICERS} trained ` +
+      `(DCP needs ${OFFICER_TRAINING_DCP_THRESHOLD}) · ${months}, ${deadline}`,
+    source: `Dashboard · ${formatDisplayDate(input.snapshotDate)}`,
+  }
+}
+
 export function summarizeClubCompliance(
   input: ComplianceInput
 ): ComplianceRow[] {
@@ -230,6 +295,8 @@ export function summarizeClubCompliance(
     cspRow(input),
     visitRow(input, 1),
     visitRow(input, 2),
+    trainingRow(input, 1),
+    trainingRow(input, 2),
   ]
 }
 

@@ -92,7 +92,7 @@ describe('MethodologyPage — Club health classifications (#440)', () => {
     expect(txt).not.toMatch(/The number 8 comes from/)
   })
 
-  // #3449 (decided 2026-12-10): officer training is information only.
+  // #3449: officer training is information only.
   it('says officer training is shown on the club page but is not part of the health status', () => {
     renderPage()
     const txt = document.body.textContent || ''
