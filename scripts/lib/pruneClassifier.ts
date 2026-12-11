@@ -18,13 +18,18 @@ import {
 /**
  * The keeper dates for one GCS prefix (#3487).
  *
- * The two prefixes name their folders differently. raw-csv/ folders are raw
- * collection dates (a November close is collected 2025-12-04), so the
- * keepers are the closing collection dates. snapshots/ folders are named by
- * month-end (2025-11-30), the same `monthEndDate(dataMonth)` the generator
- * writes, so the keepers are one month-end per month of each completed
- * program year in scope. Comparing raw dates to snapshot folder names matches
- * nothing and classes every month-end folder for deletion.
+ * raw-csv/ folders are raw collection dates (a November close is collected
+ * 2025-12-04), so the keepers are the closing collection dates.
+ *
+ * snapshots/ folders are named by month-end (2025-11-30). Every folder whose
+ * name is the last day of its month is kept, whether or not raw metadata
+ * names the month: months with no closing metadata (outages) and program
+ * years with no raw-csv entries have no monthResults, yet their month-end
+ * folders are published history. The first post-close daily of each
+ * checkpoint month is kept too, as the raw-csv target does (#3452).
+ * Enforced by pruneClassifier.test.ts ("keeperDatesForPrefix").
+ *
+ * @param folderDates - the dates listed under snapshots/ (ignored for raw-csv)
  */
 export function keeperDatesForPrefix(
   prefix: 'snapshots' | 'raw-csv',
@@ -32,15 +37,19 @@ export function keeperDatesForPrefix(
   options: MonthEndKeeperOptions = {},
   folderDates: string[] = []
 ): Set<string> {
-  void folderDates
   if (prefix === 'raw-csv')
     return collectMonthEndKeeperDates(summaries, options)
 
   const keepers = new Set<string>()
+  for (const date of folderDates) {
+    if (monthEndDate(date.slice(0, 7)) === date) keepers.add(date)
+  }
   for (const s of summaries) {
     if (!s.isComplete) continue
     if (options.programYear && s.year !== options.programYear) continue
-    for (const r of s.monthResults) keepers.add(monthEndDate(r.dataMonth))
+    for (const r of s.monthResults) {
+      if (r.firstPostCloseDate) keepers.add(r.firstPostCloseDate)
+    }
   }
   return keepers
 }
