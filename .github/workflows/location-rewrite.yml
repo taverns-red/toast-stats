@@ -1,0 +1,248 @@
+# Location rewrite (#3460): one-off, manual dispatch only.
+#
+# Files published before #3471 carry club `location` text, which clubs use
+# for a contact person. The census (#3508) found it in 18,682 prod objects:
+# district_<id>.json clubs[], analytics allClubs[], revisions and the
+# reports files. This job blanks it in place in toast-stats-data-ca:
+# district, analytics and revisions files lose the key; reports files keep
+# it as '' because their contract requires it (#2097). Nothing else in a
+# file changes. See scripts/lib/locationRewrite.ts.
+#
+# Order, per object: back up the listed generation to
+# gs://toast-stats-backups-ca/location-3460-<UTC stamp>/prod/<path> (create
+# only, verified by the copy's md5 and crc32c), then rewrite it with
+# ifGenerationMatch set to that generation. After all objects: the read-only
+# census on prod must find 0 objects with location text in scope, and the
+# Cloud CDN edge is purged.
+#
+# Dry run is the default and writes nothing anywhere: no backup, no rewrite,
+# no purge. A writing run needs dry_run=false AND the confirm input typed
+# exactly as "blank location in prod". The COO approves the first writing
+# run after seeing the dry-run counts. Limit a first writing run with
+# from/to (one date) and families.
+#
+# Signs in as the pipeline identity (vars.GCP_PIPELINE_SA), from main only.
+# Its backup grant expires 2027-01-31. It shares the data-pipeline
+# concurrency group, so it never overlaps a pipeline run. Outputs are counts
+# and object paths, never a value.
+# Pinned by scripts/lib/__tests__/locationRewriteWorkflow.test.ts.
+
+name: Location Rewrite
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: 'First snapshot date (YYYY-MM-DD); empty for the earliest'
+        required: false
+        type: string
+        default: ''
+      to:
+        description: 'Last snapshot date (YYYY-MM-DD); empty for the latest'
+        required: false
+        type: string
+        default: ''
+      families:
+        description: 'Files to clean'
+        required: true
+        type: choice
+        options:
+          - all
+          - district
+          - analytics
+          - revisions
+          - reports
+        default: all
+      dry_run:
+        description: 'Dry run: count what would change, write nothing'
+        required: true
+        type: boolean
+        default: true
+      confirm:
+        description: 'To write (dry_run off), type exactly: blank location in prod'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-pipeline
+  cancel-in-progress: false
+
+jobs:
+  rewrite:
+    name: 'blank past location text (#3460)'
+    runs-on: ubuntu-26.04
+    # No environment: it would change the OIDC subject the pipeline
+    # identity's binding admits.
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 300
+
+    steps:
+      - name: Refuse any ref but main
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "${REF}" != "refs/heads/main" ]; then
+            echo "::error title=Location rewrite::dispatch from main; the pipeline identity's binding admits no other ref"
+            exit 1
+          fi
+
+      # Decided once, before sign-in. A boolean input reaches the shell as
+      # the string true/false (#1133).
+      - name: Decide dry run or write
+        id: mode
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "${DRY_RUN}" = "false" ]; then
+            if [ "${CONFIRM}" != "blank location in prod" ]; then
+              echo "::error title=Location rewrite::dry_run is off but confirm is not the phrase; nothing was done"
+              exit 1
+            fi
+            echo "write=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "write=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "stamp=$(date -u +%Y%m%dT%H%M%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The scripts import the reports and snapshot contracts from the
+      # workspace package, which resolves to its built dist/ (R2).
+      - name: Build shared contracts
+        run: npm run build:shared-contracts
+
+      # An empty pipeline variable must fail here, before auth: the auth action
+      # given no service account would fall back to direct workload identity.
+      - name: Require the pipeline identity variable
+        env:
+          PIPELINE_SA: ${{ vars.GCP_PIPELINE_SA }}
+        run: |
+          if [ -z "${PIPELINE_SA}" ]; then
+            echo "::error title=Missing variable::the repository variable GCP_PIPELINE_SA is empty"
+            exit 1
+          fi
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_PIPELINE_SA }}
+
+      # Dry run: read and count. Writing run: back up, then rewrite.
+      - name: Blank location text
+        id: rewrite
+        env:
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+          FAMILIES: ${{ inputs.families }}
+          WRITE: ${{ steps.mode.outputs.write }}
+          STAMP: ${{ steps.mode.outputs.stamp }}
+        run: |
+          OUT="${RUNNER_TEMP}/location-rewrite"
+          ARGS=(--from "${FROM}" --to "${TO}" --families "${FAMILIES}" --out-dir "${OUT}")
+          if [ "${WRITE}" = "true" ]; then
+            ARGS+=(--execute --confirm "blank location in prod" --backup-stamp "${STAMP}")
+          fi
+          npx tsx scripts/location-rewrite.ts "${ARGS[@]}" > /dev/null
+
+      - name: Write the step summary
+        if: ${{ !cancelled() && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure') }}
+        run: |
+          OUT="${RUNNER_TEMP}/location-rewrite"
+          if [ -f "${OUT}/location-rewrite.md" ]; then
+            cat "${OUT}/location-rewrite.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The rewrite wrote no summary; see the Blank location text step." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # READ-ONLY: the census only lists and downloads.
+      - name: Census after the rewrite
+        id: census
+        if: >-
+          !cancelled()
+          && steps.mode.outputs.write == 'true'
+          && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure')
+        env:
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+        run: |
+          OUT="${RUNNER_TEMP}/location-rewrite"
+          npx tsx scripts/location-census.ts --bucket prod --scope targeted --from "${FROM}" --to "${TO}" --out-dir "${OUT}" > /dev/null
+
+      - name: Require 0 objects with location text
+        if: >-
+          !cancelled()
+          && steps.mode.outputs.write == 'true'
+          && (steps.census.outcome == 'success' || steps.census.outcome == 'failure')
+        env:
+          FAMILIES: ${{ inputs.families }}
+        run: |
+          OUT="${RUNNER_TEMP}/location-rewrite"
+          set +e
+          npx tsx scripts/location-rewrite.ts --check-census "${OUT}/location-census.json" --families "${FAMILIES}" --out-dir "${OUT}" > /dev/null
+          STATUS=$?
+          set -e
+          if [ -f "${OUT}/location-census-check.md" ]; then
+            cat "${OUT}/location-census-check.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "${STATUS}"
+
+      - name: Set up Cloud SDK
+        if: >-
+          !cancelled()
+          && steps.mode.outputs.write == 'true'
+          && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure')
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        with:
+          # Exact pin (#1720), as in data-pipeline.yml.
+          version: '588.0.0'
+
+      # Purge after any writing run that reached the rewrite, even a partial
+      # one or one the census refused: rewritten objects must stop being
+      # served from the edge. A failed purge fails the job, so the operator
+      # purges by hand.
+      - name: Purge the CDN edge
+        if: >-
+          !cancelled()
+          && steps.mode.outputs.write == 'true'
+          && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure')
+        run: |
+          gcloud version
+          gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*' --async
+          echo "Purged the Cloud CDN edge (toast-stats-cdn-url-map, path /*)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the counts
+        if: ${{ !cancelled() && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: location-rewrite-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/location-rewrite/location-rewrite.json
+            ${{ runner.temp }}/location-rewrite/location-rewrite.md
+            ${{ runner.temp }}/location-rewrite/location-rewrite-objects.csv
+            ${{ runner.temp }}/location-rewrite/location-census.json
+            ${{ runner.temp }}/location-rewrite/location-census.md
+            ${{ runner.temp }}/location-rewrite/location-census-dates.csv
+            ${{ runner.temp }}/location-rewrite/location-census-objects.csv
+            ${{ runner.temp }}/location-rewrite/location-census-check.md
+          if-no-files-found: warn
+          retention-days: 90
