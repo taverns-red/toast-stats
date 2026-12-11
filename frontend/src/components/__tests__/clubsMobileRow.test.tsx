@@ -51,6 +51,9 @@ const CHANGE: Record<SortField, Partial<ProcessedClubTrend>> = {
   membersNeeded: { membersNeeded: 9 },
   yearsChartered: { yearsChartered: 12 },
   netChange: { netChange: 5 },
+  // #3449: officers trained per round are not on the phone row.
+  trainedR1: { officersTrained: { round1: 7, round2: 0 } },
+  trainedR2: { officersTrained: { round1: 0, round2: 7 } },
 }
 
 const rowText = (club: ProcessedClubTrend): string => {
