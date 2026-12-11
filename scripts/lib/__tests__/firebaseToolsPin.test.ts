@@ -191,6 +191,34 @@ describe('firebase-tools transitive alerts (#2551)', () => {
     ).toEqual([])
   })
 
+  // The exception list must stay narrow (COO condition, #3530): these run
+  // the real checks on made-up package data, never on the real manifest.
+  describe('guard still fails for', () => {
+    const fakeLock: LockPackages = {
+      'node_modules/firebase-tools': { dependencies: { glob: '^10.5.0' } },
+      'node_modules/gaxios': { dependencies: { uuid: '^9.0.1' } },
+    }
+
+    it('an unlisted cross-major override', () => {
+      expect(
+        rangeViolations(
+          { glob: '14.0.0', uuid: '11.1.1' },
+          fakeLock,
+          APPROVED_CROSS_MAJOR
+        )
+      ).toEqual(['glob@14.0.0 is outside ^10.5.0'])
+    })
+
+    it('a listed package at a different version', () => {
+      expect(
+        approvedViolations(
+          { ...APPROVED_CROSS_MAJOR, uuid: '11.1.2' },
+          APPROVED_CROSS_MAJOR
+        )
+      ).toEqual(['uuid override is 11.1.2, approved is 11.1.1'])
+    })
+  })
+
   const ignorePath = path.join(root, '.trivyignore.yaml')
   // uuid (CVE-2026-41907) and @opentelemetry/core (CVE-2026-54285) left
   // this list when their overrides landed (#3530).
