@@ -209,6 +209,19 @@ describe('firebase-tools transitive alerts (#2551)', () => {
       ).toEqual(['glob@14.0.0 is outside ^10.5.0'])
     })
 
+    // `in` also matches inherited keys, so `constructor` would pass as approved.
+    it('an override named after an Object prototype key', () => {
+      expect(
+        rangeViolations(
+          { constructor: '1.0.0' },
+          {
+            'node_modules/x': { dependencies: { constructor: '^2.0.0' } },
+          },
+          APPROVED_CROSS_MAJOR
+        )
+      ).toEqual(['constructor@1.0.0 is outside ^2.0.0'])
+    })
+
     it('a listed package at a different version', () => {
       expect(
         approvedViolations(
