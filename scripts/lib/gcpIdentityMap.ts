@@ -117,6 +117,8 @@ export const EXPECTED: Record<string, string> = {
   'location-census.yml::census': DATA_READER,
   'location-rewrite.yml::rewrite': PIPELINE,
   'pr-preview-cleanup.yml::cleanup': PREVIEW,
+  'raw-csv-archive.yml::archive': PIPELINE,
+  'raw-csv-restore-drill.yml::drill': RESTORE_DRILL,
   'pr-preview.yml::preview': PREVIEW,
   'validate-vs-ceo-report.yml::validate': DATA_READER,
   'videos-publish.yml::publish': MEDIA,

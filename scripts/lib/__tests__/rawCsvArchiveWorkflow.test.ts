@@ -380,8 +380,9 @@ describe('pipeline-freshness-monitor.yml: restore drill staleness (#3080)', () =
     })
     const runs = runsOf(steps)
     expect(runs).toMatch(
-      /actions\/workflows\/raw-csv-restore-drill\.yml\/runs\?branch=main&status=success/
+      /RUNS="repos\/\$\{GH_REPO\}\/actions\/workflows\/raw-csv-restore-drill\.yml\/runs"/
     )
+    expect(runs).toMatch(/"\$\{RUNS\}\?branch=main&status=success&per_page=1"/)
     expect(runs).toMatch(/npx tsx scripts\/check-restore-drill-staleness\.ts/)
   })
 

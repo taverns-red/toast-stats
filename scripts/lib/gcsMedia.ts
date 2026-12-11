@@ -277,24 +277,244 @@ export function locationRewriteBucket(
   }
 }
 
-/** #3080: the weekly raw-CSV archive's bucket operations. Not built yet. */
+// ── #3080: the raw-CSV archive and its restore drill ─────────────────────
+
+/** Any JSON API failure, reduced to its status (or a fixed text). */
+const reduced = (err: unknown, what: string): Error => {
+  const status = statusOf(err)
+  return status === null
+    ? new Error(`${what} failed`)
+    : new HttpStatusError(status)
+}
+
+const objectUrl = (storage: Storage, bucketName: string, name: string) =>
+  `${storage.apiEndpoint}/storage/v1/b/${encodeURIComponent(bucketName)}` +
+  `/o/${encodeURIComponent(name)}`
+
+/**
+ * Server-side `rewriteTo` of one generation to `destName`, with
+ * ifGenerationMatch=0 on every call including continuations, so it can only
+ * create. Returns the copy's metadata from the response. Not retried: a lost
+ * response would retry into a 412.
+ */
+async function rewriteCreateOnly(
+  storage: Storage,
+  sourceBucket: string,
+  name: string,
+  generation: string,
+  destBucket: string,
+  destName: string
+): Promise<StoredObjectMeta> {
+  const url =
+    `${objectUrl(storage, sourceBucket, name)}/rewriteTo/b/` +
+    `${encodeURIComponent(destBucket)}/o/${encodeURIComponent(destName)}`
+  let token: string | undefined
+  for (let call = 0; call < 100; call++) {
+    let res: { data: RewriteResponse }
+    try {
+      res = await storage.authClient.request<RewriteResponse>({
+        url,
+        method: 'POST',
+        params: {
+          sourceGeneration: generation,
+          ifGenerationMatch: '0',
+          ...(token !== undefined ? { rewriteToken: token } : {}),
+        },
+        data: {},
+      } as RequestOptions)
+    } catch (err) {
+      throw reduced(err, 'copy')
+    }
+    if (res.data.done && res.data.resource) {
+      return toStoredMeta(res.data.resource)
+    }
+    if (!res.data.rewriteToken) throw new Error('copy gave no token')
+    token = res.data.rewriteToken
+  }
+  throw new Error('copy did not finish')
+}
+
+interface ListPage {
+  items?: Array<Record<string, unknown>>
+  prefixes?: string[]
+  nextPageToken?: string
+}
+
+/** Every object (or, with a delimiter, every folder) under `prefix`. */
+async function listAll(
+  storage: Storage,
+  bucketName: string,
+  prefix: string,
+  delimiter?: string
+): Promise<{ items: StoredObjectMeta[]; prefixes: string[] }> {
+  const items: StoredObjectMeta[] = []
+  const prefixes: string[] = []
+  let pageToken: string | undefined
+  do {
+    let res: { data: ListPage }
+    try {
+      res = await storage.authClient.request<ListPage>({
+        url: `${storage.apiEndpoint}/storage/v1/b/${encodeURIComponent(bucketName)}/o`,
+        params: {
+          prefix,
+          ...(delimiter !== undefined ? { delimiter } : {}),
+          ...(pageToken !== undefined ? { pageToken } : {}),
+        },
+        retry: true,
+      } as RequestOptions)
+    } catch (err) {
+      throw reduced(err, 'list')
+    }
+    for (const it of res.data.items ?? []) items.push(toStoredMeta(it))
+    prefixes.push(...(res.data.prefixes ?? []))
+    pageToken = res.data.nextPageToken
+  } while (pageToken)
+  return { items, prefixes }
+}
+
+/** The date folders under `prefix` (`raw-csv/2026-12-08/` -> `2026-12-08`). */
+const datesUnder = async (
+  storage: Storage,
+  bucketName: string,
+  prefix: string
+): Promise<string[]> =>
+  (await listAll(storage, bucketName, prefix, '/')).prefixes
+    .map(p => p.slice(prefix.length).replace(/\/$/, ''))
+    .filter(d => d !== '')
+    .sort()
+
+/** An object's metadata, or null on 404. */
+async function objectMeta(
+  storage: Storage,
+  bucketName: string,
+  name: string
+): Promise<StoredObjectMeta | null> {
+  try {
+    const res = await storage.authClient.request<Record<string, unknown>>({
+      url: objectUrl(storage, bucketName, name),
+      retry: true,
+    } as RequestOptions)
+    return toStoredMeta(res.data)
+  } catch (err) {
+    if (statusOf(err) === 404) return null
+    throw reduced(err, 'metadata')
+  }
+}
+
+/** An object's bytes, or null on 404. */
+async function mediaOrNull(
+  storage: Storage,
+  bucketName: string,
+  name: string
+): Promise<Buffer | null> {
+  try {
+    return await readObjectMedia(storage, bucketName, name, {
+      decompress: true,
+    })
+  } catch (err) {
+    if (statusOf(err) === 404) return null
+    throw reduced(err, 'read')
+  }
+}
+
+/**
+ * The weekly raw-CSV archive (#3080): staging listings, and create-only
+ * copies and manifests under `raw-csv-archive/` in the backup bucket. The
+ * writer's grant there is create plus object read under that prefix: it
+ * reads manifests, and the metadata of an object an unfinished earlier run
+ * copied. A fresh copy is checked by its rewrite response.
+ */
 export function rawCsvArchiveBucket(
   storage: Storage,
   sourceBucketName: string,
   backupBucketName: string
 ): ArchiveIo {
-  void storage
-  void sourceBucketName
-  void backupBucketName
-  throw new Error('not implemented (#3080)')
+  return {
+    listSourceDates: () => datesUnder(storage, sourceBucketName, 'raw-csv/'),
+    listSource: async date =>
+      (await listAll(storage, sourceBucketName, `raw-csv/${date}/`)).items,
+    readManifest: date =>
+      mediaOrNull(
+        storage,
+        backupBucketName,
+        `raw-csv-archive/${date}/manifest.json`
+      ),
+    archivedObject: name => objectMeta(storage, backupBucketName, name),
+    copy: (sourceName, generation, archiveName) =>
+      rewriteCreateOnly(
+        storage,
+        sourceBucketName,
+        sourceName,
+        generation,
+        backupBucketName,
+        archiveName
+      ),
+    writeManifest: async (date, body) => {
+      try {
+        const res = await storage.authClient.request<Record<string, unknown>>({
+          url: `${storage.apiEndpoint}/upload/storage/v1/b/${encodeURIComponent(backupBucketName)}/o`,
+          method: 'POST',
+          params: {
+            uploadType: 'media',
+            name: `raw-csv-archive/${date}/manifest.json`,
+            ifGenerationMatch: '0',
+          },
+          headers: { 'Content-Type': 'application/json' },
+          data: body,
+        } as RequestOptions)
+        return toStoredMeta(res.data)
+      } catch (err) {
+        throw reduced(err, 'manifest')
+      }
+    },
+  }
 }
 
-/** #3080: the restore drill's bucket operations. Not built yet. */
+/**
+ * The restore drill (#3080): reads `raw-csv-archive/`, and creates, lists
+ * and deletes under `drill/` in the same bucket. Deletes are conditional on
+ * the generation the drill restored.
+ */
 export function restoreDrillBucket(
   storage: Storage,
   backupBucketName: string
 ): DrillIo {
-  void storage
-  void backupBucketName
-  throw new Error('not implemented (#3080)')
+  return {
+    listArchiveDates: () =>
+      datesUnder(storage, backupBucketName, 'raw-csv-archive/'),
+    readManifest: date =>
+      mediaOrNull(
+        storage,
+        backupBucketName,
+        `raw-csv-archive/${date}/manifest.json`
+      ),
+    listArchive: async date =>
+      (await listAll(storage, backupBucketName, `raw-csv-archive/${date}/`))
+        .items,
+    restore: (archiveName, generation, drillName) =>
+      rewriteCreateOnly(
+        storage,
+        backupBucketName,
+        archiveName,
+        generation,
+        backupBucketName,
+        drillName
+      ),
+    remove: async (drillName, generation) => {
+      if (!drillName.startsWith('drill/')) throw new Error('not a drill object')
+      try {
+        await storage.authClient.request({
+          url: objectUrl(storage, backupBucketName, drillName),
+          method: 'DELETE',
+          params: { ifGenerationMatch: generation },
+        } as RequestOptions)
+      } catch (err) {
+        throw reduced(err, 'delete')
+      }
+    },
+    listDrill: async prefix => {
+      if (!prefix.startsWith('drill/')) throw new Error('not a drill prefix')
+      return (await listAll(storage, backupBucketName, prefix)).items
+    },
+  }
 }

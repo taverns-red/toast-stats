@@ -1,0 +1,139 @@
+# Raw-CSV restore drill (#3080, ADR 0025 in taverns-red/ops): quarterly.
+#
+# Restores the newest archived date and 2 older ones (picked by run id)
+# from gs://toast-stats-backups-ca/raw-csv-archive/ into
+# drill/<run id>/ in the same bucket, server side. It passes when the
+# archive holds exactly each manifest's objects and every restored copy
+# reports the manifest's md5 and size. Then it deletes the copy, even after
+# a failure, and fails if anything is left. The restore time is in the
+# summary.
+#
+# A failed drill opens or updates a `restore-drill` issue. The daily
+# freshness monitor alerts the same way when no drill has passed in 95 days.
+#
+# Signs in as its own identity (vars.GCP_RESTORE_DRILL_SA) from the
+# restore-drill environment only. It can read raw-csv-archive/ and list the
+# bucket, and create, read and delete under drill/; nothing else, and no
+# prod or staging access. Outputs are counts, never a value.
+#
+# Pinned by scripts/lib/__tests__/rawCsvArchiveWorkflow.test.ts.
+
+name: Raw-CSV Restore Drill
+
+on:
+  schedule:
+    # The 15th of January, April, July and October, 16:00 UTC.
+    - cron: '0 16 15 1,4,7,10 *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: raw-csv-restore-drill
+  cancel-in-progress: false
+
+jobs:
+  drill:
+    name: 'restore drill (#3080)'
+    runs-on: ubuntu-26.04
+    environment: restore-drill
+    permissions:
+      contents: read
+      id-token: write
+      issues: write
+    timeout-minutes: 30
+
+    steps:
+      - name: Refuse any ref but main
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "${REF}" != "refs/heads/main" ]; then
+            echo "::error title=Restore drill::run from main"
+            exit 1
+          fi
+
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # An empty variable must fail here, before auth: the auth action given
+      # no service account would fall back to direct workload identity.
+      - name: Require the restore drill identity variable
+        env:
+          DRILL_SA: ${{ vars.GCP_RESTORE_DRILL_SA }}
+        run: |
+          if [ -z "${DRILL_SA}" ]; then
+            echo "::error title=Missing variable::the repository variable GCP_RESTORE_DRILL_SA is empty"
+            exit 1
+          fi
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_RESTORE_DRILL_SA }}
+
+      - name: Restore, check and delete
+        id: drill
+        env:
+          RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          OUT="${RUNNER_TEMP}/raw-csv-restore-drill"
+          npx tsx scripts/raw-csv-restore-drill.ts --out-dir "${OUT}" --run-id "${RUN_ID}" > /dev/null
+
+      - name: Write the step summary
+        if: ${{ !cancelled() }}
+        run: |
+          OUT="${RUNNER_TEMP}/raw-csv-restore-drill"
+          if [ -f "${OUT}/raw-csv-restore-drill.md" ]; then
+            cat "${OUT}/raw-csv-restore-drill.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The drill wrote no summary; see the job log." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the counts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: raw-csv-restore-drill-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/raw-csv-restore-drill/raw-csv-restore-drill.json
+            ${{ runner.temp }}/raw-csv-restore-drill/raw-csv-restore-drill.md
+          if-no-files-found: warn
+          retention-days: 400
+
+      # One open alert at a time: comment on it rather than filing another.
+      - name: Open or update the restore-drill alert
+        if: ${{ failure() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          OUT="${RUNNER_TEMP}/raw-csv-restore-drill"
+          mkdir -p "${OUT}"
+          if [ ! -f "${OUT}/raw-csv-restore-drill.md" ]; then
+            echo "The drill stopped before it wrote a summary." > "${OUT}/raw-csv-restore-drill.md"
+          fi
+          printf '\nRun: %s\n' "${RUN_URL}" >> "${OUT}/raw-csv-restore-drill.md"
+          gh label create restore-drill --color B60205 \
+            --description "Raw-CSV restore drill failed or is overdue (#3080)" 2>/dev/null || true
+          EXISTING=$(gh issue list --label restore-drill --state open --json number --jq '.[0].number // empty')
+          if [ -n "${EXISTING}" ]; then
+            gh issue comment "${EXISTING}" --body-file "${OUT}/raw-csv-restore-drill.md"
+          else
+            gh issue create --title "Raw-CSV restore drill failed (#3080)" --label restore-drill \
+              --body-file "${OUT}/raw-csv-restore-drill.md"
+          fi

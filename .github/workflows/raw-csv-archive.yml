@@ -1,0 +1,170 @@
+# Raw-CSV archive (#3080): weekly, dry run first.
+#
+# The daily raw CSVs can't be re-fetched, and their only copy in this
+# project is the staging bucket (US), which deletes an overwritten copy
+# after 7 days. This job copies each new staging raw-csv/<date>/ into
+# gs://toast-stats-backups-ca/raw-csv-archive/<date>/ (Montreal), server
+# side, and writes raw-csv-archive/<date>/manifest.json last: every
+# object's name, size, md5, crc32c and source generation.
+#
+# - Create only: every copy and the manifest carry ifGenerationMatch=0, and
+#   the grant allows nothing else under raw-csv-archive/. A fresh copy is
+#   checked by the hashes in its copy response.
+# - Idempotent: a date whose manifest exists and matches staging is skipped.
+#   A date with no metadata.json yet is left for the next run.
+# - raw-csv-archive/ is kept indefinitely (COO, 2026-12-10). The bucket's
+#   90-day lifecycle rule must exclude it before the first writing run; see
+#   docs/runbooks/data-restore.md, "Raw-CSV archive and restore drill".
+#
+# Dry run unless chosen: a dispatch writes only with dry_run=false; a
+# scheduled run writes only when the repository variable
+# RAW_CSV_ARCHIVE_MODE is exactly "write". Otherwise it lists, compares and
+# counts, and writes nothing.
+#
+# Signs in as the pipeline identity (vars.GCP_PIPELINE_SA), from main only.
+# It shares the data-pipeline concurrency group, so it never reads a date
+# the pipeline is still uploading. Outputs are counts and paths, never a
+# value from a CSV.
+#
+# Pinned by scripts/lib/__tests__/rawCsvArchiveWorkflow.test.ts.
+
+name: Raw-CSV Archive
+
+on:
+  schedule:
+    # Mondays 16:30 UTC, after the 08:00 and 11:00 daily runs.
+    - cron: '30 16 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: list and count, write nothing'
+        required: true
+        type: boolean
+        default: true
+      from:
+        description: 'First date (YYYY-MM-DD); empty for the 14-day window'
+        required: false
+        type: string
+        default: ''
+      to:
+        description: 'Last date (YYYY-MM-DD); empty for today'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-pipeline
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    name: 'archive raw CSVs (#3080)'
+    runs-on: ubuntu-26.04
+    # No environment: it would change the OIDC subject the pipeline
+    # identity's binding admits.
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 60
+
+    steps:
+      - name: Refuse any ref but main
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "${REF}" != "refs/heads/main" ]; then
+            echo "::error title=Raw-CSV archive::run from main; the pipeline identity's binding admits no other ref"
+            exit 1
+          fi
+
+      # Decided once, before sign-in. A boolean input reaches the shell as
+      # the string true/false (#1133); a scheduled run has no inputs.
+      - name: Decide dry run or write
+        id: mode
+        env:
+          EVENT: ${{ github.event_name }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          ARCHIVE_MODE: ${{ vars.RAW_CSV_ARCHIVE_MODE }}
+        run: |
+          WRITE=false
+          if [ "${EVENT}" = "schedule" ]; then
+            if [ "${ARCHIVE_MODE}" = "write" ]; then WRITE=true; fi
+          elif [ "${DRY_RUN}" = "false" ]; then
+            WRITE=true
+          fi
+          if [ "${WRITE}" = "true" ]; then
+            echo "write=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "write=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # An empty pipeline variable must fail here, before auth: the auth action
+      # given no service account would fall back to direct workload identity.
+      - name: Require the pipeline identity variable
+        env:
+          PIPELINE_SA: ${{ vars.GCP_PIPELINE_SA }}
+        run: |
+          if [ -z "${PIPELINE_SA}" ]; then
+            echo "::error title=Missing variable::the repository variable GCP_PIPELINE_SA is empty"
+            exit 1
+          fi
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_PIPELINE_SA }}
+
+      - name: Archive raw CSVs
+        id: archive
+        env:
+          WRITE: ${{ steps.mode.outputs.write }}
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+          RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          OUT="${RUNNER_TEMP}/raw-csv-archive"
+          ARGS=(--out-dir "${OUT}" --run-id "${RUN_ID}" --from "${FROM}" --to "${TO}")
+          if [ "${WRITE}" = "true" ]; then
+            ARGS+=(--execute)
+          fi
+          npx tsx scripts/raw-csv-archive.ts "${ARGS[@]}" > /dev/null
+
+      - name: Write the step summary
+        if: ${{ !cancelled() && (steps.archive.outcome == 'success' || steps.archive.outcome == 'failure') }}
+        run: |
+          OUT="${RUNNER_TEMP}/raw-csv-archive"
+          if [ -f "${OUT}/raw-csv-archive.md" ]; then
+            cat "${OUT}/raw-csv-archive.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The archive wrote no summary; see the Archive raw CSVs step." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the counts
+        if: ${{ !cancelled() && (steps.archive.outcome == 'success' || steps.archive.outcome == 'failure') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: raw-csv-archive-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/raw-csv-archive/raw-csv-archive.json
+            ${{ runner.temp }}/raw-csv-archive/raw-csv-archive.md
+            ${{ runner.temp }}/raw-csv-archive/raw-csv-archive-dates.csv
+          if-no-files-found: warn
+          retention-days: 90
