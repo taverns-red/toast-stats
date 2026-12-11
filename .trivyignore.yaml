@@ -6,23 +6,10 @@
 # whose patched release lies outside the semver range its dependent
 # declares, so an `overrides` entry would force an untested major. The CLI
 # runs only in CI deploy and preview jobs, never serves user traffic.
+# uuid (CVE-2026-41907) and @opentelemetry/core (CVE-2026-54285) left this
+# list on 2026-12-10, when the COO approved overriding them across a major
+# (#3530).
 vulnerabilities:
-  - id: CVE-2026-41907
-    paths:
-      - 'tools/firebase-tools/**'
-    statement: >-
-      uuid 9.0.1 via gaxios (declares ^9.0.1); fixed in 11.1.1, a major
-      outside the range. Buffer-bounds bug in v3/v5/v6 with a caller buffer.
-    expired_at: 2027-01-14
-  - id: CVE-2026-54285
-    paths:
-      - 'tools/firebase-tools/**'
-    statement: >-
-      @opentelemetry/core 1.30.1 via @google-cloud/pubsub (declares
-      ^1.30.1); fixed in 2.8.0, a major outside the range. Baggage
-      propagation memory use; the deploy CLI receives no remote trace
-      headers.
-    expired_at: 2027-01-14
   - id: CVE-2026-118773
     paths:
       - 'tools/firebase-tools/**'
