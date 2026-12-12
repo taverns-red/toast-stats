@@ -92,8 +92,13 @@ const cellsFor = (
   }
 }
 
-const headersFor = ({ id, header }: LeaderboardCsvColumn): string[] =>
-  id === 'region'
+/** The on-screen header keeps a non-breaking space in a date so it does not
+ *  wrap; a file wants plain spaces (RegionsLeaderboard.export.test.tsx). */
+const plain = (text: string): string => text.replace(/\u00a0/g, ' ')
+
+const headersFor = ({ id, header: raw }: LeaderboardCsvColumn): string[] => {
+  const header = plain(raw)
+  return id === 'region'
     ? ['Region', 'Leading district', 'Leading district name']
     : id === 'distinguished'
       ? [
@@ -104,6 +109,7 @@ const headersFor = ({ id, header }: LeaderboardCsvColumn): string[] =>
       : id === 'trend'
         ? []
         : [header]
+}
 
 export const regionsLeaderboardCsvRows = (
   columns: readonly LeaderboardCsvColumn[],
