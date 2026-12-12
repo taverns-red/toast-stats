@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useIsMobile } from '../hooks/useIsMobile'
 import CollapsibleSection from '../components/CollapsibleSection'
+import { PIPELINE_START_TEXT } from '../config/pipelineSchedule'
 
 /* MCP Server page (#1165, epic #1162). The public announcement surface for
    the published @taverns-red/toast-stats-mcp package: what it is, how to
@@ -257,10 +258,10 @@ const McpPage: React.FC = () => {
       >
         <ul>
           <li>
-            <strong>Refresh cadence.</strong> The data pipeline runs once daily
-            (08:00 UTC); the server reads whatever snapshot is currently
-            published. Answers are as-of the snapshot <code>date</code> they
-            cite — not real time.
+            <strong>Refresh cadence.</strong> The data pipeline runs once daily,
+            starting around {PIPELINE_START_TEXT}. The server reads whatever
+            snapshot is currently published. Answers are as-of the snapshot{' '}
+            <code>date</code> they cite — not real time.
           </li>
           <li>
             <strong>Closing periods & restatements.</strong> Toastmasters

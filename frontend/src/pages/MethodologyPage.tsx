@@ -6,6 +6,7 @@ import { useUrlState } from '../hooks/useUrlState'
 import CollapsibleSection from '../components/CollapsibleSection'
 import JumpToChip, { type JumpToGroup } from '../components/JumpToChip'
 import { RedVoteMadeByLine } from '../components/RedVotePromo'
+import { PIPELINE_START_TEXT } from '../config/pipelineSchedule'
 import { EARLIEST_ARCHIVED_PROGRAM_YEAR } from '../utils/programYearSummary'
 import {
   OPEN_SECTIONS_PARAM,
@@ -309,12 +310,11 @@ const MethodologyPage: React.FC = () => {
           onToggle={toggle}
         >
           <p>
-            The data pipeline runs once daily at 08:00 UTC (4 AM EST / 5 AM
-            EDT), with an 11:00 UTC backup run — the schedule lives in{' '}
-            <code>.github/workflows/data-pipeline.yml</code>. Each run pulls the
-            latest TI CSVs, transforms them, computes rankings + analytics, and
-            writes a dated snapshot to GCS. Frontend serves the most recent
-            snapshot via the CDN with a 5-minute stale-while-revalidate cache.
+            The data pipeline runs once a day, starting around{' '}
+            {PIPELINE_START_TEXT}. Each run pulls the latest TI CSVs, transforms
+            them, computes rankings + analytics, and writes a dated snapshot to
+            GCS. Frontend serves the most recent snapshot via the CDN with a
+            5-minute stale-while-revalidate cache.
           </p>
           <p>
             Stale-data indicator: every page surfaces a "Data fresh ·
