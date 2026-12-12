@@ -74,8 +74,7 @@ describe('DistrictRevisedNote (#2475)', () => {
   const wideRules = (css: string) =>
     noteRules((css.match(WIDE_NOTE_BLOCK) ?? []).join('\n'))
 
-  // #3466 -> #3474: phones and 768-979px keep the note off its own line (the
-  // phone budgets); the one reserve is the 980px+ rule below.
+  // Phones and 768-979px keep the note off its own line (#3466 budgets).
   it('the stylesheet reserves no line of its own for the note below 980px', () => {
     const rules = noteRules(outsideWide(appShellCss()))
     expect(rules.length).toBeGreaterThan(0)

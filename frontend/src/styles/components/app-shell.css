@@ -5344,12 +5344,12 @@
     color: var(--tier-chart-smedley);
   }
 
-  /* #2475, #3466: "Month-end figures revised <date>" link. It takes no line
-     of its own: it fills the end of the header's action row (44px tall), and
-     wraps inside it to at most two 20px lines (768–979px leaves it 228px or
-     more), so filling it when the revision index loads moves nothing. Phones
-     hide the row; the context sheet carries the link there. Legacy link
-     token, which already remaps under [data-theme='dark']; no new colour. */
+  /* #2475, #3466: "Month-end figures revised <date>" link, in the header's
+     action row (44px tall). Below 980px it takes no line of its own: it wraps
+     inside the row to at most two 20px lines (768-979px leaves it 228px or
+     more). From 980px it reserves one line (rule below). Phones hide the
+     row; the context sheet carries the link. Legacy link token (dark remap),
+     no new colour. */
   .district-revised-note {
     margin: 0;
     font-family: var(--sans);

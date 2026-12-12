@@ -473,7 +473,7 @@ test.describe('revised note on a page with no lede (#3474)', () => {
       .toISOString()
       .slice(0, 10)
 
-  for (const width of [1024, 1280]) {
+  for (const width of [980, 1024, 1280]) {
     test(`/district/61/growth/survival at ${width}px keeps the section bar in place when the note fills`, async ({
       page,
     }) => {
@@ -570,6 +570,19 @@ test.describe('revised note on a page with no lede (#3474)', () => {
         .waitFor({ state: 'visible', timeout: 30_000 })
       await page.waitForTimeout(500)
 
+      const note = await page.evaluate(() => {
+        const el = document.querySelector(
+          '[data-testid="district-revised-note"]'
+        )
+        return {
+          height: el?.getBoundingClientRect().height ?? -1,
+          lineHeight: el ? parseFloat(getComputedStyle(el).lineHeight) : -1,
+        }
+      })
+      expect(
+        note.height,
+        `The filled note is ${note.height}px tall, not its one ${note.lineHeight}px line: it wrapped on ${page.url()}`
+      ).toBe(note.lineHeight)
       expect(
         await barY(),
         `The section bar moved when the revised note filled on ${page.url()}`
