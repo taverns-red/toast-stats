@@ -62,6 +62,27 @@ describe('rankedByDateFromDir', () => {
     expect(rankedByDateFromDir(dir)).toEqual({ '2026-06-30': ['2', 'F'] })
   })
 
+  it('skips a ranking whose districtId is missing or not a string (#3322)', () => {
+    mkdirSync(join(dir, '2026-06-30'))
+    writeFileSync(
+      join(dir, '2026-06-30', 'all-districts-rankings.json'),
+      JSON.stringify({
+        rankings: [{ districtId: '2' }, {}, { districtId: 20 }, null],
+      })
+    )
+
+    expect(rankedByDateFromDir(dir)).toEqual({ '2026-06-30': ['2'] })
+    expect(() =>
+      snapshotIndexFromListing(
+        'gs://b/snapshots/2026-06-30/district_2.json',
+        AT,
+        {
+          '2026-06-30': rankedByDateFromDir(dir)['2026-06-30']!,
+        }
+      )
+    ).not.toThrow()
+  })
+
   it('fails on a flat rankings file it cannot parse (#3331)', () => {
     writeFileSync(join(dir, '2026-06-30.json'), '{')
 
