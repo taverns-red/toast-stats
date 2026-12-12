@@ -160,13 +160,14 @@ export const RegionDistrictRankingsTable: React.FC<
     manualSorting: true,
   })
 
-  // The file is the table as shown: the columns switched on, in table order,
-  // and the rows in the order the page sorted them. The export tests
+  // The file is the table as shown: the columns switched on (every column in
+  // the phone sheet), in table order, and the rows in the order the page
+  // sorted them. The export tests
   // (RegionDistrictRankingsTable.export.test.tsx) pin the headers and rows.
   const exportCsv = () => {
-    const shown = REGION_RANKINGS_COLUMN_IDS.filter(
-      id => columns.visibility[id]
-    )
+    const shown = isSheet
+      ? REGION_RANKINGS_COLUMN_IDS
+      : REGION_RANKINGS_COLUMN_IDS.filter(id => columns.visibility[id])
     downloadRegionRankingsCsv(region, asOfDate, shown, rows, meta)
   }
 
@@ -177,12 +178,10 @@ export const RegionDistrictRankingsTable: React.FC<
 
   return (
     <>
-      {isSheet ? null : (
-        <div className="rankings-toolbar">
-          <ColumnsMenu columns={columns} spec={MENU_SPEC} />
-          <ExportButton onExport={exportCsv} disabled={rows.length === 0} />
-        </div>
-      )}
+      <div className="rankings-toolbar">
+        {isSheet ? null : <ColumnsMenu columns={columns} spec={MENU_SPEC} />}
+        <ExportButton onExport={exportCsv} disabled={rows.length === 0} />
+      </div>
       <DataTable
         table={table}
         id={

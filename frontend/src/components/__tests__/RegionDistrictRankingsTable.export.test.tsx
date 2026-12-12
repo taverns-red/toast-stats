@@ -108,8 +108,12 @@ describe('RegionDistrictRankingsTable: Export CSV (#3300)', () => {
     expect(screen.getByRole('button', { name: /Export CSV/ })).toBeDisabled()
   })
 
-  it('has no button in the phone sheet', () => {
+  it('offers the button in the phone sheet, with every column and no Columns menu (#3573)', () => {
     renderTable('sheet')
-    expect(screen.queryByRole('button', { name: /Export CSV/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Columns/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Export CSV/ }))
+    const header = downloadCSV.mock.calls[0]![0].split('\n')[0]!
+    expect(header).toContain('Distinguished Qualifying Today')
+    expect(header).toContain('Region rank')
   })
 })
