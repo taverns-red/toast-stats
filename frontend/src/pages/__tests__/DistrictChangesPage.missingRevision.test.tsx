@@ -261,6 +261,16 @@ describe('DistrictChangesPage — missing-revision note edge cases (#3500)', () 
     expect(screen.queryByTestId('changes-skipped-revision')).toBeNull()
   })
 
+  it('names the skipped revision when ?from= is not a real date and the default stepped past it (#3557)', async () => {
+    revisionsFailWith(notFound())
+    renderPage('/district/61/changes?from=garbage')
+    const note = await screen.findByTestId('changes-skipped-revision')
+    expect(note).toHaveTextContent('Oct 31, 2026 · revised Nov 3')
+    expect(screen.getByTestId('changes-headline')).toHaveTextContent(
+      'Oct 31, 2026 · revised Nov 2'
+    )
+  })
+
   it('does not name a hand-picked missing revision after going back to the default pair', async () => {
     revisionsFailWith(notFound('2026-11-02'), ['2026-11-02'])
     renderPage(`/district/61/changes?from=2026-10-31@2026-11-02`)
