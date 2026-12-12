@@ -108,4 +108,22 @@ describe('ClubHeroStatusChips (#2171)', () => {
     expect(tier).toHaveTextContent('Select (provisional)')
     expect(tier).toHaveAttribute('title', 'Provisional until renewals')
   })
+
+  it('gives the provisional note an accessible description, not only a tooltip (#3282)', () => {
+    render(
+      <ClubHeroStatusChips
+        distinguishedLevel="Select"
+        provisionalTitle="Provisional until renewals"
+      />
+    )
+    const tier = screen.getByText(/Select/).closest('.club-hero__chip')
+    expect(tier).toHaveAccessibleDescription('Provisional until renewals')
+  })
+
+  it('names the club-status chip in text, not in a tooltip (#3282)', () => {
+    render(<ClubHeroStatusChips clubStatus="Low" />)
+    const chip = screen.getByText('Low').closest('.club-hero__chip')
+    expect(chip).not.toHaveAttribute('title')
+    expect(chip).toHaveTextContent('Club status: Low')
+  })
 })

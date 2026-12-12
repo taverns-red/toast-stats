@@ -32,10 +32,6 @@
       "count": 1,
       "reason": "pre-existing, sweep in #3282"
     },
-    "src/components/clubs/ClubHeroStatusChips.tsx": {
-      "count": 2,
-      "reason": "pre-existing, sweep in #3282"
-    },
     "src/components/clubs/RaceTable.tsx": {
       "count": 1,
       "reason": "pre-existing, sweep in #3282"
