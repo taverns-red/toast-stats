@@ -20,6 +20,9 @@ import {
 } from '@tanstack/react-table'
 import { Link } from 'react-router-dom'
 import { DataTable } from './dataTable/DataTable'
+import { ExportButton } from './ExportButton'
+import { downloadRegionTrainingCsv } from './regionTrainingCsv'
+import { figureOf } from './regionTrainingValues'
 import {
   formatPct,
   roundMonths,
@@ -52,20 +55,8 @@ export interface RegionTrainingTableProps {
   onSort: (field: string) => void
   /** Where a district's own Training page is. */
   districtHref: (districtId: string) => string
-}
-
-const figureOf = (
-  row: RegionTrainingRow,
-  round: TrainingRound,
-  metric: RegionTrainingMetric
-): number | null => {
-  const f = row.rounds[round - 1]
-  if (!f) return null
-  return metric === 'dcp'
-    ? f.pctDcp
-    : metric === 'allSeven'
-      ? f.pctAllSeven
-      : f.pctAtThreshold
+  /** Snapshot date of the data, for the exported file's name. */
+  asOfDate?: string | undefined
 }
 
 const headerClass = (id: string): string =>
@@ -84,6 +75,7 @@ export const RegionTrainingTable: React.FC<RegionTrainingTableProps> = ({
   sort,
   onSort,
   districtHref,
+  asOfDate,
 }) => {
   const columns = colHelper.columns([
     colHelper.accessor(r => Number(r.districtId), {
@@ -166,8 +158,16 @@ export const RegionTrainingTable: React.FC<RegionTrainingTableProps> = ({
     manualSorting: true,
   })
 
+  // The file is the table as shown, in the order the page sorted it.
+  // RegionTrainingTable.export.test.tsx pins the headers and rows.
+  const exportCsv = () =>
+    downloadRegionTrainingCsv(region, asOfDate, { rows, metrics, opens })
+
   return (
     <div className="districts-rankings-table-wrap districts-rankings-table-wrap--dt">
+      <div className="rankings-toolbar">
+        <ExportButton onExport={exportCsv} disabled={rows.length === 0} />
+      </div>
       <DataTable
         table={table}
         id="region-training-data-table"
