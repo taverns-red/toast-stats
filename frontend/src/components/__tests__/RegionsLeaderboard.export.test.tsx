@@ -136,11 +136,11 @@ describe('RegionsLeaderboard: Export CSV (#3568)', () => {
 
   it('writes plain spaces in every header, though the screen keeps a non-breaking one in the date', () => {
     renderBoard('/regions', '2026-10-25')
-    expect(screen.getByRole('table').textContent).toContain(' ')
+    expect(screen.getByRole('table').textContent).toContain('\u00a0')
     fireEvent.click(screen.getByRole('button', { name: /Export CSV/ }))
     const header = downloadCSV.mock.calls[0]![0].split('\n')[0]!
     expect(header).toContain('opens Nov 1')
-    expect(header).not.toContain(' ')
+    expect(header).not.toContain('\u00a0')
   })
 
   it('follows the sort in the URL', () => {
