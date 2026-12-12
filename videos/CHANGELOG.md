@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.6](https://github.com/taverns-red/toast-stats/compare/videos-v0.1.5...videos-v0.1.6) (2026-12-12)
+
+
+### Tests
+
+* CI zero-test guard, explicit passWithNoTests false ([#3541](https://github.com/taverns-red/toast-stats/issues/3541)) ([#3569](https://github.com/taverns-red/toast-stats/issues/3569)) ([8db3091](https://github.com/taverns-red/toast-stats/commit/8db30911f8aa5876eee270d70ad40210437ffd3a))
+
 ## [0.1.5](https://github.com/taverns-red/toast-stats/compare/videos-v0.1.4...videos-v0.1.5) (2026-10-29)
 
 

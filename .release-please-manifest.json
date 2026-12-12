@@ -1,9 +1,9 @@
 {
-  ".": "2.106.0",
-  "frontend": "3.82.0",
-  "packages/shared-contracts": "1.35.0",
-  "packages/collector-cli": "1.34.0",
-  "packages/analytics-core": "1.31.0",
-  "packages/mcp-server": "0.1.15",
-  "videos": "0.1.5"
+  ".": "2.107.0",
+  "frontend": "3.83.0",
+  "packages/shared-contracts": "1.35.1",
+  "packages/collector-cli": "1.34.1",
+  "packages/analytics-core": "1.31.1",
+  "packages/mcp-server": "0.1.16",
+  "videos": "0.1.6"
 }
