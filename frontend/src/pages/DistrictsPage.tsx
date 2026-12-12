@@ -94,9 +94,11 @@ const ACTIONS_SKELETON_WIDTHS = {
   freshnessPill: FRESHNESS_PILL_WIDTH,
   pyChip: 100, // "PY 26–27 ▾" picker (#2171 compact face, measured)
   // "Nov 26, 2026 · latest ▾" picker (#3440). The face holds the widest dated
-  // label (128.5px, latestDateLabel.ts) plus caret and padding: an estimate,
-  // not a measurement. e2e/landing-mobile-cls.smoke.ts re-measures it.
-  dateChip: 155,
+  // label plus caret and padding: 166.7px, measured on the #3576 preview at
+  // 1475px (no rule changes its font or padding from 768 up). Below 768 the
+  // skeleton is hidden; e2e/landing-header-tablet.smoke.ts (768/820) checks
+  // the shell against the loaded header.
+  dateChip: 167,
   exportBtn: 105, // "Export CSV" action button
   shareBtn: 85, // "Share" action button
 } as const
@@ -642,16 +644,16 @@ const DistrictsPage: React.FC = () => {
     })
   }
 
-  // #1846 — the phone context bar, mounted in the shell AND the loaded tree
-  // so the data landing never inserts it (CLS). The sheet's how-to is worded
-  // for touch; since #2249 it carries no district count (the sentence that
-  // did is gone with the orientation paragraph).
-  // #3440 — the date control names the date on screen; an ended year says
+  // The date control names the date on screen, and an ended year says
   // "year end". Worked out once here and passed down (R3).
   const resolvedYearEnded = isEndedProgramYear(
     selectedProgramYear,
     availableProgramYears
   )
+  // #1846 — the phone context bar, mounted in the shell AND the loaded tree
+  // so the data landing never inserts it (CLS). The sheet's how-to is worded
+  // for touch; since #2249 it carries no district count (the sentence that
+  // did is gone with the orientation paragraph).
   const landingContextBarProps = {
     resolvedYearEnded,
     selectedProgramYear,
