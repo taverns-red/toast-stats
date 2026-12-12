@@ -7684,8 +7684,8 @@
     margin: 0;
     padding: 12px 18px 4px;
     font-family: var(--sans);
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--heading-sub-size);
+    font-weight: var(--heading-sub-weight);
     color: var(--ink);
   }
 
@@ -7705,10 +7705,8 @@
     margin: 0;
     padding: 8px 18px 4px;
     font-family: var(--sans);
-    font-size: var(--tm-font-size-xs);
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-size: var(--heading-card-size);
+    font-weight: var(--heading-card-weight);
     color: var(--ink-3);
   }
 
