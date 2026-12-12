@@ -12,9 +12,11 @@
  * location-census-objects.csv (the path of every object with location text,
  * and its row count). None holds a value; see scripts/lib/locationCensus.ts.
  *
- * READ-ONLY: the only Cloud Storage calls are getFiles (list) and download.
- * locationCensusWorkflow.test.ts fails on any write, copy, delete or metadata
- * call in this file or the library.
+ * READ-ONLY: objects are listed with getFiles and read through
+ * readObjectMedia, via censusObjects in lib/gcsMedia.ts. This file may import
+ * only censusObjects from there. locationCensusWorkflow.test.ts fails on any
+ * write, copy, delete or metadata call, or raw authenticated request, on
+ * that path.
  *
  * Summary JSON on stdout; logs on stderr (R4). Exits 1 if any object failed.
  */

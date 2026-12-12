@@ -48,6 +48,16 @@ const read = (rel: string): string => {
   return fs.existsSync(p) ? fs.readFileSync(p, 'utf-8') : ''
 }
 
+const WRITE =
+  /\.(save|upload|delete|deleteFiles|setMetadata|createWriteStream|copy|move|rename|combine|makePublic|makePrivate|setStorageClass|restore|createResumableUpload|iam|acl|setRetentionPeriod|setLabels)\b/
+
+/** The text of `export [async] function name` up to its closing brace. */
+const functionBody = (src: string, name: string): string => {
+  const start = src.indexOf(`function ${name}(`)
+  expect(start, `${name} not found`).toBeGreaterThan(-1)
+  return src.slice(start, src.indexOf('\n}\n', start))
+}
+
 const source = read('.github/workflows/location-census.yml')
 const wf = (source ? parse(source) : {}) as Workflow
 const jobs = Object.entries(wf.jobs ?? {})
@@ -181,24 +191,46 @@ describe('location-census: never writes (#3460)', () => {
   })
 
   it('calls no Cloud Storage write, copy, delete or metadata method in the scripts', () => {
-    const WRITE =
-      /\.(save|upload|delete|deleteFiles|setMetadata|createWriteStream|copy|move|rename|combine|makePublic|makePrivate|setStorageClass|restore|createResumableUpload|iam|acl|setRetentionPeriod|setLabels)\b/
     for (const [f, text] of scriptSources) {
       expect(text, f).not.toMatch(WRITE)
       expect(text, f).not.toMatch(/\bgcloud\b|\bgsutil\b|child_process/)
     }
   })
 
-  it('lists with getFiles and reads through the GET-only media helper (#3535)', () => {
+  it('lists with getFiles and reads through the GET-only media helper', () => {
     const cli = read('scripts/location-census.ts')
     expect(cli).toMatch(/censusObjects\(/)
     expect(cli).not.toMatch(/\.download\(/)
-    const media = read('scripts/lib/gcsMedia.ts')
-    const start = media.indexOf('export async function censusObjects')
-    const body = media.slice(start, media.indexOf('\n}\n', start))
+    const body = functionBody(read('scripts/lib/gcsMedia.ts'), 'censusObjects')
     expect(body).toMatch(/\.getFiles\(/)
     expect(body).toMatch(/readObjectMedia\(/)
-    expect(body).not.toMatch(/\.(download|save|delete|copy|move|rename)\b/)
+    expect(body).not.toMatch(WRITE)
+    expect(body).not.toMatch(/\.download\b|authClient|method:/)
+  })
+
+  it('imports only censusObjects from gcsMedia, which also exports write helpers', () => {
+    const cli = read('scripts/location-census.ts')
+    const imports = [
+      ...cli.matchAll(
+        /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*'[^']*gcsMedia[^']*'/g
+      ),
+    ]
+    expect(imports.map(m => m[1]!.trim())).toEqual(['censusObjects'])
+    expect(cli).not.toMatch(/import\s+\*\s+as\s+\w+\s+from\s*'[^']*gcsMedia/)
+  })
+
+  it('makes no raw authenticated request in the census, and readObjectMedia sends only a GET', () => {
+    for (const f of [
+      'scripts/location-census.ts',
+      'scripts/lib/locationCensus.ts',
+    ]) {
+      expect(read(f), f).not.toMatch(/authClient|method:/)
+    }
+    const body = functionBody(
+      read('scripts/lib/gcsMedia.ts'),
+      'readObjectMedia'
+    )
+    expect(body).not.toMatch(/method:/)
   })
 })
 

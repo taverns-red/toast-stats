@@ -395,8 +395,7 @@ describe('rank-history pull reads (#2029)', () => {
 
 describe('location census reads (#3535)', () => {
   it('reads every snapshot object with no MaxListenersExceededWarning, returning stored gzip bytes', async () => {
-    const census = await censusObjects(storage, BUCKET)
-    const gz = census.filter(o => o.name.startsWith('snapshots/'))
+    const gz = await censusObjects(storage, BUCKET)
     expect(gz).toHaveLength(OBJECTS)
     let read: Buffer[] = []
     const warnings = await countListenerWarnings(async () => {

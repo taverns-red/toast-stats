@@ -112,7 +112,7 @@ export function rankHistoryBucket(
 }
 
 /**
- * The objects the location census reads (#3535): every object under
+ * The objects the location census reads: every object under
  * `snapshots/`, each read as its stored bytes (the census gunzips them).
  */
 export async function censusObjects(
