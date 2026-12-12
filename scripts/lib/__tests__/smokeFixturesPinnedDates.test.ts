@@ -88,21 +88,26 @@ describe('smokes that pin a date are covered by literal manifest paths (#2595)',
  * timing, so a missing file fails only on some runs. `{monthEnd}` covers a
  * rolling window, so each file is pinned by its literal date.
  */
-const PY_PAGE = /(['"`])(\/district\/\w+[^'"`]*[?&]py=(\d{4}))\1/g
+const PY_PAGE = /['"`]\/district\/\w+[^'"`]*[?&]py=(\d{4})(?=[&'"`#]|$)/g
+
+const pyYearsIn = (source: string) =>
+  [...source.matchAll(PY_PAGE)].map(m => Number(m[1]))
 
 const pyYears = new Set(
   fs
     .readdirSync(e2eDir)
     .filter(f => f.endsWith('.smoke.ts'))
     .filter(f => !PREVIEW_ONLY_SPECS.includes(`e2e/${f}`))
-    .flatMap(f =>
-      [...fs.readFileSync(path.join(e2eDir, f), 'utf-8').matchAll(PY_PAGE)].map(
-        m => Number(m[3])
-      )
-    )
+    .flatMap(f => pyYearsIn(fs.readFileSync(path.join(e2eDir, f), 'utf-8')))
 )
 
 describe('smokes that open a program year pin its checkpoint rankings', () => {
+  it('reads py= before more query text or a hash', () => {
+    expect(pyYearsIn("goto('/district/61?py=2024&x=1')")).toEqual([2024])
+    expect(pyYearsIn("goto('/district/61?py=2024#a')")).toEqual([2024])
+    expect(pyYearsIn("goto('/district/61?py=2024')")).toEqual([2024])
+  })
+
   it('finds the program years', () => {
     expect([...pyYears]).toContain(2024)
   })
