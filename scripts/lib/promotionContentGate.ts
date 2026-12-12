@@ -1553,7 +1553,9 @@ function checkMeetingTimes(path: string, value: unknown): string | null {
 /**
  * The families that can carry a club's free-text `location`: district
  * snapshots and month-end revisions, analytics, reports sidecars and the
- * clubs-by-region files. The same families the #3460 rewrite cleaned.
+ * clubs-by-region files. The first four are the families the #3460 rewrite
+ * cleaned; clubs-by-region was not touched by it and is gated as a
+ * precaution. The test for each is promotionContentGateLocation.test.ts.
  */
 const LOCATION_FAMILIES: readonly RegExp[] = [
   /^snapshots\/(\d{4}-\d{2}-\d{2})\/district_[A-Za-z0-9]+\.json$/,
