@@ -1,5 +1,5 @@
 /**
- * The region rankings CSV rows (#3300): headers and cells for every column,
+ * The region rankings CSV rows: headers and cells for every column,
  * built from the same values the table cells show.
  */
 import { describe, it, expect } from 'vitest'

@@ -162,7 +162,8 @@ export const RegionDistrictRankingsTable: React.FC<
   })
 
   // The file is the table as shown: the columns switched on, in table order,
-  // and the rows in the order the page sorted them.
+  // and the rows in the order the page sorted them. The export tests
+  // (RegionDistrictRankingsTable.export.test.tsx) pin the headers and rows.
   const exportCsv = () => {
     const shown = REGION_RANKINGS_COLUMN_IDS.filter(
       id => columns.visibility[id]

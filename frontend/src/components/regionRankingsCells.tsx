@@ -17,6 +17,7 @@ import {
 } from '../utils/distinguishedCountdown'
 import { signedDelta } from '../utils/displayFormat'
 import {
+  achievedTierOf,
   countdownOf,
   TIER_LABEL,
   type AchievedTier,
@@ -129,10 +130,8 @@ export const TierCell: React.FC<{
   district: RegionRankedDistrict
   meta: RegionRankingsTableMeta
 }> = ({ district, meta }) => {
-  const tier =
-    meta.awards?.distinguishedDistrict?.[district.districtId]?.currentTier ??
-    null
-  if (!tier || tier === 'NotDistinguished' || tier === 'Unknown') return dash
+  const tier = achievedTierOf(district, meta)
+  if (!tier) return dash
   return (
     <span
       className={`inline-flex items-center px-2 py-0.5 rounded-full text-sm font-semibold ${TIER_CLASS[tier]}`}

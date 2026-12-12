@@ -1,5 +1,5 @@
 /**
- * Export CSV on the region district rankings (#3300): the file is the table
+ * Export CSV on the region district rankings: the file is the table
  * the user is looking at, one row per district, in the visible columns.
  */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'

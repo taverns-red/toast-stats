@@ -1,14 +1,20 @@
 /**
- * The region district rankings as CSV rows (#3300): the columns the user has
- * on, in table order, one row per district in the order the table shows.
- * Numbers stay numbers so a spreadsheet can sort and total them. Trend is a
- * sparkline with no text value, so it is left out.
+ * The region district rankings as CSV rows: the columns the user has on, in
+ * table order, one row per district in the order the table shows. Numbers
+ * stay numbers so a spreadsheet can sort and total them. Trend is a sparkline
+ * with no text value, so it is left out. regionRankingsCsv.test.ts covers
+ * every column.
  */
 
 import { districtDisplayName } from '@taverns-red/shared-contracts'
 import type { CountdownCell } from '../utils/distinguishedCountdown'
 import { netClubGrowth } from './regionRankingsCells'
-import { countdownOf, TIER_LABEL } from './regionRankingsValues'
+import {
+  achievedTierOf,
+  countdownOf,
+  paymentsChange,
+  TIER_LABEL,
+} from './regionRankingsValues'
 import {
   regionRankingsColumnMeta,
   type RegionRankingsColumnId,
@@ -25,16 +31,6 @@ const countdownText = (cell: CountdownCell | null | undefined): Cell => {
   if (cell.kind === 'count') return cell.value
   if (cell.kind === 'met') return 'Met'
   return cell.met ? 'Yes' : ''
-}
-
-const tierText = (
-  d: RegionRankedDistrict,
-  meta: RegionRankingsTableMeta
-): string => {
-  const tier =
-    meta.awards?.distinguishedDistrict?.[d.districtId]?.currentTier ?? null
-  if (!tier || tier === 'NotDistinguished' || tier === 'Unknown') return ''
-  return TIER_LABEL[tier]
 }
 
 /** The cells one column contributes (District contributes two). */
@@ -64,7 +60,7 @@ const cellsFor = (
     case 'payments':
       return [d.totalPayments ?? 0]
     case 'paymentsDelta':
-      return [(d.totalPayments ?? 0) - (d.paymentBase ?? 0)]
+      return [paymentsChange(d)]
     case 'distBase':
       return [0]
     case 'distinguished':
@@ -81,8 +77,10 @@ const cellsFor = (
       return [countdownText(countdown?.educationTraining)]
     case 'cgd':
       return [countdownText(countdown?.clubGrowth)]
-    case 'tier':
-      return [tierText(d, meta)]
+    case 'tier': {
+      const tier = achievedTierOf(d, meta)
+      return [tier ? TIER_LABEL[tier] : '']
+    }
     case 'trend':
       return []
   }
