@@ -18,15 +18,11 @@ import {
 /**
  * The keeper dates for one GCS prefix (#3487).
  *
- * raw-csv/ folders are raw collection dates (a November close is collected
- * 2025-12-04), so the keepers are the closing collection dates.
- *
- * snapshots/ folders are named by month-end (2025-11-30). Every folder whose
- * name is the last day of its month is kept, whether or not raw metadata
- * names the month: months with no closing metadata (outages) and program
- * years with no raw-csv entries have no monthResults, yet their month-end
- * folders are published history. The first post-close daily of each
- * checkpoint month is kept too, as the raw-csv target does (#3452).
+ * raw-csv/ keeps the closing collection dates (a November close is collected
+ * 2025-12-04). snapshots/ keeps every folder named for a month-end, even when
+ * raw metadata has no entry for it: outage months and program years with no
+ * raw-csv entries have no monthResults, yet those folders are published
+ * history. The first post-close daily of a checkpoint month is kept too (#3452).
  * Enforced by pruneClassifier.test.ts ("keeperDatesForPrefix").
  *
  * @param folderDates - the dates listed under snapshots/ (ignored for raw-csv)
