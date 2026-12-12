@@ -286,6 +286,15 @@
   overflow-wrap: anywhere;
 }
 
+/* Missing-revision note under the headline (#3496, #3500): same muted ink. */
+.district-changes__skipped-note {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 0.875rem;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
 /* Region and world What Changed (#2476). The page reuses the district page's
    controls, headline and empty states above; these are its own sections.
    Tokens only, so light and dark remap together (Lessons 093/094). The KPI
