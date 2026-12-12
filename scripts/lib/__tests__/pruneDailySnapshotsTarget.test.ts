@@ -11,7 +11,9 @@
 import { describe, it, expect } from 'vitest'
 import { spawnSync } from 'node:child_process'
 import * as fs from 'node:fs'
+import * as os from 'node:os'
 import * as path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const REPO = process.cwd()
 const TSX = path.join(REPO, 'node_modules/.bin/tsx')
@@ -80,6 +82,31 @@ describe('prune-daily-snapshots --execute needs --target (#3487)', () => {
     expect(r.stderr).not.toContain(MESSAGE)
     expect(r.stderr).not.toContain(RAW_CSV_ONLY)
     expect(r.stdout).toContain('Target: raw-csv')
+  }, 60_000)
+
+  it('finds the script from the test file, not from the working directory (#3549)', () => {
+    const root = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '../../..'
+    )
+    const r = spawnSync(
+      path.join(root, 'node_modules/.bin/vitest'),
+      [
+        '--run',
+        '--root',
+        root,
+        '--config',
+        path.join(root, 'scripts/vitest.config.ts'),
+        '--maxWorkers=1',
+        '-t',
+        'its only caller passes',
+        'pruneDailySnapshotsTarget',
+      ],
+      { cwd: os.tmpdir(), encoding: 'utf-8', timeout: 60_000 }
+    )
+
+    expect(r.stdout + r.stderr).toContain('1 passed')
+    expect(r.status).toBe(0)
   }, 60_000)
 
   it('its only caller passes --target raw-csv explicitly', () => {
