@@ -29,6 +29,12 @@ describe('tierLineFit', () => {
     expect(tierLineFit({ text: 94, box: 72, line: 24 }).spare).toBe(-1)
   })
 
+  it('throws when the glyph remainder is under half a line, where rounding would hide a short box', () => {
+    // 3 lines + 10px: round() reads 3, though the text is on a fourth line.
+    expect(() => tierLineFit({ text: 82, box: 72, line: 24 })).toThrow(/glyph/)
+    expect(() => tierLineFit({ text: 72, box: 72, line: 24 })).toThrow(/glyph/)
+  })
+
   it('reports a box two lines too tall as two spare lines', () => {
     expect(tierLineFit({ text: 94, box: 144, line: 24 }).spare).toBe(2)
   })
