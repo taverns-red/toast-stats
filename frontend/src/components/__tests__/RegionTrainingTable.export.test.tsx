@@ -86,6 +86,22 @@ describe('RegionTrainingTable: Export CSV (#3568)', () => {
     ])
   })
 
+  it('exports a figure of 0 as 0, an unmeasured district as blank, and a round that has opened', () => {
+    renderTable({
+      opens: () => null,
+      rows: [
+        { districtId: '3', clubs: 10, rounds: [fig(0, 0), fig(40.2, 10)] },
+        { districtId: '4', clubs: 12, rounds: [null, fig(60, 30)] },
+      ],
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Export CSV/ }))
+    expect(downloadCSV.mock.calls[0]![0].split('\n')).toEqual([
+      'District,District name,Clubs,Round 1 (Jun–Aug): 4+,Round 1 (Jun–Aug): All 7,Round 2 (Nov–Feb): 4+,Round 2 (Nov–Feb): All 7',
+      'D3,District 3,10,0,0,40,10',
+      'D4,District 4,12,,,60,30',
+    ])
+  })
+
   it('leaves the date out of the filename when the data has none', () => {
     renderTable({ asOfDate: undefined })
     fireEvent.click(screen.getByRole('button', { name: /Export CSV/ }))
