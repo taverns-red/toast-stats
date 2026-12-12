@@ -45,6 +45,7 @@ export interface LazyWorldwideStandingProps {
   clubId: string
   goalsMet: number
   members: number
+  reserveReachedLine?: boolean
 }
 
 export const LazyWorldwideStanding: React.FC<LazyWorldwideStandingProps> = ({
