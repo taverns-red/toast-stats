@@ -20,11 +20,10 @@ import {
 } from '@tanstack/react-table'
 import { Link } from 'react-router-dom'
 import { DataTable } from './dataTable/DataTable'
-import {
-  formatPct,
-  roundMonths,
-  type TrainingRound,
-} from '../utils/officerTraining'
+import { ExportButton } from './ExportButton'
+import { downloadRegionTrainingCsv } from './regionTrainingCsv'
+import { figureOf, roundHeaderParts } from './regionTrainingValues'
+import { formatPct, type TrainingRound } from '../utils/officerTraining'
 import type {
   RegionTrainingMetric,
   RegionTrainingRow,
@@ -52,20 +51,8 @@ export interface RegionTrainingTableProps {
   onSort: (field: string) => void
   /** Where a district's own Training page is. */
   districtHref: (districtId: string) => string
-}
-
-const figureOf = (
-  row: RegionTrainingRow,
-  round: TrainingRound,
-  metric: RegionTrainingMetric
-): number | null => {
-  const f = row.rounds[round - 1]
-  if (!f) return null
-  return metric === 'dcp'
-    ? f.pctDcp
-    : metric === 'allSeven'
-      ? f.pctAllSeven
-      : f.pctAtThreshold
+  /** Snapshot date of the data, for the exported file's name. */
+  asOfDate?: string | undefined
 }
 
 const headerClass = (id: string): string =>
@@ -84,6 +71,7 @@ export const RegionTrainingTable: React.FC<RegionTrainingTableProps> = ({
   sort,
   onSort,
   districtHref,
+  asOfDate,
 }) => {
   const columns = colHelper.columns([
     colHelper.accessor(r => Number(r.districtId), {
@@ -108,19 +96,20 @@ export const RegionTrainingTable: React.FC<RegionTrainingTableProps> = ({
       return metrics.map(m => {
         // Each part stays whole; the header wraps only between them (#2318: a
         // phone broke "(Nov–" from "Feb)"). Reads as one phrase to AT.
+        const parts = roundHeaderParts(round, upcoming)
         const header = () => (
           <>
             <span className="region-training-table__round-part">
-              Round {round}
+              {parts.round}
             </span>{' '}
             <span className="region-training-table__round-part">
-              {roundMonths(round)}
+              {parts.months}
             </span>
-            {upcoming ? (
+            {parts.opens ? (
               <>
                 ,{' '}
                 <span className="region-training-table__round-part">
-                  {upcoming}
+                  {parts.opens}
                 </span>
               </>
             ) : null}
@@ -166,8 +155,16 @@ export const RegionTrainingTable: React.FC<RegionTrainingTableProps> = ({
     manualSorting: true,
   })
 
+  // The file is the table as shown, in the order the page sorted it.
+  // RegionTrainingTable.export.test.tsx pins the headers and rows.
+  const exportCsv = () =>
+    downloadRegionTrainingCsv(region, asOfDate, { rows, metrics, opens })
+
   return (
     <div className="districts-rankings-table-wrap districts-rankings-table-wrap--dt">
+      <div className="rankings-toolbar">
+        <ExportButton onExport={exportCsv} disabled={rows.length === 0} />
+      </div>
       <DataTable
         table={table}
         id="region-training-data-table"

@@ -2,8 +2,9 @@
 # published, before the cleanup of past files is proposed.
 #
 # Read-only. It signs in as the read-only data reader (objectViewer only) and
-# reads objects through scripts/location-census.ts, whose only storage calls
-# are list and download. Output is counts and object paths, never a value: the
+# reads objects through scripts/location-census.ts, which lists with getFiles
+# and reads through readObjectMedia via censusObjects (scripts/lib/gcsMedia.ts).
+# Output is counts and object paths, never a value: the
 # step summary and the artifact are the script's own files.
 # Pinned by scripts/lib/__tests__/locationCensusWorkflow.test.ts.
 #

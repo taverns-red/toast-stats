@@ -30,6 +30,10 @@ export default defineConfig({
     ),
   },
   test: {
+    // A run that collects zero tests must fail (#3541). Stated, not left to
+    // the default, so no step can pass on an empty selection. Enforced by
+    // scripts/lib/__tests__/vitestZeroTestsGuard.test.ts.
+    passWithNoTests: false,
     // Shared defaults — inherited by each project via `extends: true`.
     globals: true,
     environment: 'jsdom',

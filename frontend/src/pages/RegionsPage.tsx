@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useMemo, useRef } from 'react'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useQuery } from '@tanstack/react-query'
 import { fetchCdnRankings, fetchCdnRankingsForDate } from '../services/cdn'
@@ -129,6 +129,10 @@ const RegionsPage: React.FC = () => {
     [regionRollups, trainingDate, selectedProgramYear.label]
   )
 
+  // The leaderboard owns the sort and the columns; it hands its export up here
+  // for the phone's Page options (RegionsPage.phoneExport.test.tsx, #3573).
+  const exportLeaderboardCsv = useRef<(() => void) | null>(null)
+
   const isPhone = useIsMobile(768)
   const worldTraining = training && <RegionsTrainingWorld overview={training} />
 
@@ -209,6 +213,16 @@ const RegionsPage: React.FC = () => {
             })}
           />
         }
+        actions={
+          <button
+            type="button"
+            className="context-sheet__action"
+            disabled={displayedRollups.length === 0}
+            onClick={() => exportLeaderboardCsv.current?.()}
+          >
+            Export CSV
+          </button>
+        }
         about={lede}
         trail={[{ label: 'Regions' }]}
       />
@@ -265,6 +279,8 @@ const RegionsPage: React.FC = () => {
           trends={trends}
           training={rollupsLoading ? 'loading' : training}
           provisionalByRegion={provisionalByRegion}
+          asOfDate={data.asOfDate}
+          exportRef={exportLeaderboardCsv}
         />
         {provisionalByRegion.size > 0 && (
           <DistinguishedBasisNote className="text-sm mt-2" />

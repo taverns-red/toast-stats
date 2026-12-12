@@ -28,6 +28,7 @@ import type {
 import type { PruneIo } from './pruneGapDistricts.js'
 import type { RewriteIo } from './locationRewrite.js'
 import type { DrillIo } from './rawCsvRestoreDrill.js'
+import type { CensusObject } from './locationCensus.js'
 import { manifestDateOf } from './offsiteManifest.js'
 
 type RequestOptions = Parameters<Storage['authClient']['request']>[0]
@@ -108,6 +109,25 @@ export function rankHistoryBucket(
       },
     }),
   }
+}
+
+/**
+ * The objects the location census reads: every object under
+ * `snapshots/`, each read as its stored bytes (the census gunzips them).
+ */
+export async function censusObjects(
+  storage: Storage,
+  bucketName: string
+): Promise<CensusObject[]> {
+  const [files] = await storage
+    .bucket(bucketName)
+    .getFiles({ prefix: 'snapshots/' })
+  return files.map(f => ({
+    name: f.name,
+    size: Number(f.metadata.size ?? 0),
+    read: () =>
+      readObjectMedia(storage, bucketName, f.name, { decompress: false }),
+  }))
 }
 
 /** The listed fields the contact strip keeps, as strings. */

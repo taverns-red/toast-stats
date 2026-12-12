@@ -1,5 +1,5 @@
 import { districtDisplayName } from '@taverns-red/shared-contracts'
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo } from 'react'
 import {
   columnSizingFeature,
   columnVisibilityFeature,
@@ -18,6 +18,14 @@ import {
 import { DistrictTrendSparkline } from './DistrictTrendSparkline'
 import { DistinguishedCount, QualifyingTodayExtra } from './DistinguishedCount'
 import { DataTable } from './dataTable/DataTable'
+import { ExportButton } from './ExportButton'
+import { downloadRegionsLeaderboardCsv } from './regionsLeaderboardCsv'
+import {
+  distinguishedPercentOf,
+  trainingReading,
+  type TrainingMetric,
+  type TrainingSource,
+} from './regionsLeaderboardValues'
 import {
   LEADERBOARD_SIZES,
   leaderboardColumnIds,
@@ -75,6 +83,28 @@ export interface RegionsLeaderboardProps {
    * absent from the map = no extra beside that region's confirmed count.
    */
   provisionalByRegion?: ReadonlyMap<string, number> | undefined
+  /** Snapshot date of the data, for the exported file's name. */
+  asOfDate?: string | undefined
+  /**
+   * Filled with this table's export while it is mounted, so a button outside
+   * it (the phone's Page options) writes the same file as the table's own.
+   * RegionsPage.phoneExport.test.tsx compares the two.
+   */
+  exportRef?: React.MutableRefObject<(() => void) | null>
+}
+
+const RegisterExport: React.FC<{
+  exportRef: React.MutableRefObject<(() => void) | null> | undefined
+  run: () => void
+}> = ({ exportRef, run }) => {
+  useEffect(() => {
+    if (!exportRef) return
+    exportRef.current = run
+    return () => {
+      exportRef.current = null
+    }
+  }, [exportRef, run])
+  return null
 }
 
 export type RegionTrends =
@@ -94,7 +124,6 @@ const SORT_FIELDS = [
 ] as const
 type SortField = (typeof SORT_FIELDS)[number]
 
-type TrainingMetric = 'Dcp' | 'AllSeven'
 type TrainingField = `r${TrainingRound}${TrainingMetric}`
 
 const TRAINING_COLUMNS: ReadonlyArray<{
@@ -121,15 +150,13 @@ const METRIC_PHRASE: Record<TrainingMetric, string> = {
 
 /** A region's % in a training column; null = not started / not available. */
 const trainingValue = (
-  training: RegionsTrainingOverview | 'loading' | null | undefined,
+  training: TrainingSource,
   region: string,
   round: TrainingRound,
   metric: TrainingMetric
 ): number | null => {
-  if (!training || training === 'loading') return null
-  const r = training.forRegion(region).rounds[round - 1]!
-  if (r.state !== 'measured') return null
-  return metric === 'Dcp' ? r.figures.pctDcp : r.figures.pctAllSeven
+  const reading = trainingReading(training, region, round, metric)
+  return reading.kind === 'figure' ? reading.pct : null
 }
 
 /** Numeric sort key for a region row, per field. region sorts by its numeric
@@ -201,7 +228,7 @@ const buildPhoneMetrics = (
           />
         </span>
         <span className="block text-gray-600 theme-dark:text-gray-300">
-          {Math.round(r.distinguishedPercent)}%
+          {distinguishedPercentOf(r)}%
         </span>
       </>
     ),
@@ -302,6 +329,8 @@ export const RegionsLeaderboard: React.FC<RegionsLeaderboardProps> = ({
   trends,
   training,
   provisionalByRegion,
+  asOfDate,
+  exportRef,
 }) => {
   const [searchParams] = useSearchParams()
   const showTraining = training !== undefined && training !== null
@@ -397,28 +426,23 @@ export const RegionsLeaderboard: React.FC<RegionsLeaderboardProps> = ({
     round: TrainingRound,
     metric: TrainingMetric
   ): React.ReactNode => {
-    if (training === 'loading')
+    const reading = trainingReading(training, region, round, metric)
+    if (reading.kind === 'loading')
       return (
         <span className="region-training-cell__muted" aria-label="Loading">
           …
         </span>
       )
-    if (!overview) return null
-    const r = overview.forRegion(region).rounds[round - 1]!
+    if (reading.kind === 'none') return null
     // An expanded round says "not started" / "not available" once, in its 4+
     // column; the All 7 cell beside it stays a dash.
-    if (
-      metric === 'AllSeven' &&
-      (r.state === 'notStarted' || r.state === 'notAvailable')
-    )
+    if (reading.kind === 'dash')
       return <span className="region-training-cell__muted">{'\u2014'}</span>
-    if (r.state === 'notStarted')
+    if (reading.kind === 'notStarted')
       return <span className="region-training-cell__muted">not started</span>
-    if (r.state === 'notAvailable')
+    if (reading.kind === 'notAvailable')
       return <span className="region-training-cell__muted">not available</span>
-    const pct = formatPct(
-      metric === 'Dcp' ? r.figures.pctDcp : r.figures.pctAllSeven
-    )
+    const pct = formatPct(reading.pct)
     return (
       <Link
         to={trainingLink(region)}
@@ -602,7 +626,7 @@ export const RegionsLeaderboard: React.FC<RegionsLeaderboardProps> = ({
             confirmed={info.row.original.distinguishedClubs}
           />
           <span className="text-gray-600 theme-dark:text-gray-300 ml-1">
-            {'\u00b7'} {Math.round(info.row.original.distinguishedPercent)}%
+            {'\u00b7'} {distinguishedPercentOf(info.row.original)}%
           </span>
           <QualifyingTodayExtra
             provisional={provisionalByRegion?.get(info.row.original.region)}
@@ -624,59 +648,81 @@ export const RegionsLeaderboard: React.FC<RegionsLeaderboardProps> = ({
 
   const pageColumns = columns.filter(c => pageIds.has(c.id ?? ''))
 
+  // The file is the table as shown: the columns this width shows (every
+  // column on a phone, where the sheet holds them all), in the order sorted.
+  // RegionsLeaderboard.export.test.tsx pins the headers and rows.
+  const exportCsv = () =>
+    downloadRegionsLeaderboardCsv(
+      asOfDate,
+      (isPhone ? columns : pageColumns).map(c => ({
+        id: c.id ?? '',
+        header: typeof c.header === 'string' ? c.header : (c.id ?? ''),
+      })),
+      sorted,
+      { training, provisionalByRegion }
+    )
+
   const leaderboardTable = (variant: 'page' | 'sheet') => (
-    <LeaderboardTable
-      rows={sorted}
-      columns={variant === 'page' ? pageColumns : columns}
-      sort={sort}
-      onSort={toggleSort}
-      inScroller={variant === 'sheet'}
-      sizes={variant === 'page' ? leaderboardSizes(tier) : LEADERBOARD_SIZES}
-    />
+    <>
+      <div className="rankings-toolbar">
+        <ExportButton onExport={exportCsv} />
+      </div>
+      <LeaderboardTable
+        rows={sorted}
+        columns={variant === 'page' ? pageColumns : columns}
+        sort={sort}
+        onSort={toggleSort}
+        inScroller={variant === 'sheet'}
+        sizes={variant === 'page' ? leaderboardSizes(tier) : LEADERBOARD_SIZES}
+      />
+    </>
   )
 
   // Below 768 (#1834): region + 2 chosen metrics, no side-scroll; the
   // complete table moves into the full-screen sheet. ≥768 is unchanged.
   return (
-    <PriorityColumnsTable<RegionRollup, SortField>
-      label="Region rankings"
-      rows={sorted}
-      rowKey={r => r.region}
-      identityHeader="Region"
-      identitySortField="region"
-      renderIdentity={r => (
-        <Link
-          to={`/region/${r.region}`}
-          aria-label={`Region ${r.region} — leader ${districtDisplayName(r.leadingDistrictName)}`}
-          className={showTrend ? 'region-identity' : undefined}
-        >
-          <span className="font-semibold">Region {r.region}</span>
-          <span className="truncate text-gray-600 theme-dark:text-gray-300">
-            lead D{r.leadingDistrictId}
-          </span>
-          {/* Own line under the label (as on /region/:n, #1815): beside it
-              the 60px line would clip the identity at 375 (Lesson 134). */}
-          {showTrend && (
-            <span className="region-identity__trend">
-              <DistrictTrendSparkline series={trendOf(r.region)} />
+    <>
+      <RegisterExport exportRef={exportRef} run={exportCsv} />
+      <PriorityColumnsTable<RegionRollup, SortField>
+        label="Region rankings"
+        rows={sorted}
+        rowKey={r => r.region}
+        identityHeader="Region"
+        identitySortField="region"
+        renderIdentity={r => (
+          <Link
+            to={`/region/${r.region}`}
+            aria-label={`Region ${r.region} — leader ${districtDisplayName(r.leadingDistrictName)}`}
+            className={showTrend ? 'region-identity' : undefined}
+          >
+            <span className="font-semibold">Region {r.region}</span>
+            <span className="truncate text-gray-600 theme-dark:text-gray-300">
+              lead D{r.leadingDistrictId}
             </span>
-          )}
-        </Link>
-      )}
-      metrics={phoneMetrics}
-      defaultMetricIds={['paidClubs', 'score']}
-      sort={sort}
-      onSort={toggleSort}
-      fullTableTitle="Regions — all columns"
-      sheetTable={leaderboardTable('sheet')}
-      fullTable={
-        // >=768: the shared DataTable. The header sticks to the page while the
-        // columns fit; only when they cannot does it scroll sideways, as a
-        // labelled, focusable region with edge cues (WCAG 2.1.1).
-        <div className="districts-rankings-table-wrap districts-rankings-table-wrap--dt">
-          {leaderboardTable('page')}
-        </div>
-      }
-    />
+            {/* Own line under the label (as on /region/:n, #1815): beside it
+              the 60px line would clip the identity at 375 (Lesson 134). */}
+            {showTrend && (
+              <span className="region-identity__trend">
+                <DistrictTrendSparkline series={trendOf(r.region)} />
+              </span>
+            )}
+          </Link>
+        )}
+        metrics={phoneMetrics}
+        defaultMetricIds={['paidClubs', 'score']}
+        sort={sort}
+        onSort={toggleSort}
+        fullTableTitle="Regions — all columns"
+        sheetTable={leaderboardTable('sheet')}
+        fullTable={
+          // >=768: the shared DataTable. The header sticks to the page while the
+          // columns fit; only when they cannot does it scroll sideways, as a
+          // labelled, focusable region with edge cues (WCAG 2.1.1).
+          <div className="districts-rankings-table-wrap districts-rankings-table-wrap--dt">
+            {leaderboardTable('page')}
+          </div>
+        }
+      />
+    </>
   )
 }

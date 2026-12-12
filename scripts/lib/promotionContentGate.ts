@@ -1553,7 +1553,9 @@ function checkMeetingTimes(path: string, value: unknown): string | null {
 /**
  * The families that can carry a club's free-text `location`: district
  * snapshots and month-end revisions, analytics, reports sidecars and the
- * clubs-by-region files. The same families the #3460 rewrite cleaned.
+ * clubs-by-region files. The first four are the families the #3460 rewrite
+ * cleaned; clubs-by-region was not touched by it and is gated as a
+ * precaution. The test for each is promotionContentGateLocation.test.ts.
  */
 const LOCATION_FAMILIES: readonly RegExp[] = [
   /^snapshots\/(\d{4}-\d{2}-\d{2})\/district_[A-Za-z0-9]+\.json$/,
@@ -1566,7 +1568,18 @@ const LOCATION_FAMILIES: readonly RegExp[] = [
 const SAFE_WORD = /^[A-Za-z0-9_]{1,40}$/
 
 /**
- * Where the first non-empty `location` value is, or null. The key matches in
+ * Only a blank string, null or a missing key leaks nothing. Anything else
+ * (text, or a number, array or object that could wrap text) is refused: the
+ * analytics and clubPerformance files have no schema to catch an odd shape.
+ * Enforced by promotionContentGateLocation.test.ts.
+ */
+function leaksLocation(value: unknown): boolean {
+  if (value === null || value === undefined) return false
+  return typeof value !== 'string' || value.trim() !== ''
+}
+
+/**
+ * Where the first leaking `location` value is, or null. The key matches in
  * any casing at any depth; an empty or missing one passes, since it leaks
  * nothing. Returns only a path of safe key names and the nearest club id,
  * never the value: the step summary goes to CI logs.
@@ -1589,7 +1602,7 @@ function findNonEmptyLocation(
     if (typeof node !== 'object' || node === null) return null
     const row = node as Record<string, unknown>
     let here = club
-    for (const key of ['clubId', 'club', 'clubNumber', 'Club Number']) {
+    for (const key of ['clubId', 'club', 'clubNumber', 'Club Number', 'id']) {
       const id = row[key]
       if (
         (typeof id === 'string' || typeof id === 'number') &&
@@ -1602,11 +1615,7 @@ function findNonEmptyLocation(
     for (const [key, child] of Object.entries(row)) {
       const name = SAFE_WORD.test(key) ? key : '?'
       const at = path ? `${path}.${name}` : name
-      if (
-        key.toLowerCase() === 'location' &&
-        typeof child === 'string' &&
-        child.trim() !== ''
-      ) {
+      if (key.toLowerCase() === 'location' && leaksLocation(child)) {
         return { path: at, club: here }
       }
       const hit = walk(child, at, here)

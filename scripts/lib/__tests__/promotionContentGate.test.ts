@@ -488,9 +488,11 @@ describe('checkObject — no club contact fields (#2026)', () => {
     expect(check(ANALYTICS_PATH, plain(analytics))).toBeNull()
   })
 
-  // #1789 publishes the scrubbed FAC location and the parsed schedule on
-  // clubs[] and ClubTrend. They are not contact fields: the gate must pass
-  // them, and must still hold an email/phone that rides alongside them.
+  // The parsed schedule is not a contact field, so the contact check passes
+  // it, and still holds an email/phone beside it. `location` is no longer
+  // published (#3460): these objects carry no manifest hash, so only the
+  // contact check runs on them. The location rule is in
+  // promotionContentGateLocation.test.ts.
   const facFields = {
     location: 'Community Centre, Room 2',
     meetingSchedule: [
@@ -504,7 +506,7 @@ describe('checkObject — no club contact fields (#2026)', () => {
     ],
   }
 
-  it('passes clubs[] and ClubTrend carrying location + meetingSchedule (#1789)', () => {
+  it('does not hold location + meetingSchedule on an object with no manifest hash', () => {
     expect(
       check(SNAPSHOT_PATH, plain(snapshot({ clubId: '2', ...facFields })))
     ).toBeNull()

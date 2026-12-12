@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.35.1](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.35.0...shared-contracts-v1.35.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **e2e:** fail the fixture refresh on a missing post-close checkpoint file ([#3561](https://github.com/taverns-red/toast-stats/issues/3561)) ([#3563](https://github.com/taverns-red/toast-stats/issues/3563)) ([a8a567d](https://github.com/taverns-red/toast-stats/commit/a8a567d8bf032556fa993376161d70155ca9e349))
+
+
+### Tests
+
+* CI zero-test guard, explicit passWithNoTests false ([#3541](https://github.com/taverns-red/toast-stats/issues/3541)) ([#3569](https://github.com/taverns-red/toast-stats/issues/3569)) ([8db3091](https://github.com/taverns-red/toast-stats/commit/8db30911f8aa5876eee270d70ad40210437ffd3a))
+
 ## [1.35.0](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.34.0...shared-contracts-v1.35.0) (2026-12-11)
 
 

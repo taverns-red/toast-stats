@@ -194,6 +194,7 @@ const RegionTrainingPage: React.FC = () => {
                 : null
             }
             sort={sort}
+            asOfDate={date ?? undefined}
             onSort={field => toggleSort(field as SortField)}
             districtHref={districtId =>
               trainingPageUrl(districtId, {

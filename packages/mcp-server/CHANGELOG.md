@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.16](https://github.com/taverns-red/toast-stats/compare/toast-stats-mcp-v0.1.15...toast-stats-mcp-v0.1.16) (2026-12-12)
+
+
+### Tests
+
+* CI zero-test guard, explicit passWithNoTests false ([#3541](https://github.com/taverns-red/toast-stats/issues/3541)) ([#3569](https://github.com/taverns-red/toast-stats/issues/3569)) ([8db3091](https://github.com/taverns-red/toast-stats/commit/8db30911f8aa5876eee270d70ad40210437ffd3a))
+
 ## [0.1.15](https://github.com/taverns-red/toast-stats/compare/toast-stats-mcp-v0.1.14...toast-stats-mcp-v0.1.15) (2026-12-06)
 
 

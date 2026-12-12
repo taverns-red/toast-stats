@@ -1,3 +1,11 @@
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ClubPanel } from './ClubPanel'
@@ -22,7 +30,10 @@ import { RENEWAL_DUES_FAQ_URL } from '../../utils/programYearDeadlines'
  * A window that bridges a missing snapshot says so on its line.
  *
  * While the snapshots load (or before the panel nears the viewport) the list
- * holds skeleton rows of the real row height, so nothing below it shifts.
+ * holds skeleton rows. Every state shares one clipped height for the list and
+ * its notes, and the same reserved slots for the button and link, so the feed's
+ * arrival moves nothing below the panel. club-changes-cls.smoke.ts enforces
+ * that.
  * Only an in-flight read sets aria-busy: a card that has not started reading
  * is not busy, or the page would never settle for a reader who stops above
  * it (PR #2446, the club-hero-cls smoke).
@@ -68,6 +79,33 @@ export function ClubRecentChangesPanel({
   clubId: string | undefined
 }) {
   const ready = !isLoading && feed !== null ? feed : null
+  const clipId = useId()
+  const clipRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const [expanded, setExpanded] = useState(false)
+  const [clipped, setClipped] = useState(false)
+  const entryCount = ready?.comparable ? ready.entries.length : 0
+
+  // Only a browser knows whether the content is taller than its clip. It is
+  // measured while collapsed (an open list keeps its button) and again
+  // whenever the clip or its content changes size: a folded panel opening, a
+  // font swap, a resize.
+  const measure = useCallback(() => {
+    const el = clipRef.current
+    if (el && !expanded) {
+      setClipped(ready !== null && el.scrollHeight > el.clientHeight + 1)
+    }
+  }, [expanded, ready])
+  useLayoutEffect(measure, [measure])
+  useEffect(() => {
+    const clip = clipRef.current
+    const content = contentRef.current
+    if (!clip || !content || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(clip)
+    observer.observe(content)
+    return () => observer.disconnect()
+  }, [measure])
 
   let body: ReactNode
   if (!ready) {
@@ -144,42 +182,71 @@ export function ClubRecentChangesPanel({
       meta={`Last ${FEED_WINDOW_DAYS} days`}
       busy={isLoading}
     >
-      {body}
-      {ready?.comparable && ready.truncated && (
-        <p className="club-changes__note">
-          Showing the latest {ready.entries.length} of {ready.totalEvents}{' '}
-          changes.
-        </p>
-      )}
-      {ready?.comparable && missing > 0 && (
-        <p className="club-changes__note">
-          No data for {plural(missing, 'date', 'dates')} in this period; changes
-          across {missing === 1 ? 'it are' : 'them are'} shown combined.
-        </p>
-      )}
-      {ready?.hasReasons && (
-        <p className="club-changes__note">
-          Dues are due April 1 and October 1. Source:{' '}
-          <a href={RENEWAL_DUES_FAQ_URL} target="_blank" rel="noreferrer">
-            Toastmasters Renewal Dues FAQ
-          </a>
-          ; Distinguished Club Program (Item 1111), p. 8.
-        </p>
-      )}
-      {ready?.comparable &&
-        districtId &&
-        clubId &&
-        ready.windowStart &&
-        ready.windowEnd && (
-          <p className="club-changes__more">
-            <Link
-              to={`/district/${districtId}/changes?from=${ready.windowStart}&to=${ready.windowEnd}&club=${encodeURIComponent(clubId)}`}
-            >
-              All this club’s changes in What Changed,{' '}
-              {formatFeedWindow(ready.windowStart, ready.windowEnd)}
-            </Link>
-          </p>
+      <div
+        id={clipId}
+        ref={clipRef}
+        className={`club-changes__clip${expanded ? ' club-changes__clip--open' : ''}`}
+        data-clipped={clipped ? 'true' : undefined}
+      >
+        <div ref={contentRef} className="club-changes__content">
+          {body}
+          {ready?.comparable && ready.truncated && (
+            <p className="club-changes__note">
+              Showing the latest {ready.entries.length} of {ready.totalEvents}{' '}
+              changes.
+            </p>
+          )}
+          {ready?.comparable && missing > 0 && (
+            <p className="club-changes__note">
+              No data for {plural(missing, 'date', 'dates')} in this period;
+              changes across {missing === 1 ? 'it are' : 'them are'} shown
+              combined.
+            </p>
+          )}
+          {ready?.hasReasons && (
+            <p className="club-changes__note">
+              Dues are due April 1 and October 1. Source:{' '}
+              <a href={RENEWAL_DUES_FAQ_URL} target="_blank" rel="noreferrer">
+                Toastmasters Renewal Dues FAQ
+              </a>
+              ; Distinguished Club Program (Item 1111), p. 8.
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="club-changes__controls">
+        {clipped && (
+          <button
+            type="button"
+            className="club-changes__toggle"
+            aria-expanded={expanded}
+            aria-controls={clipId}
+            onClick={() => setExpanded(open => !open)}
+          >
+            {expanded
+              ? 'Show fewer changes'
+              : entryCount > 0
+                ? `Show all ${entryCount} changes`
+                : 'Show more'}
+          </button>
         )}
+      </div>
+      <div className="club-changes__linkrow">
+        {ready?.comparable &&
+          districtId &&
+          clubId &&
+          ready.windowStart &&
+          ready.windowEnd && (
+            <p className="club-changes__more">
+              <Link
+                to={`/district/${districtId}/changes?from=${ready.windowStart}&to=${ready.windowEnd}&club=${encodeURIComponent(clubId)}`}
+              >
+                All this club’s changes in What Changed,{' '}
+                {formatFeedWindow(ready.windowStart, ready.windowEnd)}
+              </Link>
+            </p>
+          )}
+      </div>
     </ClubPanel>
   )
 }

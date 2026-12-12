@@ -366,19 +366,8 @@ async function openCard(page: Page, shape: Shape) {
   const card = page.locator(CARD)
   await card.waitFor({ state: 'visible', timeout: 60_000 })
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
-  // "Recent changes", above the card, swaps 3 skeleton rows for its feed
-  // when it nears the viewport (199px to 518px at 360px). Scrolling straight
-  // to the card, scroll anchoring usually hides that, but about one run in
-  // four at 360px it moved the card 319px (0.017). That shift is the feed's,
-  // not this card's, so it lands first, with the panel's foot at the
-  // viewport's foot: it grows below the screen, so nothing on screen moves.
-  const changes = page.locator('.club-changes')
-  if ((await changes.count()) > 0) {
-    await changes.evaluate(el => el.scrollIntoView({ block: 'end' }))
-    await expect(page.locator('.club-changes__row--skeleton')).toHaveCount(0, {
-      timeout: 30_000,
-    })
-  }
+  // "Recent changes", above the card, holds its height while its feed loads
+  // (#3516, club-changes-cls.smoke.ts), so the card needs no wait for it.
   await card.scrollIntoViewIfNeeded()
   await expect(visibleWorldRows(page).first()).toContainText('Loading', {
     timeout: 30_000,

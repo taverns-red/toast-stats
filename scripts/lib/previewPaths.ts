@@ -37,6 +37,7 @@ export const PREVIEW_PATHS = [
   // the fixtures the shards read instead of live cdn-staging (#2545)
   'scripts/refresh-smoke-fixtures.ts',
   'scripts/lib/smokeFixtures.ts',
+  'scripts/lib/smokeFixturePostClose.ts',
   'scripts/lib/cdnSchemaCanary.ts', // its schema pass reuses these
   'scripts/lib/zodIssueSummary.ts',
   'scripts/lib/reportSidecarPath.ts',

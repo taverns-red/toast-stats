@@ -36,6 +36,10 @@ import {
 } from '@taverns-red/shared-contracts'
 import { decodeCdnJson } from './cdnSchemaCanary.js'
 import { isReportSidecar } from './reportSidecarPath.js'
+import {
+  missingPostCloseFiles,
+  type PinnedCheckpoint,
+} from './smokeFixturePostClose.js'
 import { summarizeZodIssues } from './zodIssueSummary.js'
 
 export interface ManifestEntry {
@@ -568,6 +572,68 @@ export function withinPendingWindow(
   return age >= 0 && age <= PENDING_SIDECAR_WINDOW_MS
 }
 
+/**
+ * Every date in config/district-snapshot-index.json: the union over districts,
+ * as the page builds it (`availableSnapshotDates`). The file is either flat
+ * (`{ "10": [...] }`) or nested (`{ districts: { "10": [...] } }`).
+ */
+function indexDates(raw: unknown): string[] {
+  const root = (raw ?? {}) as Record<string, unknown>
+  const nested = root['districts']
+  const byDistrict = (
+    nested && typeof nested === 'object' && !Array.isArray(nested)
+      ? nested
+      : root
+  ) as Record<string, unknown>
+  const union = new Set<string>()
+  for (const dates of Object.values(byDistrict)) {
+    if (!Array.isArray(dates)) continue
+    for (const d of dates) if (typeof d === 'string') union.add(d)
+  }
+  return [...union]
+}
+
+const CHECKPOINT_RANKINGS =
+  /^snapshots\/(\d{4}-(?:09-30|03-31))\/all-districts-rankings\.json$/
+
+/**
+ * One failure line per post-close rankings file a pinned Club Growth
+ * checkpoint reads that the manifest lacks (#3561). The dates come from the
+ * district snapshot index, which the page plans from; the as-of date from
+ * each checkpoint file's `metadata.sourceCsvDate`; a checkpoint the CDN
+ * doesn't have (optional, 404) reads nothing, so it is skipped.
+ */
+async function postCloseFailures(
+  entries: ResolvedEntry[],
+  getJson: (path: string) => Promise<unknown>
+): Promise<string[]> {
+  const checkpoints: PinnedCheckpoint[] = []
+  for (const { path } of entries) {
+    const date = CHECKPOINT_RANKINGS.exec(path)?.[1]
+    if (!date) continue
+    let file: { metadata?: { sourceCsvDate?: unknown } } | null
+    try {
+      file = (await getJson(path)) as typeof file
+    } catch {
+      continue
+    }
+    const closeDate = file?.metadata?.sourceCsvDate
+    if (typeof closeDate === 'string' && calendarMs(closeDate.slice(0, 10))) {
+      checkpoints.push({ date, closeDate })
+    }
+  }
+  if (checkpoints.length === 0) return []
+  const dates = indexDates(await getJson('config/district-snapshot-index.json'))
+  return missingPostCloseFiles(
+    checkpoints,
+    dates,
+    new Set(entries.map(e => e.path))
+  ).map(
+    path =>
+      `${path}: a pinned Club Growth checkpoint reads this post-close file (resolvePostCloseDate), and the manifest does not list it`
+  )
+}
+
 const CONCURRENCY = 8
 
 async function inBatches<T, R>(
@@ -730,6 +796,14 @@ export async function refreshFixtures(options: {
       index[entry.path] = { status: res.status, contentType: res.contentType }
     }
   })
+
+  try {
+    failures.push(...(await postCloseFailures(entries, getJson)))
+  } catch (err) {
+    failures.push(
+      `cannot check the pinned checkpoints' post-close files: ${err instanceof Error ? err.message : String(err)}`
+    )
+  }
 
   mkdirSync(outDir, { recursive: true })
   writeFileSync(join(outDir, '_index.json'), JSON.stringify(index, null, 1))

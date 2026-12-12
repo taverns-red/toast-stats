@@ -790,4 +790,7 @@ export {
 } from './schemas/education-timeline.schema.js'
 
 // Club Growth post-close window, shared by the frontend and prune (#3452)
-export { POST_CLOSE_GRACE_DAYS } from './clubGrowth/postCloseWindow.js'
+export {
+  POST_CLOSE_GRACE_DAYS,
+  resolvePostCloseDate,
+} from './clubGrowth/postCloseWindow.js'
