@@ -5374,7 +5374,11 @@
     }
   }
 
+  /* `inherit`: responsive.css sets every span to max(1.4, ...) = 21px, which
+     would otherwise make the filled line 1px taller than the 20px reserve
+     (#3474). */
   .district-revised-note__cta {
+    line-height: inherit;
     white-space: nowrap;
   }
 
