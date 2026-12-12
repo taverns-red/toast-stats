@@ -5362,10 +5362,11 @@
 
   /* Side by side (980px+), the note gets its own row under the controls. The
      row reserves the note's one line, so the action column is 72px before
-     and after the revision index lands and the section bar never moves.
+     and after the revision index lands and the section tabs never move.
      `contain: inline-size` keeps the sentence out of the column's width.
      Tested in DistrictRevisedNote.test.tsx; the smoke in
-     district-subpages-cls.smoke.ts (#3474) measures the bar. */
+     district-subpages-cls.smoke.ts (#3474) measures the tab row
+     (`district-subnav`). */
   @media (min-width: 980px) {
     .district-revised-note {
       flex-basis: 100%;
@@ -5376,7 +5377,7 @@
 
   /* `inherit`: responsive.css sets every span to max(1.4, ...) = 21px, which
      would otherwise make the filled line 1px taller than the 20px reserve
-     (#3474). */
+     (#3474). Tested in DistrictRevisedNote.test.tsx. */
   .district-revised-note__cta {
     line-height: inherit;
     white-space: nowrap;
@@ -5426,7 +5427,7 @@
        not move when the web font replaces the fallback (#2685). */
     max-width: 29.8em;
     /* #2646 (HUB-07): reserve two lines. A one-line lede (Divisions) put the
-       section bar 20px higher than a two-line one (Clubs, Map), so it moved
+       tab row 20px higher than a two-line one (Clubs, Map), so it moved
        under the pointer between tabs. */
     min-height: calc(2 * 1.45em);
   }
