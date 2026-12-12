@@ -221,12 +221,17 @@ export function mergeFacIntoSnapshot(
       data: {
         ...snapshot.data,
         // #2026: no row keeps a contact email/phone, a legacy one included.
-        clubPerformance: enrichedClubs.map(omitClubContactFields),
+        // #3472: and no stale free-text location, matched or not.
+        clubPerformance: enrichedClubs.map(r =>
+          withoutLocation(omitClubContactFields(r))
+        ),
         // Only spread .clubs[] back when we actually had one to enrich.
         // Undefined when the snapshot lacked the parsed array (older
         // shape) so we don't fabricate it.
         ...(enrichedParsedClubs !== undefined && {
-          clubs: enrichedParsedClubs.map(omitClubContactFields),
+          clubs: enrichedParsedClubs.map(r =>
+            withoutLocation(omitClubContactFields(r))
+          ),
         }),
         prospectiveClubs,
       },
@@ -250,6 +255,20 @@ function withoutStalePoint<T extends Record<string, unknown>>(
   if ('coordinates' in enrichment || !('coordinates' in merged)) return merged
   const rest: Record<string, unknown> = { ...merged }
   delete rest['coordinates']
+  return rest as T
+}
+
+/**
+ * The row without a free-text `location`: the merge writes none, so one on
+ * the target row is stale, and published text can name people. Enforced by
+ * FindAClubMerger.test.ts (#3472).
+ */
+function withoutLocation<T>(row: T): T {
+  if (typeof row !== 'object' || row === null || !('location' in row)) {
+    return row
+  }
+  const rest: Record<string, unknown> = { ...row }
+  delete rest['location']
   return rest as T
 }
 

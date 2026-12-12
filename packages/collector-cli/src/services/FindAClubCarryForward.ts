@@ -146,6 +146,18 @@ function scrubProspective(club: Row): Row {
   return omitClubContactFields(out)
 }
 
+/**
+ * The row without a free-text `location`: one on the rebuilt row is stale,
+ * and published text can name people. Enforced by
+ * FindAClubCarryForward.test.ts (#3472).
+ */
+function omitLocation(row: Row): Row {
+  if (!('location' in row)) return row
+  const rest: Row = { ...row }
+  delete rest['location']
+  return rest
+}
+
 /** The FAC fields of each prior row, by canonical club id. */
 function facFieldsById(
   rows: Row[],
@@ -208,9 +220,11 @@ export function carryForwardFac(
       const row = raw as Row
       const id = normalizeClubId(row[idKey])
       const picked = id ? fac.get(id) : undefined
-      if (!picked) return omitClubContactFields(row)
+      if (!picked) return omitLocation(omitClubContactFields(row))
       carried += 1
-      return omitClubContactFields({ ...row, ...scrubCarried(picked) })
+      return omitLocation(
+        omitClubContactFields({ ...row, ...scrubCarried(picked) })
+      )
     })
   }
 

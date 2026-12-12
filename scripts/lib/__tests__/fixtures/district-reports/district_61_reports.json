@@ -18,7 +18,7 @@
           "area": "33",
           "renewalStatus": "Verified complete - 01/30/2026",
           "name": "Los Amigos Online",
-          "location": "Ottawa"
+          "location": ""
         },
         {
           "club": "1036983",
@@ -26,7 +26,7 @@
           "area": "53",
           "renewalStatus": "Verified complete - 03/16/2026",
           "name": "Maîtres parleurs de Blainville",
-          "location": "Blainville"
+          "location": ""
         }
       ]
     },
@@ -45,7 +45,7 @@
           "area": "33",
           "renewalStatus": "Verified complete - 08/03/2026",
           "name": "Los Amigos Online",
-          "location": "Ottawa"
+          "location": ""
         },
         {
           "club": "1036983",
@@ -53,7 +53,7 @@
           "area": "53",
           "renewalStatus": "Verified complete - 08/03/2026",
           "name": "Maîtres parleurs de Blainville",
-          "location": "Blainville"
+          "location": ""
         }
       ]
     },
@@ -130,7 +130,7 @@
           "division": "D",
           "area": "33",
           "name": "Los Amigos Online",
-          "location": "Ottawa",
+          "location": "",
           "award": "MS1Motivational Strategies Level 1",
           "achievementCount": 2
         },
@@ -139,7 +139,7 @@
           "division": "D",
           "area": "33",
           "name": "Los Amigos Online",
-          "location": "Ottawa",
+          "location": "",
           "award": "VC3Visionary Communication Level 3",
           "achievementCount": 1
         }
@@ -201,7 +201,7 @@
           "club": "28678700",
           "status": "Prospective",
           "name": "Parole Chrétienne et Passionné de Dieu",
-          "location": "Hawkesbury",
+          "location": "",
           "prospect": "#1 Application to Organize Complete - 04/15/2025Payment Complete - 04/19/2025"
         },
         {
@@ -210,7 +210,7 @@
           "club": "28679454",
           "status": "Prospective",
           "name": "Perth, CAN Prospective Club",
-          "location": "Perth",
+          "location": "",
           "prospect": "#1 Application to Organize Complete - 12/03/2025Payment Complete - 12/03/2025"
         }
       ]
