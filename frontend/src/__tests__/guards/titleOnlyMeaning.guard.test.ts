@@ -138,6 +138,11 @@ describe('title-only meaning guard', () => {
     expect(
       titleOnlyMatches('const a = <span title="x">{n}</span>')
     ).toHaveLength(1)
+    expect(
+      titleOnlyMatches(
+        'const a = <span title="x" aria-describedby="d">{n}</span>'
+      )
+    ).toHaveLength(1)
     expect(titleOnlyMatches('const a = <abbr title="x" />')).toHaveLength(0)
     expect(titleOnlyMatches('const a = <Card title="x" />')).toHaveLength(0)
   })
