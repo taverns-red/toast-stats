@@ -1,5 +1,4 @@
 import { test, expect, type Page } from './fixtures/test'
-import type { TestInfo } from '@playwright/test'
 import { fixtureFetch, relayCdnRead } from './helpers/cdnFixtures'
 import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
 
@@ -173,7 +172,7 @@ async function holdFeedReads(page: Page, worstCase: boolean): Promise<Held> {
 async function feedArrivesLate(
   page: Page,
   browserName: string,
-  testInfo: TestInfo,
+  testInfo: Parameters<typeof reportCls>[0],
   { width, scheme, worstCase }: Scenario
 ) {
   await page.emulateMedia({ colorScheme: scheme })
