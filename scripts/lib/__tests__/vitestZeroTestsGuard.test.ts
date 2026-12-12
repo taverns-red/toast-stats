@@ -45,8 +45,11 @@ function walk(dir: string, out: string[] = []): string[] {
 const ALL_FILES = walk(ROOT)
 const rel = (f: string) => path.relative(ROOT, f)
 
-const vitestConfigs = ALL_FILES.filter(f =>
-  /(^|\/)vitest[^/]*\.config\.(ts|mts|js|mjs)$/.test(rel(f))
+// Fixture configs are inputs to other tests, never run by a CI step.
+const vitestConfigs = ALL_FILES.filter(
+  f =>
+    /(^|\/)vitest[^/]*\.config\.(ts|mts|js|mjs)$/.test(rel(f)) &&
+    !rel(f).includes('__tests__/fixtures/')
 )
 const packageJsons = ALL_FILES.filter(f => f.endsWith('/package.json'))
 const workflows = ALL_FILES.filter(f =>

@@ -7,6 +7,9 @@ import { defineConfig } from 'vitest/config'
  */
 export default defineConfig({
   test: {
+    // A run that collects zero tests must fail (#3541). Stated, not left to
+    // the default, so no step can pass on an empty selection.
+    passWithNoTests: false,
     environment: 'node',
     include: ['src/**/__tests__/**/*.audio.test.ts'],
   },
