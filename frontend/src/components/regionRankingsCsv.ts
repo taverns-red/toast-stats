@@ -7,6 +7,7 @@
  */
 
 import { districtDisplayName } from '@taverns-red/shared-contracts'
+import { arrayToCSV, downloadCSV } from '../utils/csvExport'
 import type { CountdownCell } from '../utils/distinguishedCountdown'
 import { netClubGrowth } from './regionRankingsCells'
 import {
@@ -97,6 +98,28 @@ const headersFor = (id: RegionRankingsColumnId): string[] =>
       : id === 'trend'
         ? []
         : [regionRankingsColumnMeta[id].label]
+
+/** `region-01-district-rankings-2026-12-10.csv`; no date segment without one. */
+export const regionRankingsCsvFilename = (
+  region: string,
+  asOfDate: string | undefined
+): string => {
+  const dateLabel = (asOfDate ?? '').replace(/[^0-9a-z-]/gi, '')
+  return `region-${region}-district-rankings${dateLabel ? `-${dateLabel}` : ''}.csv`
+}
+
+/** Saves the rankings as the table and the phone sheet show them. */
+export const downloadRegionRankingsCsv = (
+  region: string,
+  asOfDate: string | undefined,
+  columnIds: readonly RegionRankingsColumnId[],
+  rows: readonly RegionRankedDistrict[],
+  meta: RegionRankingsTableMeta
+): void =>
+  downloadCSV(
+    arrayToCSV(regionRankingsCsvRows(columnIds, rows, meta)),
+    regionRankingsCsvFilename(region, asOfDate)
+  )
 
 export const regionRankingsCsvRows = (
   columnIds: readonly RegionRankingsColumnId[],

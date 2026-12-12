@@ -30,6 +30,8 @@ import {
 import { DistrictTrendSparkline } from '../components/DistrictTrendSparkline'
 import { RegionDistrictRankingsTable } from '../components/RegionDistrictRankingsTable'
 import type { RegionRankedDistrict } from '../components/regionRankingsTableFeatures'
+import { REGION_RANKINGS_COLUMN_IDS } from '../components/regionRankingsColumnMeta'
+import { downloadRegionRankingsCsv } from '../components/regionRankingsCsv'
 import { RegionSubnav } from '../components/rollups/RegionSubnav'
 import { useDistrictTrends } from '../hooks/useDistrictTrends'
 import { normaliseRegionId } from '../utils/regionId'
@@ -555,6 +557,18 @@ const RegionPage: React.FC = () => {
     />
   )
 
+  // The phone's Export CSV (the table's own button is in the toolbar from
+  // 768): the sheet's columns, every one, in the order the page sorted.
+  // RegionPage.phoneExport.test.tsx pins it.
+  const exportRankingsCsv = () =>
+    downloadRegionRankingsCsv(
+      region,
+      data?.asOfDate,
+      REGION_RANKINGS_COLUMN_IDS,
+      rankedDistricts,
+      { awards: awards ?? null, trendOf: districtId => trends.get(districtId) }
+    )
+
   return (
     // #848 — data-grid surface (19-column rankings table); uses the wide
     // --page-max-wide cap, same policy as .districts-page /
@@ -587,6 +601,16 @@ const RegionPage: React.FC = () => {
               isLatest: isLatestSnapshot,
             })}
           />
+        }
+        actions={
+          <button
+            type="button"
+            className="context-sheet__action"
+            disabled={rankedDistricts.length === 0}
+            onClick={exportRankingsCsv}
+          >
+            Export CSV
+          </button>
         }
         about={`${regionDistricts.length} district${regionDistricts.length === 1 ? '' : 's'} in this region. Tap a district to drill into its clubs.`}
         trail={[
