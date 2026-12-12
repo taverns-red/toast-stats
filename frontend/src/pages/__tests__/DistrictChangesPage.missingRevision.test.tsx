@@ -255,8 +255,10 @@ describe('DistrictChangesPage — missing-revision note edge cases (#3500)', () 
       )
     )
     await waitFor(() =>
-      expect(screen.queryByTestId('changes-skipped-revision')).toBeNull()
+      expect(mockedDated).toHaveBeenCalledWith('2026-10-29', '61')
     )
+    await screen.findByTestId('changes-headline')
+    expect(screen.queryByTestId('changes-skipped-revision')).toBeNull()
   })
 
   it('does not name a hand-picked missing revision after going back to the default pair', async () => {
@@ -291,7 +293,7 @@ describe('DistrictChangesPage — missing-revision note edge cases (#3500)', () 
     expect(screen.queryByTestId('changes-headline')).toBeNull()
   })
 
-  it('lists three skipped revisions with commas and one "and"', async () => {
+  it('names three skipped revisions oldest first, in a plain list', async () => {
     const four = {
       ...INDEX,
       revisions: ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04'].map(
@@ -307,9 +309,27 @@ describe('DistrictChangesPage — missing-revision note edge cases (#3500)', () 
       ...buildSnapshotPoints(DATES, four, '61'),
       isLoading: false,
     })
-    revisionsFailWith(notFound(), ['2026-11-02', '2026-11-03'])
+    revisionsFailWith(notFound(), ['2026-11-01', '2026-11-02', '2026-11-03'])
     renderPage()
-    const note = await screen.findByTestId('changes-skipped-revision')
-    expect(note.textContent).not.toMatch(/ and .* and /)
+    await waitFor(() =>
+      expect(screen.getByTestId('changes-skipped-revision')).toHaveTextContent(
+        'Oct 31, 2026 · revised Nov 1, Oct 31, 2026 · revised Nov 2 and Oct 31, 2026 · revised Nov 3 isn’t'
+      )
+    )
+  })
+
+  it('says there is not enough data for a valid ?from= when fewer than two points are published', async () => {
+    vi.mocked(useDistrictCachedDates).mockReturnValue({
+      data: { dates: [snap('2026-10-31')], allDates: DATES },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useDistrictCachedDates>)
+    vi.mocked(useRevisionPoints).mockReturnValue({
+      ...buildSnapshotPoints(DATES, null, '61'),
+      isLoading: false,
+    })
+    renderPage('/district/61/changes?from=2026-10-29')
+    expect(
+      await screen.findByTestId('changes-not-enough-data')
+    ).toBeInTheDocument()
   })
 })
