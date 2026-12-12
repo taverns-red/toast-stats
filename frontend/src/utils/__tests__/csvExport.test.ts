@@ -141,7 +141,8 @@ describe('downloadCSV', () => {
 
   it('creates a Blob with CSV content type', () => {
     downloadCSV('a,b\n1,2', 'test.csv')
-    expect(capturedCSVContent).toBe('a,b\n1,2')
+    // UTF-8 BOM first (#3572), then the content unchanged.
+    expect(capturedCSVContent).toBe(`${String.fromCharCode(0xfeff)}a,b\n1,2`)
   })
 
   it('sets href and download attributes on the link', () => {

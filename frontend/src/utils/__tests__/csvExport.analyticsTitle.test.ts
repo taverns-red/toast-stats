@@ -68,7 +68,8 @@ describe('exportDistrictAnalytics title line', () => {
     })
     await exportDistrictAnalytics('09', toSnapshotDate('2026-06-30'))
     expect(captured).not.toBeNull()
-    return captured!.split('\n')[0]!
+    // The download starts with a UTF-8 BOM (#3572); the title is what follows.
+    return captured!.replace(String.fromCharCode(0xfeff), '').split('\n')[0]!
   }
 
   it('names a padded district once, as "District 9"', async () => {

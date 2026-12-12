@@ -58,10 +58,20 @@ export const arrayToCSV = (data: (string | number)[][]): string => {
 }
 
 /**
- * Triggers a browser download of CSV data
+ * UTF-8 byte-order mark. Excel on Windows reads a CSV without one as the
+ * local code page, which garbles en dashes and accented club names (#3572).
+ */
+const UTF8_BOM = String.fromCharCode(0xfeff)
+
+/**
+ * Triggers a browser download of CSV data. The file starts with a UTF-8 BOM
+ * so Excel opens it as UTF-8; `arrayToCSV` stays BOM-free for text callers.
+ * Both rules are pinned by `csvExport.bom.test.ts`.
  */
 export const downloadCSV = (csvContent: string, filename: string): void => {
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const blob = new Blob([UTF8_BOM + csvContent], {
+    type: 'text/csv;charset=utf-8;',
+  })
   const link = document.createElement('a')
   const url = URL.createObjectURL(blob)
 

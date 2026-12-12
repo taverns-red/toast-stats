@@ -295,6 +295,7 @@ Spec in the Clubs table rework (ADR-006 Addendum 2). Clubs shipped first; the la
   The button reads "Export CSV (all columns)"; Members Base, Members Needed, Net
   Change Since Start of Program Year, Years Chartered and Distinguished Confirmed are appended after the
   existing columns.
+- **CSV encoding (#3572).** Every CSV download starts with a UTF-8 byte-order mark so Excel on Windows shows en dashes and accented names correctly. A script that reads these files needs a BOM-aware option: `bom: true` in csv-parse, or the `utf-8-sig` encoding in Python.
 - **States (spec §7).** Loading is a skeleton with the columns the table will
   show at that width (same colgroup widths, header labels and 44px rows), inside
   the already-rendered panel, so nothing shifts. A date with no clubs reads "No
