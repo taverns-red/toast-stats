@@ -293,7 +293,7 @@
   }
 
   .council-pack__title {
-    font-size: 15pt;
+    font-size: var(--heading-section-size);
   }
 
   .council-pack__title--small {
@@ -301,7 +301,7 @@
   }
 
   .council-pack__section h2 {
-    font-size: 10.5pt;
+    font-size: var(--heading-card-size);
     margin-bottom: 3pt;
   }
 
