@@ -1600,7 +1600,7 @@ function findNonEmptyLocation(
     if (typeof node !== 'object' || node === null) return null
     const row = node as Record<string, unknown>
     let here = club
-    for (const key of ['clubId', 'club', 'clubNumber', 'Club Number']) {
+    for (const key of ['clubId', 'club', 'clubNumber', 'Club Number', 'id']) {
       const id = row[key]
       if (
         (typeof id === 'string' || typeof id === 'number') &&
