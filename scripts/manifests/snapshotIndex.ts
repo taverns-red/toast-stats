@@ -143,6 +143,20 @@ export function mergeSnapshotIndex(
   }
 }
 
+export function mergeSnapshotIndexAndRankings(
+  existingText: string,
+  date: string,
+  districtList: string,
+  generatedAt: string,
+  rankingsDir: string | undefined
+): BuiltIndex & { mode: string } {
+  void rankingsDir
+  return {
+    ...mergeSnapshotIndex(existingText, date, districtList, generatedAt),
+    mode: 'unscoped (no rankings)',
+  }
+}
+
 /**
  * Read `<dir>/<YYYY-MM-DD>/all-districts-rankings.json`, or the flat
  * `<dir>/<YYYY-MM-DD>.json` that pull-rank-history.ts writes, into date →
