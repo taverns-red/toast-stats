@@ -20,14 +20,20 @@ import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
  *    "between … and …", the longest sentence the line can say;
  *  - `shortest`: Distinguished, rank 1, a window "by …".
  * The card is the same height pending and loaded in both, and page CLS stays
- * within the budget at 320, 375, 768 and 1280 px, light and dark. The longest
- * wording must also fit its box; the shortest only leaves a gap.
+ * within the budget at twelve widths from 320 to 1280 px, either side of each
+ * breakpoint, light and dark. The longest wording (a window across the new
+ * year) must fit its box and leave under one line spare; the shortest only
+ * leaves a gap.
  * `layout-shift` is Chromium-only, so WebKit skips the CLS checks.
  */
 
 const CLUB_ID = '7238597'
 const CLUB = `/district/61/club/${CLUB_ID}`
-const WIDTHS = [320, 375, 768, 1280] as const
+/* The widths either side of each reserve's breakpoint (399.98, 640, 719.98,
+ * 919.98 px) as well as the phone, tablet and desktop widths. */
+const WIDTHS = [
+  320, 375, 400, 439, 440, 641, 719, 720, 768, 900, 920, 1280,
+] as const
 const SCHEMES = ['light', 'dark'] as const
 const PAGE_CLS_BUDGET = 0.01
 
@@ -40,8 +46,8 @@ type Wording = 'longest' | 'shortest'
 const TIER_STANDING = {
   longest: {
     President: {
-      reachedOn: '2026-08-19',
-      observedAfter: '2026-08-17',
+      reachedOn: '2026-01-12',
+      observedAfter: '2025-12-27',
       rank: 12345,
     },
   },
@@ -109,12 +115,17 @@ async function showClubAtATier(page: Page): Promise<void> {
     if (res.status() !== 200) {
       throw new Error(`${route.request().url()} answered ${res.status()}`)
     }
+    // The file is { metadata, data: { allClubs } } (districtAnalyticsFileQuery.ts).
     const body = (await res.json()) as {
-      allClubs?: { clubId: string; distinguishedLevel?: string }[]
+      data?: { allClubs?: { clubId: string; distinguishedLevel?: string }[] }
     }
-    for (const club of body.allClubs ?? []) {
-      if (club.clubId === CLUB_ID) club.distinguishedLevel = 'Distinguished'
+    const club = body.data?.allClubs?.find(c => c.clubId === CLUB_ID)
+    if (!club) {
+      throw new Error(
+        `${route.request().url()} has no club ${CLUB_ID} to show at a tier`
+      )
     }
+    club.distinguishedLevel = 'Distinguished'
     await route.fulfill({
       status: 200,
       json: body,
@@ -216,18 +227,26 @@ test.describe('the worldwide tier line holds still (#3517)', () => {
           const fit = await page.locator(REACHED_LINE).evaluate(el => {
             const range = document.createRange()
             range.selectNodeContents(el)
-            return Math.round(range.getBoundingClientRect().height * 10) / 10
+            return {
+              text: Math.round(range.getBoundingClientRect().height * 10) / 10,
+              line: parseFloat(getComputedStyle(el).lineHeight),
+            }
           })
 
           expect(
             loadedH,
-            `card ${pendingH}px pending, ${loadedH}px loaded (line box ${pendingLine}px pending, ${loadedLine}px loaded, text ${fit}px)`
+            `card ${pendingH}px pending, ${loadedH}px loaded (line box ${pendingLine}px pending, ${loadedLine}px loaded, text ${fit.text}px)`
           ).toBe(pendingH)
           if (wording === 'longest') {
             expect(
-              fit,
-              `the longest wording needs ${fit}px but the box is ${pendingLine}px`
+              fit.text,
+              `the longest wording needs ${fit.text}px but the box is ${pendingLine}px`
             ).toBeLessThanOrEqual(pendingLine + 0.5)
+            // Upper bound: the reserve is not a whole line too tall.
+            expect(
+              pendingLine - fit.text,
+              `the box is ${pendingLine}px for ${fit.text}px of text (line ${fit.line}px): a spare line`
+            ).toBeLessThan(fit.line)
           }
 
           if (browserName === 'chromium') {
