@@ -21,6 +21,12 @@ import { DataTable } from './dataTable/DataTable'
 import { ExportButton } from './ExportButton'
 import { downloadRegionsLeaderboardCsv } from './regionsLeaderboardCsv'
 import {
+  distinguishedPercentOf,
+  trainingReading,
+  type TrainingMetric,
+  type TrainingSource,
+} from './regionsLeaderboardValues'
+import {
   LEADERBOARD_SIZES,
   leaderboardColumnIds,
   leaderboardSizes,
@@ -98,7 +104,6 @@ const SORT_FIELDS = [
 ] as const
 type SortField = (typeof SORT_FIELDS)[number]
 
-type TrainingMetric = 'Dcp' | 'AllSeven'
 type TrainingField = `r${TrainingRound}${TrainingMetric}`
 
 const TRAINING_COLUMNS: ReadonlyArray<{
@@ -125,15 +130,13 @@ const METRIC_PHRASE: Record<TrainingMetric, string> = {
 
 /** A region's % in a training column; null = not started / not available. */
 const trainingValue = (
-  training: RegionsTrainingOverview | 'loading' | null | undefined,
+  training: TrainingSource,
   region: string,
   round: TrainingRound,
   metric: TrainingMetric
 ): number | null => {
-  if (!training || training === 'loading') return null
-  const r = training.forRegion(region).rounds[round - 1]!
-  if (r.state !== 'measured') return null
-  return metric === 'Dcp' ? r.figures.pctDcp : r.figures.pctAllSeven
+  const reading = trainingReading(training, region, round, metric)
+  return reading.kind === 'figure' ? reading.pct : null
 }
 
 /** Numeric sort key for a region row, per field. region sorts by its numeric
@@ -205,7 +208,7 @@ const buildPhoneMetrics = (
           />
         </span>
         <span className="block text-gray-600 theme-dark:text-gray-300">
-          {Math.round(r.distinguishedPercent)}%
+          {distinguishedPercentOf(r)}%
         </span>
       </>
     ),
@@ -402,28 +405,23 @@ export const RegionsLeaderboard: React.FC<RegionsLeaderboardProps> = ({
     round: TrainingRound,
     metric: TrainingMetric
   ): React.ReactNode => {
-    if (training === 'loading')
+    const reading = trainingReading(training, region, round, metric)
+    if (reading.kind === 'loading')
       return (
         <span className="region-training-cell__muted" aria-label="Loading">
           …
         </span>
       )
-    if (!overview) return null
-    const r = overview.forRegion(region).rounds[round - 1]!
+    if (reading.kind === 'none') return null
     // An expanded round says "not started" / "not available" once, in its 4+
     // column; the All 7 cell beside it stays a dash.
-    if (
-      metric === 'AllSeven' &&
-      (r.state === 'notStarted' || r.state === 'notAvailable')
-    )
+    if (reading.kind === 'dash')
       return <span className="region-training-cell__muted">{'\u2014'}</span>
-    if (r.state === 'notStarted')
+    if (reading.kind === 'notStarted')
       return <span className="region-training-cell__muted">not started</span>
-    if (r.state === 'notAvailable')
+    if (reading.kind === 'notAvailable')
       return <span className="region-training-cell__muted">not available</span>
-    const pct = formatPct(
-      metric === 'Dcp' ? r.figures.pctDcp : r.figures.pctAllSeven
-    )
+    const pct = formatPct(reading.pct)
     return (
       <Link
         to={trainingLink(region)}
@@ -607,7 +605,7 @@ export const RegionsLeaderboard: React.FC<RegionsLeaderboardProps> = ({
             confirmed={info.row.original.distinguishedClubs}
           />
           <span className="text-gray-600 theme-dark:text-gray-300 ml-1">
-            {'\u00b7'} {Math.round(info.row.original.distinguishedPercent)}%
+            {'\u00b7'} {distinguishedPercentOf(info.row.original)}%
           </span>
           <QualifyingTodayExtra
             provisional={provisionalByRegion?.get(info.row.original.region)}
