@@ -23,10 +23,6 @@ describe('landing row filter touch target (#2249 B2)', () => {
   })
 })
 
-/* The landing H1 used to shrink to 23px at 900–1099px so it fitted beside the
-   actions (#2249). #3440 stacks the header below 1170px instead, so the title
-   has the full row at 28px; landingHeaderStackBreakpoint.test.ts pins both. */
-
 /* Phone type floor (#1840) for the new landing sections (#2249): the preview
    smoke (type-floor.smoke.ts) found 11px uppercase labels at 375 — the Red
    Vote eyebrow and the World pulse table headers; the my-district eyebrow is

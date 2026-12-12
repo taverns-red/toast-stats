@@ -1,26 +1,9 @@
 /**
- * Landing header stacks until the toolbar fits beside the intro (#3440).
- *
- * The dated "as of" chip (the year-end face is 167px, 17px wider than the
- * "· latest" face the toolbar was measured with) leaves the intro too narrow
- * for the one-line title when the toolbar sits inline at 1024px
- * (landing-header-tablet.smoke.ts: first `intro column 312px < 320px`, then
- * `title wraps`). Below the width worked out here the landing toolbar drops
- * under the intro instead. jsdom has no layout (Lesson 66), so this pins the
- * arithmetic against the CSS; the tablet smoke measures the geometry live.
- *
- * Inline needs, at the viewport width W:
- *   intro = W - scrollbar - 2 x page padding - header gap - toolbar
- *   intro >= title text + slack
- * with every figure measured on a production build of the landing:
- *   scrollbar  15  classic Linux scrollbar (the CI smoke runs there)
- *   padding    24  per side of .app-shell__page
- *   gap        16  .districts-page-header gap
- *   toolbar    629 611.2 with the 149.7px chip face, plus 17.3 for the 167px
- *                  year-end face (the widest the chip can be)
- *   title      419 "Find a district, club or region" at 28px
- *   slack      35  rasterisation margin, as #2249 kept for the same title
- * W >= 15 + 48 + 16 + 629 + 419 + 35 = 1162, rounded up to 1170.
+ * The landing toolbar stays under the intro until both fit side by side
+ * (#3440). jsdom has no layout, so this pins the CSS to the arithmetic; the
+ * tablet smoke measures it live. Figures are from a production build:
+ * 629px toolbar with the 167px year-end chip, 419px title, 24px per side of
+ * `.districts-page` padding, 16px gap, 15px Linux scrollbar, 35px slack.
  */
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -64,6 +47,10 @@ describe('landing header stack breakpoint (#3440)', () => {
     const stackedUpTo = Number(rule![1])
     // `max-width: 1169.98px` stacks through 1169px; inline starts at 1170.
     expect(Math.ceil(stackedUpTo)).toBeGreaterThanOrEqual(INLINE_FROM)
+  })
+
+  it('does not stack wider than needed (one round step above the minimum)', () => {
+    expect(Math.ceil(Number(rule![1]))).toBeLessThan(INLINE_FROM + 16)
   })
 
   it('does not shrink the landing title for a beside-the-toolbar layout that no longer exists', () => {
