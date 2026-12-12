@@ -57,6 +57,25 @@ describe('DistrictsPage date chip (#3440)', () => {
     ).toHaveValue('')
   })
 
+  // The chip holds the width of the widest label it can show. At 1024 the
+  // toolbar sits beside the intro, so a "year end" sizer on a current-year
+  // chip took 17px the intro needs (landing-header-tablet smoke: intro 312px
+  // against a 320px floor).
+  it('sizes a current-year chip for a "latest" label, not "year end"', async () => {
+    renderWithProviders(<DistrictsPage />, { initialEntries: ['/'] })
+    const sizer = await screen.findByTestId('date-chip-sizer')
+    expect(sizer).toHaveTextContent('May 30, 2026 · latest')
+  })
+
+  it('sizes an ended-year chip for the "year end" label', async () => {
+    renderWithProviders(<DistrictsPage />, { initialEntries: ['/?py=2025'] })
+    await waitFor(() =>
+      expect(screen.getByTestId('date-chip-sizer')).toHaveTextContent(
+        'May 30, 2026 · year end'
+      )
+    )
+  })
+
   it("names an ended year's last date as its year end", async () => {
     renderWithProviders(<DistrictsPage />, { initialEntries: ['/?py=2025'] })
     await waitFor(() =>
