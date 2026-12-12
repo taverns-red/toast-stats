@@ -84,17 +84,46 @@ const DAY_MS = 86_400_000
 const WEEK_MS = 7 * DAY_MS
 
 /** The test's own copy of the dues deadlines the panel cites: October 1 and
- *  April 1 (clubChangeFeed.ts, programYearDeadlines.ts). */
-function windowSpansDuesDeadline(pageDate: number): boolean {
+ *  April 1 (clubChangeFeed.ts, programYearDeadlines.ts), as UTC ms, for the
+ *  years the 90 days before `pageDate` touch. */
+function duesDeadlines(pageDate: number): number[] {
   const from = new Date(pageDate - FEED_WINDOW_DAYS * DAY_MS)
   const to = new Date(pageDate)
+  const found: number[] = []
   for (let y = from.getUTCFullYear(); y <= to.getUTCFullYear(); y++) {
-    for (const month of [3, 9]) {
-      const d = Date.UTC(y, month, 1)
-      if (d > from.getTime() && d <= to.getTime()) return true
-    }
+    for (const month of [3, 9]) found.push(Date.UTC(y, month, 1))
   }
-  return false
+  return found
+}
+
+/** Whether the Dues citation must show, must not, or may either way, given
+ *  the `toDate`s of the rows on screen (ms, UTC).
+ *
+ *  The citation follows the rows, not the 90-day window: it shows only when a
+ *  row on screen is a membership drop across a deadline (`hasReasons` is read
+ *  from the shown entries; product-spec, Club Recent changes feed: "A reason
+ *  is shown only for a membership drop across the October 1 / April 1 dues
+ *  deadline"). Only 8 rows show, so on weekly dates they reach back about 8
+ *  weeks, not the 13 of the window.
+ *  - A deadline after the oldest shown `toDate` and up to the newest one lies
+ *    inside some shown row's window: the citation is required.
+ *  - A deadline after the newest shown `toDate`, or more than two weeks (the
+ *    widest row: a weekly step plus the one missing date) before the oldest,
+ *    is outside every shown window: no citation.
+ *  - A deadline in the two weeks before the oldest `toDate` may fall in the
+ *    oldest row's window, whose start the page prints only as a short range. */
+function duesCitationExpectation(
+  pageDate: number,
+  shownToDates: number[]
+): 'required' | 'forbidden' | 'either' {
+  const newest = Math.max(...shownToDates)
+  const oldest = Math.min(...shownToDates)
+  let either = false
+  for (const d of duesDeadlines(pageDate)) {
+    if (d > oldest && d <= newest) return 'required'
+    if (d <= oldest && d > oldest - 14 * DAY_MS) either = true
+  }
+  return either ? 'either' : 'forbidden'
 }
 
 interface Held {
@@ -116,8 +145,8 @@ interface Held {
  *    citation;
  *  - one snapshot, six weeks back, answers 404, so a date is missing (the "No
  *    data for N dates" note) without costing more than one line.
- *  The Dues citation needs a deadline inside the window, so it is expected
- *  only when `windowSpansDuesDeadline` says one is. */
+ *  The Dues citation shows only when a shown row crosses a deadline, which
+ *  depends on the page's date: see `duesCitationExpectation`. */
 async function holdFeedReads(page: Page, worstCase: boolean): Promise<Held> {
   let release = () => {}
   const gate = new Promise<void>(resolve => {
@@ -215,8 +244,26 @@ async function feedArrivesLate(
     expect(notes, 'the missing-dates note shows').toMatch(
       /No data for \d+ date/
     )
-    if (windowSpansDuesDeadline(held.pageDate())) {
-      expect(notes, 'the Dues citation shows').toMatch(/Renewal Dues FAQ/)
+    const shownToDates = (
+      await page
+        .locator('.club-changes__row time')
+        .evaluateAll(els => els.map(el => el.getAttribute('datetime') ?? ''))
+    ).map(iso => Date.parse(`${iso}T00:00:00Z`))
+    expect(shownToDates, 'eight rows show').toHaveLength(8)
+    expect(shownToDates.some(Number.isNaN), 'every row is dated').toBe(false)
+    const reasonRows = await page.locator('.club-changes__reason').count()
+    // The citation accompanies the reasons, and only them.
+    expect(
+      /Renewal Dues FAQ/.test(notes),
+      'the citation shows exactly when a row carries a reason'
+    ).toBe(reasonRows > 0)
+    const expected = duesCitationExpectation(held.pageDate(), shownToDates)
+    if (expected === 'required') {
+      expect(reasonRows, 'a shown row crosses a dues deadline').toBeGreaterThan(
+        0
+      )
+    } else if (expected === 'forbidden') {
+      expect(reasonRows, 'no shown row crosses a dues deadline').toBe(0)
     }
   }
 
