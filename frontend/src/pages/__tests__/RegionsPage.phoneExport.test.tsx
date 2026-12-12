@@ -104,6 +104,8 @@ const renderPage = (search = '') =>
   )
 
 const openPageOptions = async () => {
+  // The loading shell has a Page options chip of its own, with no actions.
+  await screen.findByRole('table', { name: 'Region rankings' })
   fireEvent.click(await screen.findByRole('button', { name: /Page options/ }))
   return screen.getByRole('dialog', { name: /Regions/ })
 }
@@ -144,10 +146,10 @@ describe('RegionsPage phone Export CSV (#3573)', () => {
   })
 
   it('writes the same file from both places, in the URL sort', async () => {
-    renderPage('?sort=score&dir=desc')
+    renderPage('?sort=region&dir=desc')
     const fromOptions = exportFrom(await openPageOptions())
     cleanup()
-    renderPage('?sort=score&dir=desc')
+    renderPage('?sort=region&dir=desc')
     const fromSheet = exportFrom(await openFullTable())
 
     expect(fromOptions).toBe(fromSheet)

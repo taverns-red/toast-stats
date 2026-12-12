@@ -1,5 +1,5 @@
 import { districtDisplayName } from '@taverns-red/shared-contracts'
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo } from 'react'
 import {
   columnSizingFeature,
   columnVisibilityFeature,
@@ -85,6 +85,26 @@ export interface RegionsLeaderboardProps {
   provisionalByRegion?: ReadonlyMap<string, number> | undefined
   /** Snapshot date of the data, for the exported file's name. */
   asOfDate?: string | undefined
+  /**
+   * Filled with this table's export while it is mounted, so a button outside
+   * it (the phone's Page options) writes the same file as the table's own.
+   * RegionsPage.phoneExport.test.tsx compares the two.
+   */
+  exportRef?: React.MutableRefObject<(() => void) | null>
+}
+
+const RegisterExport: React.FC<{
+  exportRef: React.MutableRefObject<(() => void) | null> | undefined
+  run: () => void
+}> = ({ exportRef, run }) => {
+  useEffect(() => {
+    if (!exportRef) return
+    exportRef.current = run
+    return () => {
+      exportRef.current = null
+    }
+  }, [exportRef, run])
+  return null
 }
 
 export type RegionTrends =
@@ -310,6 +330,7 @@ export const RegionsLeaderboard: React.FC<RegionsLeaderboardProps> = ({
   training,
   provisionalByRegion,
   asOfDate,
+  exportRef,
 }) => {
   const [searchParams] = useSearchParams()
   const showTraining = training !== undefined && training !== null
@@ -660,45 +681,48 @@ export const RegionsLeaderboard: React.FC<RegionsLeaderboardProps> = ({
   // Below 768 (#1834): region + 2 chosen metrics, no side-scroll; the
   // complete table moves into the full-screen sheet. ≥768 is unchanged.
   return (
-    <PriorityColumnsTable<RegionRollup, SortField>
-      label="Region rankings"
-      rows={sorted}
-      rowKey={r => r.region}
-      identityHeader="Region"
-      identitySortField="region"
-      renderIdentity={r => (
-        <Link
-          to={`/region/${r.region}`}
-          aria-label={`Region ${r.region} — leader ${districtDisplayName(r.leadingDistrictName)}`}
-          className={showTrend ? 'region-identity' : undefined}
-        >
-          <span className="font-semibold">Region {r.region}</span>
-          <span className="truncate text-gray-600 theme-dark:text-gray-300">
-            lead D{r.leadingDistrictId}
-          </span>
-          {/* Own line under the label (as on /region/:n, #1815): beside it
-              the 60px line would clip the identity at 375 (Lesson 134). */}
-          {showTrend && (
-            <span className="region-identity__trend">
-              <DistrictTrendSparkline series={trendOf(r.region)} />
+    <>
+      <RegisterExport exportRef={exportRef} run={exportCsv} />
+      <PriorityColumnsTable<RegionRollup, SortField>
+        label="Region rankings"
+        rows={sorted}
+        rowKey={r => r.region}
+        identityHeader="Region"
+        identitySortField="region"
+        renderIdentity={r => (
+          <Link
+            to={`/region/${r.region}`}
+            aria-label={`Region ${r.region} — leader ${districtDisplayName(r.leadingDistrictName)}`}
+            className={showTrend ? 'region-identity' : undefined}
+          >
+            <span className="font-semibold">Region {r.region}</span>
+            <span className="truncate text-gray-600 theme-dark:text-gray-300">
+              lead D{r.leadingDistrictId}
             </span>
-          )}
-        </Link>
-      )}
-      metrics={phoneMetrics}
-      defaultMetricIds={['paidClubs', 'score']}
-      sort={sort}
-      onSort={toggleSort}
-      fullTableTitle="Regions — all columns"
-      sheetTable={leaderboardTable('sheet')}
-      fullTable={
-        // >=768: the shared DataTable. The header sticks to the page while the
-        // columns fit; only when they cannot does it scroll sideways, as a
-        // labelled, focusable region with edge cues (WCAG 2.1.1).
-        <div className="districts-rankings-table-wrap districts-rankings-table-wrap--dt">
-          {leaderboardTable('page')}
-        </div>
-      }
-    />
+            {/* Own line under the label (as on /region/:n, #1815): beside it
+              the 60px line would clip the identity at 375 (Lesson 134). */}
+            {showTrend && (
+              <span className="region-identity__trend">
+                <DistrictTrendSparkline series={trendOf(r.region)} />
+              </span>
+            )}
+          </Link>
+        )}
+        metrics={phoneMetrics}
+        defaultMetricIds={['paidClubs', 'score']}
+        sort={sort}
+        onSort={toggleSort}
+        fullTableTitle="Regions — all columns"
+        sheetTable={leaderboardTable('sheet')}
+        fullTable={
+          // >=768: the shared DataTable. The header sticks to the page while the
+          // columns fit; only when they cannot does it scroll sideways, as a
+          // labelled, focusable region with edge cues (WCAG 2.1.1).
+          <div className="districts-rankings-table-wrap districts-rankings-table-wrap--dt">
+            {leaderboardTable('page')}
+          </div>
+        }
+      />
+    </>
   )
 }
