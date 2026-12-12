@@ -1,6 +1,7 @@
 import { test, expect, type Page } from './fixtures/test'
 import { fixtureFetch } from './helpers/cdnFixtures'
 import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
+import { tierLineFit } from './helpers/tierLineFit'
 
 /* The worldwide card's tier line must not move the page (#3517).
  *
@@ -238,16 +239,25 @@ test.describe('the worldwide tier line holds still (#3517)', () => {
             `card ${pendingH}px pending, ${loadedH}px loaded (line box ${pendingLine}px pending, ${loadedLine}px loaded, text ${fit.text}px)`
           ).toBe(pendingH)
           if (wording === 'longest') {
+            // Whole lines, not pixels: a Range over n lines is a little under
+            // n * line high and the remainder differs by platform (tierLineFit).
+            const lines = tierLineFit({
+              text: fit.text,
+              box: pendingLine,
+              line: fit.line,
+            })
+            const said = `${lines.textLines} lines of text (${fit.text}px) in a ${lines.boxLines}-line box (${pendingLine}px, line ${fit.line}px)`
+            // Lower bound: the text fits the reserve.
             expect(
-              fit.text,
-              `the longest wording needs ${fit.text}px but the box is ${pendingLine}px`
-            ).toBeLessThanOrEqual(pendingLine + 0.5)
+              lines.spare,
+              `${said}: the text overflows`
+            ).toBeGreaterThanOrEqual(0)
             // Upper bound: at most one line of gap (the rule allows it in
             // some bands, to cover Linux text running wider than macOS).
             expect(
-              pendingLine - fit.text,
-              `the box is ${pendingLine}px for ${fit.text}px of text (line ${fit.line}px): more than a line spare`
-            ).toBeLessThanOrEqual(fit.line + 1)
+              lines.spare,
+              `${said}: more than a line spare`
+            ).toBeLessThanOrEqual(1)
           }
 
           if (browserName === 'chromium') {
