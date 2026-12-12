@@ -278,15 +278,7 @@
 }
 
 /* Net-change note under the ?club= chip (#2459): muted ink, wraps at 375. */
-.district-changes__club-note {
-  margin: 0;
-  font-family: var(--sans);
-  font-size: 0.875rem;
-  color: var(--ink-3);
-  overflow-wrap: anywhere;
-}
-
-/* Missing-revision note under the headline (#3496, #3500): same muted ink. */
+.district-changes__club-note,
 .district-changes__skipped-note {
   margin: 0;
   font-family: var(--sans);

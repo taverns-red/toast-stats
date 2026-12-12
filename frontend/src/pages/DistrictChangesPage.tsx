@@ -430,9 +430,11 @@ const DistrictChangesPage: React.FC = () => {
     })
   }
   const skippedNote = [
-    ...steppedPast(from, wouldDefault?.from, !urlParams.has('from')),
-    ...steppedPast(to, wouldDefault?.to, !urlParams.has('to')),
-  ]
+    ...new Set([
+      ...steppedPast(from, wouldDefault?.from, !urlParams.has('from')),
+      ...steppedPast(to, wouldDefault?.to, !urlParams.has('to')),
+    ]),
+  ].sort((a, b) => tokens.indexOf(a) - tokens.indexOf(b))
   const tokenLabel = (token: string) => pointSet.labels[token] ?? fmtDate(token)
 
   // ?club= narrows the list to one club's events (#2452) — the club page's
@@ -582,7 +584,7 @@ const DistrictChangesPage: React.FC = () => {
                 <LoadingSkeleton variant="card" height="220px" />
               )}
 
-            {enoughHistory && !from && !to && !holdForRevisions && (
+            {enoughHistory && (!from || !to) && !holdForRevisions && (
               <p
                 className="district-changes__empty"
                 data-testid="changes-not-enough-data"
