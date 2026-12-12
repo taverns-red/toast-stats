@@ -3654,15 +3654,17 @@
   }
 
   /* #3517 — the tier line's box, held by the pending shell and the loaded
-     card: 1 line from 920px, 2 to 919.98px, 3 to 640px, 4 to 399.98px,
-     measured in Chromium on the longest wording. A shorter sentence leaves
-     a gap. worldwideTierLineReserve.test.ts pins these. */
+     card: 1 line, 2 to 1023.98px, 3 to 640px, 4 to 439.98px, 5 to 369.98px.
+     Measured every 10px from 320 to 1280 on the longest wording, with 7%
+     slack for Linux text. A shorter sentence leaves up to a line of gap.
+     club-worldwide-tier-line-cls.smoke.ts measures them;
+     worldwideTierLineReserve.test.ts pins them. */
   .worldwide-standing__reached {
     min-height: 1.5em;
     min-height: 1lh;
   }
 
-  @media (max-width: 919.98px) {
+  @media (max-width: 1023.98px) {
     .worldwide-standing__reached {
       min-height: 3em;
       min-height: 2lh;
@@ -3676,10 +3678,17 @@
     }
   }
 
-  @media (max-width: 399.98px) {
+  @media (max-width: 439.98px) {
     .worldwide-standing__reached {
       min-height: 6em;
       min-height: 4lh;
+    }
+  }
+
+  @media (max-width: 369.98px) {
+    .worldwide-standing__reached {
+      min-height: 7.5em;
+      min-height: 5lh;
     }
   }
 

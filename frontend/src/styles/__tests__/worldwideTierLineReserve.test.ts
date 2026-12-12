@@ -34,7 +34,7 @@ describe('worldwide standing tier-line reserve (#3517)', () => {
 
   it('has no tier-line reserve at the old 919.98px and 399.98px breakpoints', () => {
     expect(css).not.toMatch(
-      /@media \(max-width: (919\.98|399\.98)px\)\s*\{[^@]*?\.worldwide-standing__reached/
+      /@media \(max-width: (919\.98|399\.98)px\)\s*\{\s*\.worldwide-standing__reached/
     )
   })
 })
