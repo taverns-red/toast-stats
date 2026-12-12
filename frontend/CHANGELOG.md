@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.83.1](https://github.com/taverns-red/toast-stats/compare/frontend-v3.83.0...frontend-v3.83.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* Recent changes panel reserves its loaded height ([#3516](https://github.com/taverns-red/toast-stats/issues/3516)) ([#3545](https://github.com/taverns-red/toast-stats/issues/3545)) ([ba840cc](https://github.com/taverns-red/toast-stats/commit/ba840cc73b4ab2a342a9347c3fac7685b44a76ed))
+* **ui:** council-pack print h1 and awards h4 use the heading tokens ([#3278](https://github.com/taverns-red/toast-stats/issues/3278)) ([#3580](https://github.com/taverns-red/toast-stats/issues/3580)) ([f5dcc9c](https://github.com/taverns-red/toast-stats/commit/f5dcc9c5b2494d55902e81ebbaf55a17c9b79f1f))
+
+
+### Tests
+
+* **a11y:** guard against title-only meanings, ratchet the existing ones ([#3282](https://github.com/taverns-red/toast-stats/issues/3282)) ([#3583](https://github.com/taverns-red/toast-stats/issues/3583)) ([7d2ef1f](https://github.com/taverns-red/toast-stats/commit/7d2ef1fc51d310a806a30103251e54353323b49e))
+
 ## [3.83.0](https://github.com/taverns-red/toast-stats/compare/frontend-v3.82.0...frontend-v3.83.0) (2026-12-12)
 
 
