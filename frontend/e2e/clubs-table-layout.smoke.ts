@@ -249,6 +249,7 @@ test('re-sorting is timed under a 4x CPU throttle (logged, not gated)', async ({
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
   await page.evaluate(() => {
     ;(window as unknown as { __sortMs: number[] }).__sortMs = []
+    // lib.dom omits the Event Timing option durationThreshold, hence the cast.
     new PerformanceObserver(list => {
       for (const e of list.getEntries()) {
         if (e.name === 'click') {
