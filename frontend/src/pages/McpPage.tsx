@@ -258,9 +258,9 @@ const McpPage: React.FC = () => {
       >
         <ul>
           <li>
-            <strong>Refresh cadence.</strong> The data pipeline runs once daily
-            (around {PIPELINE_START_TEXT}); the server reads whatever snapshot
-            is currently published. Answers are as-of the snapshot{' '}
+            <strong>Refresh cadence.</strong> The data pipeline runs once daily,
+            starting around {PIPELINE_START_TEXT}. The server reads whatever
+            snapshot is currently published. Answers are as-of the snapshot{' '}
             <code>date</code> they cite — not real time.
           </li>
           <li>

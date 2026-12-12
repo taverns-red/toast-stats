@@ -311,12 +311,10 @@ const MethodologyPage: React.FC = () => {
         >
           <p>
             The data pipeline runs once a day, starting around{' '}
-            {PIPELINE_START_TEXT}. A scheduled job starts it; the workflow in{' '}
-            <code>.github/workflows/data-pipeline.yml</code> has no timer of its
-            own. Each run pulls the latest TI CSVs, transforms them, computes
-            rankings + analytics, and writes a dated snapshot to GCS. Frontend
-            serves the most recent snapshot via the CDN with a 5-minute
-            stale-while-revalidate cache.
+            {PIPELINE_START_TEXT}. Each run pulls the latest TI CSVs, transforms
+            them, computes rankings + analytics, and writes a dated snapshot to
+            GCS. Frontend serves the most recent snapshot via the CDN with a
+            5-minute stale-while-revalidate cache.
           </p>
           <p>
             Stale-data indicator: every page surfaces a "Data fresh ·
