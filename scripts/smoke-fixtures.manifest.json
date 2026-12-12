@@ -99,6 +99,22 @@
       "path": "snapshots/2026-08-15/all-districts-rankings.json"
     },
     {
+      "path": "snapshots/2024-09-30/all-districts-rankings.json",
+      "optional": true
+    },
+    {
+      "path": "snapshots/2025-03-31/all-districts-rankings.json",
+      "optional": true
+    },
+    {
+      "path": "snapshots/2025-09-30/all-districts-rankings.json",
+      "optional": true
+    },
+    {
+      "path": "snapshots/2026-03-31/all-districts-rankings.json",
+      "optional": true
+    },
+    {
       "path": "snapshots/2026-09-30/all-districts-rankings.json",
       "optional": true
     },

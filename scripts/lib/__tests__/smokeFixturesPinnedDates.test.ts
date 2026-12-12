@@ -12,6 +12,7 @@ import { describe, it, expect } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { parseManifest } from '../smokeFixtures'
+import { PREVIEW_ONLY_SPECS } from '../smokeSpecCoverage'
 
 const ROOT = process.cwd()
 const manifest = parseManifest(
@@ -77,6 +78,47 @@ describe('smokes that pin a date are covered by literal manifest paths (#2595)',
         entries.map(e => e.path),
         `no manifest path pins ${date} for district ${district}; a relative token like {ago14} moves with the latest snapshot`
       ).not.toEqual([])
+    }
+  )
+})
+
+/**
+ * A district page opened with `?py=YYYY` reads that program year's September
+ * and March checkpoint rankings (Club Growth). The reads depend on layout
+ * timing, so a missing file fails only on some runs. `{monthEnd}` covers a
+ * rolling window, so each file is pinned by its literal date.
+ */
+const PY_PAGE = /['"`]\/district\/\w+[^'"`]*[?&]py=(\d{4})(?=[&'"`#]|$)/g
+
+const pyYearsIn = (source: string) =>
+  [...source.matchAll(PY_PAGE)].map(m => Number(m[1]))
+
+const pyYears = new Set(
+  fs
+    .readdirSync(e2eDir)
+    .filter(f => f.endsWith('.smoke.ts'))
+    .filter(f => !PREVIEW_ONLY_SPECS.includes(`e2e/${f}`))
+    .flatMap(f => pyYearsIn(fs.readFileSync(path.join(e2eDir, f), 'utf-8')))
+)
+
+describe('smokes that open a program year pin its checkpoint rankings', () => {
+  it('reads py= before more query text or a hash', () => {
+    expect(pyYearsIn("goto('/district/61?py=2024&x=1')")).toEqual([2024])
+    expect(pyYearsIn("goto('/district/61?py=2024#a')")).toEqual([2024])
+    expect(pyYearsIn("goto('/district/61?py=2024')")).toEqual([2024])
+  })
+
+  it('finds the program years', () => {
+    expect([...pyYears]).toContain(2024)
+  })
+
+  it.each([...pyYears].flatMap(y => [`${y}-09-30`, `${y + 1}-03-31`]))(
+    'has a literal rankings entry for %s',
+    date => {
+      expect(
+        manifest.paths.map(e => e.path),
+        `add snapshots/${date}/all-districts-rankings.json to the manifest`
+      ).toContain(`snapshots/${date}/all-districts-rankings.json`)
     }
   )
 })

@@ -39,8 +39,20 @@ const rankingsDates = manifest.paths
   .map(e => RANKINGS.exec(e.path)?.[1])
   .filter((d): d is string => d !== undefined)
 
+/* No snapshot falls within POST_CLOSE_GRACE_DAYS of these closes in the
+ * staging index of 2026-12-11, so resolvePostCloseDate returns null and the
+ * page reads only the checkpoint file. #3561 adds the refresh-time check that
+ * enforces it; this test guards every other checkpoint. */
+const NO_POST_CLOSE_FILE = new Set([
+  '2024-09-30',
+  '2025-03-31',
+  '2025-09-30',
+  '2026-03-31',
+])
+
 const checkpoints = rankingsDates.filter(
-  d => d.endsWith('-09-30') || d.endsWith('-03-31')
+  d =>
+    (d.endsWith('-09-30') || d.endsWith('-03-31')) && !NO_POST_CLOSE_FILE.has(d)
 )
 
 const daysAfter = (from: string, to: string) =>
