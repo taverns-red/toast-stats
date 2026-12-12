@@ -42,6 +42,9 @@ export function useUrlDatePair<T extends string>(
 ): {
   from: T | undefined
   to: T | undefined
+  /** True when that side came from a URL value that resolved to a real date. */
+  fromPicked: boolean
+  toPicked: boolean
   setFrom: (date: T) => void
   setTo: (date: T) => void
   setPair: (from: T, to: T) => void
@@ -67,8 +70,10 @@ export function useUrlDatePair<T extends string>(
     Object.prototype.hasOwnProperty.call(aliases, raw)
       ? aliases[raw]
       : undefined)
-  const from = resolve(urlFrom) ?? defaultPair?.from
-  const to = resolve(urlTo) ?? defaultPair?.to
+  const urlFromResolved = resolve(urlFrom)
+  const urlToResolved = resolve(urlTo)
+  const from = urlFromResolved ?? defaultPair?.from
+  const to = urlToResolved ?? defaultPair?.to
 
   // One key's worth of the write policy, applied to a params object the caller
   // owns — so a single navigation can apply it to BOTH keys (see setPair).
@@ -137,5 +142,13 @@ export function useUrlDatePair<T extends string>(
     [setSearchParams, applyKey, from, to]
   )
 
-  return { from, to, setFrom, setTo, setPair }
+  return {
+    from,
+    to,
+    fromPicked: urlFromResolved !== undefined,
+    toPicked: urlToResolved !== undefined,
+    setFrom,
+    setTo,
+    setPair,
+  }
 }
