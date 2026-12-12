@@ -38,7 +38,7 @@ import * as path from 'node:path'
 import * as os from 'node:os'
 import { CRC32C, Storage } from '@google-cloud/storage'
 import { OAuth2Client } from 'google-auth-library'
-import { gateBucket, rankHistoryBucket } from '../gcsMedia.js'
+import { censusObjects, gateBucket, rankHistoryBucket } from '../gcsMedia.js'
 import { pullRankHistory, type RankHistoryBucket } from '../rankHistoryPull.js'
 import { readMetadataForDates } from '../gcsHelpers.js'
 import { CONCURRENCY, mapLimit } from '../promotionContentGateIo.js'
@@ -97,6 +97,19 @@ function serveMedia(req: http.IncomingMessage, res: http.ServerResponse) {
       name: n,
       bucket: RANK_BUCKET,
     }))
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ kind: 'storage#objects', items }))
+    return
+  }
+  if (listing && listing[1] === BUCKET) {
+    const prefix = url.searchParams.get('prefix') ?? ''
+    const items = [...objects.entries()]
+      .filter(([n]) => n.startsWith(prefix))
+      .map(([n, o]) => ({
+        name: n,
+        bucket: BUCKET,
+        size: String(o.bytes.length),
+      }))
     res.writeHead(200, { 'content-type': 'application/json' })
     res.end(JSON.stringify({ kind: 'storage#objects', items }))
     return
@@ -380,6 +393,21 @@ describe('rank-history pull reads (#2029)', () => {
   })
 })
 
+describe('location census reads (#3535)', () => {
+  it('reads every snapshot object with no MaxListenersExceededWarning, returning stored gzip bytes', async () => {
+    const gz = await censusObjects(storage, BUCKET)
+    expect(gz).toHaveLength(OBJECTS)
+    let read: Buffer[] = []
+    const warnings = await countListenerWarnings(async () => {
+      read = await mapLimit(gz, CONCURRENCY, o => o.read())
+    })
+    expect(warnings).toBe(0)
+    gz.forEach((o, i) => {
+      expect(read[i]!.equals(objects.get(o.name)!.bytes)).toBe(true)
+    })
+  })
+})
+
 /**
  * The runners build their buckets; an SDK `storage.bucket()` handed straight
  * to the gate or the pull brings back the SDK stream download and its
@@ -391,6 +419,7 @@ describe('pipeline runners read through gcsMedia (#2029)', () => {
     'scripts/promotion-content-gate.ts',
     'scripts/date-completeness-gate.ts',
     'scripts/pull-rank-history.ts',
+    'scripts/location-census.ts',
   ]
   it.each(RUNNERS)('%s builds no SDK bucket of its own', runner => {
     const src = fs.readFileSync(path.resolve(process.cwd(), runner), 'utf-8')
