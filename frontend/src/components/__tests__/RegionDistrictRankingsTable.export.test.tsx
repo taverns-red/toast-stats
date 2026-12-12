@@ -89,9 +89,9 @@ describe('RegionDistrictRankingsTable: Export CSV (#3300)', () => {
     const [csv, filename] = downloadCSV.mock.calls[0]!
     expect(filename).toBe('region-01-district-rankings-2026-12-10.csv')
     expect(csv.split('\n')).toEqual([
-      'District,District name,Region rank,Score,Paid clubs,Payments,Distinguished',
-      'D1,District 1,1,900,52,1200,20',
-      'D2,District 2,2,800,40,1200,20',
+      'District,District name,Region rank,Score,Paid clubs,Payments,Distinguished,Distinguished Qualifying Today (Not Yet Confirmed)',
+      'D1,District 1,1,900,52,1200,20,',
+      'D2,District 2,2,800,40,1200,20,',
     ])
   })
 

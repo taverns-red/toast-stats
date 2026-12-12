@@ -167,10 +167,10 @@ export const RegionDistrictRankingsTable: React.FC<
     const shown = REGION_RANKINGS_COLUMN_IDS.filter(
       id => columns.visibility[id]
     )
-    const dateLabel = (asOfDate ?? 'latest').replace(/[^0-9a-z-]/gi, '')
+    const dateLabel = (asOfDate ?? '').replace(/[^0-9a-z-]/gi, '')
     downloadCSV(
       arrayToCSV(regionRankingsCsvRows(shown, rows, meta)),
-      `region-${region}-district-rankings-${dateLabel}.csv`
+      `region-${region}-district-rankings${dateLabel ? `-${dateLabel}` : ''}.csv`
     )
   }
 
@@ -184,7 +184,7 @@ export const RegionDistrictRankingsTable: React.FC<
       {isSheet ? null : (
         <div className="rankings-toolbar">
           <ColumnsMenu columns={columns} spec={MENU_SPEC} />
-          <ExportButton onExport={exportCsv} />
+          <ExportButton onExport={exportCsv} disabled={rows.length === 0} />
         </div>
       )}
       <DataTable

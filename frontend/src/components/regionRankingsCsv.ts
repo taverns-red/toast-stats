@@ -68,7 +68,7 @@ const cellsFor = (
     case 'distBase':
       return [0]
     case 'distinguished':
-      return [d.distinguishedClubs ?? 0]
+      return [d.distinguishedClubs ?? 0, d.distinguishedProvisional ?? '']
     case 'distDelta':
       return [d.distinguishedClubs ?? 0]
     case 'toPaid':
@@ -91,9 +91,14 @@ const cellsFor = (
 const headersFor = (id: RegionRankingsColumnId): string[] =>
   id === 'district'
     ? ['District', 'District name']
-    : id === 'trend'
-      ? []
-      : [regionRankingsColumnMeta[id].label]
+    : id === 'distinguished'
+      ? [
+          regionRankingsColumnMeta[id].label,
+          'Distinguished Qualifying Today (Not Yet Confirmed)',
+        ]
+      : id === 'trend'
+        ? []
+        : [regionRankingsColumnMeta[id].label]
 
 export const regionRankingsCsvRows = (
   columnIds: readonly RegionRankingsColumnId[],
