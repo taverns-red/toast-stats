@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import DistrictChangesPage from '../DistrictChangesPage'
@@ -124,17 +124,17 @@ function snapshot(): PerDistrictData {
 }
 
 /** Revision files load, except `asOf === MISSING`, which fails with `err`. */
-function revisionsFailWith(err: Error) {
+function revisionsFailWith(err: Error, missing: string[] = [MISSING]) {
   mockedRevision.mockImplementation(async (_date, asOf) => {
-    if (asOf === MISSING) throw err
+    if (missing.includes(asOf as string)) throw err
     return snapshot() as never
   })
 }
 
-const notFound = () =>
+const notFound = (asOf = MISSING) =>
   new CdnFetchError(
     404,
-    `https://cdn.example/snapshots/2026-10-31/revisions/${MISSING}/district_61.json`
+    `https://cdn.example/snapshots/2026-10-31/revisions/${asOf}/district_61.json`
   )
 
 function renderPage(entry = '/district/61/changes') {
@@ -238,5 +238,76 @@ describe('DistrictChangesPage — a listed revision file is missing (#3496)', ()
     await waitFor(() =>
       expect(screen.queryByTestId('changes-unavailable')).toBeNull()
     )
+  })
+})
+
+describe('DistrictChangesPage — missing-revision note edge cases (#3500)', () => {
+  it('drops the note once a hand-picked pair no longer steps past the missing revision', async () => {
+    revisionsFailWith(notFound())
+    renderPage()
+    await screen.findByTestId('changes-skipped-revision')
+    fireEvent.change(screen.getByTestId('changes-from-chip-select'), {
+      target: { value: '2026-10-29' },
+    })
+    await waitFor(() =>
+      expect(screen.getByTestId('changes-headline')).toHaveTextContent(
+        'Oct 29, 2026'
+      )
+    )
+    expect(screen.queryByTestId('changes-skipped-revision')).toBeNull()
+  })
+
+  it('does not name a hand-picked missing revision after going back to the default pair', async () => {
+    revisionsFailWith(notFound('2026-11-02'), ['2026-11-02'])
+    renderPage(`/district/61/changes?from=2026-10-31@2026-11-02`)
+    await screen.findByTestId('changes-unavailable')
+    fireEvent.change(screen.getByTestId('changes-from-chip-select'), {
+      target: { value: '2026-10-31@2026-11-03' },
+    })
+    await waitFor(() =>
+      expect(screen.getByTestId('changes-headline')).toHaveTextContent(
+        'revised Nov 3'
+      )
+    )
+    expect(screen.queryByTestId('changes-skipped-revision')).toBeNull()
+  })
+
+  it('says there is not enough data when skipping leaves fewer than two points', async () => {
+    vi.mocked(useDistrictCachedDates).mockReturnValue({
+      data: { dates: [snap('2026-10-31')], allDates: DATES },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useDistrictCachedDates>)
+    vi.mocked(useRevisionPoints).mockReturnValue({
+      ...buildSnapshotPoints([snap('2026-10-31')], INDEX, '61'),
+      isLoading: false,
+    })
+    revisionsFailWith(notFound(), ['2026-11-02', '2026-11-03'])
+    renderPage()
+    expect(
+      await screen.findByTestId('changes-not-enough-data')
+    ).toHaveTextContent('Not enough data')
+    expect(screen.queryByTestId('changes-headline')).toBeNull()
+  })
+
+  it('lists three skipped revisions with commas and one "and"', async () => {
+    const four = {
+      ...INDEX,
+      revisions: ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04'].map(
+        asOf => ({
+          asOf,
+          collectedAt: `${asOf}T10:00:00.000Z`,
+          closing: true,
+          successfulDistricts: ['61'],
+        })
+      ),
+    }
+    vi.mocked(useRevisionPoints).mockReturnValue({
+      ...buildSnapshotPoints(DATES, four, '61'),
+      isLoading: false,
+    })
+    revisionsFailWith(notFound(), ['2026-11-02', '2026-11-03'])
+    renderPage()
+    const note = await screen.findByTestId('changes-skipped-revision')
+    expect(note.textContent).not.toMatch(/ and .* and /)
   })
 })
