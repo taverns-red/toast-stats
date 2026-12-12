@@ -52,7 +52,11 @@ const read = (state: {
   })
 
 const renderSlot = (
-  props: { date?: string | undefined; enabled?: boolean } = {}
+  props: {
+    date?: string | undefined
+    enabled?: boolean
+    reserveReachedLine?: boolean
+  } = {}
 ) =>
   render(
     <MemoryRouter>
@@ -62,6 +66,7 @@ const renderSlot = (
         clubId="3045"
         goalsMet={5}
         members={22}
+        reserveReachedLine={props.reserveReachedLine ?? false}
       />
     </MemoryRouter>
   )
@@ -135,5 +140,47 @@ describe('LazyWorldwideStanding reserves its slot (#3448)', () => {
     expect(
       container.querySelector('[data-lazy="worldwide-standing"]')
     ).toBeEmptyDOMElement()
+  })
+})
+
+/* #3517: a club that has reached a tier gets a "Nth club in the world" line at
+   the top of the card body, and only the file says which clubs those are. The
+   page knows from the district snapshot that the club is Distinguished, so the
+   slot holds the line's place from the start. */
+describe('LazyWorldwideStanding reserves the tier line (#3517)', () => {
+  beforeEach(() => {
+    vi.mocked(useGlobalClubRace).mockReset()
+  })
+
+  const reachedLines = (root: Element) =>
+    root.querySelectorAll('.worldwide-standing__reached')
+
+  it('puts the tier line first in the pending shell when reserved', () => {
+    read({ race: null, snapshotDate: null })
+    const { container } = renderSlot({ reserveReachedLine: true })
+    const body = pending(container)!.querySelector('.club-panel__body')!
+    expect(reachedLines(body)).toHaveLength(1)
+    expect(body.firstElementChild).toHaveClass('worldwide-standing__reached')
+  })
+
+  it('leaves the pending shell without the line when not reserved', () => {
+    read({ race: null, snapshotDate: null })
+    const { container } = renderSlot()
+    expect(reachedLines(pending(container)!)).toHaveLength(0)
+  })
+
+  it('keeps the same box once loaded when the file says the club has not reached', () => {
+    read({ race: RACE, snapshotDate: '2026-09-11' })
+    const { container } = renderSlot({ reserveReachedLine: true })
+    const lines = reachedLines(container)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toBeEmptyDOMElement()
+    expect(lines[0]).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('adds no box for a club that is not reserved and has not reached', () => {
+    read({ race: RACE, snapshotDate: '2026-09-11' })
+    const { container } = renderSlot()
+    expect(reachedLines(container)).toHaveLength(0)
   })
 })
