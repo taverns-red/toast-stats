@@ -6,8 +6,9 @@
  * - snapshotIndexFromListing: rebuild/prune/rescrape regenerate the index
  *   from a `gcloud storage ls snapshots/* /district_*.json` listing, so it
  *   lists only dates whose district files still exist;
- * - mergeSnapshotIndex: daily adds today's snapshot date to the existing
- *   index for each scraped district.
+ * - mergeSnapshotIndexAndRankings: daily adds today's snapshot date to the
+ *   existing index for each scraped district (mergeSnapshotIndex), then drops
+ *   dates a district is not ranked on (#3322).
  *
  * Ported verbatim; __tests__/goldenParity.test.ts pins the bytes against the
  * original inline code.
@@ -217,9 +218,11 @@ export function rankedByDateFromDir(
       : join(dir, entry, 'all-districts-rankings.json')
     if (!existsSync(file)) continue
     const parsed = JSON.parse(readFileSync(file, 'utf-8')) as {
-      rankings?: Array<{ districtId: string }>
+      rankings?: Array<{ districtId?: unknown } | null>
     }
-    out[date] = (parsed.rankings ?? []).map(r => r.districtId)
+    out[date] = (parsed.rankings ?? [])
+      .map(r => r?.districtId)
+      .filter((id): id is string => typeof id === 'string')
   }
   return out
 }

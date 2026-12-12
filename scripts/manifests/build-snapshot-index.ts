@@ -12,7 +12,7 @@
  *     [--rankings-dir /tmp/rankings]
  *   --rankings-dir holds <date>/all-districts-rankings.json or the flat
  *   <date>.json files pull-rank-history.ts writes; a date's districts
- *   outside its rankings are left out (#3322). A missing or empty dir is
+ *   outside its rankings are left out (#3322, rankedByDate.test.ts). A missing or empty dir is
  *   unscoped. stderr says "scoped (N dates with rankings)" or
  *   "unscoped (no rankings)".
  *
