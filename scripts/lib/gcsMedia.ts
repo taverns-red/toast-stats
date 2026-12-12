@@ -125,7 +125,8 @@ export async function censusObjects(
   return files.map(f => ({
     name: f.name,
     size: Number(f.metadata.size ?? 0),
-    read: async () => (await f.download({ decompress: false }))[0],
+    read: () =>
+      readObjectMedia(storage, bucketName, f.name, { decompress: false }),
   }))
 }
 

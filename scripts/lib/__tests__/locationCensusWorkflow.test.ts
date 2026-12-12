@@ -189,10 +189,16 @@ describe('location-census: never writes (#3460)', () => {
     }
   })
 
-  it('uses only getFiles and download from the Storage client', () => {
+  it('lists with getFiles and reads through the GET-only media helper (#3535)', () => {
     const cli = read('scripts/location-census.ts')
-    expect(cli).toMatch(/\.getFiles\(/)
-    expect(cli).toMatch(/\.download\(/)
+    expect(cli).toMatch(/censusObjects\(/)
+    expect(cli).not.toMatch(/\.download\(/)
+    const media = read('scripts/lib/gcsMedia.ts')
+    const start = media.indexOf('export async function censusObjects')
+    const body = media.slice(start, media.indexOf('\n}\n', start))
+    expect(body).toMatch(/\.getFiles\(/)
+    expect(body).toMatch(/readObjectMedia\(/)
+    expect(body).not.toMatch(/\.(download|save|delete|copy|move|rename)\b/)
   })
 })
 
