@@ -22,11 +22,8 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import * as path from 'node:path'
 import { Storage } from '@google-cloud/storage'
-import {
-  runCensus,
-  type CensusObject,
-  type Scope,
-} from './lib/locationCensus.js'
+import { censusObjects } from './lib/gcsMedia.js'
+import { runCensus, type Scope } from './lib/locationCensus.js'
 
 const BUCKETS = {
   staging: 'toast-stats-data-staging',
@@ -69,15 +66,9 @@ function parseArgs(argv: string[]): Args {
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2))
   const bucketName = BUCKETS[args.bucket]
-  const bucket = new Storage().bucket(bucketName)
+  const storage = new Storage()
   console.error(`[location-census] listing gs://${bucketName}/snapshots/`)
-  const [files] = await bucket.getFiles({ prefix: 'snapshots/' })
-  const objects: CensusObject[] = files.map(f => ({
-    name: f.name,
-    size: Number(f.metadata.size ?? 0),
-    // decompress:false keeps the stored bytes; the library gunzips them.
-    read: async () => (await f.download({ decompress: false }))[0],
-  }))
+  const objects = await censusObjects(storage, bucketName)
 
   const result = await runCensus(objects, {
     bucket: bucketName,
