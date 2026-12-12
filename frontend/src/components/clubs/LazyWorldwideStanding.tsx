@@ -18,10 +18,15 @@ import { WorldwideStandingCard } from './WorldwideStandingCard'
    wording's lines in both. An absent artifact or a failed read keeps the box
    and says no comparison is available. The shell is held only while a read
    can start (a date, the read enabled), so it never sticks. A club that has
-   reached a tier still grows by its "Nth club in the world" line, which only
-   the file can say. */
+   reached a tier grows by its "Nth club in the world" line, which only the
+   file can say; #3517 holds that line's box when the district snapshot
+   already shows the club at a tier (`reserveReachedLine`). A club the
+   snapshot does not show at a tier but the file says has reached (a tier
+   reached earlier and since lost) still adds the line. */
 
-const PendingShell: React.FC = () => (
+const PendingShell: React.FC<{ reserveReachedLine: boolean }> = ({
+  reserveReachedLine,
+}) => (
   <div
     className="club-panel worldwide-standing worldwide-standing--pending"
     aria-hidden="true"
@@ -31,6 +36,7 @@ const PendingShell: React.FC = () => (
       <h2 />
     </div>
     <div className="club-panel__body">
+      {reserveReachedLine && <p className="worldwide-standing__reached" />}
       <p className="worldwide-standing__cohort" />
       <p className="worldwide-standing__note" />
     </div>
@@ -45,6 +51,8 @@ export interface LazyWorldwideStandingProps {
   clubId: string
   goalsMet: number
   members: number
+  /** The district snapshot shows the club at a tier, so the file will most
+   *  likely add the "Nth club in the world" line: hold its place. */
   reserveReachedLine?: boolean
 }
 
@@ -54,6 +62,7 @@ export const LazyWorldwideStanding: React.FC<LazyWorldwideStandingProps> = ({
   clubId,
   goalsMet,
   members,
+  reserveReachedLine = false,
 }) => {
   const [slot, setSlot] = useState<HTMLDivElement | null>(null)
   // An unscrolled Cmd-P still prints the card (#2571 pattern), and a browser
@@ -76,9 +85,10 @@ export const LazyWorldwideStanding: React.FC<LazyWorldwideStandingProps> = ({
           goalsMet={goalsMet}
           members={members}
           reached={reachedById.get(id) ?? null}
+          reserveReachedLine={reserveReachedLine}
         />
       ) : canRead ? (
-        <PendingShell />
+        <PendingShell reserveReachedLine={reserveReachedLine} />
       ) : null}
     </div>
   )

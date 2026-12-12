@@ -32,6 +32,8 @@ export interface WorldwideStandingCardProps {
   members: number
   /** The club's reached row from the artifact, or null when it has not reached. */
   reached: GlobalClubRaceReached | null
+  /** The page's district snapshot already shows a tier: keep the line's box. */
+  reserveReachedLine?: boolean
 }
 
 function highestReached(reached: GlobalClubRaceReached): {
@@ -78,6 +80,7 @@ export const WorldwideStandingCard: React.FC<WorldwideStandingCardProps> = ({
   goalsMet,
   members,
   reached,
+  reserveReachedLine = false,
 }) => {
   if (!race) {
     return (
@@ -125,6 +128,9 @@ export const WorldwideStandingCard: React.FC<WorldwideStandingCardProps> = ({
               See the {raceTierTitle(top.tier)} race
             </Link>
           </p>
+        )}
+        {!top && reserveReachedLine && (
+          <p className="worldwide-standing__reached" aria-hidden="true" />
         )}
         <p className="worldwide-standing__cohort">
           {cohort.topPercentOverall === null
