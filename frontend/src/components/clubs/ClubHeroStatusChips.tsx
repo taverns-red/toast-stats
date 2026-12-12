@@ -1,4 +1,4 @@
-import React, { useId } from 'react'
+import React from 'react'
 import type { ClubHealthStatus } from '../../hooks/useDistrictAnalytics'
 
 export interface ClubHeroStatusChipsProps {
@@ -38,7 +38,6 @@ export const ClubHeroStatusChips: React.FC<ClubHeroStatusChipsProps> = ({
   clubStatus,
   statusSince,
 }) => {
-  const provisionalId = useId()
   const health = status ? (STATUS[status] ?? STATUS.thriving) : null
   const showTier =
     Boolean(distinguishedLevel) && distinguishedLevel !== 'NotDistinguished'
@@ -72,25 +71,12 @@ export const ClubHeroStatusChips: React.FC<ClubHeroStatusChipsProps> = ({
         </span>
       )}
       {showTier && (
-        <>
-          <span
-            className="club-hero__chip"
-            title={provisionalTitle}
-            aria-describedby={
-              provisionalTitle !== undefined ? provisionalId : undefined
-            }
-          >
-            {distinguishedLevel === 'President'
-              ? "President's"
-              : distinguishedLevel}
-            {provisionalTitle !== undefined && ' (provisional)'}
-          </span>
-          {provisionalTitle !== undefined && (
-            <span hidden id={provisionalId}>
-              {provisionalTitle}
-            </span>
-          )}
-        </>
+        <span className="club-hero__chip" title={provisionalTitle}>
+          {distinguishedLevel === 'President'
+            ? "President's"
+            : distinguishedLevel}
+          {provisionalTitle !== undefined && ' (provisional)'}
+        </span>
       )}
     </>
   )

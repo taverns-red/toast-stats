@@ -7,7 +7,9 @@
  * Rule (conservative, to avoid false positives). A match is a lowercase
  * intrinsic JSX element in frontend/src (.tsx, no tests or stories) that:
  *   1. has a `title` attribute, and
- *   2. has none of aria-label, aria-labelledby, aria-describedby, and
+ *   2. has neither aria-label nor aria-labelledby (aria-describedby does not
+ *      count: a note only screen readers get is not visible text or a
+ *      control reachable by touch and keyboard, as #3282 requires), and
  *   3. has no static visible text: no non-blank JSX text anywhere in its
  *      subtree. Self-closing, icon-only and `{value}`-only elements match:
  *      a bare value or icon whose explanation is only in `title` is the
@@ -26,7 +28,7 @@ import { parse } from '@typescript-eslint/parser'
 import { describe, expect, it } from 'vitest'
 
 const frontend = join(dirname(fileURLToPath(import.meta.url)), '../../..')
-const NAME_ATTRS = ['aria-label', 'aria-labelledby', 'aria-describedby']
+const NAME_ATTRS = ['aria-label', 'aria-labelledby']
 const EXEMPT_TAGS = new Set(['abbr', 'iframe', 'title'])
 
 interface BaselineEntry {
