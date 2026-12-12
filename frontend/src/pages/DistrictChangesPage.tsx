@@ -6,6 +6,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useDistrictCachedDates } from '../hooks/useDistrictData'
 import {
   RevisionUnavailableError,
+  previousRecordedDate,
   useSnapshotDiff,
   type SnapshotDiffView,
 } from '../hooks/useSnapshotDiff'
@@ -221,6 +222,12 @@ function clubCountPhrase(count: number): string {
   return `${count} ${count === 1 ? 'club' : 'clubs'}`
 }
 
+/** "A", "A and B", "A, B and C". */
+function joinList(items: string[]): string {
+  if (items.length < 2) return items.join('')
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
+}
+
 /**
  * The rule-change log entry documenting the 2026 reformation and the two
  * thresholds that decide this notice (#1400 / #1470). The notice asserts the
@@ -401,11 +408,33 @@ const DistrictChangesPage: React.FC = () => {
   const pickedUnavailable =
     !!missingToken && (missingToken === from || missingToken === to)
   const diffFailed = isError && !missingToken
-  // Skipped revisions behind the default pair, named under the headline.
-  const usesDefault = !urlParams.has('from') || !urlParams.has('to')
-  const skippedNote = usesDefault
-    ? skipped.filter(t => t !== from && t !== to)
-    : []
+  // Skipped revisions the SHOWN pair stepped past, named under the headline.
+  // Per side: only a side left on its default, and only the skipped points
+  // between the shown date and the date that side would have defaulted to.
+  // A hand-picked missing revision, or one the shown pair never reached, is
+  // not named. Covered by DistrictChangesPage.missingRevision.test.tsx (#3500).
+  const wouldDefault = previousRecordedDate(
+    tokens.filter(t => publishedDates.has(t.slice(0, 10)))
+  )
+  const steppedPast = (
+    shown: string | undefined,
+    wanted: string | undefined,
+    sideIsDefault: boolean
+  ): string[] => {
+    if (!sideIsDefault || !shown || !wanted) return []
+    const lo = tokens.indexOf(shown)
+    const hi = tokens.indexOf(wanted)
+    return skipped.filter(t => {
+      const i = tokens.indexOf(t)
+      return i > lo && i <= hi
+    })
+  }
+  const skippedNote = [
+    ...new Set([
+      ...steppedPast(from, wouldDefault?.from, !urlParams.has('from')),
+      ...steppedPast(to, wouldDefault?.to, !urlParams.has('to')),
+    ]),
+  ].sort((a, b) => tokens.indexOf(a) - tokens.indexOf(b))
   const tokenLabel = (token: string) => pointSet.labels[token] ?? fmtDate(token)
 
   // ?club= narrows the list to one club's events (#2452) — the club page's
@@ -555,6 +584,16 @@ const DistrictChangesPage: React.FC = () => {
                 <LoadingSkeleton variant="card" height="220px" />
               )}
 
+            {enoughHistory && (!from || !to) && !holdForRevisions && (
+              <p
+                className="district-changes__empty"
+                data-testid="changes-not-enough-data"
+              >
+                Not enough data to compare yet. Check back after the next
+                update.
+              </p>
+            )}
+
             {enoughHistory && !invalidPair && pickedUnavailable && (
               <p
                 className="district-changes__empty"
@@ -609,11 +648,11 @@ const DistrictChangesPage: React.FC = () => {
 
                 {skippedNote.length > 0 && (
                   <p
-                    className="district-changes__club-note"
+                    className="district-changes__skipped-note"
                     data-testid="changes-skipped-revision"
                   >
-                    Data for {skippedNote.map(tokenLabel).join(' and ')} isn’t
-                    available, so this compares from the one before it.
+                    Data for {joinList(skippedNote.map(tokenLabel))} isn’t
+                    available, so this uses the nearest earlier date that is.
                   </p>
                 )}
 
