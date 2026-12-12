@@ -3287,6 +3287,65 @@
     margin-bottom: var(--rt-space-4);
   }
 
+  /* The skeleton and every loaded state share these heights, so the feed
+     arriving moves nothing below the panel (club-changes-cls.smoke.ts). The
+     slots are rem minimums, so text zoom and a wrapped link at 320px stay
+     inside them; flow-root keeps child margins from adding to them. */
+  .club-changes__clip {
+    position: relative;
+    height: 12rem;
+    overflow: hidden;
+  }
+
+  .club-changes__clip--open {
+    height: auto;
+    overflow: visible;
+  }
+
+  .club-changes__clip[data-clipped='true']:not(
+      .club-changes__clip--open
+    )::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 3rem;
+    background: linear-gradient(to bottom, transparent, var(--surface));
+    pointer-events: none;
+  }
+
+  .club-changes__controls {
+    display: flow-root;
+    min-height: 3.5rem;
+    padding-top: var(--rt-space-2);
+  }
+
+  .club-changes__toggle {
+    min-height: 44px;
+    padding: 0 var(--rt-space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--rds-radius-md);
+    background: var(--surface);
+    color: var(--link);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .club-changes__toggle:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .club-changes__content {
+    display: flow-root;
+  }
+
+  .club-changes__linkrow {
+    display: flow-root;
+    min-height: 4.75rem;
+    padding-top: var(--rt-space-3);
+  }
+
   .club-changes__list {
     list-style: none;
     margin: 0;
@@ -3376,7 +3435,7 @@
   }
 
   .club-changes__more {
-    margin: var(--rt-space-3) 0 0;
+    margin: 0;
     font-family: var(--sans);
     font-size: 0.875rem;
   }
