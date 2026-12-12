@@ -458,9 +458,11 @@ test.describe('district subpages CLS at 1024px (#3400)', () => {
 
 /* Side by side (980px+) the note's row is empty until the revisions index
  * lands, then one line tall; on a page with no lede (growth/survival) the
- * header follows the action column, so the section bar dropped about 6px. The
- * CLS budgets are too loose to see it, so this compares the bar's y before
- * and after the note fills. */
+ * header follows the action column, so the section tabs dropped about 6px. The
+ * CLS budgets are too loose to see it, so this compares the tab row's y before
+ * and after the note fills. The row is `district-subnav` (>= 768px);
+ * `district-section-bar` is the phone-only bottom bar and is never in the DOM
+ * at these widths (DistrictSubnav.tsx, PHONE_SECTION_BAR_QUERY). */
 test.describe('revised note on a page with no lede (#3474)', () => {
   test.skip(
     ({ browserName }) => browserName !== 'chromium',
@@ -474,7 +476,7 @@ test.describe('revised note on a page with no lede (#3474)', () => {
       .slice(0, 10)
 
   for (const width of [980, 1024, 1280]) {
-    test(`/district/61/growth/survival at ${width}px keeps the section bar in place when the note fills`, async ({
+    test(`/district/61/growth/survival at ${width}px keeps the section tabs in place when the note fills`, async ({
       page,
     }) => {
       test.setTimeout(180_000)
@@ -558,11 +560,11 @@ test.describe('revised note on a page with no lede (#3474)', () => {
         page.evaluate(
           () =>
             document
-              .querySelector('[data-testid="district-section-bar"]')
+              .querySelector('[data-testid="district-subnav"]')
               ?.getBoundingClientRect().y ?? -1
         )
       const before = await barY()
-      expect(before, 'the section bar never rendered').toBeGreaterThan(0)
+      expect(before, 'the section tabs never rendered').toBeGreaterThan(0)
 
       release()
       await page
@@ -585,7 +587,7 @@ test.describe('revised note on a page with no lede (#3474)', () => {
       ).toBe(note.lineHeight)
       expect(
         await barY(),
-        `The section bar moved when the revised note filled on ${page.url()}`
+        `The section tabs moved when the revised note filled on ${page.url()}`
       ).toBe(before)
     })
   }
