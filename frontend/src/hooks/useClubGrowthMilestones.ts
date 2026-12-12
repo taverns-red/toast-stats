@@ -54,7 +54,10 @@
  */
 import { useMemo } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
-import { POST_CLOSE_GRACE_DAYS } from '@taverns-red/shared-contracts'
+import {
+  POST_CLOSE_GRACE_DAYS,
+  resolvePostCloseDate,
+} from '@taverns-red/shared-contracts'
 import type { CdnRankingsData } from '../services/cdn'
 import { exactRankingsQueryOptions } from './districtRankingsQuery'
 import { snapshotDatesFrom, type SnapshotDate } from '../types/snapshotDate'
@@ -160,53 +163,9 @@ export function resolveCheckpointPlan(
   return { settled, snapshotDate: settled ? nearestPrior : null }
 }
 
-// Re-exported so existing imports keep working; prune reads the same value.
-export { POST_CLOSE_GRACE_DAYS }
-
-/** `date` + `days`, as YYYY-MM-DD, computed in UTC. */
-function addDays(date: string, days: number): string {
-  const d = new Date(`${date}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + days)
-  return d.toISOString().slice(0, 10)
-}
-
-/**
- * The file that answers a checkpoint once its month has closed (#3445), or
- * null when the checkpoint's own file must answer.
- *
- * `closeDate` is the as-of date (`sourceCsvDate`) of the checkpoint's own
- * file: during TI's close the pipeline keeps writing to the month-end date, so
- * that file's as-of is the day the close ended (2026-09-30 → 2026-10-07,
- * 2026-03-31 → 2026-04-07, 2025-09-30 → 2025-10-10). TI posts some charters
- * dated on or before the deadline only when the dashboard rolls over:
- * `snapshots/2026-09-30` had districts 109 and 201 at 2 charters,
- * `snapshots/2026-10-08` had TI's 3.
- *
- * The answer is the earliest date after the checkpoint and no later than
- * `POST_CLOSE_GRACE_DAYS` after the close. Anything later carries the next
- * month's charters and lets clubs that moved district take their credit with
- * them (#1475), so it never answers. With no such file (the close is still
- * running, the run was missed, or a completed program year was pruned to month
- * ends) this returns null.
- */
-export function resolvePostCloseDate(
-  checkpointDate: string,
-  closeDate: string,
-  availableDates: readonly SnapshotDate[]
-): SnapshotDate | null {
-  const windowEnd = addDays(closeDate.slice(0, 10), POST_CLOSE_GRACE_DAYS)
-  let postClose: SnapshotDate | null = null
-  for (const date of availableDates) {
-    if (
-      date > checkpointDate &&
-      date <= windowEnd &&
-      (!postClose || date < postClose)
-    ) {
-      postClose = date
-    }
-  }
-  return postClose
-}
+// Re-exported so existing imports keep working; prune and the smoke fixture
+// refresh read the same rule (resolvePostCloseDate, in shared-contracts).
+export { POST_CLOSE_GRACE_DAYS, resolvePostCloseDate }
 
 /**
  * True when a rankings file can answer a checkpoint: some row carries
