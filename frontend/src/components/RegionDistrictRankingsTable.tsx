@@ -20,8 +20,7 @@ import { useTable } from '@tanstack/react-table'
 import { ColumnsMenu, type ColumnsMenuSpec } from './ColumnsMenu'
 import { DataTable } from './dataTable/DataTable'
 import { ExportButton } from './ExportButton'
-import { regionRankingsCsvRows } from './regionRankingsCsv'
-import { arrayToCSV, downloadCSV } from '../utils/csvExport'
+import { downloadRegionRankingsCsv } from './regionRankingsCsv'
 import {
   ALWAYS_SHOWN_REGION_RANKINGS_IDS,
   REGION_RANKINGS_CHOOSER_GROUPS,
@@ -168,11 +167,7 @@ export const RegionDistrictRankingsTable: React.FC<
     const shown = REGION_RANKINGS_COLUMN_IDS.filter(
       id => columns.visibility[id]
     )
-    const dateLabel = (asOfDate ?? '').replace(/[^0-9a-z-]/gi, '')
-    downloadCSV(
-      arrayToCSV(regionRankingsCsvRows(shown, rows, meta)),
-      `region-${region}-district-rankings${dateLabel ? `-${dateLabel}` : ''}.csv`
-    )
+    downloadRegionRankingsCsv(region, asOfDate, shown, rows, meta)
   }
 
   const name = `Region ${region} district rankings`
