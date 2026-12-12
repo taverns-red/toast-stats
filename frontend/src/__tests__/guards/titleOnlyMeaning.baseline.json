@@ -1,1 +1,56 @@
-{ "files": {} }
+{
+  "files": {
+    "src/components/AreaPerformanceTable.tsx": {
+      "count": 1,
+      "reason": "pre-existing, sweep in #3282"
+    },
+    "src/components/ClubAnniversaryBadge.tsx": {
+      "count": 1,
+      "reason": "pre-existing, sweep in #3282"
+    },
+    "src/components/ClubHistoryTable.tsx": {
+      "count": 1,
+      "reason": "pre-existing, sweep in #3282"
+    },
+    "src/components/DatePairPresetChips.tsx": {
+      "count": 1,
+      "reason": "pre-existing, sweep in #3282"
+    },
+    "src/components/DistinguishedCompositionBar.tsx": {
+      "count": 1,
+      "reason": "pre-existing, sweep in #3282"
+    },
+    "src/components/PaymentCompositionSparkbar.tsx": {
+      "count": 1,
+      "reason": "pre-existing, sweep in #3282"
+    },
+    "src/components/PriorityColumnsTable.tsx": {
+      "count": 1,
+      "reason": "pre-existing, sweep in #3282"
+    },
+    "src/components/WorldwideScoreboard.tsx": {
+      "count": 1,
+      "reason": "pre-existing, sweep in #3282"
+    },
+    "src/components/clubs/ClubHeroStatusChips.tsx": {
+      "count": 2,
+      "reason": "pre-existing, sweep in #3282"
+    },
+    "src/components/clubs/RaceTable.tsx": {
+      "count": 1,
+      "reason": "pre-existing, sweep in #3282"
+    },
+    "src/components/councilPack/CouncilPackDocument.tsx": {
+      "count": 1,
+      "reason": "pre-existing, sweep in #3282"
+    },
+    "src/components/recognition/RecognitionBadge.tsx": {
+      "count": 1,
+      "reason": "pre-existing, sweep in #3282"
+    },
+    "src/pages/RegionPage.tsx": {
+      "count": 1,
+      "reason": "pre-existing, sweep in #3282"
+    }
+  }
+}
