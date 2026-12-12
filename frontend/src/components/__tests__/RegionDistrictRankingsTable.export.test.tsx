@@ -50,15 +50,18 @@ const rows = [
   }),
 ]
 
-const renderTable = (variant: 'page' | 'sheet' = 'page') =>
+const renderTable = (
+  variant: 'page' | 'sheet' = 'page',
+  opts: { rows?: typeof rows; asOfDate?: string | undefined } = {}
+) =>
   render(
     <MemoryRouter>
       <RegionDistrictRankingsTable
         region="01"
-        rows={rows}
+        rows={opts.rows ?? rows}
         sort={{ field: 'aggregate', direction: 'desc' }}
         onSort={() => {}}
-        asOfDate="2026-12-10"
+        asOfDate={'asOfDate' in opts ? opts.asOfDate : '2026-12-10'}
         variant={variant}
         awards={null}
         trendOf={() => undefined}
@@ -90,6 +93,19 @@ describe('RegionDistrictRankingsTable: Export CSV (#3300)', () => {
       'D1,District 1,1,900,52,1200,20',
       'D2,District 2,2,800,40,1200,20',
     ])
+  })
+
+  it('leaves the date out of the filename when the data has none', () => {
+    renderTable('page', { asOfDate: undefined })
+    fireEvent.click(screen.getByRole('button', { name: /Export CSV/ }))
+    expect(downloadCSV.mock.calls[0]![1]).toBe(
+      'region-01-district-rankings.csv'
+    )
+  })
+
+  it('disables the button when there are no districts', () => {
+    renderTable('page', { rows: [] })
+    expect(screen.getByRole('button', { name: /Export CSV/ })).toBeDisabled()
   })
 
   it('has no button in the phone sheet', () => {
