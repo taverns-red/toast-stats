@@ -105,6 +105,32 @@ describe('RegionPage phone Export CSV (#3568)', () => {
     ).toBeVisible()
   })
 
+  it('offers Export CSV in the full-table sheet too (#3573)', async () => {
+    renderRegion()
+    await screen.findByRole('table', { name: 'Region 07 district rankings' })
+    fireEvent.click(screen.getByRole('button', { name: /full table/i }))
+    const sheet = screen.getByRole('dialog', { name: /all columns/ })
+    expect(
+      within(sheet).getByRole('button', { name: /Export CSV/ })
+    ).toBeVisible()
+  })
+
+  it('writes the same file from the full-table sheet as from page options (#3573)', async () => {
+    renderRegion('?sort=clubs&dir=desc')
+    const options = await openPageOptions()
+    fireEvent.click(within(options).getByRole('button', { name: /Export CSV/ }))
+    const fromOptions = downloadCSV.mock.calls[0]![0]
+    cleanup()
+    downloadCSV.mockClear()
+
+    renderRegion('?sort=clubs&dir=desc')
+    await screen.findByRole('table', { name: 'Region 07 district rankings' })
+    fireEvent.click(screen.getByRole('button', { name: /full table/i }))
+    const sheet = screen.getByRole('dialog', { name: /all columns/ })
+    fireEvent.click(within(sheet).getByRole('button', { name: /Export CSV/ }))
+    expect(downloadCSV.mock.calls[0]![0]).toBe(fromOptions)
+  })
+
   it('exports every sheet column, one row per district, in the page sort', async () => {
     renderRegion('?sort=clubs&dir=desc')
     const sheet = await openPageOptions()
