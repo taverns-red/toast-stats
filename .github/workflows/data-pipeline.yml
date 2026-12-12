@@ -1565,7 +1565,8 @@ jobs:
             npx tsx scripts/manifests/build-snapshot-index.ts \
               --merge /tmp/district-snapshot-index.json \
               --date "${DATE}" \
-              --districts "${DISTRICT_LIST}"
+              --districts "${DISTRICT_LIST}" \
+              --rankings-dir /tmp/rank-history-src
             ;;
           *)
             echo "::error::Update district-snapshot-index has no case for mode '${MODE}' (R17)"

@@ -143,6 +143,13 @@ export function mergeSnapshotIndex(
   }
 }
 
+/**
+ * The daily --merge build. The merge only ever adds, so the 2026-06-30
+ * entries for districts 201-231 (#2439) outlive a cleanup. With a rankings
+ * dir it also drops, from every district's dates, a date whose rankings do
+ * not name that district, and a district left with no dates. A missing or
+ * empty dir is the plain merge. Pinned by rankedByDate.test.ts.
+ */
 export function mergeSnapshotIndexAndRankings(
   existingText: string,
   date: string,
@@ -150,10 +157,42 @@ export function mergeSnapshotIndexAndRankings(
   generatedAt: string,
   rankingsDir: string | undefined
 ): BuiltIndex & { mode: string } {
-  void rankingsDir
+  const merged = mergeSnapshotIndex(
+    existingText,
+    date,
+    districtList,
+    generatedAt
+  )
+  const ranked =
+    rankingsDir && existsSync(rankingsDir)
+      ? rankedByDateFromDir(rankingsDir)
+      : {}
+  const scopes = new Map(
+    Object.entries(ranked)
+      .filter(([, ids]) => ids.length > 0)
+      .map(([d, ids]) => [d, new Set(ids.map(canonicalDistrictId))])
+  )
+  if (scopes.size === 0) return { ...merged, mode: 'unscoped (no rankings)' }
+
+  const parsed = JSON.parse(merged.json) as {
+    generatedAt: string
+    districts: Districts
+  }
+  for (const [id, dates] of Object.entries(parsed.districts)) {
+    const kept = dates.filter(
+      d => scopes.get(d)?.has(canonicalDistrictId(id)) ?? true
+    )
+    if (kept.length === 0) delete parsed.districts[id]
+    else parsed.districts[id] = kept
+  }
   return {
-    ...mergeSnapshotIndex(existingText, date, districtList, generatedAt),
-    mode: 'unscoped (no rankings)',
+    json: JSON.stringify(parsed, null, 2),
+    summary:
+      'Updated index for ' +
+      Object.keys(parsed.districts).length +
+      ' districts with date ' +
+      date,
+    mode: `scoped (${scopes.size} dates with rankings)`,
   }
 }
 

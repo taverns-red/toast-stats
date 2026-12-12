@@ -76,7 +76,9 @@ describe('Update district-snapshot-index scopes a regenerated index to the ranki
     expect(manifests.step.run).toMatch(PULL)
   })
 
-  it('leaves the daily merge alone', () => {
-    expect(caseArm(run, 'daily')).not.toMatch(/rankings/i)
+  it('scopes the daily merge too, which never logged a mode before (#3322)', () => {
+    expect(caseArm(run, 'daily')).toMatch(
+      /--merge[\s\S]*--rankings-dir \/tmp\/rank-history-src\b/
+    )
   })
 })
