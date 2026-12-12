@@ -100,6 +100,8 @@ const ACTIONS_SKELETON_WIDTHS = {
   // padding from 768 up. Below 768 the skeleton is hidden;
   // e2e/landing-header-tablet.smoke.ts checks the shell against the header.
   dateChip: 150,
+  // An ended year's face: 166.7px measured on the preview, rounded up.
+  dateChipYearEnd: 167,
   exportBtn: 105, // "Export CSV" action button
   shareBtn: 85, // "Share" action button
 } as const
@@ -801,7 +803,11 @@ const DistrictsPage: React.FC = () => {
               />
               <span
                 className="districts-actions-skeleton__chip"
-                style={{ width: ACTIONS_SKELETON_WIDTHS.dateChip }}
+                style={{
+                  width: resolvedYearEnded
+                    ? ACTIONS_SKELETON_WIDTHS.dateChipYearEnd
+                    : ACTIONS_SKELETON_WIDTHS.dateChip,
+                }}
               />
             </div>
             <span
@@ -1329,6 +1335,7 @@ const DistrictsPage: React.FC = () => {
               namesResolvedDate
               resolvedDate={effectiveRankingsDate}
               resolvedYearEnded={resolvedYearEnded}
+              sizerFollowsYearEnd
               // #922 — reserve the pill slot until the dates/index query
               // settles, so the cold-load rankings-first paint doesn't
               // rewrap the toolbar when the pill lands (mobile CLS).
