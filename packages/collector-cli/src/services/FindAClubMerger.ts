@@ -221,7 +221,8 @@ export function mergeFacIntoSnapshot(
       data: {
         ...snapshot.data,
         // #2026: no row keeps a contact email/phone, a legacy one included.
-        // #3472: and no stale free-text location, matched or not.
+        // No stale free-text location either, matched or not. Enforced by
+        // FindAClubMerger.test.ts (#3472).
         clubPerformance: enrichedClubs.map(r =>
           withoutLocation(omitClubContactFields(r))
         ),
