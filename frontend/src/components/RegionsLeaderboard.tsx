@@ -18,6 +18,8 @@ import {
 import { DistrictTrendSparkline } from './DistrictTrendSparkline'
 import { DistinguishedCount, QualifyingTodayExtra } from './DistinguishedCount'
 import { DataTable } from './dataTable/DataTable'
+import { ExportButton } from './ExportButton'
+import { downloadRegionsLeaderboardCsv } from './regionsLeaderboardCsv'
 import {
   LEADERBOARD_SIZES,
   leaderboardColumnIds,
@@ -304,6 +306,7 @@ export const RegionsLeaderboard: React.FC<RegionsLeaderboardProps> = ({
   trends,
   training,
   provisionalByRegion,
+  asOfDate,
 }) => {
   const [searchParams] = useSearchParams()
   const showTraining = training !== undefined && training !== null
@@ -626,15 +629,34 @@ export const RegionsLeaderboard: React.FC<RegionsLeaderboardProps> = ({
 
   const pageColumns = columns.filter(c => pageIds.has(c.id ?? ''))
 
+  // The file is the table as shown: the columns this width shows (every
+  // column on a phone, where the sheet holds them all), in the order sorted.
+  // RegionsLeaderboard.export.test.tsx pins the headers and rows.
+  const exportCsv = () =>
+    downloadRegionsLeaderboardCsv(
+      asOfDate,
+      (isPhone ? columns : pageColumns).map(c => ({
+        id: c.id ?? '',
+        header: typeof c.header === 'string' ? c.header : (c.id ?? ''),
+      })),
+      sorted,
+      { training, provisionalByRegion }
+    )
+
   const leaderboardTable = (variant: 'page' | 'sheet') => (
-    <LeaderboardTable
-      rows={sorted}
-      columns={variant === 'page' ? pageColumns : columns}
-      sort={sort}
-      onSort={toggleSort}
-      inScroller={variant === 'sheet'}
-      sizes={variant === 'page' ? leaderboardSizes(tier) : LEADERBOARD_SIZES}
-    />
+    <>
+      <div className="rankings-toolbar">
+        <ExportButton onExport={exportCsv} />
+      </div>
+      <LeaderboardTable
+        rows={sorted}
+        columns={variant === 'page' ? pageColumns : columns}
+        sort={sort}
+        onSort={toggleSort}
+        inScroller={variant === 'sheet'}
+        sizes={variant === 'page' ? leaderboardSizes(tier) : LEADERBOARD_SIZES}
+      />
+    </>
   )
 
   // Below 768 (#1834): region + 2 chosen metrics, no side-scroll; the

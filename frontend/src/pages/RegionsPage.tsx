@@ -265,6 +265,7 @@ const RegionsPage: React.FC = () => {
           trends={trends}
           training={rollupsLoading ? 'loading' : training}
           provisionalByRegion={provisionalByRegion}
+          asOfDate={data.asOfDate}
         />
         {provisionalByRegion.size > 0 && (
           <DistinguishedBasisNote className="text-sm mt-2" />

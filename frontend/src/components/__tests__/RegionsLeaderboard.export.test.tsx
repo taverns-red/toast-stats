@@ -94,10 +94,7 @@ const FILE = {
 
 const OCT = regionsTrainingOverview(FILE, '2026-10-25', '2026-2027')
 
-const renderBoard = (
-  url = '/regions',
-  asOfDate: string | undefined = '2026-10-25'
-) =>
+const renderBoard = (url = '/regions', asOfDate?: string) =>
   render(
     <MemoryRouter initialEntries={[url]}>
       <RegionsLeaderboard
@@ -122,7 +119,7 @@ describe('RegionsLeaderboard: Export CSV (#3568)', () => {
   })
 
   it('exports the shown columns, one row per region, named by the date', () => {
-    renderBoard()
+    renderBoard('/regions', '2026-10-25')
     fireEvent.click(screen.getByRole('button', { name: /Export CSV/ }))
 
     expect(downloadCSV).toHaveBeenCalledTimes(1)
@@ -130,7 +127,7 @@ describe('RegionsLeaderboard: Export CSV (#3568)', () => {
     expect(filename).toBe('region-rankings-2026-10-25.csv')
     expect(csv.split('\n')).toEqual([
       expect.stringMatching(
-        /^Region,Leading district,Leading district name,Districts,Paid clubs,Payments,Distinguished,Distinguished Qualifying Today \(Not Yet Confirmed\),Distinguished %,Score,Round 1 \(Jun–Aug\): 4\+ officers trained,Round 1 \(Jun–Aug\): All 7 officers trained,Round 2 training, opens Nov\s1$/
+        /^Region,Leading district,Leading district name,Districts,Paid clubs,Payments,Distinguished,Distinguished Qualifying Today \(Not Yet Confirmed\),Distinguished %,Score,Round 1 \(Jun–Aug\): 4\+ officers trained,Round 1 \(Jun–Aug\): All 7 officers trained,"Round 2 training, opens Nov\s1"$/
       ),
       '1,D1,District 1,8,500,12000,200,,42,1500,50,25,not started',
       '2,D9,District 9,8,650,12000,200,5,42,1700,not available,,not available',
