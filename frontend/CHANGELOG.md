@@ -1,5 +1,31 @@
 # Changelog
 
+## [3.83.0](https://github.com/taverns-red/toast-stats/compare/frontend-v3.82.0...frontend-v3.83.0) (2026-12-12)
+
+
+### Features
+
+* **regions:** Export CSV on the /region/:n phone sheet and the /regions leaderboard ([#3568](https://github.com/taverns-red/toast-stats/issues/3568)) ([#3570](https://github.com/taverns-red/toast-stats/issues/3570)) ([8c79bd7](https://github.com/taverns-red/toast-stats/commit/8c79bd720d82c6e25409ac1cdd41512a7ed2700a))
+* **regions:** Export CSV on the region district rankings ([#3300](https://github.com/taverns-red/toast-stats/issues/3300)) ([#3567](https://github.com/taverns-red/toast-stats/issues/3567)) ([423f204](https://github.com/taverns-red/toast-stats/commit/423f204189b6c3c8d052c0d6d190ea9ee111fb59))
+* **regions:** Export CSV on the region Training table ([#3568](https://github.com/taverns-red/toast-stats/issues/3568)) ([#3571](https://github.com/taverns-red/toast-stats/issues/3571)) ([c9da96b](https://github.com/taverns-red/toast-stats/commit/c9da96bf02a4033bab924a0f6ccbd5b0d6fa4428))
+
+
+### Bug Fixes
+
+* **changes:** tidy the missing-revision note edge cases ([#3500](https://github.com/taverns-red/toast-stats/issues/3500)) ([#3555](https://github.com/taverns-red/toast-stats/issues/3555)) ([fdf60a5](https://github.com/taverns-red/toast-stats/commit/fdf60a51b7bc3e954a73fa31ca2bd413bd835ee7))
+* CSV exports open correctly in Excel on Windows ([#3572](https://github.com/taverns-red/toast-stats/issues/3572)) ([#3574](https://github.com/taverns-red/toast-stats/issues/3574)) ([3061eec](https://github.com/taverns-red/toast-stats/commit/3061eec3ac20f782d5525996cddc9c59b9c5ec18))
+* **e2e:** fail the fixture refresh on a missing post-close checkpoint file ([#3561](https://github.com/taverns-red/toast-stats/issues/3561)) ([#3563](https://github.com/taverns-red/toast-stats/issues/3563)) ([a8a567d](https://github.com/taverns-red/toast-stats/commit/a8a567d8bf032556fa993376161d70155ca9e349))
+* **e2e:** pin checkpoint rankings the py smokes read ([#3559](https://github.com/taverns-red/toast-stats/issues/3559)) ([#3560](https://github.com/taverns-red/toast-stats/issues/3560)) ([cbfb63c](https://github.com/taverns-red/toast-stats/commit/cbfb63c067dfcf5f7d441042978bc1b76c0aa42d))
+* invalid ?from= hides the missing-revision note ([#3557](https://github.com/taverns-red/toast-stats/issues/3557)) ([#3562](https://github.com/taverns-red/toast-stats/issues/3562)) ([2500cb5](https://github.com/taverns-red/toast-stats/commit/2500cb58218dce0a2f019e30aafeb336239db1c1))
+* **methodology:** state the real daily pipeline time ([#3463](https://github.com/taverns-red/toast-stats/issues/3463)) ([#3552](https://github.com/taverns-red/toast-stats/issues/3552)) ([ad24771](https://github.com/taverns-red/toast-stats/commit/ad24771fcff557753ff2c50a10db84d5f5183c6b))
+* phone Export CSV in the same places on both region pages ([#3573](https://github.com/taverns-red/toast-stats/issues/3573)) ([#3575](https://github.com/taverns-red/toast-stats/issues/3575)) ([a984fda](https://github.com/taverns-red/toast-stats/commit/a984fda81cb0a1a8b0985db2871dffb67ccae228))
+
+
+### Tests
+
+* CI zero-test guard, explicit passWithNoTests false ([#3541](https://github.com/taverns-red/toast-stats/issues/3541)) ([#3569](https://github.com/taverns-red/toast-stats/issues/3569)) ([8db3091](https://github.com/taverns-red/toast-stats/commit/8db30911f8aa5876eee270d70ad40210437ffd3a))
+* **e2e:** typecheck the Playwright smokes ([#3551](https://github.com/taverns-red/toast-stats/issues/3551)) ([#3554](https://github.com/taverns-red/toast-stats/issues/3554)) ([b734660](https://github.com/taverns-red/toast-stats/commit/b7346609e1f7a846b2cbbdab5c591a29fe58a15c))
+
 ## [3.82.0](https://github.com/taverns-red/toast-stats/compare/frontend-v3.81.0...frontend-v3.82.0) (2026-12-11)
 
 

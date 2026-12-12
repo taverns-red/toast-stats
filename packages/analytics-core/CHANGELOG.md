@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.1](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.31.0...analytics-core-v1.31.1) (2026-12-12)
+
+
+### Tests
+
+* CI zero-test guard, explicit passWithNoTests false ([#3541](https://github.com/taverns-red/toast-stats/issues/3541)) ([#3569](https://github.com/taverns-red/toast-stats/issues/3569)) ([8db3091](https://github.com/taverns-red/toast-stats/commit/8db30911f8aa5876eee270d70ad40210437ffd3a))
+
 ## [1.31.0](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.30.0...analytics-core-v1.31.0) (2026-12-11)
 
 

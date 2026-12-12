@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.34.1](https://github.com/taverns-red/toast-stats/compare/collector-cli-v1.34.0...collector-cli-v1.34.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **privacy:** content gate refuses club location in files written this run ([#3472](https://github.com/taverns-red/toast-stats/issues/3472)) ([#3546](https://github.com/taverns-red/toast-stats/issues/3546)) ([2d27161](https://github.com/taverns-red/toast-stats/commit/2d27161d01241284d62a01662ccd17c4b08fecd9))
+* **privacy:** gate follow-ups from [#3546](https://github.com/taverns-red/toast-stats/issues/3546) ([#3550](https://github.com/taverns-red/toast-stats/issues/3550)) ([#3566](https://github.com/taverns-red/toast-stats/issues/3566)) ([716fdd1](https://github.com/taverns-red/toast-stats/commit/716fdd1e07c8a08e913b1dac86d2693c7e080159))
+
+
+### Tests
+
+* CI zero-test guard, explicit passWithNoTests false ([#3541](https://github.com/taverns-red/toast-stats/issues/3541)) ([#3569](https://github.com/taverns-red/toast-stats/issues/3569)) ([8db3091](https://github.com/taverns-red/toast-stats/commit/8db30911f8aa5876eee270d70ad40210437ffd3a))
+
 ## [1.34.0](https://github.com/taverns-red/toast-stats/compare/collector-cli-v1.33.0...collector-cli-v1.34.0) (2026-12-11)
 
 
