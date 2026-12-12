@@ -1566,7 +1566,18 @@ const LOCATION_FAMILIES: readonly RegExp[] = [
 const SAFE_WORD = /^[A-Za-z0-9_]{1,40}$/
 
 /**
- * Where the first non-empty `location` value is, or null. The key matches in
+ * Only a blank string, null or a missing key leaks nothing. Anything else
+ * (text, or a number, array or object that could wrap text) is refused: the
+ * analytics and clubPerformance files have no schema to catch an odd shape.
+ * Enforced by promotionContentGateLocation.test.ts.
+ */
+function leaksLocation(value: unknown): boolean {
+  if (value === null || value === undefined) return false
+  return typeof value !== 'string' || value.trim() !== ''
+}
+
+/**
+ * Where the first leaking `location` value is, or null. The key matches in
  * any casing at any depth; an empty or missing one passes, since it leaks
  * nothing. Returns only a path of safe key names and the nearest club id,
  * never the value: the step summary goes to CI logs.
@@ -1602,11 +1613,7 @@ function findNonEmptyLocation(
     for (const [key, child] of Object.entries(row)) {
       const name = SAFE_WORD.test(key) ? key : '?'
       const at = path ? `${path}.${name}` : name
-      if (
-        key.toLowerCase() === 'location' &&
-        typeof child === 'string' &&
-        child.trim() !== ''
-      ) {
+      if (key.toLowerCase() === 'location' && leaksLocation(child)) {
         return { path: at, club: here }
       }
       const hit = walk(child, at, here)
