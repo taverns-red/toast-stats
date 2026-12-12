@@ -23,6 +23,7 @@ import {
   WorldRankCell,
   netClubGrowth,
 } from './regionRankingsCells'
+import { paymentsChange } from './regionRankingsValues'
 import { regionRankingsColumnMeta as meta } from './regionRankingsColumnMeta'
 import { DistinguishedCount } from './DistinguishedCount'
 
@@ -110,14 +111,7 @@ export const regionRankingsColumns = colHelper.columns([
   colHelper.display({
     id: 'paymentsDelta',
     header: meta.paymentsDelta.label,
-    cell: info => (
-      <SignedDelta
-        value={
-          (info.row.original.totalPayments ?? 0) -
-          (info.row.original.paymentBase ?? 0)
-        }
-      />
-    ),
+    cell: info => <SignedDelta value={paymentsChange(info.row.original)} />,
   }),
   colHelper.display({
     id: 'distBase',
