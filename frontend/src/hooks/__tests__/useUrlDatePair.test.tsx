@@ -14,12 +14,15 @@ const DATES = ['2026-05-20', '2026-05-22', '2026-05-25', '2026-05-26']
 /** Renders the hook's state + buttons that drive its setters, plus the live
  *  search string so URL round-trips can be asserted directly. */
 const Harness: React.FC<{ dates?: string[] }> = ({ dates = DATES }) => {
-  const { from, to, setFrom, setTo } = useUrlDatePair(dates)
+  const { from, to, fromPicked, toPicked, setFrom, setTo } =
+    useUrlDatePair(dates)
   const { search } = useLocation()
   return (
     <div>
       <span data-testid="from">{from ?? 'none'}</span>
       <span data-testid="to">{to ?? 'none'}</span>
+      <span data-testid="from-picked">{String(fromPicked)}</span>
+      <span data-testid="to-picked">{String(toPicked)}</span>
       <span data-testid="search">{search}</span>
       <button onClick={() => setFrom('2026-05-22')}>from-22</button>
       <button onClick={() => setFrom('2026-05-25')}>from-default</button>
@@ -70,6 +73,31 @@ describe('useUrlDatePair', () => {
     await user.click(screen.getByText('from-default'))
     expect(screen.getByTestId('search')).not.toHaveTextContent('from=')
     expect(screen.getByTestId('from')).toHaveTextContent('2026-05-25')
+  })
+
+  it('reports fromPicked/toPicked true for valid URL dates (#3557)', () => {
+    renderAt('/district/61/changes?from=2026-05-20&to=2026-05-25')
+    expect(screen.getByTestId('from-picked')).toHaveTextContent('true')
+    expect(screen.getByTestId('to-picked')).toHaveTextContent('true')
+  })
+
+  it('reports fromPicked false for an empty ?from= (#3557)', () => {
+    renderAt('/district/61/changes?from=')
+    expect(screen.getByTestId('from-picked')).toHaveTextContent('false')
+  })
+
+  it('reports toPicked false for a garbage ?to=, while a valid ?from= stays true (#3557)', () => {
+    renderAt('/district/61/changes?from=2026-05-20&to=garbage')
+    expect(screen.getByTestId('to-picked')).toHaveTextContent('false')
+    expect(screen.getByTestId('from-picked')).toHaveTextContent('true')
+  })
+
+  it('reports fromPicked false once a setter writes the default and removes the param (#3557)', async () => {
+    const user = userEvent.setup()
+    renderAt('/district/61/changes?from=2026-05-22')
+    expect(screen.getByTestId('from-picked')).toHaveTextContent('true')
+    await user.click(screen.getByText('from-default'))
+    expect(screen.getByTestId('from-picked')).toHaveTextContent('false')
   })
 
   it('returns undefined when fewer than two dates exist', () => {

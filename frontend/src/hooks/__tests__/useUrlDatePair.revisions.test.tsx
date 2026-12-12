@@ -18,10 +18,14 @@ const TOKENS = [
 const ALIASES = { '2026-10-31@2026-11-03': '2026-10-31' }
 
 const Harness: React.FC = () => {
-  const { from, to, setFrom } = useUrlDatePair(TOKENS, { aliases: ALIASES })
+  const { from, to, fromPicked, toPicked, setFrom } = useUrlDatePair(TOKENS, {
+    aliases: ALIASES,
+  })
   const { search } = useLocation()
   return (
     <div>
+      <span data-testid="from-picked">{String(fromPicked)}</span>
+      <span data-testid="to-picked">{String(toPicked)}</span>
       <span data-testid="from">{from ?? 'none'}</span>
       <span data-testid="to">{to ?? 'none'}</span>
       <span data-testid="search">{search}</span>
@@ -72,6 +76,18 @@ describe('useUrlDatePair — revision tokens (#2475)', () => {
     expect(screen.getByTestId('from')).toHaveTextContent(
       '2026-10-31@2026-11-02'
     ) // default
+  })
+
+  it('reports picked true for an alias (#3557)', () => {
+    renderAt('/district/61/changes?from=2026-10-31@2026-11-03&to=2026-10-30')
+    expect(screen.getByTestId('from-picked')).toHaveTextContent('true')
+    expect(screen.getByTestId('to-picked')).toHaveTextContent('true')
+  })
+
+  it('reports picked true for an @revision token that is in the list (#3557)', () => {
+    renderAt('/district/61/changes?from=2026-10-31@2026-11-02')
+    expect(screen.getByTestId('from-picked')).toHaveTextContent('true')
+    expect(screen.getByTestId('to-picked')).toHaveTextContent('false')
   })
 
   it('writes a non-default selection and keeps the default pair clean', async () => {

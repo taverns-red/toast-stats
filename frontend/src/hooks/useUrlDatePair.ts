@@ -42,7 +42,12 @@ export function useUrlDatePair<T extends string>(
 ): {
   from: T | undefined
   to: T | undefined
-  /** True when that side came from a URL value that resolved to a real date. */
+  /**
+   * `fromPicked` / `toPicked`: true when that side's URL value resolved to one
+   * of `dates` or an alias, false when the param is absent, empty or invalid
+   * (the side then shows the default). Covered by useUrlDatePair.test.tsx and
+   * useUrlDatePair.revisions.test.tsx (#3557).
+   */
   fromPicked: boolean
   toPicked: boolean
   setFrom: (date: T) => void
