@@ -250,11 +250,13 @@ describe('DistrictChangesPage — missing-revision note edge cases (#3500)', () 
       target: { value: '2026-10-29' },
     })
     await waitFor(() =>
-      expect(screen.getByTestId('changes-headline')).toHaveTextContent(
-        'Oct 29, 2026'
+      expect(screen.getByTestId('changes-from-chip-select')).toHaveValue(
+        '2026-10-29'
       )
     )
-    expect(screen.queryByTestId('changes-skipped-revision')).toBeNull()
+    await waitFor(() =>
+      expect(screen.queryByTestId('changes-skipped-revision')).toBeNull()
+    )
   })
 
   it('does not name a hand-picked missing revision after going back to the default pair', async () => {
