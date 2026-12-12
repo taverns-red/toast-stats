@@ -101,6 +101,20 @@ describe('DistrictRevisedNote (#2475)', () => {
     expect(reserved).toEqual([lineHeight])
   })
 
+  // #3474: responsive.css gives every `span` `line-height: max(1.4, ...)`,
+  // which is 21px at 14px. That rule matches the CTA span directly, so it beat
+  // the line height the span would inherit from the note (20px) and grew the
+  // filled line to 21px: one pixel more than the reserved row. The span must
+  // take its parent's line height.
+  it('the call-to-action span takes the note line height, not the global span rule', () => {
+    const rule = [
+      ...appShellCss().matchAll(/\.district-revised-note__cta\s*\{([^}]*)\}/g),
+    ]
+      .map(m => m[1] ?? '')
+      .join('\n')
+    expect(rule).toMatch(/line-height:\s*inherit/)
+  })
+
   it('the intro keeps no fixed height for the note', () => {
     expect(appShellCss()).not.toMatch(
       /@media \(min-width: 980px\)\s*\{\s*\.district-detail-page-header__intro/
