@@ -2,6 +2,10 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   test: {
+    // A run that collects zero tests must fail (#3541). Stated, not left to
+    // the default, so no step can pass on an empty selection. Enforced by
+    // scripts/lib/__tests__/vitestZeroTestsGuard.test.ts.
+    passWithNoTests: false,
     environment: 'node',
     include: ['src/**/__tests__/**/*.test.ts'],
     // ffmpeg-backed generator tests run in videos.yml via `npm run
