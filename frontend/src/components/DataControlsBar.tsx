@@ -62,7 +62,9 @@ export interface DataControlsBarProps {
   /** Size the chip for the ending `resolvedYearEnded` says it shows, not for
    * the widest label. Only for a page whose `resolvedYearEnded` is final
    * before the toolbar renders; one that flips it after load would grow the
-   * chip by 17px. Off, the sizer is always the widest label (#3440). */
+   * chip by 17px. Off, the sizer is always the widest label (#3440).
+   * Enforced by DataControlsBar.test "keeps one sizer when resolvedYearEnded
+   * flips after load". */
   sizerFollowsYearEnd?: boolean
   /** #922 — true while the query feeding latestSnapshotDate is still in
    * flight. On a cold load the rankings query usually resolves first, so
