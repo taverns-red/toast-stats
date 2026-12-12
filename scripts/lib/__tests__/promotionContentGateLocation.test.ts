@@ -215,6 +215,45 @@ describe('checkObject — no free-text location in files written this run (#3472
     expect(failure).not.toContain('Pat')
   })
 
+  it.each([
+    ['an array', ['TEST-LOCATION']],
+    ['an object', { text: 'TEST-LOCATION' }],
+    ['a number', 42],
+    ['a boolean', true],
+  ])('refuses a non-string location (%s) in an analytics row', (_, bad) => {
+    const failure = gate(
+      ANALYTICS,
+      analytics({ clubId: '1234', location: bad }),
+      true
+    )
+    expect(failure).toMatch(/#3472/)
+    expect(failure).toContain('1234')
+    expect(failure).toContain('allClubs[1].location')
+    expect(failure).not.toContain('TEST-LOCATION')
+    expect(failure).not.toContain('42')
+  })
+
+  it('refuses a non-string location in a snapshot clubPerformance row', () => {
+    const failure = gate(
+      SNAPSHOT,
+      {
+        districtId: '61',
+        data: {
+          clubPerformance: [{ 'Club Number': '00000180', Location: 42 }],
+        },
+      },
+      true
+    )
+    expect(failure).toMatch(/#3472/)
+    expect(failure).toContain('00000180')
+  })
+
+  it('passes a null location: it leaks nothing', () => {
+    expect(
+      gate(ANALYTICS, analytics({ clubId: '1234', location: null }), true)
+    ).toBeNull()
+  })
+
   it('passes clubs[] and allClubs[] with no location key', () => {
     expect(gate(SNAPSHOT, snapshot({ clubId: '2' }), true)).toBeNull()
     expect(gate(ANALYTICS, analytics({ clubId: '2' }), true)).toBeNull()
