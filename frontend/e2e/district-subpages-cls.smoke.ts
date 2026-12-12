@@ -1,5 +1,7 @@
 import { test, expect, type Page, type Route } from './fixtures/test'
 import { reportCls } from './helpers/clsReport'
+import { fixtureFetch } from './helpers/cdnFixtures'
+import { newestMonthEndOnOrBefore } from '../src/utils/snapshotPoints'
 
 /* CLS budget for the routed district subpages `/district/:id/*` (#1837).
  *
@@ -450,6 +452,143 @@ test.describe('district subpages CLS at 1024px (#3400)', () => {
         `${path} CLS at 1024px is ${total} (budget ${CLS_BUDGET}) on ${page.url()}\n` +
           `Largest contributors — read the sources, not the total:\n${breakdown}`
       ).toBeLessThan(CLS_BUDGET)
+    })
+  }
+})
+
+/* Side by side (980px+) the note's row is empty until the revisions index
+ * lands, then one line tall; on a page with no lede (growth/survival) the
+ * header follows the action column, so the section tabs dropped about 6px. The
+ * CLS budgets are too loose to see it, so this compares the tab row's y before
+ * and after the note fills. The row is `district-subnav` (>= 768px);
+ * `district-section-bar` is the phone-only bottom bar and is never in the DOM
+ * at these widths (DistrictSubnav.tsx, PHONE_SECTION_BAR_QUERY). */
+test.describe('revised note on a page with no lede (#3474)', () => {
+  test.skip(
+    ({ browserName }) => browserName !== 'chromium',
+    'measured in Chromium, like the CLS budgets above'
+  )
+
+  const CORS = { 'access-control-allow-origin': '*' }
+  const nextDay = (iso: string) =>
+    new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000)
+      .toISOString()
+      .slice(0, 10)
+
+  for (const width of [980, 1024, 1280]) {
+    test(`/district/61/growth/survival at ${width}px keeps the section tabs in place when the note fills`, async ({
+      page,
+    }) => {
+      test.setTimeout(180_000)
+      await page.setViewportSize({ width, height: 900 })
+
+      // The newest month end: the only date the header asks revisions for.
+      let latest = ''
+      await page.route('**/v1/latest.json', async route => {
+        const res = await fixtureFetch(route)
+        const body = (await res.json()) as { latestSnapshotDate: string }
+        latest = body.latestSnapshotDate
+        await route.fulfill({ status: res.status(), json: body, headers: CORS })
+      })
+      await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 120_000 })
+      await expect
+        .poll(() => latest, { timeout: 60_000, message: 'no latest.json read' })
+        .not.toBe('')
+      const monthEnd = newestMonthEndOnOrBefore(latest)
+
+      // Hold the index, then answer it with a district 61 revision.
+      let requested = false
+      let release: () => void = () => undefined
+      const gate = new Promise<void>(resolve => (release = resolve))
+      const revisedOn = nextDay(monthEnd)
+      await page.route(
+        `**/snapshots/${monthEnd}/revisions/index.json`,
+        async route => {
+          requested = true
+          await gate
+          const revision = (asOf: string, closing: boolean) => ({
+            asOf,
+            collectedAt: `${asOf}T06:00:00.000Z`,
+            closing,
+            successfulDistricts: ['61'],
+          })
+          await route.fulfill({
+            status: 200,
+            headers: CORS,
+            json: {
+              schemaVersion: 1,
+              monthEnd,
+              dataMonth: monthEnd.slice(0, 7),
+              revisions: [revision(monthEnd, false), revision(revisedOn, true)],
+              final: null,
+            },
+          })
+        }
+      )
+      await page.route(
+        `**/snapshots/${monthEnd}/metadata.json`,
+        async route => {
+          await route.fulfill({
+            status: 200,
+            headers: CORS,
+            json: { collectionDate: revisedOn },
+          })
+        }
+      )
+
+      await page.goto(`/district/61/growth/survival?date=${monthEnd}`, {
+        waitUntil: 'domcontentloaded',
+        timeout: 120_000,
+      })
+      await page.locator('.district-detail-page').waitFor({
+        state: 'attached',
+        timeout: 60_000,
+      })
+      await page.waitForFunction(
+        sel => document.querySelector(sel) === null,
+        PENDING_SELECTOR,
+        { timeout: 120_000 }
+      )
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
+      await page.waitForTimeout(3_000)
+      expect(
+        requested,
+        `The page never asked for ${monthEnd}'s revisions index on ${page.url()}`
+      ).toBe(true)
+
+      const barY = () =>
+        page.evaluate(
+          () =>
+            document
+              .querySelector('[data-testid="district-subnav"]')
+              ?.getBoundingClientRect().y ?? -1
+        )
+      const before = await barY()
+      expect(before, 'the section tabs never rendered').toBeGreaterThan(0)
+
+      release()
+      await page
+        .locator('[data-testid="district-revised-note"] a')
+        .waitFor({ state: 'visible', timeout: 30_000 })
+      await page.waitForTimeout(500)
+
+      const note = await page.evaluate(() => {
+        const el = document.querySelector(
+          '[data-testid="district-revised-note"]'
+        )
+        return {
+          height: el?.getBoundingClientRect().height ?? -1,
+          lineHeight: el ? parseFloat(getComputedStyle(el).lineHeight) : -1,
+        }
+      })
+      expect(
+        note.height,
+        `The filled note is ${note.height}px tall, not its one ${note.lineHeight}px line: it wrapped on ${page.url()}`
+      ).toBe(note.lineHeight)
+      expect(
+        await barY(),
+        `The section tabs moved when the revised note filled on ${page.url()}`
+      ).toBe(before)
     })
   }
 })
