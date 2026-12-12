@@ -24,6 +24,7 @@
  * --execute accepts only --target raw-csv, named on the command line. The
  * snapshots target keeps every month-end folder (#3487), but it can't execute
  * until a real dry run of it has been reviewed. Dry runs accept any target.
+ * Enforced by scripts/lib/__tests__/pruneDailySnapshotsTarget.test.ts.
  *
  * Bucket (#2286): pass --bucket <name> or set GCS_BUCKET; there is no
  * default. Naming the prod bucket (toast-stats-data-ca) also needs
