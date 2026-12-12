@@ -634,6 +634,39 @@ describe('refreshFixtures', () => {
     )
   })
 
+  describe('a pinned checkpoint needs its post-close file (#3561)', () => {
+    const rankings = (d: string) => `snapshots/${d}/all-districts-rankings.json`
+    const checkpointWorld = (dates: string[]): typeof world => ({
+      ...world,
+      'v1/dates.json': json({ dates: [...dates, '2026-11-06', '2026-11-07'] }),
+      [rankings('2026-03-31')]: json({
+        metadata: { sourceCsvDate: '2026-04-07' },
+      }),
+    })
+    const pinned = manifest([{ path: rankings('2026-03-31'), optional: true }])
+
+    it('fails, naming the path, when a daily falls inside the window', async () => {
+      const report = await refreshFixtures({
+        manifest: pinned,
+        outDir: out,
+        fetchFn: fetchFrom(checkpointWorld(['2026-03-31', '2026-04-08'])),
+        rules,
+      })
+      expect(report.ok).toBe(false)
+      expect(report.failures.join('\n')).toContain(rankings('2026-04-08'))
+    })
+
+    it('passes when no daily falls inside the window', async () => {
+      const report = await refreshFixtures({
+        manifest: pinned,
+        outDir: out,
+        fetchFn: fetchFrom(checkpointWorld(['2026-03-31', '2026-04-10'])),
+        rules,
+      })
+      expect(report.failures).toEqual([])
+    })
+  })
+
   describe('month-end revisions follow the revisions index (#3459)', () => {
     // The Changes page reads snapshots/<monthEnd>/revisions/index.json, then
     // one revisions/<asOf>/district_<id>.json per date it lists. A static
