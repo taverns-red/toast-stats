@@ -335,10 +335,11 @@ const DistrictChangesPage: React.FC = () => {
       ),
     [tokens, publishedDates, skipped]
   )
-  const { from, to, setFrom, setTo, setPair } = useUrlDatePair<string>(tokens, {
-    aliases: pointSet.aliases,
-    defaultFrom: defaultTokens,
-  })
+  const { from, to, fromPicked, toPicked, setFrom, setTo, setPair } =
+    useUrlDatePair<string>(tokens, {
+      aliases: pointSet.aliases,
+      defaultFrom: defaultTokens,
+    })
   /** What the diff hook fetches: the plain date, or the revision point. */
   const diffArg = (
     token: string | undefined
@@ -431,8 +432,8 @@ const DistrictChangesPage: React.FC = () => {
   }
   const skippedNote = [
     ...new Set([
-      ...steppedPast(from, wouldDefault?.from, !urlParams.has('from')),
-      ...steppedPast(to, wouldDefault?.to, !urlParams.has('to')),
+      ...steppedPast(from, wouldDefault?.from, !fromPicked),
+      ...steppedPast(to, wouldDefault?.to, !toPicked),
     ]),
   ].sort((a, b) => tokens.indexOf(a) - tokens.indexOf(b))
   const tokenLabel = (token: string) => pointSet.labels[token] ?? fmtDate(token)
