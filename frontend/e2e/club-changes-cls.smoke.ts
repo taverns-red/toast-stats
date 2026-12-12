@@ -10,7 +10,8 @@ import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
  * Whatever the loaded feed holds, nothing below the panel may move: page CLS
  * from release on stays within the budget, at 320, 360, 768 and 1280px, in
  * light and dark. A second case rewrites the feed so every note shows at once
- * (truncation, missing dates, the Dues citation), at 320 and 1280px. Opening
+ * (truncation, missing dates, and the Dues citation when a shown row crosses a
+ * dues deadline), at 320 and 1280px. Opening
  * "Show all" is the reader's own action and is not tested here.
  *
  * `layout-shift` is Chromium-only, so WebKit skips the CLS checks. Shifts
@@ -97,31 +98,26 @@ function duesDeadlines(pageDate: number): number[] {
 }
 
 /** Whether the Dues citation must show, must not, or may either way, given
- *  the `toDate`s of the rows on screen (ms, UTC).
- *
- *  The citation follows the rows, not the 90-day window: it shows only when a
- *  row on screen is a membership drop across a deadline (`hasReasons` is read
- *  from the shown entries; product-spec, Club Recent changes feed: "A reason
- *  is shown only for a membership drop across the October 1 / April 1 dues
- *  deadline"). Only 8 rows show, so on weekly dates they reach back about 8
- *  weeks, not the 13 of the window.
- *  - A deadline after the oldest shown `toDate` and up to the newest one lies
- *    inside some shown row's window: the citation is required.
- *  - A deadline after the newest shown `toDate`, or more than two weeks (the
- *    widest row: a weekly step plus the one missing date) before the oldest,
- *    is outside every shown window: no citation.
- *  - A deadline in the two weeks before the oldest `toDate` may fall in the
- *    oldest row's window, whose start the page prints only as a short range. */
+ *  the `toDate`s of the rows on screen (ms, UTC). It follows the shown rows,
+ *  not the 90-day window (product-spec, Club Recent changes feed, #2430).
+ *  A deadline inside (oldest, newest] is in a shown window: required. One
+ *  after the newest, or before the oldest by more than twice the widest gap
+ *  between shown dates (the oldest row's start is not on screen), is not. */
 function duesCitationExpectation(
   pageDate: number,
   shownToDates: number[]
 ): 'required' | 'forbidden' | 'either' {
   const newest = Math.max(...shownToDates)
   const oldest = Math.min(...shownToDates)
+  const sorted = [...shownToDates].sort((a, b) => a - b)
+  let widest = 0
+  for (let i = 1; i < sorted.length; i++) {
+    widest = Math.max(widest, sorted[i]! - sorted[i - 1]!)
+  }
   let either = false
   for (const d of duesDeadlines(pageDate)) {
     if (d > oldest && d <= newest) return 'required'
-    if (d <= oldest && d > oldest - 14 * DAY_MS) either = true
+    if (d <= oldest && d > oldest - 2 * widest) either = true
   }
   return either ? 'either' : 'forbidden'
 }
@@ -140,13 +136,12 @@ interface Held {
  *
  *  `worstCase` also rewrites what the feed reads, so every note shows at once:
  *  - the club's membership falls by 2 each week, so every window is a drop,
- *    there are about 11 lines, over the 8 shown (the "Showing the latest 8 of
- *    N" note), and any drop across October 1 or April 1 carries the Dues
- *    citation;
+ *    and there are more lines than the 8 shown (the "Showing the latest 8 of
+ *    N" note);
  *  - one snapshot, six weeks back, answers 404, so a date is missing (the "No
  *    data for N dates" note) without costing more than one line.
- *  The Dues citation shows only when a shown row crosses a deadline, which
- *  depends on the page's date: see `duesCitationExpectation`. */
+ *  The Dues citation shows only when a shown row crosses October 1 or April
+ *  1, which depends on the page's date: see `duesCitationExpectation`. */
 async function holdFeedReads(page: Page, worstCase: boolean): Promise<Held> {
   let release = () => {}
   const gate = new Promise<void>(resolve => {
