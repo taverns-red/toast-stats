@@ -25,8 +25,8 @@ export const figureOf = (
       : f.pctAtThreshold
 }
 
-/** The three parts of a round column's header; the table keeps each whole
- *  (it wraps only between them) and the CSV joins them. */
+/** The three parts of a round column's header. The table keeps each part
+ *  whole (RegionTrainingPage.dataTable.test.tsx, #2318); the CSV joins them. */
 export const roundHeaderParts = (
   round: TrainingRound,
   upcoming: string | null
