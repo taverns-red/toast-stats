@@ -7684,8 +7684,8 @@
     margin: 0;
     padding: 12px 18px 4px;
     font-family: var(--sans);
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--heading-sub-size);
+    font-weight: var(--heading-sub-weight);
     color: var(--ink);
   }
 
