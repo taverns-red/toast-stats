@@ -18,7 +18,8 @@ import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
  * map loads on its own, as in club-standing-card.smoke.ts.
  */
 
-const CLUB = '/district/61/club/7238597'
+const CLUB_ID = '7238597'
+const CLUB = `/district/61/club/${CLUB_ID}`
 const WIDTHS = [320, 360, 768, 1280] as const
 const WORST_CASE_WIDTHS = [320, 1280] as const
 const SCHEMES = ['light', 'dark'] as const
@@ -110,10 +111,11 @@ interface Held {
  *
  *  `worstCase` also rewrites what the feed reads, so every note shows at once:
  *  - the club's membership falls by 2 each week, so every window is a drop,
- *    there are far more than 8 lines (the "Showing the latest 8 of N" note),
- *    and any drop across October 1 or April 1 carries the Dues citation;
- *  - every fourth week's snapshot answers 404, so dates are missing (the "No
- *    data for N dates" note).
+ *    there are about 11 lines, over the 8 shown (the "Showing the latest 8 of
+ *    N" note), and any drop across October 1 or April 1 carries the Dues
+ *    citation;
+ *  - one snapshot, six weeks back, answers 404, so a date is missing (the "No
+ *    data for N dates" note) without costing more than one line.
  *  The Dues citation needs a deadline inside the window, so it is expected
  *  only when `windowSpansDuesDeadline` says one is. */
 async function holdFeedReads(page: Page, worstCase: boolean): Promise<Held> {
@@ -138,7 +140,7 @@ async function holdFeedReads(page: Page, worstCase: boolean): Promise<Held> {
       return
     }
     const weeksBefore = Math.round((pageDate - date) / WEEK_MS)
-    if (weeksBefore % 4 === 2) {
+    if (weeksBefore === 6) {
       await route.fulfill({
         status: 404,
         body: 'Not Found',
