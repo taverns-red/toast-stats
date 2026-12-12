@@ -9,10 +9,7 @@ import { USER_PICK } from '../hooks/useUrlProgramYear'
 import { formatDisplayDate } from '../utils/dateFormatting'
 import { computeFreshness, isFreshnessCurrent } from '../utils/dataFreshness'
 import { Tooltip } from './Tooltip'
-import {
-  latestDateLabel,
-  LATEST_DATE_LABEL_SIZER,
-} from '../utils/latestDateLabel'
+import { latestDateLabel, latestDateLabelSizer } from '../utils/latestDateLabel'
 
 /* Tight horizontal cluster — the freshness indicator, the PY picker and the
    date picker — shared by the club hero and every page header that carries
@@ -288,7 +285,11 @@ export const DataControlsBar: React.FC<DataControlsBarProps> = ({
           )
         }
         display={selectedDate ? formatDisplayDate(selectedDate) : latestLabel}
-        sizer={namesResolvedDate ? LATEST_DATE_LABEL_SIZER : undefined}
+        sizer={
+          namesResolvedDate
+            ? latestDateLabelSizer(resolvedYearEnded)
+            : undefined
+        }
         options={[
           { value: '', label: latestLabel },
           ...sortedDates.map(d => ({

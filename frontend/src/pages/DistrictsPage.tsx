@@ -93,12 +93,13 @@ const ACTIONS_SKELETON_WIDTHS = {
   // shorter than reserved; an accepted residual for that degraded path.
   freshnessPill: FRESHNESS_PILL_WIDTH,
   pyChip: 100, // "PY 26–27 ▾" picker (#2171 compact face, measured)
-  // "Nov 26, 2026 · latest ▾" picker (#3440). The face holds the widest dated
-  // label plus caret and padding: 166.7px, measured on the #3576 preview at
-  // 1475px (no rule changes its font or padding from 768 up). Below 768 the
-  // skeleton is hidden; e2e/landing-header-tablet.smoke.ts (768/820) checks
-  // the shell against the loaded header.
-  dateChip: 167,
+  // "Nov 26, 2026 · latest ▾" picker (#3440). A current-year face holds the
+  // widest "latest" label (May 30: 111.5px) + 24 padding + 2 border + 6 gap +
+  // 6.2 caret = 149.7px; the same sum for "year end" (128.5px) gives 166.7px,
+  // the width measured on the #3576 preview. No rule changes the font or
+  // padding from 768 up. Below 768 the skeleton is hidden;
+  // e2e/landing-header-tablet.smoke.ts checks the shell against the header.
+  dateChip: 150,
   exportBtn: 105, // "Export CSV" action button
   shareBtn: 85, // "Share" action button
 } as const

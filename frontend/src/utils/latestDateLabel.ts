@@ -28,3 +28,11 @@ export function isEndedProgramYear(
  * face keeps one width from the first paint, before the date resolves
  * (DistrictDetailHeader.test.tsx, "reserves the dated chip width"). */
 export const LATEST_DATE_LABEL_SIZER = 'May 30, 2026 · year end'
+
+/** The sizer for the ending the chip will actually show. "· latest" is 17px
+ * narrower than "· year end" (111.5px against 128.5px for May 30, measured on
+ * the #3576 preview), and at 1024px the landing toolbar sits beside the
+ * intro, so a current-year chip must not reserve the year-end width (#3440). */
+export function latestDateLabelSizer(yearEnded: boolean): string {
+  return yearEnded ? LATEST_DATE_LABEL_SIZER : 'May 30, 2026 · latest'
+}
