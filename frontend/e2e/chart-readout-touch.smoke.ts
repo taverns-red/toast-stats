@@ -30,7 +30,7 @@ async function load(page: Page, path: string): Promise<void> {
   await page.evaluate(() => document.fonts.ready)
 }
 
-async function expectReadoutGeometry(page: Page, readout: Locator) {
+async function expectReadoutGeometry(readout: Locator) {
   const g = await readout.evaluate(el => {
     const r = el.getBoundingClientRect()
     return {
@@ -87,7 +87,7 @@ for (const theme of ['light', 'dark'] as const) {
       // Pinning does not move or resize the reserved slot's top.
       const after = await readout.boundingBox()
       expect(Math.round(after?.y ?? -1)).toBe(Math.round(before?.y ?? -2))
-      await expectReadoutGeometry(page, readout)
+      await expectReadoutGeometry(readout)
 
       // The keyboard pins too, with no pointer at all (Recharts'
       // accessibility layer): reload, focus the plot, arrow right.
@@ -110,7 +110,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(readout).toHaveText(/^Snapshot /)
       await expect(readout).toHaveText(DATED)
       await expect(page.locator('.recharts-default-tooltip')).toHaveCount(0)
-      await expectReadoutGeometry(page, readout)
+      await expectReadoutGeometry(readout)
 
       // The FIRST tap lands where it was made: a click trigger pinned
       // index 0 (the first snapshot) on the first tap of this stacked

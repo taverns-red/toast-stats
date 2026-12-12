@@ -115,8 +115,8 @@ const forceProvisional = (page: Page) =>
         `forceProvisional: ${route.request().url()} has no allClubs to mark provisional`
       )
     }
-    club.distinguishedLevel = 'Distinguished'
-    club.isProvisionallyDistinguished = true
+    club['distinguishedLevel'] = 'Distinguished'
+    club['isProvisionallyDistinguished'] = true
     await route.fulfill({
       status: res.status(),
       json: body,

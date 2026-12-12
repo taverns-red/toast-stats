@@ -26,7 +26,10 @@ function luminance(r: number, g: number, b: number): number {
 function parseRgb(c: string): [number, number, number] {
   const m = c.match(/rgba?\(([^)]+)\)/)
   if (!m) throw new Error(`unparseable color: ${c}`)
-  const [r, g, b] = m[1].split(',').map(s => parseFloat(s.trim()))
+  const [r, g, b] = (m[1] ?? '').split(',').map(s => parseFloat(s.trim()))
+  if (r === undefined || g === undefined || b === undefined) {
+    throw new Error(`unparseable color: ${c}`)
+  }
   return [r, g, b]
 }
 function contrast(fg: string, bg: string): number {

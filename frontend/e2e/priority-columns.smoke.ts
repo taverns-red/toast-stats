@@ -88,13 +88,10 @@ const TIERS = ['Distinguished', 'Select', 'Presidents', 'Smedley']
 const forceTiers = (page: Page) =>
   page.route('**/competitive-awards.json', async route => {
     const res = await fixtureFetch(route)
-    const body = await res.json()
-    Object.values(
-      (body.distinguishedDistrict ?? {}) as Record<
-        string,
-        { currentTier: string }
-      >
-    ).forEach((d, i) => {
+    const body = (await res.json()) as {
+      distinguishedDistrict?: Record<string, { currentTier: string }>
+    }
+    Object.values(body.distinguishedDistrict ?? {}).forEach((d, i) => {
       d.currentTier = TIERS[i % TIERS.length]!
     })
     await route.fulfill({

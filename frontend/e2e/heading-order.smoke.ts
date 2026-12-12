@@ -158,8 +158,7 @@ for (const route of ROUTES) {
         if (h.level > prev + 1)
           skips.push(`h${prev} to h${h.level} "${h.text}"`)
         prev = h.level
-        while (stack.length && stack[stack.length - 1].level >= h.level)
-          stack.pop()
+        while ((stack[stack.length - 1]?.level ?? -1) >= h.level) stack.pop()
         const parent = stack[stack.length - 1]
         if (parent && h.px > parent.px)
           inversions.push(

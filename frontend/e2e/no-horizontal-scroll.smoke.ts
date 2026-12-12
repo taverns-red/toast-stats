@@ -80,7 +80,7 @@ for (const theme of THEMES) {
           // Same origin as the previous pass, so storage is writable here.
           await page.evaluate(
             ([key, value]) => localStorage.setItem(key, value),
-            [CHANGES_VISIBLE_KEY, CHANGES_VISIBLE_VALUE]
+            [CHANGES_VISIBLE_KEY, CHANGES_VISIBLE_VALUE] as const
           )
         }
         await page.goto(route, { waitUntil: 'networkidle', timeout: 60_000 })

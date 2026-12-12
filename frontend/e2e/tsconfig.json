@@ -1,0 +1,16 @@
+{
+  /*
+   * Typechecks the Playwright smokes (#3551). The base tsconfig.json covers
+   * src/ only, so nothing else reads e2e/. Run by the frontend `typecheck`
+   * script; e2eTypecheck.guard.test.ts fails if a smoke falls outside include.
+   */
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    /* Smokes run on Node, not in the ES2020 bundle, so ES2023 built-ins are
+       fine here; "node" replaces the base's vitest/jest-dom globals. */
+    "types": ["node"],
+    "lib": ["ES2023", "DOM", "DOM.Iterable"]
+  },
+  "include": ["./**/*.ts", "../playwright.config.ts", "../src/vite-env.d.ts"],
+  "exclude": []
+}

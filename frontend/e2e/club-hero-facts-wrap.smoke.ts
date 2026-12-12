@@ -94,8 +94,9 @@ for (const width of [375, 390]) {
             }
           }
           tops.sort((a, b) => a - b)
-          return tops.filter((t, i) => i === 0 || t - tops[i - 1] >= half)
-            .length
+          return tops.filter(
+            (t, i) => i === 0 || t - (tops[i - 1] ?? t) >= half
+          ).length
         }
         const items = [...list.querySelectorAll('li')].map(li => ({
           text: (li.textContent ?? '').trim(),
