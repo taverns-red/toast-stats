@@ -45,9 +45,9 @@ export interface Finding {
   w: number
   h: number
   /** The allowlist selector this element matches, if any (#1841). */
-  allowedBy?: string
+  allowedBy?: string | undefined
   /** Why a tooltip trigger's ::after hit area is not tappable (#2644). */
-  blockers?: string
+  blockers?: string | undefined
 }
 
 export async function measureInteractiveTargets(

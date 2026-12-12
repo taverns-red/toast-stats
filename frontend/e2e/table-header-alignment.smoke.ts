@@ -63,7 +63,7 @@ for (const route of ROUTES) {
             }
             if (rects.length === 0) continue
             const text = th.textContent!.replace(/\s+/g, ' ').trim()
-            const last = rects[rects.length - 1]
+            const last = rects[rects.length - 1]!
             cells.push({
               text,
               bottom: Math.max(...rects.map(r => r.bottom)),

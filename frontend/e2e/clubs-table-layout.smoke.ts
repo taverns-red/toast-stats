@@ -257,7 +257,11 @@ test('re-sorting is timed under a 4x CPU throttle (logged, not gated)', async ({
           )
         }
       }
-    }).observe({ type: 'event', durationThreshold: 16, buffered: false })
+    }).observe({
+      type: 'event',
+      durationThreshold: 16,
+      buffered: false,
+    } as PerformanceObserverInit & { durationThreshold: number })
   })
   const members = page.getByRole('button', { name: 'Members' })
   await members.click()

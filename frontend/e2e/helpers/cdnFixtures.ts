@@ -57,11 +57,11 @@ export interface CdnFixtureTally {
 
 export interface InstallOptions {
   /** The fixture directory (an `_index.json` plus the files it names). */
-  dir?: string
+  dir?: string | undefined
   /** One origin to answer; default is every CDN origin (CDN_ORIGINS). */
-  origin?: string
+  origin?: string | undefined
   /** Record mode: pass through and append each path to this file. */
-  recordFile?: string
+  recordFile?: string | undefined
 }
 
 const CORS = {
