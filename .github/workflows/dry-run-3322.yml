@@ -1,0 +1,26 @@
+name: Dry run of #3322 index scoping (throwaway)
+
+# Read-only: reads the public CDN over HTTPS, no secrets, no cloud auth.
+# Lives only on the draft PR chore/3322-dry-run-index and is never merged.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/dry-run-3322.yml'
+      - 'scripts/manifests/dry-run-snapshot-index.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  dry-run:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+      - run: npm ci
+      - run: npm run build:shared-contracts
+      - name: Run the merge against the published index and rankings
+        run: npx tsx scripts/manifests/dry-run-snapshot-index.ts
