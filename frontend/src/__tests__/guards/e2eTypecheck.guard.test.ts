@@ -1,17 +1,30 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { readdirSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 // The Playwright smokes in e2e/ sit outside the base tsconfig, so a typo or an
 // undefined name in one reached review unnoticed (#3551, from #3545).
 const frontend = join(dirname(fileURLToPath(import.meta.url)), '../../..')
-const e2eConfig = join(frontend, 'e2e/tsconfig.json')
+// typescript's exports map hides bin/tsc, so resolve the package.json instead.
+const tsc = join(
+  dirname(createRequire(import.meta.url).resolve('typescript/package.json')),
+  'bin/tsc'
+)
 
 function typecheckScript(): string {
   const pkg = JSON.parse(readFileSync(join(frontend, 'package.json'), 'utf8'))
   return pkg.scripts.typecheck as string
+}
+
+function tsFilesUnder(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    const path = join(directory, entry.name)
+    if (entry.isDirectory()) return tsFilesUnder(path)
+    return entry.name.endsWith('.ts') ? [path] : []
+  })
 }
 
 describe('e2e typecheck (#3551)', () => {
@@ -19,38 +32,20 @@ describe('e2e typecheck (#3551)', () => {
     expect(typecheckScript()).toContain('e2e/tsconfig.json')
   })
 
-  it('has a config that covers every smoke', () => {
-    const config = JSON.parse(readFileSync(e2eConfig, 'utf8'))
-    expect(config.include).toContain('./**/*.ts')
-  })
-
-  it('reports an undefined name in a smoke', () => {
-    const directory = mkdtempSync(join(frontend, '.tmp-e2e-typecheck-'))
-    try {
-      writeFileSync(
-        join(directory, 'tsconfig.json'),
-        JSON.stringify({
-          extends: '../e2e/tsconfig.json',
-          include: ['./*.ts'],
-        })
+  it('puts every e2e file and the Playwright config in the e2e project', () => {
+    const listed = new Set(
+      execFileSync(
+        process.execPath,
+        [tsc, '-p', 'e2e/tsconfig.json', '--listFilesOnly'],
+        { cwd: frontend, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
       )
-      writeFileSync(
-        join(directory, 'undefined-name.smoke.ts'),
-        'export const same = (id: string) => id === CLUB_ID\n'
-      )
-      let output = ''
-      try {
-        execFileSync(
-          join(frontend, 'node_modules/.bin/tsc'),
-          ['--noEmit', '-p', directory],
-          { encoding: 'utf8', stdio: 'pipe' }
-        )
-      } catch (error) {
-        output = String((error as { stdout?: string }).stdout ?? '')
-      }
-      expect(output).toContain("TS2304: Cannot find name 'CLUB_ID'")
-    } finally {
-      rmSync(directory, { recursive: true, force: true })
-    }
+        .split('\n')
+        .map(line => resolve(line.trim()))
+    )
+    const expected = [
+      ...tsFilesUnder(join(frontend, 'e2e')),
+      join(frontend, 'playwright.config.ts'),
+    ]
+    expect(expected.filter(file => !listed.has(file))).toEqual([])
   }, 60_000)
 })
