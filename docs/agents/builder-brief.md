@@ -23,7 +23,9 @@ The reviewer checks rules 2 and 3 on added and changed lines.
 
 ## Tests
 
-- Run only the tests you touched, from the repo root, naming the folder that holds the test's `vitest.config.ts` (`frontend`, `scripts`, or a `packages/<name>` folder): `sh scripts/test-lock.sh npx vitest --run --root frontend --maxWorkers=2 <file names>`. Without `--root`, vitest runs without the workspace's config and gives false results. Full suites run on CI.
+- Run only the tests you touched, from the repo root, with the config that covers them. Without it, vitest runs without the workspace's settings and gives false results. Full suites run on CI.
+  - `frontend/` or a `packages/<name>/` folder: `sh scripts/test-lock.sh npx vitest --run --root frontend --maxWorkers=2 <file names>` (swap in the package folder).
+  - `scripts/`: `sh scripts/test-lock.sh npx vitest --run --config scripts/vitest.config.ts --maxWorkers=2 <file names>`. Its include paths start at the repo root, so `--root scripts` finds no tests.
 - If a fresh worktree fails typecheck in a workspace you didn't touch, run `npm install` and rebuild the shared-contracts and analytics-core dists.
 - Unit tests don't mount full pages (R22).
 

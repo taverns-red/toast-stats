@@ -1,9 +1,8 @@
 /**
  * scripts/prune-daily-snapshots.ts must not delete with an implied target
- * (#3487). Its `--target` default is `snapshots`, and that target classes
- * every month-end folder for deletion (the keeper dates are raw collection
- * dates, the folders are month-end dates). Until the mapping is fixed,
- * `--execute` needs `--target` on the command line.
+ * (#3487). Its `--target` default is `snapshots`, which is not yet cleared
+ * to execute: `--execute` needs `--target raw-csv` on the command line
+ * until a dry run of the snapshots target has been reviewed.
  *
  * No GCS call is possible: STORAGE_EMULATOR_HOST points at a closed port and
  * the bucket name does not exist.
@@ -20,7 +19,8 @@ const CLI = path.join(REPO, 'scripts/prune-daily-snapshots.ts')
 
 const MESSAGE =
   '--execute needs an explicit --target (raw-csv or snapshots). ' +
-  '--target snapshots is unsafe until #3487 is fixed.'
+  'Only --target raw-csv can execute until a dry run of the snapshots ' +
+  'target has been reviewed.'
 
 const run = (args: string[]) =>
   spawnSync(TSX, [CLI, ...args], {
@@ -44,8 +44,8 @@ describe('prune-daily-snapshots --execute needs --target (#3487)', () => {
   }, 60_000)
 
   const RAW_CSV_ONLY =
-    '--execute supports only --target raw-csv until #3487 is fixed; ' +
-    '--target snapshots would delete month-end snapshots.'
+    '--execute supports only --target raw-csv until a dry run of the ' +
+    'snapshots target has been reviewed.'
   const BUCKET = ['--bucket', 'ts-3487-no-such-bucket']
 
   it.each([

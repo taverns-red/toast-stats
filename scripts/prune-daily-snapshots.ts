@@ -21,9 +21,9 @@
  *   npx ts-node scripts/prune-daily-snapshots.ts --execute --target raw-csv
  *   npx ts-node scripts/prune-daily-snapshots.ts --program-year 2024-2025
  *
- * --execute accepts only --target raw-csv, named on the command line
- * (#3487): the 'snapshots' target would delete month-end snapshots until
- * #3487 is fixed. Dry runs accept any target.
+ * --execute accepts only --target raw-csv, named on the command line. The
+ * snapshots target keeps every month-end folder (#3487), but it can't execute
+ * until a real dry run of it has been reviewed. Dry runs accept any target.
  *
  * Bucket (#2286): pass --bucket <name> or set GCS_BUCKET; there is no
  * default. Naming the prod bucket (toast-stats-data-ca) also needs
@@ -31,18 +31,17 @@
  */
 
 import { Storage } from '@google-cloud/storage'
-import {
-  buildMonthEndSummary,
-  collectMonthEndKeeperDates,
-  monthEndDate,
-} from './lib/monthEndDates.js'
+import { buildMonthEndSummary, monthEndDate } from './lib/monthEndDates.js'
 import {
   listRawCSVDates,
   listSnapshotDates,
   readMetadataForDates,
   readSnapshotSourceCsvDate,
 } from './lib/gcsHelpers.js'
-import { classifySnapshotDates } from './lib/pruneClassifier.js'
+import {
+  classifySnapshotDates,
+  keeperDatesForPrefix,
+} from './lib/pruneClassifier.js'
 import {
   assertPruneDeletionScope,
   formatPruneLayerScopeNote,
@@ -98,21 +97,22 @@ function parseArgs(): Args {
     }
   }
 
-  // The 'snapshots' target classes every month-end folder for deletion:
-  // keepers are raw collection dates, folders are month-end dates (#3487).
-  // Until that mapping is fixed, deleting runs only on a raw-csv target
+  // The snapshots target keeps month-end folders now (#3487), but nobody has
+  // reviewed a real dry run of it, so deleting runs only on a raw-csv target
   // named on purpose. Dry runs accept any target.
+  // Enforced by pruneDailySnapshotsTarget.test.ts.
   if (!dryRun && targetsGiven.length === 0) {
     console.error(
       '--execute needs an explicit --target (raw-csv or snapshots). ' +
-        '--target snapshots is unsafe until #3487 is fixed.'
+        'Only --target raw-csv can execute until a dry run of the snapshots ' +
+        'target has been reviewed.'
     )
     process.exit(1)
   }
   if (!dryRun && targetsGiven.some(t => t !== 'raw-csv')) {
     console.error(
-      '--execute supports only --target raw-csv until #3487 is fixed; ' +
-        '--target snapshots would delete month-end snapshots.'
+      '--execute supports only --target raw-csv until a dry run of the ' +
+        'snapshots target has been reviewed.'
     )
     process.exit(1)
   }
@@ -138,16 +138,6 @@ async function deleteFolderByPrefix(
 
   await Promise.all(files.map(f => f.delete()))
   return files.length
-}
-
-// Backward-compat alias used if any code still calls deleteSnapshotFolder
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-async function deleteSnapshotFolder(
-  storage: Storage,
-  bucketName: string,
-  date: string
-): Promise<number> {
-  return deleteFolderByPrefix(storage, bucketName, 'snapshots', date)
 }
 
 // ── Main ──────────────────────────────────────────────────────────────────────
@@ -197,15 +187,6 @@ async function main(): Promise<void> {
     }
   }
 
-  // Build the complete set of keeper collection dates
-  const keeperDates = collectMonthEndKeeperDates(summaries, {
-    programYear,
-    publishedSourceByMonth,
-  })
-
-  console.log(`  Found ${keeperDates.size} month-end keeper dates.`)
-  console.log()
-
   // Step 2: List all dates in targeted GCS prefix(es)
   const targetsToProcess: Array<{
     prefix: string
@@ -239,9 +220,17 @@ async function main(): Promise<void> {
 
   for (const { prefix, label, dates } of targetsToProcess) {
     // Step 3: Classify using pure classifier
+    // Each prefix names its folders differently (#3487).
+    const prefixKeepers = keeperDatesForPrefix(
+      prefix === SNAPSHOT_PREFIX ? 'snapshots' : 'raw-csv',
+      summaries,
+      { programYear, publishedSourceByMonth },
+      dates
+    )
+    console.log(`${label}: ${prefixKeepers.size} keeper dates.`)
     const { toKeep, toDelete, guardViolations } = classifySnapshotDates(
       dates,
-      keeperDates,
+      prefixKeepers,
       today,
       programYear
     )
@@ -274,7 +263,7 @@ async function main(): Promise<void> {
 
     console.log()
     console.log(`Keeper dates (will NOT be deleted):`)
-    for (const date of [...keeperDates].sort()) {
+    for (const date of [...prefixKeepers].sort()) {
       console.log(`  KEEP    gs://${bucket}/${prefix}/${date}/`)
     }
     console.log()

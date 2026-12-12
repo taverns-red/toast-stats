@@ -7,7 +7,52 @@
  * All functions are pure (no GCS I/O) to enable unit testing.
  */
 
-import { isProgramYearComplete } from './monthEndDates.js'
+import {
+  collectMonthEndKeeperDates,
+  isProgramYearComplete,
+  monthEndDate,
+  type MonthEndKeeperOptions,
+  type ProgramYearSummary,
+} from './monthEndDates.js'
+
+/**
+ * The keeper dates for one GCS prefix (#3487).
+ *
+ * raw-csv/ folders are raw collection dates (a November close is collected
+ * 2025-12-04), so the keepers are the closing collection dates.
+ *
+ * snapshots/ folders are named by month-end (2025-11-30). Every folder whose
+ * name is the last day of its month is kept, whether or not raw metadata
+ * names the month: months with no closing metadata (outages) and program
+ * years with no raw-csv entries have no monthResults, yet their month-end
+ * folders are published history. The first post-close daily of each
+ * checkpoint month is kept too, as the raw-csv target does (#3452).
+ * Enforced by pruneClassifier.test.ts ("keeperDatesForPrefix").
+ *
+ * @param folderDates - the dates listed under snapshots/ (ignored for raw-csv)
+ */
+export function keeperDatesForPrefix(
+  prefix: 'snapshots' | 'raw-csv',
+  summaries: ProgramYearSummary[],
+  options: MonthEndKeeperOptions = {},
+  folderDates: string[] = []
+): Set<string> {
+  if (prefix === 'raw-csv')
+    return collectMonthEndKeeperDates(summaries, options)
+
+  const keepers = new Set<string>()
+  for (const date of folderDates) {
+    if (monthEndDate(date.slice(0, 7)) === date) keepers.add(date)
+  }
+  for (const s of summaries) {
+    if (!s.isComplete) continue
+    if (options.programYear && s.year !== options.programYear) continue
+    for (const r of s.monthResults) {
+      if (r.firstPostCloseDate) keepers.add(r.firstPostCloseDate)
+    }
+  }
+  return keepers
+}
 
 export interface ClassificationResult {
   /** Snapshot dates that will be kept */
