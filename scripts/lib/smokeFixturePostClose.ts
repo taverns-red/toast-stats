@@ -16,9 +16,10 @@ const rankingsPath = (date: string) =>
 
 /**
  * The rankings paths a pinned checkpoint's page reads past its own file:
- * `resolvePostCloseDate` against the real date index and the file's as-of
- * date, the rule the frontend uses. Returns those the manifest lacks, so the
+ * `resolvePostCloseDate` against the dates in the district snapshot index
+ * and the file's as-of date, the rule the frontend uses. Returns those the manifest lacks, so the
  * refresh fails here, with the path, instead of a smoke failing at teardown.
+ * Tests: scripts/lib/__tests__/smokeFixturePostClose.test.ts.
  */
 export function missingPostCloseFiles(
   checkpoints: readonly PinnedCheckpoint[],

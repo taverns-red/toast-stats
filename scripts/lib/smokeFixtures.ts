@@ -572,12 +572,34 @@ export function withinPendingWindow(
   return age >= 0 && age <= PENDING_SIDECAR_WINDOW_MS
 }
 
+/**
+ * Every date in config/district-snapshot-index.json: the union over districts,
+ * as the page builds it (`availableSnapshotDates`). The file is either flat
+ * (`{ "10": [...] }`) or nested (`{ districts: { "10": [...] } }`).
+ */
+function indexDates(raw: unknown): string[] {
+  const root = (raw ?? {}) as Record<string, unknown>
+  const nested = root['districts']
+  const byDistrict = (
+    nested && typeof nested === 'object' && !Array.isArray(nested)
+      ? nested
+      : root
+  ) as Record<string, unknown>
+  const union = new Set<string>()
+  for (const dates of Object.values(byDistrict)) {
+    if (!Array.isArray(dates)) continue
+    for (const d of dates) if (typeof d === 'string') union.add(d)
+  }
+  return [...union]
+}
+
 const CHECKPOINT_RANKINGS =
   /^snapshots\/(\d{4}-(?:09-30|03-31))\/all-districts-rankings\.json$/
 
 /**
  * One failure line per post-close rankings file a pinned Club Growth
- * checkpoint reads that the manifest lacks (#3561). The as-of date comes from
+ * checkpoint reads that the manifest lacks (#3561). The dates come from the
+ * district snapshot index, which the page plans from; the as-of date from
  * each checkpoint file's `metadata.sourceCsvDate`; a checkpoint the CDN
  * doesn't have (optional, 404) reads nothing, so it is skipped.
  */
@@ -601,10 +623,7 @@ async function postCloseFailures(
     }
   }
   if (checkpoints.length === 0) return []
-  const datesFile = (await getJson('v1/dates.json')) as { dates?: unknown }
-  const dates = Array.isArray(datesFile.dates)
-    ? (datesFile.dates as unknown[]).map(String)
-    : []
+  const dates = indexDates(await getJson('config/district-snapshot-index.json'))
   return missingPostCloseFiles(
     checkpoints,
     dates,

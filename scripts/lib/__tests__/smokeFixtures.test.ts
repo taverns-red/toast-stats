@@ -642,8 +642,14 @@ describe('refreshFixtures', () => {
       [rankings('2026-03-31')]: json({
         metadata: { sourceCsvDate: '2026-04-07' },
       }),
+      'config/district-snapshot-index.json': json({
+        districts: { '61': dates },
+      }),
     })
-    const pinned = manifest([{ path: rankings('2026-03-31'), optional: true }])
+    const pinned = manifest([
+      { path: rankings('2026-03-31'), optional: true },
+      { path: 'config/district-snapshot-index.json' },
+    ])
 
     it('fails, naming the path, when a daily falls inside the window', async () => {
       const report = await refreshFixtures({

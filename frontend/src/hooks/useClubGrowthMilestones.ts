@@ -163,8 +163,9 @@ export function resolveCheckpointPlan(
   return { settled, snapshotDate: settled ? nearestPrior : null }
 }
 
-// Re-exported so existing imports keep working; prune and the smoke fixture
-// refresh read the same rule (resolvePostCloseDate, in shared-contracts).
+// Re-exported so existing imports keep working. Prune (monthEndDates.ts) reads
+// POST_CLOSE_GRACE_DAYS only; the smoke fixture refresh runs the same
+// resolvePostCloseDate (shared-contracts).
 export { POST_CLOSE_GRACE_DAYS, resolvePostCloseDate }
 
 /**
