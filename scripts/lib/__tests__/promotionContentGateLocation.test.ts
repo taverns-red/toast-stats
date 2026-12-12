@@ -215,6 +215,17 @@ describe('checkObject — no free-text location in files written this run (#3472
     expect(failure).not.toContain('Pat')
   })
 
+  it('names the club id of a clubs-by-region hit, whose id field is `id`', () => {
+    const failure = gate(
+      'snapshots/2026-10-08/clubs-by-region/05.json',
+      { clubs: [{ id: '4321', location: TEXT }] },
+      true
+    )
+    expect(failure).toMatch(/#3472/)
+    expect(failure).toContain('club 4321')
+    expect(failure).not.toContain('Pat')
+  })
+
   it.each([
     ['an array', ['TEST-LOCATION']],
     ['an object', { text: 'TEST-LOCATION' }],
