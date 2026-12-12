@@ -3625,29 +3625,10 @@
     min-height: 1lh;
   }
 
-  /* #3517 — the tier line ("Nth club in the world to reach …, (window). See
-     the … race", about 100 to 130 characters) sits above the cohort line, so
-     it is reserved one line more than the cohort line at each width: 2 lines
-     from 720px, 3 below it, 4 below 440px. Its box is the pending shell's
-     and the loaded card's, so a club that has reached moves nothing. A
-     shorter sentence leaves a gap in the box, never a shift. The lines are
-     estimated from the cohort line's measured wraps, not measured; the
-     smoke club-worldwide-tier-line-cls.smoke.ts measures them, and
-     worldwideTierLineReserve.test.ts pins the rule. */
-  .worldwide-standing__reached {
-    min-height: 3em;
-    min-height: 2lh;
-  }
-
   @media (max-width: 719.98px) {
     .worldwide-standing__cohort {
       min-height: 3em;
       min-height: 2lh;
-    }
-
-    .worldwide-standing__reached {
-      min-height: 4.5em;
-      min-height: 3lh;
     }
   }
 
@@ -3663,17 +3644,42 @@
       min-height: 4.5em;
       min-height: 3lh;
     }
-
-    .worldwide-standing__reached {
-      min-height: 6em;
-      min-height: 4lh;
-    }
   }
 
   @media (max-width: 399.98px) {
     .worldwide-standing__note {
       min-height: 4.5em;
       min-height: 3lh;
+    }
+  }
+
+  /* #3517 — the tier line's box, held by the pending shell and the loaded
+     card: 1 line from 920px, 2 to 919.98px, 3 to 640px, 4 to 399.98px,
+     measured in Chromium on the longest wording. A shorter sentence leaves
+     a gap. worldwideTierLineReserve.test.ts pins these. */
+  .worldwide-standing__reached {
+    min-height: 1.5em;
+    min-height: 1lh;
+  }
+
+  @media (max-width: 919.98px) {
+    .worldwide-standing__reached {
+      min-height: 3em;
+      min-height: 2lh;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .worldwide-standing__reached {
+      min-height: 4.5em;
+      min-height: 3lh;
+    }
+  }
+
+  @media (max-width: 399.98px) {
+    .worldwide-standing__reached {
+      min-height: 6em;
+      min-height: 4lh;
     }
   }
 

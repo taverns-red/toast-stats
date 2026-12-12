@@ -22,7 +22,8 @@ import { WorldwideStandingCard } from './WorldwideStandingCard'
    file can say; #3517 holds that line's box when the district snapshot
    already shows the club at a tier (`reserveReachedLine`). A club the
    snapshot does not show at a tier but the file says has reached (a tier
-   reached earlier and since lost) still adds the line. */
+   reached earlier and since lost) still adds the line. The slot states are
+   pinned by LazyWorldwideStanding.test.tsx and WorldwideStandingCard.test.tsx. */
 
 const PendingShell: React.FC<{ reserveReachedLine: boolean }> = ({
   reserveReachedLine,

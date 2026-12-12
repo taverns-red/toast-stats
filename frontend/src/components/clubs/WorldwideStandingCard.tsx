@@ -93,6 +93,9 @@ export const WorldwideStandingCard: React.FC<WorldwideStandingCardProps> = ({
           <h2 id="worldwide-standing-title">Worldwide standing</h2>
         </div>
         <div className="club-panel__body">
+          {reserveReachedLine && (
+            <p className="worldwide-standing__reached" aria-hidden="true" />
+          )}
           <p className="worldwide-standing__cohort">
             No worldwide comparison is available for this date.
           </p>
