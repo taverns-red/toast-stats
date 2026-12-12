@@ -15,7 +15,10 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const REPO = process.cwd()
+const REPO = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../..'
+)
 const TSX = path.join(REPO, 'node_modules/.bin/tsx')
 const CLI = path.join(REPO, 'scripts/prune-daily-snapshots.ts')
 
