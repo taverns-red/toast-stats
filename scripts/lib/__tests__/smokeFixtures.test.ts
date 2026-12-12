@@ -665,6 +665,50 @@ describe('refreshFixtures', () => {
       })
       expect(report.failures).toEqual([])
     })
+
+    // The page plans from config/district-snapshot-index.json, the union of
+    // every district's dates, not from v1/dates.json.
+    const indexWorld = (
+      datesJson: string[],
+      districts: Record<string, string[]>
+    ): typeof world => ({
+      ...checkpointWorld(datesJson),
+      'config/district-snapshot-index.json': json({ districts }),
+    })
+    const withIndex = manifest([
+      { path: rankings('2026-03-31'), optional: true },
+      { path: 'config/district-snapshot-index.json' },
+    ])
+
+    it('reads the district snapshot index: a daily only the index lists fails', async () => {
+      const report = await refreshFixtures({
+        manifest: withIndex,
+        outDir: out,
+        fetchFn: fetchFrom(
+          indexWorld(['2026-03-31'], {
+            '61': ['2026-03-31'],
+            '02': ['2026-04-08'],
+          })
+        ),
+        rules,
+      })
+      expect(report.ok).toBe(false)
+      expect(report.failures.join('\n')).toContain(rankings('2026-04-08'))
+    })
+
+    it('ignores a daily only v1/dates.json lists', async () => {
+      const report = await refreshFixtures({
+        manifest: withIndex,
+        outDir: out,
+        fetchFn: fetchFrom(
+          indexWorld(['2026-03-31', '2026-04-08'], {
+            '61': ['2026-03-31', '2026-04-10'],
+          })
+        ),
+        rules,
+      })
+      expect(report.failures).toEqual([])
+    })
   })
 
   describe('month-end revisions follow the revisions index (#3459)', () => {
