@@ -208,4 +208,21 @@ describe('WorldwideStandingCard (#1556)', () => {
     )
     expect(card).not.toHaveTextContent(/Compared against/)
   })
+
+  // #3517: the pending shell held the tier line's box, so a missing or failed
+  // file must keep it too, or the card shrinks by the line.
+  it('keeps the reserved tier-line slot when the race is not available', () => {
+    renderCard({ race: null, reserveReachedLine: true })
+    const card = screen.getByRole('region', { name: 'Worldwide standing' })
+    const slots = card.querySelectorAll('.worldwide-standing__reached')
+    expect(slots).toHaveLength(1)
+    expect(slots[0]).toBeEmptyDOMElement()
+    expect(slots[0]).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('adds no slot when the race is not available and none is reserved', () => {
+    renderCard({ race: null })
+    const card = screen.getByRole('region', { name: 'Worldwide standing' })
+    expect(card.querySelector('.worldwide-standing__reached')).toBeNull()
+  })
 })

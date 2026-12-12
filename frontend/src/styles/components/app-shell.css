@@ -3712,6 +3712,38 @@
     }
   }
 
+  /* #3517 — the tier line's box, held by the pending shell and the loaded
+     card: 1 line, 2 to 1023.98px, 3 to 640px, 4 to 439.98px, 5 to 369.98px.
+     Measured every 10px from 320 to 1280 on the longest wording, with 7%
+     slack for Linux text. A shorter sentence leaves up to a line of gap.
+     club-worldwide-tier-line-cls.smoke.ts measures them;
+     worldwideTierLineReserve.test.ts pins them. */
+  .worldwide-standing__reached {
+    min-height: 1.5em;
+    min-height: 1lh;
+  }
+
+  @media (max-width: 1023.98px) {
+    .worldwide-standing__reached {
+      min-height: 3em;
+      min-height: 2lh;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .worldwide-standing__reached {
+      min-height: 4.5em;
+      min-height: 3lh;
+    }
+  }
+
+  @media (max-width: 439.98px) {
+    .worldwide-standing__reached {
+      min-height: 6em;
+      min-height: 4lh;
+    }
+  }
+
   /* #3448 — "Where this club stands": a scope × measure table from 370px,
      and one stacked table per measure below it (review of #3514). Legacy
      neutrals only (they remap under [data-theme='dark']). Nothing scrolls
@@ -3856,6 +3888,13 @@
   }
 
   @media (max-width: 369.98px) {
+    /* #3517: the tier line's 5-line reserve, last in the cascade (see the
+       reserves above). */
+    .worldwide-standing__reached {
+      min-height: 7.5em;
+      min-height: 5lh;
+    }
+
     .club-standing__wide {
       display: none;
     }
