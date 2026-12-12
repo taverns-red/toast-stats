@@ -27,6 +27,7 @@ describe('PREVIEW_PATHS', () => {
       'scripts/check-deployed-files.mjs',
       'scripts/refresh-smoke-fixtures.ts',
       'scripts/lib/smokeFixtures.ts',
+      'scripts/lib/smokeFixturePostClose.ts',
       'scripts/lib/cdnSchemaCanary.ts',
       'scripts/lib/zodIssueSummary.ts',
       'scripts/lib/reportSidecarPath.ts',
