@@ -19,6 +19,9 @@ import React, { useMemo } from 'react'
 import { useTable } from '@tanstack/react-table'
 import { ColumnsMenu, type ColumnsMenuSpec } from './ColumnsMenu'
 import { DataTable } from './dataTable/DataTable'
+import { ExportButton } from './ExportButton'
+import { regionRankingsCsvRows } from './regionRankingsCsv'
+import { arrayToCSV, downloadCSV } from '../utils/csvExport'
 import {
   ALWAYS_SHOWN_REGION_RANKINGS_IDS,
   REGION_RANKINGS_CHOOSER_GROUPS,
@@ -158,6 +161,19 @@ export const RegionDistrictRankingsTable: React.FC<
     manualSorting: true,
   })
 
+  // The file is the table as shown: the columns switched on, in table order,
+  // and the rows in the order the page sorted them.
+  const exportCsv = () => {
+    const shown = REGION_RANKINGS_COLUMN_IDS.filter(
+      id => columns.visibility[id]
+    )
+    const dateLabel = (asOfDate ?? 'latest').replace(/[^0-9a-z-]/gi, '')
+    downloadCSV(
+      arrayToCSV(regionRankingsCsvRows(shown, rows, meta)),
+      `region-${region}-district-rankings-${dateLabel}.csv`
+    )
+  }
+
   const name = `Region ${region} district rankings`
   const caption = `${name}${
     asOfDate ? ` as of ${formatDisplayDate(asOfDate)}` : ''
@@ -168,6 +184,7 @@ export const RegionDistrictRankingsTable: React.FC<
       {isSheet ? null : (
         <div className="rankings-toolbar">
           <ColumnsMenu columns={columns} spec={MENU_SPEC} />
+          <ExportButton onExport={exportCsv} />
         </div>
       )}
       <DataTable

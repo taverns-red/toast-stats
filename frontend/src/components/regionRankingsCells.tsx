@@ -12,27 +12,19 @@ import { Link } from 'react-router-dom'
 import { DistrictChipAndName } from './DistrictChipAndName'
 import { DistrictTrendSparkline } from './DistrictTrendSparkline'
 import {
-  getDistinguishedCountdown,
+  type getDistinguishedCountdown,
   type CountdownCell,
 } from '../utils/distinguishedCountdown'
 import { signedDelta } from '../utils/displayFormat'
-import type { DistinguishedDistrictTier } from '../services/cdn'
+import {
+  countdownOf,
+  TIER_LABEL,
+  type AchievedTier,
+} from './regionRankingsValues'
 import type {
   RegionRankedDistrict,
   RegionRankingsTableMeta,
 } from './regionRankingsTableFeatures'
-
-const countdownOf = (
-  d: RegionRankedDistrict,
-  meta: RegionRankingsTableMeta
-): ReturnType<typeof getDistinguishedCountdown> =>
-  getDistinguishedCountdown(d.districtId, meta.awards, {
-    paidClubBase: d.paidClubBase ?? 0,
-    paymentBase: d.paymentBase ?? 0,
-    paidClubs: d.paidClubs ?? 0,
-    totalPayments: d.totalPayments ?? 0,
-    distinguishedClubs: d.distinguishedClubs ?? 0,
-  })
 
 /** Net club growth: the snapshot field when present, else current - base
  *  (lesson 102: signed, never a clamped gap). */
@@ -124,20 +116,8 @@ export const CountdownValue: React.FC<{
   return <>{countdownInner(c?.[metric] ?? null)}</>
 }
 
-type AchievedTier = Exclude<
-  DistinguishedDistrictTier,
-  'NotDistinguished' | 'Unknown'
->
-
 /* The achieved tier as a tinted pill in legacy palette colours. Each tint's
    dark-mode contrast is checked in RegionDarkModeContrast.test.ts. */
-const TIER_LABEL: Record<AchievedTier, string> = {
-  Distinguished: 'Distinguished',
-  Select: 'Select',
-  Presidents: "President's",
-  Smedley: 'Smedley',
-}
-
 const TIER_CLASS: Record<AchievedTier, string> = {
   Distinguished: 'bg-tm-true-maroon text-white',
   Select: 'bg-tm-cool-gray text-gray-900',
