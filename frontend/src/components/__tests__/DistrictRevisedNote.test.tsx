@@ -67,9 +67,58 @@ describe('DistrictRevisedNote (#2475)', () => {
     for (const px of sizes) expect(px).toBeGreaterThanOrEqual(14)
   })
 
-  it('the stylesheet reserves no line of its own for the note', () => {
-    for (const rule of noteRules(appShellCss()))
-      expect(rule).not.toMatch(/min-height/)
+  // The 980px+ rule block that holds the note's side-by-side layout.
+  const WIDE_NOTE_BLOCK =
+    /@media \(min-width: 980px\)\s*\{\s*\.district-revised-note\s*\{[^}]*\}\s*\}/g
+  const outsideWide = (css: string) => css.replace(WIDE_NOTE_BLOCK, '')
+  const wideRules = (css: string) =>
+    noteRules((css.match(WIDE_NOTE_BLOCK) ?? []).join('\n'))
+
+  // Phones and 768-979px keep the note off its own line (#3466 budgets).
+  it('the stylesheet reserves no line of its own for the note below 980px', () => {
+    const rules = noteRules(outsideWide(appShellCss()))
+    expect(rules.length).toBeGreaterThan(0)
+    for (const rule of rules) expect(rule).not.toMatch(/min-height/)
+  })
+
+  // #3474: side by side, the note sits on its own row under the controls, and
+  // an empty row is 0px tall while a filled one is a line, so the action
+  // column grew and the section bar moved on pages whose intro is no taller.
+  // The reserve is the note's own line height, read from the stylesheet so a
+  // later line-height change cannot bring the shift back.
+  it('at 980px+ the note reserves exactly one line of its own', () => {
+    const css = appShellCss()
+    const lineHeight = Number(
+      noteRules(outsideWide(css))
+        .map(r => r.match(/line-height:\s*(\d+)px/)?.[1])
+        .find(Boolean)
+    )
+    const reserved = wideRules(css)
+      .map(r => r.match(/min-height:\s*(\d+)px/)?.[1])
+      .filter(Boolean)
+      .map(Number)
+    expect(lineHeight).toBeGreaterThan(0)
+    expect(reserved).toEqual([lineHeight])
+  })
+
+  // #3474: responsive.css gives every `span` `line-height: max(1.4, ...)`,
+  // which is 21px at 14px. That rule matches the CTA span directly, so it beat
+  // the line height the span would inherit from the note (20px) and grew the
+  // filled line to 21px: one pixel more than the reserved row. The span must
+  // take its parent's line height.
+  it('the call-to-action span takes the note line height, not the global span rule', () => {
+    const rule = [
+      ...appShellCss().matchAll(/\.district-revised-note__cta\s*\{([^}]*)\}/g),
+    ]
+      .map(m => m[1] ?? '')
+      .join('\n')
+    expect(rule).toMatch(/line-height:\s*inherit/)
+  })
+
+  it('the intro keeps no fixed height for the note', () => {
+    expect(appShellCss()).not.toMatch(
+      /@media \(min-width: 980px\)\s*\{\s*\.district-detail-page-header__intro/
+    )
   })
 
   it('renders nothing on a date that is not a month end', () => {
