@@ -3685,13 +3685,6 @@
     }
   }
 
-  @media (max-width: 369.98px) {
-    .worldwide-standing__reached {
-      min-height: 7.5em;
-      min-height: 5lh;
-    }
-  }
-
   /* #3448 — "Where this club stands": a scope × measure table from 370px,
      and one stacked table per measure below it (review of #3514). Legacy
      neutrals only (they remap under [data-theme='dark']). Nothing scrolls
@@ -3836,6 +3829,13 @@
   }
 
   @media (max-width: 369.98px) {
+    /* #3517: the tier line's 5-line reserve, last in the cascade (see the
+       reserves above). */
+    .worldwide-standing__reached {
+      min-height: 7.5em;
+      min-height: 5lh;
+    }
+
     .club-standing__wide {
       display: none;
     }
