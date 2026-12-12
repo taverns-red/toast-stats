@@ -22,12 +22,8 @@ import { Link } from 'react-router-dom'
 import { DataTable } from './dataTable/DataTable'
 import { ExportButton } from './ExportButton'
 import { downloadRegionTrainingCsv } from './regionTrainingCsv'
-import { figureOf } from './regionTrainingValues'
-import {
-  formatPct,
-  roundMonths,
-  type TrainingRound,
-} from '../utils/officerTraining'
+import { figureOf, roundHeaderParts } from './regionTrainingValues'
+import { formatPct, type TrainingRound } from '../utils/officerTraining'
 import type {
   RegionTrainingMetric,
   RegionTrainingRow,
@@ -100,19 +96,20 @@ export const RegionTrainingTable: React.FC<RegionTrainingTableProps> = ({
       return metrics.map(m => {
         // Each part stays whole; the header wraps only between them (#2318: a
         // phone broke "(Nov–" from "Feb)"). Reads as one phrase to AT.
+        const parts = roundHeaderParts(round, upcoming)
         const header = () => (
           <>
             <span className="region-training-table__round-part">
-              Round {round}
+              {parts.round}
             </span>{' '}
             <span className="region-training-table__round-part">
-              {roundMonths(round)}
+              {parts.months}
             </span>
-            {upcoming ? (
+            {parts.opens ? (
               <>
                 ,{' '}
                 <span className="region-training-table__round-part">
-                  {upcoming}
+                  {parts.opens}
                 </span>
               </>
             ) : null}

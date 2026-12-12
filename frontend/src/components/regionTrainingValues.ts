@@ -4,7 +4,7 @@
  * checks the CSV side.
  */
 
-import type { TrainingRound } from '../utils/officerTraining'
+import { roundMonths, type TrainingRound } from '../utils/officerTraining'
 import type {
   RegionTrainingMetric,
   RegionTrainingRow,
@@ -23,4 +23,25 @@ export const figureOf = (
     : metric === 'allSeven'
       ? f.pctAllSeven
       : f.pctAtThreshold
+}
+
+/** The three parts of a round column's header; the table keeps each whole
+ *  (it wraps only between them) and the CSV joins them. */
+export const roundHeaderParts = (
+  round: TrainingRound,
+  upcoming: string | null
+): { round: string; months: string; opens: string | null } => ({
+  round: `Round ${round}`,
+  months: roundMonths(round),
+  opens: upcoming,
+})
+
+/** The header as one line of text: "Round 2 (Nov–Feb), opens Nov 1: 4+". */
+export const roundHeaderText = (
+  round: TrainingRound,
+  upcoming: string | null,
+  label: string
+): string => {
+  const p = roundHeaderParts(round, upcoming)
+  return `${p.round} ${p.months}${p.opens ? `, ${p.opens}` : ''}: ${label}`
 }

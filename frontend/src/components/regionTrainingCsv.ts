@@ -7,12 +7,12 @@
 
 import { districtDisplayName } from '@taverns-red/shared-contracts'
 import { arrayToCSV, downloadCSV } from '../utils/csvExport'
-import { roundMonths, type TrainingRound } from '../utils/officerTraining'
+import type { TrainingRound } from '../utils/officerTraining'
 import type {
   RegionTrainingMetric,
   RegionTrainingRow,
 } from '../utils/regionTraining'
-import { figureOf } from './regionTrainingValues'
+import { figureOf, roundHeaderText } from './regionTrainingValues'
 
 type Cell = string | number
 
@@ -35,10 +35,7 @@ export const regionTrainingCsvRows = ({
     'District name',
     'Clubs',
     ...ROUNDS.flatMap(round =>
-      metrics.map(m => {
-        const upcoming = opens(round)
-        return `Round ${round} ${roundMonths(round)}${upcoming ? `, ${upcoming}` : ''}: ${m.label}`
-      })
+      metrics.map(m => roundHeaderText(round, opens(round), m.label))
     ),
   ],
   ...rows.map(row => [
