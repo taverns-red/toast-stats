@@ -64,9 +64,9 @@ export const ClubHeroStatusChips: React.FC<ClubHeroStatusChipsProps> = ({
               ? 'club-hero__chip--watch'
               : 'club-hero__chip--at-risk'
           }`}
-          title="Club status"
         >
           <span aria-hidden="true" className="club-hero__chip-dot" />
+          <span className="sr-only">Club status: </span>
           {operational}
         </span>
       )}

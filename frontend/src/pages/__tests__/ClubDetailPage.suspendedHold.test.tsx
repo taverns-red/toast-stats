@@ -219,13 +219,12 @@ describe('ClubDetailPage — suspended club hero chip (#3108)', () => {
     // Analytics has landed, but the page is still the hero-first render:
     // no status chip without its date.
     expect(screen.getByTestId('club-hero-pill-placeholder')).toBeInTheDocument()
-    expect(
-      document.querySelector('.club-hero [title="Club status"]')
-    ).toBeNull()
+    expect(screen.queryByText('Club status:', { exact: false })).toBeNull()
 
     resolveList(suspendedFile)
 
-    const chip = await screen.findByTitle('Club status')
+    const chip = (await screen.findByText('Club status:', { exact: false }))
+      .parentElement as HTMLElement
     expect(chip).toHaveTextContent('Suspended since Sep 30, 2026')
     expect(screen.getByText('Intervention required')).toBeInTheDocument()
   })
@@ -235,7 +234,9 @@ describe('ClubDetailPage — suspended club hero chip (#3108)', () => {
 
     renderAt('/district/61/club/1849755')
 
-    const chip = await screen.findByTitle('Club status')
-    expect(chip).toHaveTextContent(/^Suspended$/)
+    const chip = (await screen.findByText('Club status:', { exact: false }))
+      .parentElement as HTMLElement
+    // The chip's text is the sr-only "Club status: " label plus the status.
+    expect(chip).toHaveTextContent(/^Club status: Suspended$/)
   })
 })
