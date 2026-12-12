@@ -10,8 +10,9 @@ import { formatDisplayDate } from '../utils/dateFormatting'
 import { computeFreshness, isFreshnessCurrent } from '../utils/dataFreshness'
 import { Tooltip } from './Tooltip'
 import {
-  latestDateLabel,
   LATEST_DATE_LABEL_SIZER,
+  latestDateLabel,
+  latestDateLabelSizer,
 } from '../utils/latestDateLabel'
 
 /* Tight horizontal cluster — the freshness indicator, the PY picker and the
@@ -58,6 +59,13 @@ export interface DataControlsBarProps {
   /** True when `resolvedDate` closes an ended program year: the chip then
    * reads "Jun 30, 2025 · year end" rather than "· latest". */
   resolvedYearEnded?: boolean
+  /** Size the chip for the ending `resolvedYearEnded` says it shows, not for
+   * the widest label. Only for a page whose `resolvedYearEnded` is final
+   * before the toolbar renders; one that flips it after load would grow the
+   * chip by 17px. Off, the sizer is always the widest label (#3440).
+   * Enforced by DataControlsBar.test "keeps one sizer when resolvedYearEnded
+   * flips after load". */
+  sizerFollowsYearEnd?: boolean
   /** #922 — true while the query feeding latestSnapshotDate is still in
    * flight. On a cold load the rankings query usually resolves first, so
    * without this the toolbar paints 2-chip and rewraps (one row shorter on
@@ -226,6 +234,7 @@ export const DataControlsBar: React.FC<DataControlsBarProps> = ({
   namesResolvedDate = false,
   resolvedDate,
   resolvedYearEnded = false,
+  sizerFollowsYearEnd = false,
   freshnessPending = false,
 }) => {
   // With a date picked, the date on screen is that pick, not the year's
@@ -288,7 +297,13 @@ export const DataControlsBar: React.FC<DataControlsBarProps> = ({
           )
         }
         display={selectedDate ? formatDisplayDate(selectedDate) : latestLabel}
-        sizer={namesResolvedDate ? LATEST_DATE_LABEL_SIZER : undefined}
+        sizer={
+          namesResolvedDate
+            ? sizerFollowsYearEnd
+              ? latestDateLabelSizer(resolvedYearEnded)
+              : LATEST_DATE_LABEL_SIZER
+            : undefined
+        }
         options={[
           { value: '', label: latestLabel },
           ...sortedDates.map(d => ({

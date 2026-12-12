@@ -26,5 +26,17 @@ export function isEndedProgramYear(
  * font (Chromium, 2026-11-28). May is widest at 128.5px; July narrowest at
  * 122.9px; digits are tabular. The date chip lays it out invisibly so its
  * face keeps one width from the first paint, before the date resolves
- * (DistrictDetailHeader.test.tsx, "reserves the dated chip width"). */
+ * (DistrictDetailHeader.test.tsx, "reserves the dated chip width"). Pages
+ * that learn their year-end flag after load use this one at all times
+ * (DataControlsBar.test.tsx, "keeps one sizer"). */
 export const LATEST_DATE_LABEL_SIZER = 'May 30, 2026 · year end'
+
+/** The sizer for the ending the chip will actually show. "· latest" is 17px
+ * narrower than "· year end" (111.5px against 128.5px for May 30, measured on
+ * the #3576 preview), and at 1024px the landing toolbar sits beside the
+ * intro, so a current-year chip must not reserve the year-end width (#3440).
+ * Only for a page whose flag is final before the toolbar renders (the
+ * landing; DistrictsPage.dateChip.test.tsx). */
+export function latestDateLabelSizer(yearEnded: boolean): string {
+  return yearEnded ? LATEST_DATE_LABEL_SIZER : 'May 30, 2026 · latest'
+}

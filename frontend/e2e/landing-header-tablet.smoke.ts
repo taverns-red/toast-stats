@@ -44,7 +44,8 @@ const VARIANTS = [
   { theme: 'light', reconciling: true },
 ] as const
 
-for (const width of [768, 820, 1024]) {
+// 1100 is stacked; 1170 is the first inline width (#3440), the tightest fit.
+for (const width of [768, 820, 1024, 1100, 1170]) {
   for (const { theme, reconciling } of VARIANTS) {
     const state = reconciling ? ', month-end reconciliation' : ''
     test(`landing header at ${width}px (${theme}${state}) is not crowded`, async ({
@@ -162,7 +163,7 @@ for (const width of [768, 820, 1024]) {
 /* The stacked tablet header must not reintroduce the loading→loaded shift
  * #922/#1359 closed: the shell's actions skeleton has to land the KPI strip
  * where the loaded header does. */
-for (const width of [768, 820]) {
+for (const width of [768, 820, 1024, 1100]) {
   test(`landing loading shell holds the KPI strip at the loaded y (${width}px)`, async ({
     page,
   }) => {

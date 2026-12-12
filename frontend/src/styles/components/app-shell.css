@@ -752,14 +752,20 @@
   /* #1917 — the landing's action cluster (freshness pill · PY · date ·
      Export · Share) is ~616px of unwrapped chips. Inline beside the intro on
      a tablet it left the intro 88px wide at 768 (140px at 820): a two-line
-     title, the lede at one word per line, a 671px-tall header. Below 1024 the
+     title, the lede at one word per line, a 671px-tall header. Below 1170 the
      landing header stacks instead, the same as on a phone, so the intro gets
      the full measure and the cluster sits on one row under it. Stacking is
      width-driven, not data-driven, so the loading shell's actions skeleton
      stacks too and the KPI strip lands at the same y in both states. Scoped
      to .districts-page-root (the landing only): the Regions, Awards, Clubs
-     and Division headers carry shorter clusters and keep a 290px+ intro. */
-  @media (min-width: 768px) and (max-width: 1023.98px) {
+     and Division headers carry shorter clusters and keep a 290px+ intro.
+
+     #3440 — 1170, not 1024. The dated chip (167px year-end face) makes the
+     toolbar 629px at most, so beside it the intro is 312px at 1024 and the
+     one-line title (419px at 28px) wraps. Inline needs W >= 15 scrollbar
+     + 48 page padding + 16 gap + 629 toolbar + 419 title + 35 slack = 1162;
+     1170 is the next round step. Pinned by landingHeaderStackBreakpoint. */
+  @media (min-width: 768px) and (max-width: 1169.98px) {
     .districts-page-root .districts-page-header {
       flex-direction: column;
       align-items: stretch;
