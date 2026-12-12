@@ -6,8 +6,9 @@
  * - snapshotIndexFromListing: rebuild/prune/rescrape regenerate the index
  *   from a `gcloud storage ls snapshots/* /district_*.json` listing, so it
  *   lists only dates whose district files still exist;
- * - mergeSnapshotIndex: daily adds today's snapshot date to the existing
- *   index for each scraped district.
+ * - mergeSnapshotIndexAndRankings: daily adds today's snapshot date to the
+ *   existing index for each scraped district (mergeSnapshotIndex), then drops
+ *   dates a district is not ranked on (#3322).
  *
  * Ported verbatim; __tests__/goldenParity.test.ts pins the bytes against the
  * original inline code.
@@ -144,6 +145,59 @@ export function mergeSnapshotIndex(
 }
 
 /**
+ * The daily --merge build. The merge only ever adds, so the 2026-06-30
+ * entries for districts 201-231 (#2439) outlive a cleanup. With a rankings
+ * dir it also drops, from every district's dates, a date whose rankings do
+ * not name that district, and a district left with no dates. A missing or
+ * empty dir is the plain merge. Pinned by rankedByDate.test.ts.
+ */
+export function mergeSnapshotIndexAndRankings(
+  existingText: string,
+  date: string,
+  districtList: string,
+  generatedAt: string,
+  rankingsDir: string | undefined
+): BuiltIndex & { mode: string } {
+  const merged = mergeSnapshotIndex(
+    existingText,
+    date,
+    districtList,
+    generatedAt
+  )
+  const ranked =
+    rankingsDir && existsSync(rankingsDir)
+      ? rankedByDateFromDir(rankingsDir)
+      : {}
+  const scopes = new Map(
+    Object.entries(ranked)
+      .filter(([, ids]) => ids.length > 0)
+      .map(([d, ids]) => [d, new Set(ids.map(canonicalDistrictId))])
+  )
+  if (scopes.size === 0) return { ...merged, mode: 'unscoped (no rankings)' }
+
+  const parsed = JSON.parse(merged.json) as {
+    generatedAt: string
+    districts: Districts
+  }
+  for (const [id, dates] of Object.entries(parsed.districts)) {
+    const kept = dates.filter(
+      d => scopes.get(d)?.has(canonicalDistrictId(id)) ?? true
+    )
+    if (kept.length === 0) delete parsed.districts[id]
+    else parsed.districts[id] = kept
+  }
+  return {
+    json: JSON.stringify(parsed, null, 2),
+    summary:
+      'Updated index for ' +
+      Object.keys(parsed.districts).length +
+      ' districts with date ' +
+      date,
+    mode: `scoped (${scopes.size} dates with rankings)`,
+  }
+}
+
+/**
  * Read `<dir>/<YYYY-MM-DD>/all-districts-rankings.json`, or the flat
  * `<dir>/<YYYY-MM-DD>.json` that pull-rank-history.ts writes, into date →
  * ranked district ids, for snapshotIndexFromListing. A folder with no
@@ -164,9 +218,11 @@ export function rankedByDateFromDir(
       : join(dir, entry, 'all-districts-rankings.json')
     if (!existsSync(file)) continue
     const parsed = JSON.parse(readFileSync(file, 'utf-8')) as {
-      rankings?: Array<{ districtId: string }>
+      rankings?: Array<{ districtId?: unknown } | null>
     }
-    out[date] = (parsed.rankings ?? []).map(r => r.districtId)
+    out[date] = (parsed.rankings ?? [])
+      .map(r => r?.districtId)
+      .filter((id): id is string => typeof id === 'string')
   }
   return out
 }

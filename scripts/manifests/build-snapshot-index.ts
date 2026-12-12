@@ -12,18 +12,21 @@
  *     [--rankings-dir /tmp/rankings]
  *   --rankings-dir holds <date>/all-districts-rankings.json or the flat
  *   <date>.json files pull-rank-history.ts writes; a date's districts
- *   outside its rankings are left out (#3322). A missing or empty dir is
+ *   outside its rankings are left out (#3322, rankedByDate.test.ts). A missing or empty dir is
  *   unscoped. stderr says "scoped (N dates with rankings)" or
  *   "unscoped (no rankings)".
  *
  * Usage (daily — rewrites the existing index file in place):
  *   npx tsx scripts/manifests/build-snapshot-index.ts \
- *     --merge /tmp/district-snapshot-index.json --date 2026-10-11 --districts 61,F
+ *     --merge /tmp/district-snapshot-index.json --date 2026-10-11 --districts 61,F \
+ *     [--rankings-dir /tmp/rankings]
+ *   With --rankings-dir the merge also drops dates a district is not ranked
+ *   on, and logs the same "Snapshot index mode:" line (#3322).
  */
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import {
-  mergeSnapshotIndex,
+  mergeSnapshotIndexAndRankings,
   snapshotIndexFromListingAndRankings,
 } from './snapshotIndex.js'
 
@@ -60,14 +63,16 @@ if (listing && !mergeInto) {
   log(built.summary)
   log(`Snapshot index mode: ${built.mode}`)
 } else if (mergeInto && !listing) {
-  const built = mergeSnapshotIndex(
+  const built = mergeSnapshotIndexAndRankings(
     readFileSync(mergeInto, 'utf-8'),
     required('date'),
     required('districts'),
-    generatedAt
+    generatedAt,
+    optional('rankings-dir')
   )
   writeFileSync(mergeInto, built.json)
   log(built.summary)
+  log(`Snapshot index mode: ${built.mode}`)
 } else {
   log(
     'Pass exactly one of --from-listing <file> --out <file>, or --merge <file>'

@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   rankedByDateFromDir,
+  mergeSnapshotIndex,
+  mergeSnapshotIndexAndRankings,
   snapshotIndexFromListing,
   snapshotIndexFromListingAndRankings,
 } from '../snapshotIndex'
@@ -58,6 +60,27 @@ describe('rankedByDateFromDir', () => {
     writeFileSync(join(dir, 'notes.json'), '{}')
 
     expect(rankedByDateFromDir(dir)).toEqual({ '2026-06-30': ['2', 'F'] })
+  })
+
+  it('skips a ranking whose districtId is missing or not a string (#3322)', () => {
+    mkdirSync(join(dir, '2026-06-30'))
+    writeFileSync(
+      join(dir, '2026-06-30', 'all-districts-rankings.json'),
+      JSON.stringify({
+        rankings: [{ districtId: '2' }, {}, { districtId: 20 }, null],
+      })
+    )
+
+    expect(rankedByDateFromDir(dir)).toEqual({ '2026-06-30': ['2'] })
+    expect(() =>
+      snapshotIndexFromListing(
+        'gs://b/snapshots/2026-06-30/district_2.json',
+        AT,
+        {
+          '2026-06-30': rankedByDateFromDir(dir)['2026-06-30']!,
+        }
+      )
+    ).not.toThrow()
   })
 
   it('fails on a flat rankings file it cannot parse (#3331)', () => {
@@ -127,6 +150,55 @@ describe('snapshotIndexFromListingAndRankings (#3331)', () => {
     const built = snapshotIndexFromListingAndRankings(LISTING, AT, dir)
 
     expect(built.json).toBe(unscoped)
+    expect(built.mode).toBe('unscoped (no rankings)')
+  })
+})
+
+describe('mergeSnapshotIndexAndRankings: the daily merge drops orphans (#3322)', () => {
+  const stale = JSON.stringify({
+    generatedAt: '',
+    districts: {
+      '2': ['2026-06-30'],
+      '20': ['2026-06-30'],
+      '201': ['2026-06-30', '2026-07-26'],
+      '231': ['2026-06-30'],
+      F: ['2026-06-30'],
+    },
+  })
+
+  it('removes a date a district is not ranked on, keeping its other dates', () => {
+    writeRankings('2026-06-30', ['2', '20', 'F'])
+    writeRankings('2026-07-26', ['2', '20', '201', 'F'])
+
+    const built = mergeSnapshotIndexAndRankings(
+      stale,
+      '2026-07-27',
+      '2,201',
+      AT,
+      dir
+    )
+
+    const districts = JSON.parse(built.json).districts
+    expect(districts['201']).toEqual(['2026-07-26', '2026-07-27'])
+    expect(districts['231']).toBeUndefined()
+    expect(districts['2']).toEqual(['2026-06-30', '2026-07-27'])
+    expect(districts['20']).toEqual(['2026-06-30'])
+    expect(districts['F']).toEqual(['2026-06-30'])
+    expect(built.mode).toBe('scoped (2 dates with rankings)')
+  })
+
+  it('without rankings it is the plain merge', () => {
+    const plain = mergeSnapshotIndex(stale, '2026-07-27', '2,201', AT)
+
+    const built = mergeSnapshotIndexAndRankings(
+      stale,
+      '2026-07-27',
+      '2,201',
+      AT,
+      dir
+    )
+
+    expect(built.json).toBe(plain.json)
     expect(built.mode).toBe('unscoped (no rankings)')
   })
 })
