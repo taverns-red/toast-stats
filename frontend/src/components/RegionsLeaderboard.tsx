@@ -75,6 +75,8 @@ export interface RegionsLeaderboardProps {
    * absent from the map = no extra beside that region's confirmed count.
    */
   provisionalByRegion?: ReadonlyMap<string, number> | undefined
+  /** Snapshot date of the data, for the exported file's name. */
+  asOfDate?: string | undefined
 }
 
 export type RegionTrends =
