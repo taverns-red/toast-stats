@@ -20,19 +20,19 @@ import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
  *    "between … and …", the longest sentence the line can say;
  *  - `shortest`: Distinguished, rank 1, a window "by …".
  * The card is the same height pending and loaded in both, and page CLS stays
- * within the budget at twelve widths from 320 to 1280 px, either side of each
- * breakpoint, light and dark. The longest wording (a window across the new
- * year) must fit its box and leave under one line spare; the shortest only
- * leaves a gap.
+ * within the budget at fourteen widths from 320 to 1280 px, either side of each
+ * breakpoint, light and dark. The longest wording (a year-long window) must
+ * fit its box and leave at most one line spare; the shortest only leaves a
+ * gap.
  * `layout-shift` is Chromium-only, so WebKit skips the CLS checks.
  */
 
 const CLUB_ID = '7238597'
 const CLUB = `/district/61/club/${CLUB_ID}`
-/* The widths either side of each reserve's breakpoint (399.98, 640, 719.98,
- * 919.98 px) as well as the phone, tablet and desktop widths. */
+/* Either side of each reserve's breakpoint (369.98, 439.98, 640, 1023.98 px),
+ * a width where the wrap is widest (558), and the phone and desktop widths. */
 const WIDTHS = [
-  320, 375, 400, 439, 440, 641, 719, 720, 768, 900, 920, 1280,
+  320, 360, 370, 375, 400, 439, 440, 558, 641, 768, 920, 1023, 1024, 1280,
 ] as const
 const SCHEMES = ['light', 'dark'] as const
 const PAGE_CLS_BUDGET = 0.01
@@ -46,8 +46,8 @@ type Wording = 'longest' | 'shortest'
 const TIER_STANDING = {
   longest: {
     President: {
-      reachedOn: '2026-01-12',
-      observedAfter: '2025-12-27',
+      reachedOn: '2026-05-28',
+      observedAfter: '2025-05-28',
       rank: 12345,
     },
   },
@@ -242,11 +242,12 @@ test.describe('the worldwide tier line holds still (#3517)', () => {
               fit.text,
               `the longest wording needs ${fit.text}px but the box is ${pendingLine}px`
             ).toBeLessThanOrEqual(pendingLine + 0.5)
-            // Upper bound: the reserve is not a whole line too tall.
+            // Upper bound: at most one line of gap (the rule allows it in
+            // some bands, to cover Linux text running wider than macOS).
             expect(
               pendingLine - fit.text,
-              `the box is ${pendingLine}px for ${fit.text}px of text (line ${fit.line}px): a spare line`
-            ).toBeLessThan(fit.line)
+              `the box is ${pendingLine}px for ${fit.text}px of text (line ${fit.line}px): more than a line spare`
+            ).toBeLessThanOrEqual(fit.line + 1)
           }
 
           if (browserName === 'chromium') {
