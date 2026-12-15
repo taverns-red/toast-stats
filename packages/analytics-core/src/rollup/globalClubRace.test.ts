@@ -534,6 +534,18 @@ describe('buildGlobalClubRace — worldwide value spreads (#3448)', () => {
     })
   })
 
+  it('members is active members today, one value per club', () => {
+    const { distribution, scope } = build()
+    expect(distribution.members).toEqual({
+      values: [10, 15, 20, 25, 30],
+      counts: [1, 1, 1, 1, 1],
+      withoutValue: 0,
+    })
+    expect(distribution.members!.counts.reduce((a, b) => a + b, 0)).toBe(
+      scope.clubsScanned
+    )
+  })
+
   it('a club with a zero base has no membership kept, but still has net growth', () => {
     const { distribution } = buildWithRawRows()
     expect(distribution.membershipKeptPercent).toEqual({
