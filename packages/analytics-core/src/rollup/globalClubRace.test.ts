@@ -499,12 +499,13 @@ describe('buildGlobalClubRace — worldwide value spreads (#3448)', () => {
       generatedAt: '2026-09-11T10:00:00.000Z',
     })
 
-  it('writes all three spreads, each accounting for every club scanned', () => {
+  it('writes all four spreads, each accounting for every club scanned', () => {
     const { distribution, scope } = build()
     const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0)
     for (const spread of [
       distribution.membershipKeptPercent,
       distribution.netGrowth,
+      distribution.members,
       distribution.levelAwards,
     ]) {
       expect(spread).toBeDefined()
@@ -529,6 +530,15 @@ describe('buildGlobalClubRace — worldwide value spreads (#3448)', () => {
   it('net growth is active members minus the base, for every club', () => {
     expect(build().distribution.netGrowth).toEqual({
       values: [-10, -5, 0, 5, 10],
+      counts: [1, 1, 1, 1, 1],
+      withoutValue: 0,
+    })
+  })
+
+  it('members is active members today, one value per club', () => {
+    const { distribution } = build()
+    expect(distribution.members).toEqual({
+      values: [10, 15, 20, 25, 30],
       counts: [1, 1, 1, 1, 1],
       withoutValue: 0,
     })
@@ -582,6 +592,11 @@ describe('buildGlobalClubRace — worldwide value spreads (#3448)', () => {
     })
     expect(race.distribution.netGrowth).toEqual({
       values: [10],
+      counts: [2],
+      withoutValue: 0,
+    })
+    expect(race.distribution.members).toEqual({
+      values: [30],
       counts: [2],
       withoutValue: 0,
     })

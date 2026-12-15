@@ -176,9 +176,9 @@ export const GlobalClubRaceDistributionSchema = z.object({
     ge25: GoalsHistogram,
   }),
   /*
-   * The three spreads below are optional because files written before
-   * #3448 lack them (ADR 0019 in taverns-red/ops: expand, never break).
-   * The writer always fills them.
+   * The spreads below are optional because files written before #3448
+   * (#3587 for `members`) lack them (ADR 0019 in taverns-red/ops: expand,
+   * never break). The writer always fills them.
    */
   /**
    * Membership kept: active members ÷ the July 1 membership base, in whole
@@ -188,6 +188,11 @@ export const GlobalClubRaceDistributionSchema = z.object({
   membershipKeptPercent: GlobalClubRaceValueSpreadSchema.optional(),
   /** Net growth: active members − membership base. Every club has one. */
   netGrowth: GlobalClubRaceValueSpreadSchema.optional(),
+  /**
+   * Active members today. Every club has one. Optional: files written
+   * before #3587 lack it (guarded by global-club-race.schema.test.ts).
+   */
+  members: GlobalClubRaceValueSpreadSchema.optional(),
   /**
    * Level awards this program year: the sum of TI's six per-club education
    * columns (Level 1s through the Add. Level 4s twin). No value when the

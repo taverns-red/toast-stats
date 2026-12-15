@@ -216,6 +216,7 @@ export const GLOBAL_CLUB_RACE: GlobalClubRace = {
     },
     netGrowth: { values: [-10, 0, 2], counts: [1, 1, 1], withoutValue: 0 },
     levelAwards: { values: [0, 11], counts: [1, 1], withoutValue: 1 },
+    members: { values: [10, 20, 22], counts: [1, 1, 1], withoutValue: 0 },
   },
   reached: [
     {
