@@ -135,7 +135,7 @@ export const ClubStandingCard: React.FC<ClubStandingCardProps> = ({
       <div className="club-panel__body">
         <div className="club-standing__wide">
           <table className="club-standing__table">
-            {/* Fixed widths: the worldwide row's note and its three figures
+            {/* Fixed widths: the worldwide row's note and its four figures
                 share the same columns, so its arrival cannot resize them. */}
             <colgroup>
               <col />
