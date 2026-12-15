@@ -209,8 +209,8 @@ export const ClubStandingCard: React.FC<ClubStandingCardProps> = ({
           Membership kept is active members as a share of the club’s July 1
           membership base. It is our measure, not a Toastmasters renewal rate.
           Level awards count this program year. Members is the number of active
-          members the club has today. Clubs without a figure are left out, and
-          tied clubs share a place.{' '}
+          members the club had on this date. Clubs without a figure are left
+          out, and tied clubs share a place.{' '}
           <Link to="/methodology#club-standing" className="club-standing__link">
             How we work these out
           </Link>

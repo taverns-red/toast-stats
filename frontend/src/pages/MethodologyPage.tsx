@@ -1402,7 +1402,7 @@ const MethodologyPage: React.FC = () => {
 
             <h4>Members</h4>
             <p>
-              The number of active members today, from TI&apos;s{' '}
+              The number of active members on the date shown, from TI&apos;s{' '}
               <code>Active Members</code> column. It is the same count that
               membership kept and net growth start from. A club with no member
               count is left out of the ranking and reads &quot;Not
@@ -1410,8 +1410,8 @@ const MethodologyPage: React.FC = () => {
             </p>
             <p>
               Members is ranked in the Area, Division and District only. The
-              worldwide file does not hold a member count for every club yet, so
-              the Worldwide row reads &quot;Not available&quot; for it.
+              worldwide file does not yet rank clubs by member count, so
+              Worldwide shows &quot;Not available&quot; for Members.
             </p>
 
             <h4>How ranks work</h4>

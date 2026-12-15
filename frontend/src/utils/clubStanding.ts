@@ -6,7 +6,7 @@
  *   percent. Our measure, not a TI renewal rate.
  * - net growth: active members − base (TI's `Net Growth` column).
  * - Level awards this program year: the six education goal columns.
- * - members: active members today, TI's `Active Members` column.
+ * - members: active members on the date shown, TI's `Active Members` column.
  *
  * The first and last come from analytics-core, the same functions the
  * pipeline uses for the worldwide spreads, so a club rounds and sums the same
