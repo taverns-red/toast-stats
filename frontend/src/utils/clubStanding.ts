@@ -1,11 +1,12 @@
 /**
  * Where a club stands in its Area, Division, District and worldwide (#3448)
- * on three measures:
+ * on four measures (the first three #3448, members #3587):
  *
  * - membership kept: active members ÷ the July 1 membership base, whole
  *   percent. Our measure, not a TI renewal rate.
  * - net growth: active members − base (TI's `Net Growth` column).
  * - Level awards this program year: the six education goal columns.
+ * - members: active members today, TI's `Active Members` column.
  *
  * The first and last come from analytics-core, the same functions the
  * pipeline uses for the worldwide spreads, so a club rounds and sums the same
@@ -30,12 +31,14 @@ import {
 } from '@taverns-red/shared-contracts'
 import { toOrdinal } from './ordinal'
 
-export type StandingMeasure = 'membershipKept' | 'netGrowth' | 'levelAwards'
+export type StandingMeasure =
+  'membershipKept' | 'netGrowth' | 'levelAwards' | 'members'
 
 export const STANDING_MEASURES: readonly StandingMeasure[] = [
   'membershipKept',
   'netGrowth',
   'levelAwards',
+  'members',
 ]
 
 export type ClubMeasures = Record<StandingMeasure, number | null>
@@ -93,6 +96,7 @@ export function clubMeasures(
       : null,
     netGrowth: hasCounts ? club.membershipCount - club.membershipBase : null,
     levelAwards: rawRow ? readLevelAwards(rawRow) : null,
+    members: finite(club.membershipCount) ? club.membershipCount : null,
   }
 }
 
@@ -176,6 +180,7 @@ const NO_RANKS: GroupRanks = {
   membershipKept: null,
   netGrowth: null,
   levelAwards: null,
+  members: null,
 }
 
 const hasId = (id: string | undefined): id is string => !!id?.trim()

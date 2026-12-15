@@ -1349,7 +1349,7 @@ const MethodologyPage: React.FC = () => {
             <p>
               Each club page has a card called &quot;Where this club
               stands&quot;. It compares the club with the other clubs in its
-              Area, its Division, its District and the world, on three figures.
+              Area, its Division, its District and the world, on four figures.
               This is our grouping and our calculation, from Toastmasters
               International&apos;s club performance data.
             </p>
@@ -1398,6 +1398,20 @@ const MethodologyPage: React.FC = () => {
               <code>Level 4s, Level 5s, or DTM award</code>, and we read those
               too. Files from before July 2020 have no additional Level 4
               column, so clubs have no Level awards figure for those years.
+            </p>
+
+            <h4>Members</h4>
+            <p>
+              The number of active members today, from TI&apos;s{' '}
+              <code>Active Members</code> column. It is the same count that
+              membership kept and net growth start from. A club with no member
+              count is left out of the ranking and reads &quot;Not
+              available&quot;.
+            </p>
+            <p>
+              Members is ranked in the Area, Division and District only. The
+              worldwide file does not hold a member count for every club yet, so
+              the Worldwide row reads &quot;Not available&quot; for it.
             </p>
 
             <h4>How ranks work</h4>
