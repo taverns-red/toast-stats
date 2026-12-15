@@ -69,7 +69,12 @@ const MEASURES = ['Membership kept', 'Net growth', 'Level awards', 'Members']
 
 type Shape = 'longest' | 'none' | 'missing'
 
-const SPREAD_KEYS = ['membershipKeptPercent', 'netGrowth', 'levelAwards']
+const SPREAD_KEYS = [
+  'membershipKeptPercent',
+  'netGrowth',
+  'levelAwards',
+  'members',
+]
 
 /* 49 clubs at a figure below any real one and 51 above: every club with a
  * figure reads "Ahead of 49%", the longest share wording a cell can show. */

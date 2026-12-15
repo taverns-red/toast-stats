@@ -62,7 +62,11 @@ describe('MethodologyPage — club standing (#3448)', () => {
     expect(txt).toMatch(/Members/)
     expect(txt).toMatch(/active members on the date shown/i)
     expect(txt).not.toMatch(/active members today/i)
-    expect(txt).toMatch(/does not yet rank clubs by member count/i)
+    expect(txt).not.toMatch(/does not yet rank clubs by member count/i)
+    expect(txt).toMatch(
+      /Worldwide compares the club's member count with every club in the worldwide file/i
+    )
+    expect(txt).toMatch(/dates from before.*read "Not available" for Members/i)
     expect(txt).not.toMatch(/member count for every club/i)
     expect(txt).toContain('Active Members')
     expect(txt).toMatch(/no member count is left out/i)
