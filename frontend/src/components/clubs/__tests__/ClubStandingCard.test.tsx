@@ -50,6 +50,11 @@ const DISTRIBUTION = {
     counts: [50, 30, 15, 5],
     withoutValue: 9,
   },
+  members: {
+    values: [8, 50, 1234, 2000],
+    counts: [60, 30, 8, 2],
+    withoutValue: 4,
+  },
 } as unknown as GlobalClubRaceDistribution
 
 // The footnote links to the Methodology section, so the card needs a router.
@@ -124,7 +129,25 @@ describe('ClubStandingCard (#3448)', () => {
       />
     )
     // Kept 95: 20 of 100 at or above. Net −1: 80 of 100. Levels 12: 20 of 100.
-    // Members: the file has no spread yet, so that cell says so.
+    // Members 1,234: 10 of 100 at or above.
+    expect(row('Worldwide')).toHaveTextContent(
+      /Top 20%\s*Ahead of 20%\s*Top 20%\s*Top 10%/
+    )
+  })
+
+  it('says "Not available" for Members only when the file has no members spread', () => {
+    const { members: _members, ...older } = DISTRIBUTION as unknown as Record<
+      string,
+      unknown
+    >
+    render(
+      <ClubStandingCard
+        standing={STANDING}
+        districtLabel="District 61"
+        distribution={older as unknown as GlobalClubRaceDistribution}
+        worldStatus="ready"
+      />
+    )
     expect(row('Worldwide')).toHaveTextContent(
       /Top 20%\s*Ahead of 20%\s*Top 20%\s*Not available/
     )
@@ -288,9 +311,7 @@ describe('ClubStandingCard (#3448)', () => {
       expect(stackRow('Members', 'District 61')).toHaveTextContent(
         'Tied 33rd of 161'
       )
-      expect(stackRow('Members', 'Worldwide')).toHaveTextContent(
-        'Not available'
-      )
+      expect(stackRow('Members', 'Worldwide')).toHaveTextContent('Top 10%')
       expect(stackRow('Net growth', 'Area 31')).toHaveTextContent(
         'Tied 1st of 4'
       )
