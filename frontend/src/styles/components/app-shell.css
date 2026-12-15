@@ -3750,7 +3750,7 @@
     }
   }
 
-  /* #3448 — "Where this club stands": a scope × measure table from 430px,
+  /* #3448 — "Where this club stands": a scope × measure table from 480px,
      and one stacked table per measure below it (review of #3514). Legacy
      neutrals only (they remap under [data-theme='dark']). Nothing scrolls
      sideways, so the card adds no tab stop. */
@@ -3817,23 +3817,23 @@
   /* The worldwide row loads late, as "Loading…" (one line), then a note or
      figures. In the wide table its longest copy ("Ahead of 49%", "Not
      available") wraps to two lines in a narrow column. The row always holds
-     two lines, and three below 480px in case a fallback font runs wider, so
+     two lines, and three below 520px in case a fallback font runs wider, so
      its arrival never moves the page. A cell's height is its minimum. */
   .club-standing__world > * {
     height: 4em; /* browsers without the lh unit */
     height: calc(2lh + 16px);
   }
 
-  @media (max-width: 479px) {
+  @media (max-width: 519px) {
     .club-standing__world > * {
       height: 5.25em;
       height: calc(3lh + 16px);
     }
 
-    /* Equal columns with 6px side padding broke "Worldwide" (65px),
-       "Membership" (75px) and "Members" mid-word. Narrower padding and wider
-       first two columns fit all three from a 430px viewport (a 362px table;
-       club-standing-card.smoke.ts). */
+    /* Equal columns with 6px side padding broke "Membership" mid-word from
+       480px to 509px. Narrower padding and wider first two columns hold it
+       and "Not available" down to 480px (club-standing-card.smoke.ts, 480
+       and 500px; club-standing-layout.test.ts pins the block). */
     .club-standing__table th,
     .club-standing__table td {
       padding: 8px 4px;
@@ -3860,7 +3860,7 @@
     }
   }
 
-  /* Stacked: one table per measure, for phones under 430px. */
+  /* Stacked: one table per measure, for phones under 480px. */
   .club-standing__stacks {
     display: none;
   }
@@ -3897,7 +3897,7 @@
     height: calc(2lh + 17px);
   }
 
-  @media (max-width: 429.98px) {
+  @media (max-width: 479.98px) {
     .club-standing__wide {
       display: none;
     }

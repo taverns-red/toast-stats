@@ -56,7 +56,7 @@ const DISTRIBUTION = {
 const render = (ui: React.ReactElement) =>
   rtlRender(<MemoryRouter>{ui}</MemoryRouter>)
 
-/* The card renders the wide table and, for phones under 430px, one stacked
+/* The card renders the wide table and, for phones under 480px, one stacked
    table per measure; CSS shows one or the other. These helpers read the
    wide table unless a test says otherwise. */
 const wideTable = (): HTMLElement =>
