@@ -444,6 +444,7 @@ export function buildGlobalClubRace(
   }
   const membershipKept = new ValueSpread()
   const netGrowth = new ValueSpread()
+  const members = new ValueSpread()
   const levelAwards = new ValueSpread()
   for (const [districtKey, district] of filesByDistrict) {
     const rawRows = rawRowsByClub(district.clubPerformance)
@@ -459,6 +460,7 @@ export function buildGlobalClubRace(
         membershipKeptPercent(current.members, current.membershipBase)
       )
       netGrowth.add(current.netGrowth)
+      members.add(current.members)
       const rawRow = rawRows.get(clubId)
       levelAwards.add(rawRow ? readLevelAwards(rawRow) : null)
 
@@ -480,6 +482,7 @@ export function buildGlobalClubRace(
   }
   distribution.membershipKeptPercent = membershipKept.toJSON()
   distribution.netGrowth = netGrowth.toJSON()
+  distribution.members = members.toJSON()
   distribution.levelAwards = levelAwards.toJSON()
 
   // ── Reached rows from the store, joined with today ──────────────────────
