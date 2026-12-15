@@ -3750,8 +3750,8 @@
     }
   }
 
-  /* #3448 — "Where this club stands": a scope × measure table from 370px,
-     and one stacked table per measure below it (review of #3514). Legacy
+  /* #3448 — "Where this club stands": a scope × measure table from 430px,
+     and one stacked table per measure below it (review of #3514, #3587). Legacy
      neutrals only (they remap under [data-theme='dark']). Nothing scrolls
      sideways, so the card adds no tab stop. */
 
@@ -3781,7 +3781,7 @@
   }
 
   .club-standing__table col {
-    width: 25%;
+    width: 20%;
   }
 
   .club-standing__table th,
@@ -3816,7 +3816,7 @@
 
   /* The worldwide row loads late, as "Loading…" (one line), then a note or
      figures. In the wide table its longest copy ("Ahead of 49%", "Not
-     available") wraps to two lines in a 22.5% column. The row always holds
+     available") wraps to two lines in a narrow column. The row always holds
      two lines, and three below 480px in case a fallback font runs wider, so
      its arrival never moves the page. A cell's height is its minimum. */
   .club-standing__world > * {
@@ -3830,33 +3830,37 @@
       height: calc(3lh + 16px);
     }
 
-    /* At 375px equal columns with 6px side padding left 64px of text, and
-       "Worldwide" (65px) and "Membership" (75px) broke mid-word. Narrower
-       padding and a wider "Membership kept" column fit both down to a 286px
-       table, which a 370px viewport still clears (club-standing-card.smoke.ts). */
+    /* Equal columns with 6px side padding broke "Worldwide" (65px),
+       "Membership" (75px) and "Members" mid-word. Narrower padding and wider
+       first two columns fit all three down to a 340px table, which a 430px
+       viewport clears (club-standing-card.smoke.ts). */
     .club-standing__table th,
     .club-standing__table td {
       padding: 8px 4px;
     }
 
     .club-standing__table col:nth-child(1) {
-      width: 26%;
+      width: 22%;
     }
 
     .club-standing__table col:nth-child(2) {
-      width: 29%;
+      width: 24%;
     }
 
     .club-standing__table col:nth-child(3) {
-      width: 22.5%;
+      width: 16%;
     }
 
     .club-standing__table col:nth-child(4) {
-      width: 22.5%;
+      width: 17%;
+    }
+
+    .club-standing__table col:nth-child(5) {
+      width: 21%;
     }
   }
 
-  /* Stacked: one table per measure, for phones under 370px. */
+  /* Stacked: one table per measure, for phones under 430px. */
   .club-standing__stacks {
     display: none;
   }
@@ -3893,20 +3897,22 @@
     height: calc(2lh + 17px);
   }
 
-  @media (max-width: 369.98px) {
-    /* #3517: the tier line's 5-line reserve, last in the cascade (see the
-       reserves above). */
-    .worldwide-standing__reached {
-      min-height: 7.5em;
-      min-height: 5lh;
-    }
-
+  @media (max-width: 429.98px) {
     .club-standing__wide {
       display: none;
     }
 
     .club-standing__stacks {
       display: block;
+    }
+  }
+
+  @media (max-width: 369.98px) {
+    /* #3517: the tier line's 5-line reserve, last in the cascade (see the
+       reserves above). */
+    .worldwide-standing__reached {
+      min-height: 7.5em;
+      min-height: 5lh;
     }
   }
 

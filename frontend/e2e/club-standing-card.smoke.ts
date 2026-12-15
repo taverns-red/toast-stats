@@ -5,8 +5,8 @@ import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
 /* "Where this club stands" on a D61 club page (#3448).
  *
  * ── What this guards ─────────────────────────────────────────────────────
- * From 370px the card is a four-column table (scope × three measures).
- * Below 370px four columns are too narrow for "Membership" and "Worldwide",
+ * From 430px the card is a five-column table (scope × four measures).
+ * Below 430px five columns are too narrow for "Membership" and "Worldwide",
  * so the card shows one stacked table per measure instead (review of #3514).
  * Nothing scrolls sideways at any width. The worldwide row reads
  * `global-club-race.json` after the card nears the viewport, so it goes from
@@ -52,10 +52,10 @@ const CLUB = `/district/61/club/${CLUB_ID}`
  * The site never lays out narrower than 320px (`body { min-width: 320px }`
  * in index.css), so there the page scrolls sideways by the difference and
  * the card is the 320px card. */
-const WIDTHS = [280, 320, 360, 375, 768, 1280] as const
+const WIDTHS = [280, 320, 360, 375, 428, 430, 768, 1280] as const
 const SITE_MIN_WIDTH = 320
-/* Below 370px the card shows the stacked tables (app-shell.css). */
-const STACKS_BELOW = 370
+/* Below 430px the card shows the stacked tables (app-shell.css). */
+const STACKS_BELOW = 430
 const SCHEMES = ['light', 'dark'] as const
 
 const CARD_CLS_BUDGET = 0.01
@@ -64,7 +64,7 @@ const MINIMAP = '.club-minimap'
 
 const CARD = '[data-testid="club-standing"]'
 const WORLD_ROW = `${CARD} tr.club-standing__world`
-const MEASURES = ['Membership kept', 'Net growth', 'Level awards']
+const MEASURES = ['Membership kept', 'Net growth', 'Level awards', 'Members']
 
 type Shape = 'longest' | 'none' | 'missing'
 
@@ -188,7 +188,7 @@ async function holdWorldRead(
   return { release: () => release() }
 }
 
-/** The visible worldwide rows: one in the wide table, three when stacked. */
+/** The visible worldwide rows: one in the wide table, four when stacked. */
 const visibleWorldRows = (page: Page) =>
   page.locator(WORLD_ROW).filter({ visible: true })
 
@@ -426,11 +426,11 @@ test.describe('club standing card at six widths (#3448)', () => {
         if (stacked) {
           expect(
             layout.stacksInCard,
-            'all three measures show, inside the card'
+            'all four measures show, inside the card'
           ).toEqual(MEASURES)
         }
         expect(loading.rowH, 'visible worldwide rows').toHaveLength(
-          stacked ? 3 : 1
+          stacked ? 4 : 1
         )
 
         // The worldwide rows hold their height and fit their text.
