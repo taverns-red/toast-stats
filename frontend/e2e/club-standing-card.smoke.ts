@@ -5,15 +5,16 @@ import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
 /* "Where this club stands" on a D61 club page (#3448).
  *
  * ── What this guards ─────────────────────────────────────────────────────
- * From 430px the card is a five-column table (scope × four measures).
- * Below 430px five columns are too narrow for "Membership" and "Worldwide",
+ * From 480px the card is a five-column table (scope × four measures).
+ * Below 480px five columns are too narrow for "Not available" (#3587),
  * so the card shows one stacked table per measure instead (review of #3514).
  * Nothing scrolls sideways at any width. The worldwide row reads
  * `global-club-race.json` after the card nears the viewport, so it goes from
  * "Loading…" to a note ("Not available for this date") or to figures. The
  * CSS reserves that row's height, so the change never moves the page. jsdom
  * cannot measure line boxes, so the widths, the wrap and the shift are
- * checked here, at 280, 320, 360, 375, 768 and 1280 px, light and dark.
+ * checked here at 280 to 1280 px (478 and 480 bracket the stacking
+ * breakpoint), light and dark.
  *
  * ── Method ───────────────────────────────────────────────────────────────
  * The worldwide read is held so the loading state paints for certain, then
@@ -52,10 +53,10 @@ const CLUB = `/district/61/club/${CLUB_ID}`
  * The site never lays out narrower than 320px (`body { min-width: 320px }`
  * in index.css), so there the page scrolls sideways by the difference and
  * the card is the 320px card. */
-const WIDTHS = [280, 320, 360, 375, 428, 430, 768, 1280] as const
+const WIDTHS = [280, 320, 360, 375, 430, 478, 480, 500, 768, 1280] as const
 const SITE_MIN_WIDTH = 320
-/* Below 430px the card shows the stacked tables (app-shell.css). */
-const STACKS_BELOW = 430
+/* Below 480px the card shows the stacked tables (app-shell.css). */
+const STACKS_BELOW = 480
 const SCHEMES = ['light', 'dark'] as const
 
 const CARD_CLS_BUDGET = 0.01

@@ -6,10 +6,9 @@
  *   three cells cannot resize the columns and move the page (CLS);
  * - the worldwide row reserves its height in every state;
  * - the footnote is prose, so 16px (D3, #2725);
- * - below 480px the longest single words fit their columns (#3448, PR c):
- *   at 375px equal 25% columns with 6px side padding left 64px of text,
- *   and "Worldwide" (65px) and "Membership" (75px, 14px semibold) broke
- *   mid-word. club-standing-card.smoke.ts measures it in a real browser.
+ * - below 520px the longest single words fit their columns (#3448, PR c):
+ *   equal 20% columns with 6px side padding broke "Membership" mid-word.
+ *   club-standing-card.smoke.ts measures it in a real browser.
  */
 
 import { describe, it, expect } from 'vitest'
@@ -39,16 +38,16 @@ describe('club standing card layout (#3448)', () => {
     expect(cols).toMatch(/width:/)
   })
 
-  /* Five columns are too narrow for "Membership" and "Members" below 430px.
-     There the card shows one stacked table per measure, and nothing scrolls
+  /* Below 480px a column is too narrow for "Not available" (#3587). There
+     the card shows one stacked table per measure, and nothing scrolls
      sideways at any width. The tier-line reserve keeps its own 369.98px
      block. */
-  describe('below 430px', () => {
+  describe('below 480px', () => {
     const narrow = (): string => {
       const start = css.search(
-        /@media\s*\(max-width:\s*429\.98px\)\s*\{[^@]*club-standing__wide/
+        /@media\s*\(max-width:\s*479\.98px\)\s*\{[^@]*club-standing__wide/
       )
-      expect(start, 'a max-width 429.98px block').toBeGreaterThan(-1)
+      expect(start, 'a max-width 479.98px block').toBeGreaterThan(-1)
       let depth = 0
       for (let i = css.indexOf('{', start); i < css.length; i += 1) {
         if (css[i] === '{') depth += 1
@@ -96,12 +95,12 @@ describe('club standing card layout (#3448)', () => {
     )
   })
 
-  describe('below 480px', () => {
+  describe('below 520px', () => {
     const phone = (): string => {
       const start = css.search(
-        /@media\s*\(max-width:\s*479px\)\s*\{[^@]*club-standing__table/
+        /@media\s*\(max-width:\s*519px\)\s*\{[^@]*club-standing__table/
       )
-      expect(start, 'a max-width 479px block for the table').toBeGreaterThan(-1)
+      expect(start, 'a max-width 519px block for the table').toBeGreaterThan(-1)
       // The block runs to the first closing brace at depth 0.
       let depth = 0
       for (let i = css.indexOf('{', start); i < css.length; i += 1) {
