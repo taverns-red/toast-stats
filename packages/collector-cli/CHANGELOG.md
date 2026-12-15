@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.35.0](https://github.com/taverns-red/toast-stats/compare/collector-cli-v1.34.1...collector-cli-v1.35.0) (2026-12-15)
+
+
+### Features
+
+* add a member-count spread to the world file ([#3587](https://github.com/taverns-red/toast-stats/issues/3587)) ([#3588](https://github.com/taverns-red/toast-stats/issues/3588)) ([95fdd18](https://github.com/taverns-red/toast-stats/commit/95fdd18c569c6235c330a611983881d9c6999939))
+
 ## [1.34.1](https://github.com/taverns-red/toast-stats/compare/collector-cli-v1.34.0...collector-cli-v1.34.1) (2026-12-12)
 
 

@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.108.0](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.107.0...toast-stats-v2.108.0) (2026-12-15)
+
+
+### Features
+
+* add a member-count spread to the world file ([#3587](https://github.com/taverns-red/toast-stats/issues/3587)) ([#3588](https://github.com/taverns-red/toast-stats/issues/3588)) ([95fdd18](https://github.com/taverns-red/toast-stats/commit/95fdd18c569c6235c330a611983881d9c6999939))
+* rank clubs by member count on the club page ([#3587](https://github.com/taverns-red/toast-stats/issues/3587)) ([#3589](https://github.com/taverns-red/toast-stats/issues/3589)) ([b757ba3](https://github.com/taverns-red/toast-stats/commit/b757ba3e91de2d2d356b4d31c7741a0206f4cb53))
+* show the worldwide Members figure on the club page ([#3587](https://github.com/taverns-red/toast-stats/issues/3587)) ([#3591](https://github.com/taverns-red/toast-stats/issues/3591)) ([c96a226](https://github.com/taverns-red/toast-stats/commit/c96a2269d5046ffc10f7d3f92aa2e14977bef3f7))
+
+
+### Bug Fixes
+
+* **district:** revised note shifts pages with no lede at 980px+ ([#3474](https://github.com/taverns-red/toast-stats/issues/3474)) ([#3548](https://github.com/taverns-red/toast-stats/issues/3548)) ([6878a6d](https://github.com/taverns-red/toast-stats/commit/6878a6dfa25f5a6586c40b7ed46ba40e80bd3521))
+* **landing:** date chip shows the data's date ([#3440](https://github.com/taverns-red/toast-stats/issues/3440)) ([#3576](https://github.com/taverns-red/toast-stats/issues/3576)) ([2998297](https://github.com/taverns-red/toast-stats/commit/2998297f5de4e7cc5aa55dd3f57f6407ab10ffbe))
+* Recent changes panel reserves its loaded height ([#3516](https://github.com/taverns-red/toast-stats/issues/3516)) ([#3545](https://github.com/taverns-red/toast-stats/issues/3545)) ([ba840cc](https://github.com/taverns-red/toast-stats/commit/ba840cc73b4ab2a342a9347c3fac7685b44a76ed))
+* reserve the worldwide card's tier line before the world file lands ([#3517](https://github.com/taverns-red/toast-stats/issues/3517)) ([#3564](https://github.com/taverns-red/toast-stats/issues/3564)) ([812f5d9](https://github.com/taverns-red/toast-stats/commit/812f5d96bf8ce537173b1b74a82f5488a4289623))
+* **ui:** council-pack print h1 and awards h4 use the heading tokens ([#3278](https://github.com/taverns-red/toast-stats/issues/3278)) ([#3580](https://github.com/taverns-red/toast-stats/issues/3580)) ([f5dcc9c](https://github.com/taverns-red/toast-stats/commit/f5dcc9c5b2494d55902e81ebbaf55a17c9b79f1f))
+
+
+### Tests
+
+* **a11y:** guard against title-only meanings, ratchet the existing ones ([#3282](https://github.com/taverns-red/toast-stats/issues/3282)) ([#3583](https://github.com/taverns-red/toast-stats/issues/3583)) ([7d2ef1f](https://github.com/taverns-red/toast-stats/commit/7d2ef1fc51d310a806a30103251e54353323b49e))
+
 ## [2.107.0](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.106.0...toast-stats-v2.107.0) (2026-12-12)
 
 
