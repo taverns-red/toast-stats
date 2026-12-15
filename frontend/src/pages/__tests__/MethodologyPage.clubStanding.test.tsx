@@ -56,7 +56,6 @@ describe('MethodologyPage — club standing (#3448)', () => {
     expect(txt).toContain('Net Growth')
   })
 
-  // #3587
   it('defines members as active members on the date shown, from the TI column', () => {
     renderPage()
     const txt = sectionText()

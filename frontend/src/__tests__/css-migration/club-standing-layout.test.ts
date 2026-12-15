@@ -39,13 +39,10 @@ describe('club standing card layout (#3448)', () => {
     expect(cols).toMatch(/width:/)
   })
 
-  /* Review of #3514: on 320 and 360px phones the four columns are too
-     narrow for "Membership" and "Worldwide", and a sideways-scrolling table
-     hid a measure. Below 370px the card shows one stacked table per measure
-     instead, and nothing scrolls sideways at any width. #3587: with Members
-     there are five columns, and "Membership" and "Members" broke mid-word at
-     375px (14px semibold, 4px padding needs a ~340px table), so the swap
-     moved from 370px to 430px. */
+  /* Five columns are too narrow for "Membership" and "Members" below 430px.
+     There the card shows one stacked table per measure, and nothing scrolls
+     sideways at any width. The tier-line reserve keeps its own 369.98px
+     block. */
   describe('below 430px', () => {
     const narrow = (): string => {
       const start = css.search(

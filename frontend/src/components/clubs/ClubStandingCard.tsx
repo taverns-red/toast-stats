@@ -13,15 +13,12 @@ import {
 } from '../../utils/clubStanding'
 import { signedDelta } from '../../utils/displayFormat'
 
-/* #3448 — "Where this club stands": the club against its Area, Division,
-   District and the world on membership kept, net growth, Level awards and
-   members (#3587).
-   A real table (scope × measure), so a screen reader names both with every
-   figure and nothing relies on colour. Below 430px five columns are too
-   narrow, so CSS shows one stacked table per measure instead (review of
-   #3514); display: none keeps the hidden layout out of the accessibility
-   tree. The worldwide rows hold their height in every state (loading,
-   missing, ready), so the late read never moves the page. */
+/* "Where this club stands": the club against its Area, Division, District
+   and the world. A real table (scope × measure), so a screen reader names
+   both with every figure. Below 430px CSS shows one stacked table per
+   measure instead; display: none keeps the hidden layout out of the
+   accessibility tree (club-standing-layout.test.ts). The worldwide rows hold
+   their height in every state (same test, club-standing-card.smoke.ts). */
 
 export interface ClubStandingCardProps {
   standing: LocalStanding

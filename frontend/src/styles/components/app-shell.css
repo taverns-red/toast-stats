@@ -3751,12 +3751,12 @@
   }
 
   /* #3448 — "Where this club stands": a scope × measure table from 430px,
-     and one stacked table per measure below it (review of #3514, #3587). Legacy
+     and one stacked table per measure below it (review of #3514). Legacy
      neutrals only (they remap under [data-theme='dark']). Nothing scrolls
      sideways, so the card adds no tab stop. */
 
   /* Fixed layout with set widths: the worldwide row's one-cell note and its
-     three figures share the same columns, so its arrival cannot resize them
+     four figures share the same columns, so its arrival cannot resize them
      (CLS). The first column holds the row names. */
   .club-standing__table {
     table-layout: fixed;
@@ -3832,8 +3832,8 @@
 
     /* Equal columns with 6px side padding broke "Worldwide" (65px),
        "Membership" (75px) and "Members" mid-word. Narrower padding and wider
-       first two columns fit all three down to a 340px table, which a 430px
-       viewport clears (club-standing-card.smoke.ts). */
+       first two columns fit all three from a 430px viewport (a 362px table;
+       club-standing-card.smoke.ts). */
     .club-standing__table th,
     .club-standing__table td {
       padding: 8px 4px;
