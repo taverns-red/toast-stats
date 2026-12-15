@@ -42,11 +42,16 @@ describe('club standing card layout (#3448)', () => {
   /* Review of #3514: on 320 and 360px phones the four columns are too
      narrow for "Membership" and "Worldwide", and a sideways-scrolling table
      hid a measure. Below 370px the card shows one stacked table per measure
-     instead, and nothing scrolls sideways at any width. */
-  describe('below 370px', () => {
+     instead, and nothing scrolls sideways at any width. #3587: with Members
+     there are five columns, and "Membership" and "Members" broke mid-word at
+     375px (14px semibold, 4px padding needs a ~340px table), so the swap
+     moved from 370px to 430px. */
+  describe('below 430px', () => {
     const narrow = (): string => {
-      const start = css.search(/@media\s*\(max-width:\s*369\.98px\)\s*\{/)
-      expect(start, 'a max-width 369.98px block').toBeGreaterThan(-1)
+      const start = css.search(
+        /@media\s*\(max-width:\s*429\.98px\)\s*\{[^@]*club-standing__wide/
+      )
+      expect(start, 'a max-width 429.98px block').toBeGreaterThan(-1)
       let depth = 0
       for (let i = css.indexOf('{', start); i < css.length; i += 1) {
         if (css[i] === '{') depth += 1
@@ -72,6 +77,10 @@ describe('club standing card layout (#3448)', () => {
       expect(
         declarations('.club-standing__stack .club-standing__world > *')
       ).toMatch(/height:/)
+    })
+
+    it('does not move the worldwide tier line reserve (369.98px)', () => {
+      expect(narrow()).not.toMatch(/worldwide-standing__reached/)
     })
 
     it('has no min-width and no sideways scroll left', () => {
