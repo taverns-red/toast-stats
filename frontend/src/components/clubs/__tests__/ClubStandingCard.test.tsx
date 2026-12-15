@@ -233,7 +233,9 @@ describe('ClubStandingCard (#3448)', () => {
       />
     )
     const card = screen.getByRole('region', { name: 'Where this club stands' })
-    expect(card).toHaveTextContent(/Members is the number of active members/i)
+    expect(card).toHaveTextContent(
+      /Members is the number of active members the club had on this date/i
+    )
   })
 
   it('links its note to the Methodology section that explains each figure', () => {
