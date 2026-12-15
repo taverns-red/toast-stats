@@ -13,14 +13,12 @@ import {
 } from '../../utils/clubStanding'
 import { signedDelta } from '../../utils/displayFormat'
 
-/* #3448 — "Where this club stands": the club against its Area, Division,
-   District and the world on membership kept, net growth and Level awards.
-   A real table (scope × measure), so a screen reader names both with every
-   figure and nothing relies on colour. Below 370px four columns are too
-   narrow, so CSS shows one stacked table per measure instead (review of
-   #3514); display: none keeps the hidden layout out of the accessibility
-   tree. The worldwide rows hold their height in every state (loading,
-   missing, ready), so the late read never moves the page. */
+/* "Where this club stands": the club against its Area, Division, District
+   and the world. A real table (scope × measure), so a screen reader names
+   both with every figure. Below 480px CSS shows one stacked table per
+   measure instead; display: none keeps the hidden layout out of the
+   accessibility tree (club-standing-layout.test.ts). The worldwide rows hold
+   their height in every state (same test, club-standing-card.smoke.ts). */
 
 export interface ClubStandingCardProps {
   standing: LocalStanding
@@ -34,14 +32,29 @@ const MEASURE_LABELS: Record<StandingMeasure, string> = {
   membershipKept: 'Membership kept',
   netGrowth: 'Net growth',
   levelAwards: 'Level awards',
+  members: 'Members',
 }
 
-/** The worldwide spread for each measure; `distribution` keys differ. */
+/** The worldwide spread for each measure; `distribution` keys differ.
+ *  null: the world file has no spread for it yet, so its cell reads "Not
+ *  available" (ClubStandingCard.test.tsx). */
 const SPREAD_KEYS = {
   membershipKept: 'membershipKeptPercent',
   netGrowth: 'netGrowth',
   levelAwards: 'levelAwards',
-} as const satisfies Record<StandingMeasure, keyof GlobalClubRaceDistribution>
+  members: null,
+} as const satisfies Record<
+  StandingMeasure,
+  keyof GlobalClubRaceDistribution | null
+>
+
+function spreadFor(
+  distribution: GlobalClubRaceDistribution | null,
+  measure: StandingMeasure
+) {
+  const key = SPREAD_KEYS[measure]
+  return key === null ? undefined : distribution?.[key]
+}
 
 function clubValue(measure: StandingMeasure, value: number | null): string {
   if (value === null) return NOT_AVAILABLE
@@ -102,10 +115,10 @@ export const ClubStandingCard: React.FC<ClubStandingCardProps> = ({
   distribution,
   worldStatus,
 }) => {
-  // An older file has none of the three spreads: one plain note for the row.
-  const hasSpreads =
-    !!distribution &&
-    STANDING_MEASURES.some(measure => !!distribution[SPREAD_KEYS[measure]])
+  // An older file has none of the spreads: one plain note for the row.
+  const hasSpreads = STANDING_MEASURES.some(
+    measure => !!spreadFor(distribution, measure)
+  )
   const worldNote =
     worldStatus === 'loading'
       ? 'Loading…'
@@ -115,10 +128,7 @@ export const ClubStandingCard: React.FC<ClubStandingCardProps> = ({
 
   const worldFigure = (measure: StandingMeasure): string =>
     formatSpreadStanding(
-      spreadStanding(
-        distribution?.[SPREAD_KEYS[measure]],
-        standing.club[measure]
-      )
+      spreadStanding(spreadFor(distribution, measure), standing.club[measure])
     )
 
   return (
@@ -195,7 +205,8 @@ export const ClubStandingCard: React.FC<ClubStandingCardProps> = ({
         <p className="club-standing__note">
           Membership kept is active members as a share of the club’s July 1
           membership base. It is our measure, not a Toastmasters renewal rate.
-          Level awards count this program year. Clubs without a figure are left
+          Level awards count this program year. Members is the number of active
+          members the club had on this date. Clubs without a figure are left
           out, and tied clubs share a place.{' '}
           <Link to="/methodology#club-standing" className="club-standing__link">
             How we work these out

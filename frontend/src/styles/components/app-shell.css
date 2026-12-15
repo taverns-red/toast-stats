@@ -3750,13 +3750,13 @@
     }
   }
 
-  /* #3448 — "Where this club stands": a scope × measure table from 370px,
+  /* #3448 — "Where this club stands": a scope × measure table from 480px,
      and one stacked table per measure below it (review of #3514). Legacy
      neutrals only (they remap under [data-theme='dark']). Nothing scrolls
      sideways, so the card adds no tab stop. */
 
   /* Fixed layout with set widths: the worldwide row's one-cell note and its
-     three figures share the same columns, so its arrival cannot resize them
+     four figures share the same columns, so its arrival cannot resize them
      (CLS). The first column holds the row names. */
   .club-standing__table {
     table-layout: fixed;
@@ -3781,7 +3781,7 @@
   }
 
   .club-standing__table col {
-    width: 25%;
+    width: 20%;
   }
 
   .club-standing__table th,
@@ -3816,47 +3816,51 @@
 
   /* The worldwide row loads late, as "Loading…" (one line), then a note or
      figures. In the wide table its longest copy ("Ahead of 49%", "Not
-     available") wraps to two lines in a 22.5% column. The row always holds
-     two lines, and three below 480px in case a fallback font runs wider, so
+     available") wraps to two lines in a narrow column. The row always holds
+     two lines, and three below 520px in case a fallback font runs wider, so
      its arrival never moves the page. A cell's height is its minimum. */
   .club-standing__world > * {
     height: 4em; /* browsers without the lh unit */
     height: calc(2lh + 16px);
   }
 
-  @media (max-width: 479px) {
+  @media (max-width: 519px) {
     .club-standing__world > * {
       height: 5.25em;
       height: calc(3lh + 16px);
     }
 
-    /* At 375px equal columns with 6px side padding left 64px of text, and
-       "Worldwide" (65px) and "Membership" (75px) broke mid-word. Narrower
-       padding and a wider "Membership kept" column fit both down to a 286px
-       table, which a 370px viewport still clears (club-standing-card.smoke.ts). */
+    /* Equal columns with 6px side padding broke "Membership" mid-word from
+       480px to 509px. Narrower padding and wider first two columns hold it
+       and "Not available" down to 480px (club-standing-card.smoke.ts, 480
+       and 500px; club-standing-layout.test.ts pins the block). */
     .club-standing__table th,
     .club-standing__table td {
       padding: 8px 4px;
     }
 
     .club-standing__table col:nth-child(1) {
-      width: 26%;
+      width: 22%;
     }
 
     .club-standing__table col:nth-child(2) {
-      width: 29%;
+      width: 24%;
     }
 
     .club-standing__table col:nth-child(3) {
-      width: 22.5%;
+      width: 16%;
     }
 
     .club-standing__table col:nth-child(4) {
-      width: 22.5%;
+      width: 17%;
+    }
+
+    .club-standing__table col:nth-child(5) {
+      width: 21%;
     }
   }
 
-  /* Stacked: one table per measure, for phones under 370px. */
+  /* Stacked: one table per measure, for phones under 480px. */
   .club-standing__stacks {
     display: none;
   }
@@ -3893,20 +3897,22 @@
     height: calc(2lh + 17px);
   }
 
-  @media (max-width: 369.98px) {
-    /* #3517: the tier line's 5-line reserve, last in the cascade (see the
-       reserves above). */
-    .worldwide-standing__reached {
-      min-height: 7.5em;
-      min-height: 5lh;
-    }
-
+  @media (max-width: 479.98px) {
     .club-standing__wide {
       display: none;
     }
 
     .club-standing__stacks {
       display: block;
+    }
+  }
+
+  @media (max-width: 369.98px) {
+    /* #3517: the tier line's 5-line reserve, last in the cascade (see the
+       reserves above). */
+    .worldwide-standing__reached {
+      min-height: 7.5em;
+      min-height: 5lh;
     }
   }
 
