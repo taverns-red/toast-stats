@@ -56,6 +56,18 @@ describe('MethodologyPage — club standing (#3448)', () => {
     expect(txt).toContain('Net Growth')
   })
 
+  // #3587
+  it('defines members as active members today, from the TI column', () => {
+    renderPage()
+    const txt = sectionText()
+    expect(txt).toMatch(/Members/)
+    expect(txt).toMatch(/active members today/i)
+    expect(txt).toContain('Active Members')
+    expect(txt).toMatch(/no member count is left out/i)
+    expect(txt).toMatch(/four figures/i)
+    expect(txt).not.toMatch(/three figures/i)
+  })
+
   it('names all six education columns and what they also count', () => {
     renderPage()
     const txt = sectionText()
