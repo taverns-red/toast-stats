@@ -35,26 +35,15 @@ const MEASURE_LABELS: Record<StandingMeasure, string> = {
   members: 'Members',
 }
 
-/** The worldwide spread for each measure; `distribution` keys differ.
- *  null: the world file has no spread for it yet, so its cell reads "Not
+/** The worldwide spread for each measure; `distribution` keys differ. A file
+ *  published before the members spread has none: that cell reads "Not
  *  available" (ClubStandingCard.test.tsx). */
 const SPREAD_KEYS = {
   membershipKept: 'membershipKeptPercent',
   netGrowth: 'netGrowth',
   levelAwards: 'levelAwards',
-  members: null,
-} as const satisfies Record<
-  StandingMeasure,
-  keyof GlobalClubRaceDistribution | null
->
-
-function spreadFor(
-  distribution: GlobalClubRaceDistribution | null,
-  measure: StandingMeasure
-) {
-  const key = SPREAD_KEYS[measure]
-  return key === null ? undefined : distribution?.[key]
-}
+  members: 'members',
+} as const satisfies Record<StandingMeasure, keyof GlobalClubRaceDistribution>
 
 function clubValue(measure: StandingMeasure, value: number | null): string {
   if (value === null) return NOT_AVAILABLE
@@ -117,7 +106,7 @@ export const ClubStandingCard: React.FC<ClubStandingCardProps> = ({
 }) => {
   // An older file has none of the spreads: one plain note for the row.
   const hasSpreads = STANDING_MEASURES.some(
-    measure => !!spreadFor(distribution, measure)
+    measure => !!distribution?.[SPREAD_KEYS[measure]]
   )
   const worldNote =
     worldStatus === 'loading'
@@ -128,7 +117,10 @@ export const ClubStandingCard: React.FC<ClubStandingCardProps> = ({
 
   const worldFigure = (measure: StandingMeasure): string =>
     formatSpreadStanding(
-      spreadStanding(spreadFor(distribution, measure), standing.club[measure])
+      spreadStanding(
+        distribution?.[SPREAD_KEYS[measure]],
+        standing.club[measure]
+      )
     )
 
   return (

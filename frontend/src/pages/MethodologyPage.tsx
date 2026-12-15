@@ -1409,9 +1409,9 @@ const MethodologyPage: React.FC = () => {
               available&quot;.
             </p>
             <p>
-              Members is ranked in the Area, Division and District only. The
-              worldwide file does not yet rank clubs by member count, so
-              Worldwide shows &quot;Not available&quot; for Members.
+              Worldwide compares the club&apos;s member count with every club in
+              the worldwide file. Dates from before we added this comparison
+              read &quot;Not available&quot; for Members.
             </p>
 
             <h4>How ranks work</h4>
