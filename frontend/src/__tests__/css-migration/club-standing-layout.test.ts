@@ -121,17 +121,18 @@ describe('club standing card layout (#3448)', () => {
       expect(padding).toMatch(/padding:\s*8px\s+4px/)
     })
 
-    it('gives "Membership kept" a wider column, and the four still add to 100%', () => {
+    // #3587: Members is the fifth column (scope plus four measures).
+    it('gives "Membership kept" a wider column, and the five still add to 100%', () => {
       const block = phone()
-      const widths = [1, 2, 3, 4].map(n => {
+      const widths = [1, 2, 3, 4, 5].map(n => {
         const m = rule(
           block,
           `.club-standing__table col:nth-child(${n})`
         ).match(/width:\s*([\d.]+)%/)
         return m ? Number(m[1]) : NaN
       })
-      expect(widths[0]).toBeGreaterThanOrEqual(25)
-      expect(widths[1]).toBeGreaterThanOrEqual(28)
+      expect(widths[0]).toBeGreaterThanOrEqual(21)
+      expect(widths[1]).toBeGreaterThanOrEqual(24)
       expect(widths.reduce((a, b) => a + b, 0)).toBeCloseTo(100, 5)
     })
   })
