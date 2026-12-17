@@ -251,6 +251,19 @@ function standingOf(
   }
 }
 
+/** Every club of one district file with its standing there: the club page's
+ *  answer, worked out once per club for the whole district. */
+export function buildDistrictStandings<T extends StandingClub>(
+  clubs: readonly T[],
+  rawRows: readonly ScrapedRecord[]
+): Array<{ club: T; standing: LocalStanding }> {
+  const measured = measureClubs(clubs, rawRows)
+  return measured.map(m => ({
+    club: m.club as T,
+    standing: standingOf(m, measured),
+  }))
+}
+
 export function buildLocalStanding(
   clubs: readonly StandingClub[],
   rawRows: readonly ScrapedRecord[],

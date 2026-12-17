@@ -33,6 +33,7 @@ export {
 export {
   STANDING_MEASURES,
   NOT_AVAILABLE,
+  buildDistrictStandings,
   buildLocalStanding,
   clubMeasures,
   formatSpreadStanding,
@@ -47,6 +48,10 @@ export {
   type StandingClub,
   type StandingMeasure,
 } from './clubStanding.js'
+export {
+  buildClubStanding,
+  type ClubStandingInput,
+} from './clubStandingFile.js'
 
 // Region and world rollups — snapshots/{date}/region-rollups.json (#1799)
 export {
