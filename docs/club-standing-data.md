@@ -25,11 +25,11 @@ Two requests. Read the pointer, then fetch the file it names.
 
 2. `GET https://cdn.taverns.red/<path>`, using the `path` from step 1. For the example above: `https://cdn.taverns.red/snapshots/2026-12-15/club-standing.json`.
 
-Do not guess the date. The pointer only moves to a date whose file is published, so it never leads to a missing file. `v1/latest.json` names the newest snapshot date, but that date can be published without a club-standing file if the run that built it had a problem.
+Do not guess the date. The pointer names the newest date whose file was written. `v1/latest.json` names the newest snapshot date, but that date can be published without a club-standing file if the run that built it had a problem. If a fetch of the file returns 404 (for example, a run is mid-publish), try again on your next pull.
 
 Pulling once a week is plenty. Send `Accept-Encoding: gzip`: the full file is about 18 MB as plain text and about 1 MB compressed (our estimate, from a test file with 14,600 clubs; the first published file will confirm it). Files are cached for up to an hour and the pointer for five minutes, so a pull right after a run may return the previous day.
 
-Older files stay at their own dates (`snapshots/<date>/club-standing.json`), but we only promise that the pointer's file exists.
+Older files stay at their own dates (`snapshots/<date>/club-standing.json`). A field added later is absent from files written before it was added.
 
 ## When it updates
 
@@ -39,13 +39,13 @@ The data pipeline runs daily at 5:00 a.m. America/Toronto and takes about 30 min
 
 Top level:
 
-| Field           | Meaning                                                                  |
-| --------------- | ------------------------------------------------------------------------ |
-| `_format`       | `{ "version": "1.0.0", "type": "club-standing" }`                        |
-| `schemaVersion` | Whole number, 1 today. Goes up whenever we add a field.                  |
-| `date`          | The snapshot date the figures are as of (`YYYY-MM-DD`).                  |
-| `generatedAt`   | When the file was built (ISO 8601, UTC).                                 |
-| `clubs`         | An object keyed by club number (no leading zeros, for example `"3045"`). |
+| Field           | Meaning                                                                                                                                                     |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `_format`       | `{ "version": "1.0.0", "type": "club-standing" }`                                                                                                           |
+| `schemaVersion` | Whole number, 1 today. Goes up whenever we add a field. This is the number to check. `_format.version` is the envelope's own version and does not track it. |
+| `date`          | The snapshot date the figures are as of (`YYYY-MM-DD`).                                                                                                     |
+| `generatedAt`   | When the file was built (ISO 8601, UTC).                                                                                                                    |
+| `clubs`         | An object keyed by club number (no leading zeros, for example `"3045"`).                                                                                    |
 
 Each club in `clubs`:
 
@@ -98,10 +98,10 @@ Worldwide is a share, not a place, because a club is never numbered among about 
 ## Missing clubs and null values
 
 - A club that is not in `clubs` was not in TI's district data for that date, or its district's data was not available that day. Do not read a missing club as a bad score.
-- `value: null` means TI gave no figure. For example, a club chartered this year has no July 1 base, so it has no `membershipKept`. Clubs without a figure are left out of every group and are never ranked as 0.
+- `value: null` means TI gave no figure. For example, a club chartered this year has a July 1 base of 0, so its `membershipKept` is null. Its `netGrowth` is not: it equals the club's member count. Clubs without a figure are left out of every group and are never ranked as 0.
 - `area` or `division` is `null` when the club has no area or division id, or no figure.
 - `district` is `null` only when the club has no figure.
-- `worldwide` is `null` when the club has no figure.
+- `worldwide` is `null` when the club has no figure, or when the worldwide spread for that measure is missing or empty that day.
 
 ## Changes to the file
 
