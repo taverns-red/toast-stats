@@ -1,18 +1,7 @@
 /**
- * snapshots/<date>/club-standing.json and v1/club-standing-latest.json in
- * the pipeline (#3595).
- *
- * compute-analytics writes the file into the date's snapshot directory, so
- * the per-date upload records it in the run manifest and promotion copies
- * it with its date. Pinned here:
- *   1. the content gate gives the file and the pointer their own kinds,
- *      always checked: schema (the key allowlist), the path's date, and
- *      keys that agree with the club numbers inside;
- *   2. the file is promoted with its date, the pointer as a global;
- *   3. the pointer moves only to a date whose file exists in staging, so a
- *      consumer never follows it to a missing object. `v1/latest.json` has
- *      no such guarantee: a failed race file leaves the date published
- *      without its club-standing.json.
+ * club-standing.json and v1/club-standing-latest.json in the pipeline: the
+ * content gate reads both, promotion carries them, and the pointer moves only
+ * to a date whose file exists (v1/latest.json can name one without it).
  */
 
 import { describe, expect, it } from 'vitest'

@@ -757,7 +757,7 @@ export {
   type SlimDistrictAnalytics,
 } from './types/district-analytics-club-lists.js'
 
-// Daily club-standing file for other club tools: snapshots/{date}/club-standing.json (#3595)
+// Daily club-standing file for other club tools: snapshots/{date}/club-standing.json
 export {
   ClubStandingSchema,
   ClubStandingClubSchema,

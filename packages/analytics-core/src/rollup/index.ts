@@ -29,8 +29,9 @@ export {
   type GlobalClubRaceDistrictInput,
 } from './globalClubRace.js'
 
-// Club standing rules shared by the club page and club-standing.json (#3595)
+// Club standing rules shared by the club page and club-standing.json
 export {
+  SPREAD_KEYS,
   STANDING_MEASURES,
   NOT_AVAILABLE,
   buildDistrictStandings,

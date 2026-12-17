@@ -78,8 +78,9 @@ export function rankingsManifestJson(
 }
 
 /**
- * v1/club-standing-latest.json (#3595): where the newest club-standing.json
- * is. The caller writes it only after checking the file exists in staging.
+ * v1/club-standing-latest.json: where the newest club-standing.json is. The
+ * caller writes it only after checking the file exists in staging
+ * (scripts/lib/__tests__/clubStandingPipeline.test.ts).
  */
 export function clubStandingLatestJson(
   date: string,

@@ -1,26 +1,14 @@
 /**
- * Where a club stands in its Area, Division, District and worldwide
- * (#3448, members #3587) on four measures:
- *
- * - membership kept: active members ÷ the July 1 membership base, whole
- *   percent. Our measure, not a TI renewal rate.
- * - net growth: active members − base (TI's `Net Growth` column).
- * - Level awards this program year: the six education goal columns.
- * - members: active members on the date shown, TI's `Active Members` column.
- *
- * One implementation for the club page and for
- * `snapshots/{date}/club-standing.json` (#3595), so the card and the file
- * cannot disagree. A club without a figure is left out of every group and
- * never ranked as 0.
- *
- * Area, Division and District are ranks ("2nd of 9"). Worldwide is a share
- * ("Top 20%"): the worldwide file has no per-club list, so a club is never
- * numbered among 14,000.
+ * Where a club stands in its Area, Division, District and worldwide, on four
+ * measures. One implementation for the club page and club-standing.json.
+ * A club without a figure is left out of every group, never ranked as 0
+ * (clubStandingFile.test.ts "leaves a club with no figure out").
  */
 
 import {
   clubIdsMatch,
   normalizeClubId,
+  type GlobalClubRaceDistribution,
   type GlobalClubRaceValueSpread,
   type ScrapedRecord,
 } from '@taverns-red/shared-contracts'
@@ -36,6 +24,16 @@ export const STANDING_MEASURES: readonly StandingMeasure[] = [
   'levelAwards',
   'members',
 ]
+
+/** The worldwide spread each measure is placed in. A file published before
+ *  the members spread has none: that cell reads "Not available"
+ *  (ClubStandingCard.test.tsx). */
+export const SPREAD_KEYS = {
+  membershipKept: 'membershipKeptPercent',
+  netGrowth: 'netGrowth',
+  levelAwards: 'levelAwards',
+  members: 'members',
+} as const satisfies Record<StandingMeasure, keyof GlobalClubRaceDistribution>
 
 export type ClubMeasures = Record<StandingMeasure, number | null>
 
@@ -147,8 +145,8 @@ export function spreadTotal(spread: GlobalClubRaceValueSpread): number {
 }
 
 /** As the worldwide card: "Top X%" in the upper half, "Ahead of N%" below
- *  it. A club with no club below it is never "ahead of 0%" (#2655): it is in
- *  the bottom group, which is N% of clubs. */
+ *  it. A club with no club below it is in the bottom group, never "ahead of
+ *  0%" (clubStanding.test.ts "names the bottom group plainly"). */
 export function formatSpreadStanding(standing: SpreadStanding | null): string {
   if (!standing) return NOT_AVAILABLE
   if (standing.topPercent <= 50) return `Top ${standing.topPercent}%`

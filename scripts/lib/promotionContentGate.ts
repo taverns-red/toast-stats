@@ -1093,11 +1093,9 @@ function datedArtifact(
 }
 
 /**
- * snapshots/<date>/club-standing.json (#3595): the strict shared-contracts
- * schema, whose keys are the allowlist an outside reader is promised (a
- * street, location, link or person field fails here); served under its own
- * date; this release's schemaVersion; at least one club; every club filed
- * under its own number; no place beyond the group it is placed in.
+ * snapshots/<date>/club-standing.json: the strict schema (its keys are the
+ * allowlist), the path's date, this release's schemaVersion, at least one
+ * club, each under its own number, no place beyond its group.
  */
 function checkClubStanding(path: string, value: unknown): string | null {
   const parsed = ClubStandingSchema.safeParse(value)
@@ -1131,9 +1129,8 @@ function checkClubStanding(path: string, value: unknown): string | null {
 }
 
 /**
- * v1/club-standing-latest.json (#3595): the schema, a path that is the
- * named date's file, and a date staging lists. The workflow writes it only
- * after the file exists; this is the second look.
+ * v1/club-standing-latest.json: the schema, the named date's own path, and a
+ * date staging lists. The workflow writes it only after the file exists.
  */
 function checkClubStandingLatest(
   value: unknown,

@@ -232,12 +232,12 @@ export interface ComputeOperationResult {
    * snapshot never recomputes.
    */
   globalClubRaceFailed: boolean
-  /** Path of `snapshots/{date}/club-standing.json` (#3595). */
+  /** Path of `snapshots/{date}/club-standing.json`. */
   clubStandingPath?: string
   /**
-   * True when club-standing.json could not be written (#3595), including
-   * when the race file whose spreads it reads failed. Reported, never
-   * publish-blocking: the file's consumers read the latest one that exists.
+   * True when club-standing.json was refused or could not be written,
+   * including when the race file it reads failed. Never publish-blocking
+   * (AnalyticsComputeService.clubStanding.test.ts).
    */
   clubStandingFailed: boolean
   /**
@@ -1525,7 +1525,7 @@ export class AnalyticsComputeService {
       errors
     )
 
-    // The same clubs ranked for other club tools (#3595), placed in the
+    // The same clubs ranked for other club tools, placed in the
     // worldwide spreads the race file was just built with.
     const clubStanding = await this.writeClubStanding(
       snapshotDate,

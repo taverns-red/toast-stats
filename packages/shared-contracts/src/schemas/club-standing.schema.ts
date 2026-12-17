@@ -1,23 +1,9 @@
 /**
- * Zod contract for `snapshots/{date}/club-standing.json` (#3595): the
- * "Where this club stands" figures and ranks of every club worldwide, one
- * file per daily run, for other club tools to pull.
- *
- * This is a published contract for readers we do not control. It only
- * grows: a field is never removed, renamed or retyped, and
- * `CLUB_STANDING_SCHEMA_VERSION` goes up with every addition. The history
- * of shapes is pinned by `__tests__/club-standing.schema.test.ts` against
- * `__tests__/__fixtures__/club-standing-contract.json`.
- *
- * The ranks and wording come from the same analytics-core functions the
- * club page uses, so the card and the file cannot disagree.
- *
- * Allowlist only. A club is a number, a name and where it sits in its
- * district. No street, location, email, phone, website or person name
- * (#3593): the writer schema is strict, so another key fails the publish
- * gate.
- *
- * @module club-standing.schema
+ * `snapshots/{date}/club-standing.json`: every club's figures and ranks, for
+ * other club tools. A published contract: fields are only added, and
+ * `schemaVersion` goes up with each addition (club-standing.schema.test.ts).
+ * Allowlist only, no street, location, contact or person field (strict;
+ * clubStandingFile.test.ts "publishes exactly the allowlisted keys").
  */
 
 import { z } from 'zod'

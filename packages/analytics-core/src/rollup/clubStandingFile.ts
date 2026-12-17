@@ -1,20 +1,8 @@
 /**
- * `snapshots/{date}/club-standing.json` (#3595): the "Where this club
- * stands" figures and ranks of every club worldwide, for other club tools
- * to pull once a day or once a week.
- *
- * A projection of what the pipeline already holds: the date's district
- * files (the same scope as `global-club-race.json`) and that file's
- * worldwide spreads. The rules are the club page's own (`./clubStanding`),
- * so a club reads the same number in the file as on its page.
- *
- * Allowlist: each club is copied field by field into the output shape. The
- * district files carry a street, a location, links and coordinates for a
- * club; none of them is read here (#3593).
- *
- * Pure: reads no files.
- *
- * @module @taverns-red/analytics-core/rollup
+ * `snapshots/{date}/club-standing.json`: every club's figures and ranks, built
+ * from the date's district files and the race file's worldwide spreads with
+ * the club page's own rules. Clubs are copied field by field into the
+ * allowlist (clubStandingFile.test.ts "publishes exactly the allowlisted keys").
  */
 
 import {
@@ -28,6 +16,7 @@ import {
   type GlobalClubRaceDistribution,
 } from '@taverns-red/shared-contracts'
 import {
+  SPREAD_KEYS,
   STANDING_MEASURES,
   buildDistrictStandings,
   formatSpreadStanding,
@@ -54,14 +43,6 @@ export interface ClubStandingInput {
   /** ISO timestamp to stamp; defaults to now. Injected so tests can freeze it. */
   readonly generatedAt?: string
 }
-
-/** The spread each measure is placed in, as the club page reads it. */
-const SPREAD_KEYS = {
-  membershipKept: 'membershipKeptPercent',
-  netGrowth: 'netGrowth',
-  levelAwards: 'levelAwards',
-  members: 'members',
-} as const satisfies Record<StandingMeasure, keyof GlobalClubRaceDistribution>
 
 const rankOf = (rank: GroupRank | null): GroupRank | null =>
   rank === null ? null : { rank: rank.rank, of: rank.of, tied: rank.tied }

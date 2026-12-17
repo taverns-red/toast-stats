@@ -19,7 +19,7 @@
  *     [--rank-history-src /tmp/rank-history-src --rank-history-out /tmp/rank-history-out] \
  *     [--club-standing-date 2026-10-10 --club-standing-out /tmp/club-standing-latest.json]
  *
- * The club-standing pair (#3595) is passed only when the date's
+ * The club-standing pair is passed only when the date's
  * club-standing.json exists in staging: the pointer must never name a file
  * that is not there.
  *

@@ -391,7 +391,7 @@ function currentFor(
  * The date's own district set, never the directory: district files outside
  * `rankings` are reported, not read, and ranked districts without a file
  * are listed. Shared with club-standing.json, which must count the same
- * clubs as the spreads it reads (#3595).
+ * clubs as the spreads it reads.
  */
 export function districtsInScope(
   rankings: readonly DistrictRanking[],
