@@ -142,6 +142,11 @@ describe('content gate: v1/club-standing-latest.json (#3595)', () => {
     expect(check(CLUB_STANDING_LATEST_PATH, pointer, ctx)).toMatch(DATE)
   })
 
+  it('fails when staging’s date list could not be read, rather than skip the check', () => {
+    const ctx = { ...CTX, availableDates: [] }
+    expect(check(CLUB_STANDING_LATEST_PATH, pointer, ctx)).toMatch(/dates/)
+  })
+
   it('fails a pointer whose path is not its date’s file', () => {
     const bad = { ...(pointer as object), path: 'snapshots/2026-12-14/x.json' }
     expect(check(CLUB_STANDING_LATEST_PATH, bad)).toMatch(/path/)
