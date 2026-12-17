@@ -1,0 +1,181 @@
+{
+  "_format": {
+    "version": "1.0.0",
+    "type": "club-standing"
+  },
+  "schemaVersion": 1,
+  "date": "2026-12-15",
+  "generatedAt": "2026-12-16T10:07:00.000Z",
+  "clubs": {
+    "3045": {
+      "clubNumber": "3045",
+      "clubName": "Limestone City Club",
+      "districtId": "61",
+      "divisionId": "A",
+      "divisionLabel": "Division A",
+      "areaId": "01",
+      "areaLabel": "Area 01",
+      "standing": {
+        "membershipKept": {
+          "value": 110,
+          "area": {
+            "rank": 1,
+            "of": 6,
+            "tied": false
+          },
+          "division": {
+            "rank": 2,
+            "of": 31,
+            "tied": false
+          },
+          "district": {
+            "rank": 12,
+            "of": 160,
+            "tied": true
+          },
+          "worldwide": {
+            "label": "Top 20%",
+            "topPercent": 20,
+            "aheadPercent": 80,
+            "samePercent": 4,
+            "clubsWithFigure": 13900
+          }
+        },
+        "netGrowth": {
+          "value": 4,
+          "area": {
+            "rank": 1,
+            "of": 6,
+            "tied": false
+          },
+          "division": {
+            "rank": 3,
+            "of": 32,
+            "tied": false
+          },
+          "district": {
+            "rank": 20,
+            "of": 165,
+            "tied": false
+          },
+          "worldwide": {
+            "label": "Top 30%",
+            "topPercent": 30,
+            "aheadPercent": 70,
+            "samePercent": 9,
+            "clubsWithFigure": 14600
+          }
+        },
+        "levelAwards": {
+          "value": 7,
+          "area": {
+            "rank": 2,
+            "of": 6,
+            "tied": true
+          },
+          "division": {
+            "rank": 9,
+            "of": 30,
+            "tied": false
+          },
+          "district": {
+            "rank": 40,
+            "of": 150,
+            "tied": false
+          },
+          "worldwide": {
+            "label": "Ahead of 60%",
+            "topPercent": 40,
+            "aheadPercent": 60,
+            "samePercent": 5,
+            "clubsWithFigure": 14100
+          }
+        },
+        "members": {
+          "value": 24,
+          "area": {
+            "rank": 1,
+            "of": 6,
+            "tied": false
+          },
+          "division": {
+            "rank": 4,
+            "of": 32,
+            "tied": false
+          },
+          "district": {
+            "rank": 30,
+            "of": 165,
+            "tied": false
+          },
+          "worldwide": {
+            "label": "Top 45%",
+            "topPercent": 45,
+            "aheadPercent": 55,
+            "samePercent": 3,
+            "clubsWithFigure": 14600
+          }
+        }
+      }
+    },
+    "9001": {
+      "clubNumber": "9001",
+      "clubName": "Brand New Club",
+      "districtId": "61",
+      "divisionId": "",
+      "divisionLabel": "Division",
+      "areaId": "",
+      "areaLabel": "Area",
+      "standing": {
+        "membershipKept": {
+          "value": null,
+          "area": null,
+          "division": null,
+          "district": null,
+          "worldwide": null
+        },
+        "netGrowth": {
+          "value": 9,
+          "area": null,
+          "division": null,
+          "district": {
+            "rank": 2,
+            "of": 165,
+            "tied": false
+          },
+          "worldwide": {
+            "label": "Top 5%",
+            "topPercent": 5,
+            "aheadPercent": 95,
+            "samePercent": 1,
+            "clubsWithFigure": 14600
+          }
+        },
+        "levelAwards": {
+          "value": null,
+          "area": null,
+          "division": null,
+          "district": null,
+          "worldwide": null
+        },
+        "members": {
+          "value": 9,
+          "area": null,
+          "division": null,
+          "district": {
+            "rank": 150,
+            "of": 165,
+            "tied": false
+          },
+          "worldwide": {
+            "label": "Bottom 3%",
+            "topPercent": 100,
+            "aheadPercent": 0,
+            "samePercent": 3,
+            "clubsWithFigure": 14600
+          }
+        }
+      }
+    }
+  }
+}

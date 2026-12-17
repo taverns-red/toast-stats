@@ -79,6 +79,24 @@ function shapeOf(
   }
 }
 
+/**
+ * Paths a later version added to an earlier one that readers must have
+ * been able to skip: the topmost added path of each branch, when it is not
+ * optional. A child of an added object rides on its parent being optional.
+ */
+function requiredAdditions(
+  earlier: Record<string, string>,
+  later: Record<string, string>
+): string[] {
+  const added = Object.keys(later).filter(p => !(p in earlier))
+  return added.filter(
+    p =>
+      !added.some(
+        q => q !== p && p.startsWith(q) && '.['.includes(p[q.length]!)
+      ) && !later[p]!.endsWith('|undefined')
+  )
+}
+
 interface Baseline {
   versions: Record<string, Record<string, string>>
 }
@@ -150,6 +168,48 @@ describe('the club-standing contract only grows (#3595)', () => {
       expect({ missing, retyped }).toEqual({ missing: [], retyped: [] })
     }
   )
+})
+
+describe('older club-standing files stay readable (#3595)', () => {
+  // Files at older dates are still served after the schema grows, so the
+  // current reader must parse every version's file, not just the newest.
+  const v1 = JSON.parse(
+    readFileSync(
+      new URL('./__fixtures__/club-standing-v1.json', import.meta.url),
+      'utf-8'
+    )
+  ) as unknown
+
+  it('the current reader parses the pinned version 1 file', () => {
+    const parsed = ClubStandingReaderSchema.safeParse(v1)
+    expect(parsed.error?.issues).toBeUndefined()
+  })
+
+  it.each(Object.keys(baseline.versions).filter(v => v !== '1'))(
+    'version %s: a field added after version 1 is optional',
+    version => {
+      expect(
+        requiredAdditions(baseline.versions['1']!, baseline.versions[version]!)
+      ).toEqual([])
+    }
+  )
+
+  it('flags an added field that is required, but not one inside an optional object', () => {
+    const v1 = { '<root>': 'object', a: 'string' }
+    expect(
+      requiredAdditions(v1, { ...v1, b: 'string', c: 'number|undefined' })
+    ).toEqual(['b'])
+    expect(
+      requiredAdditions(v1, {
+        ...v1,
+        d: 'object|undefined',
+        'd.e': 'string',
+      })
+    ).toEqual([])
+    expect(
+      requiredAdditions(v1, { ...v1, f: 'object', 'f.g': 'string' })
+    ).toEqual(['f'])
+  })
 })
 
 describe('the club-standing file lists no person or place field (#3593, #3595)', () => {
