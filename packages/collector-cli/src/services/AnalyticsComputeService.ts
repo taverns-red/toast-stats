@@ -58,6 +58,7 @@ import {
   districtIdFromSnapshotFileName,
   isDistrictSnapshotFile,
   CLUB_STANDING_FILE_NAME,
+  ClubStandingSchema,
   GLOBAL_CLUB_RACE_FILE_NAME,
   GLOBAL_TOTALS_FILE_NAME,
   DistrictRegionHistorySchema,
@@ -1984,17 +1985,10 @@ export class AnalyticsComputeService {
   }
 
   /**
-   * Write `snapshots/{date}/club-standing.json` (#3595): every club's
-   * figures and ranks, for other club tools to pull.
-   *
-   * Built from exactly what the race file was built from (same rankings
-   * scope, same district files) and placed in that file's worldwide
-   * spreads, so the two cannot describe different clubs. A skipped date is
-   * skipped quietly; a failed race is a failed file. Neither blocks the
-   * day's publish: consumers follow `v1/club-standing-latest.json`, which
-   * only moves to a date whose file exists.
-   *
-   * Written compact, not indented: about 14,600 clubs.
+   * Write `snapshots/{date}/club-standing.json` from the race file's inputs
+   * and worldwide spreads. A failed race or a file that fails its schema is
+   * refused, never publish-blocking (AnalyticsComputeService.clubStanding.test.ts).
+   * Compact JSON: it holds every club worldwide.
    */
   private async writeClubStanding(
     snapshotDate: string,
@@ -2019,6 +2013,15 @@ export class AnalyticsComputeService {
         districts: fold.folded.districts,
         distribution: raceResult.race.distribution,
       })
+      const checked = ClubStandingSchema.safeParse(standing)
+      if (!checked.success) {
+        throw new Error(
+          `refused: the file fails its schema (${checked.error.issues
+            .slice(0, 3)
+            .map(i => `${i.path.join('.')}: ${i.message}`)
+            .join('; ')})`
+        )
+      }
       const outputPath = path.join(
         this.getSnapshotDir(snapshotDate),
         CLUB_STANDING_FILE_NAME
