@@ -1147,8 +1147,10 @@ function checkClubStandingLatest(
   if (path !== clubStandingPath(date)) {
     return `path ${path} is not ${clubStandingPath(date)}`
   }
-  if (ctx.availableDates.length > 0 && !ctx.availableDates.includes(date)) {
-    return `names ${date}, which staging's ${DATES_PATH} does not list`
+  if (!ctx.availableDates.includes(date)) {
+    return ctx.availableDates.length === 0
+      ? `cannot check ${date}: staging's ${DATES_PATH} lists no dates`
+      : `names ${date}, which staging's ${DATES_PATH} does not list`
   }
   return null
 }
