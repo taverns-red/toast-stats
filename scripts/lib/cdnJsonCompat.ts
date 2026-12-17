@@ -107,6 +107,11 @@ export const COMPAT_FIXTURES: FixtureSpec[] = [
     exportName: 'GLOBAL_CLUB_RACE',
   },
   {
+    reader: 'ClubStanding',
+    file: '__fixtures__/reader-payloads.ts',
+    exportName: 'CLUB_STANDING',
+  },
+  {
     reader: 'RegionRollups',
     // Recorded: numeric growth.chartered/suspended and a non-empty
     // scope.excludedDistricts, which the synthetic one below has as null.
