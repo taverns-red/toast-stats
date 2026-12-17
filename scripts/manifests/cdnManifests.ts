@@ -71,3 +71,11 @@ export function rankingsManifestJson(
   }
   return { json: JSON.stringify(data, null, 2), count: src.rankings.length }
 }
+
+/** v1/club-standing-latest.json (#3595): placeholder until the builder lands. */
+export function clubStandingLatestJson(
+  _date: string,
+  _generatedAt: string
+): string {
+  throw new Error('club-standing-latest: not implemented')
+}

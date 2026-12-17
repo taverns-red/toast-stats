@@ -131,3 +131,11 @@ export const CLUB_STANDING_FORMAT: ClubStandingFormat = {
 
 /** The published file name, so writer and readers cannot drift apart. */
 export const CLUB_STANDING_FILE_NAME = 'club-standing.json'
+
+/** Placeholder until the latest pointer lands (#3595). */
+export const CLUB_STANDING_LATEST_PATH = 'v1/club-standing-latest.json'
+export const ClubStandingLatestSchema = z.object({}).strict()
+export type ClubStandingLatest = z.infer<typeof ClubStandingLatestSchema>
+export function clubStandingPath(_date: string): string {
+  return ''
+}
