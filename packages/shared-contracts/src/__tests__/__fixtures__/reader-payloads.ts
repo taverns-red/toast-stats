@@ -340,3 +340,133 @@ export const EDUCATION_TIMELINE_ENTITY: EducationTimelineEntity = {
     ],
   },
 }
+
+const rank = (place: number, of: number, tied = false) => ({
+  rank: place,
+  of,
+  tied,
+})
+
+/** `snapshots/{date}/club-standing.json` (#3595): a full club and a new one. */
+export const CLUB_STANDING = {
+  _format: { version: '1.0.0', type: 'club-standing' },
+  schemaVersion: 1,
+  date: '2026-12-15',
+  generatedAt: '2026-12-16T10:07:00.000Z',
+  clubs: {
+    '3045': {
+      clubNumber: '3045',
+      clubName: 'Limestone City Club',
+      districtId: '61',
+      divisionId: 'A',
+      divisionLabel: 'Division A',
+      areaId: '01',
+      areaLabel: 'Area 01',
+      standing: {
+        membershipKept: {
+          value: 110,
+          area: rank(1, 6),
+          division: rank(2, 31),
+          district: rank(12, 160, true),
+          worldwide: {
+            label: 'Top 20%',
+            topPercent: 20,
+            aheadPercent: 80,
+            samePercent: 4,
+            clubsWithFigure: 13900,
+          },
+        },
+        netGrowth: {
+          value: 4,
+          area: rank(1, 6),
+          division: rank(3, 32),
+          district: rank(20, 165),
+          worldwide: {
+            label: 'Top 30%',
+            topPercent: 30,
+            aheadPercent: 70,
+            samePercent: 9,
+            clubsWithFigure: 14600,
+          },
+        },
+        levelAwards: {
+          value: 7,
+          area: rank(2, 6, true),
+          division: rank(9, 30),
+          district: rank(40, 150),
+          worldwide: {
+            label: 'Ahead of 60%',
+            topPercent: 40,
+            aheadPercent: 60,
+            samePercent: 5,
+            clubsWithFigure: 14100,
+          },
+        },
+        members: {
+          value: 24,
+          area: rank(1, 6),
+          division: rank(4, 32),
+          district: rank(30, 165),
+          worldwide: {
+            label: 'Top 45%',
+            topPercent: 45,
+            aheadPercent: 55,
+            samePercent: 3,
+            clubsWithFigure: 14600,
+          },
+        },
+      },
+    },
+    '9001': {
+      clubNumber: '9001',
+      clubName: 'Brand New Club',
+      districtId: '61',
+      divisionId: '',
+      divisionLabel: 'Division',
+      areaId: '',
+      areaLabel: 'Area',
+      standing: {
+        membershipKept: {
+          value: null,
+          area: null,
+          division: null,
+          district: null,
+          worldwide: null,
+        },
+        netGrowth: {
+          value: 9,
+          area: null,
+          division: null,
+          district: rank(2, 165),
+          worldwide: {
+            label: 'Top 5%',
+            topPercent: 5,
+            aheadPercent: 95,
+            samePercent: 1,
+            clubsWithFigure: 14600,
+          },
+        },
+        levelAwards: {
+          value: null,
+          area: null,
+          division: null,
+          district: null,
+          worldwide: null,
+        },
+        members: {
+          value: 9,
+          area: null,
+          division: null,
+          district: rank(150, 165),
+          worldwide: {
+            label: 'Bottom 3%',
+            topPercent: 100,
+            aheadPercent: 0,
+            samePercent: 3,
+            clubsWithFigure: 14600,
+          },
+        },
+      },
+    },
+  },
+}

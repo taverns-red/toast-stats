@@ -18,6 +18,7 @@ import * as path from 'node:path'
 import * as crypto from 'node:crypto'
 import {
   AnalyticsComputer,
+  buildClubStanding,
   buildGlobalClubRace,
   buildClubsByRegion,
   buildGlobalTotals,
@@ -44,6 +45,7 @@ import type {
 import type {
   AllDistrictsRankingsData,
   DistrictRanking,
+  GlobalClubRace,
 } from '@taverns-red/shared-contracts'
 import {
   ClosedClubNameIndexSchema,
@@ -55,6 +57,8 @@ import {
   clubsByRegionShardFileName,
   districtIdFromSnapshotFileName,
   isDistrictSnapshotFile,
+  CLUB_STANDING_FILE_NAME,
+  ClubStandingSchema,
   GLOBAL_CLUB_RACE_FILE_NAME,
   GLOBAL_TOTALS_FILE_NAME,
   DistrictRegionHistorySchema,
@@ -228,6 +232,14 @@ export interface ComputeOperationResult {
    * snapshot never recomputes.
    */
   globalClubRaceFailed: boolean
+  /** Path of `snapshots/{date}/club-standing.json`. */
+  clubStandingPath?: string
+  /**
+   * True when club-standing.json was refused or could not be written,
+   * including when the race file it reads failed. Never publish-blocking
+   * (AnalyticsComputeService.clubStanding.test.ts).
+   */
+  clubStandingFailed: boolean
   /**
    * Path of `snapshots/{date}/region-rollups.json` (#1799), or undefined when
    * the date was skipped (no rankings file) or the artifact was refused.
@@ -1327,6 +1339,7 @@ export class AnalyticsComputeService {
         globalTotalsFailed: false,
         clubRaceStoreFailed: false,
         globalClubRaceFailed: false,
+        clubStandingFailed: false,
         regionRollupsFailed: false,
         clubsByRegionFailed: false,
         meetingTimesFailed: false,
@@ -1386,6 +1399,7 @@ export class AnalyticsComputeService {
         globalTotalsFailed: false,
         clubRaceStoreFailed: false,
         globalClubRaceFailed: false,
+        clubStandingFailed: false,
         regionRollupsFailed: false,
         clubsByRegionFailed: false,
         meetingTimesFailed: false,
@@ -1511,6 +1525,15 @@ export class AnalyticsComputeService {
       errors
     )
 
+    // The same clubs ranked for other club tools, placed in the
+    // worldwide spreads the race file was just built with.
+    const clubStanding = await this.writeClubStanding(
+      snapshotDate,
+      clubRace,
+      globalClubRace,
+      errors
+    )
+
     // Region and world rollups (#1799): the same input surface as the
     // worldwide rollup, regions from the synced config/ history.
     const regionRollups = await this.writeRegionRollups(snapshotDate, errors)
@@ -1622,6 +1645,8 @@ export class AnalyticsComputeService {
       clubRaceStoreFailed: clubRace.failed,
       globalClubRacePath: globalClubRace.path,
       globalClubRaceFailed: globalClubRace.failed,
+      clubStandingPath: clubStanding.path,
+      clubStandingFailed: clubStanding.failed,
       regionRollupsPath: regionRollups.path,
       regionRollupsFailed: regionRollups.failed,
       clubsByRegionPaths: clubsByRegion.paths,
@@ -1909,7 +1934,7 @@ export class AnalyticsComputeService {
     snapshotDate: string,
     fold: ClubRaceFoldResult,
     errors: Array<{ districtId: string; error: string; timestamp: string }>
-  ): Promise<{ path?: string; failed: boolean }> {
+  ): Promise<{ path?: string; failed: boolean; race?: GlobalClubRace }> {
     if (fold.failed) {
       errors.push({
         districtId: 'N/A',
@@ -1943,7 +1968,7 @@ export class AnalyticsComputeService {
         clubsScanned: race.scope.clubsScanned,
         resolution: race.observation.resolution,
       })
-      return { path: outputPath, failed: false }
+      return { path: outputPath, failed: false, race }
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error'
       this.logger.error('Failed to write worldwide club race', {
@@ -1953,6 +1978,70 @@ export class AnalyticsComputeService {
       errors.push({
         districtId: 'N/A',
         error: `Failed to write ${GLOBAL_CLUB_RACE_FILE_NAME}: ${message}`,
+        timestamp: new Date().toISOString(),
+      })
+      return { failed: true }
+    }
+  }
+
+  /**
+   * Write `snapshots/{date}/club-standing.json` from the race file's inputs
+   * and worldwide spreads. A failed race or a file that fails its schema is
+   * refused, never publish-blocking (AnalyticsComputeService.clubStanding.test.ts).
+   * Compact JSON: it holds every club worldwide.
+   */
+  private async writeClubStanding(
+    snapshotDate: string,
+    fold: ClubRaceFoldResult,
+    raceResult: { race?: GlobalClubRace; failed: boolean },
+    errors: Array<{ districtId: string; error: string; timestamp: string }>
+  ): Promise<{ path?: string; failed: boolean }> {
+    if (raceResult.failed) {
+      errors.push({
+        districtId: 'N/A',
+        error: `Failed to write ${CLUB_STANDING_FILE_NAME}: ${GLOBAL_CLUB_RACE_FILE_NAME} was not written, and its worldwide spreads are what this file reads`,
+        timestamp: new Date().toISOString(),
+      })
+      return { failed: true }
+    }
+    if (!fold.folded || !raceResult.race) return { failed: false }
+
+    try {
+      const standing = buildClubStanding({
+        snapshotDate,
+        rankings: fold.folded.rankings,
+        districts: fold.folded.districts,
+        distribution: raceResult.race.distribution,
+      })
+      const checked = ClubStandingSchema.safeParse(standing)
+      if (!checked.success) {
+        throw new Error(
+          `refused: the file fails its schema (${checked.error.issues
+            .slice(0, 3)
+            .map(i => `${i.path.join('.')}: ${i.message}`)
+            .join('; ')})`
+        )
+      }
+      const outputPath = path.join(
+        this.getSnapshotDir(snapshotDate),
+        CLUB_STANDING_FILE_NAME
+      )
+      await fs.writeFile(outputPath, JSON.stringify(standing) + '\n', 'utf-8')
+      this.logger.info('Wrote club standing', {
+        snapshotDate,
+        path: outputPath,
+        clubs: Object.keys(standing.clubs).length,
+      })
+      return { path: outputPath, failed: false }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown error'
+      this.logger.error('Failed to write club standing', {
+        snapshotDate,
+        error: message,
+      })
+      errors.push({
+        districtId: 'N/A',
+        error: `Failed to write ${CLUB_STANDING_FILE_NAME}: ${message}`,
         timestamp: new Date().toISOString(),
       })
       return { failed: true }

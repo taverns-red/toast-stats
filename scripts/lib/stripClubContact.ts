@@ -33,6 +33,8 @@ import { gzipSync } from 'node:zlib'
 import {
   AllDistrictsRankingsDataSchema,
   CLUBS_BY_REGION_DIR,
+  CLUB_STANDING_FILE_NAME,
+  ClubStandingSchema,
   CLUBS_BY_REGION_WORLD_FILE_NAME,
   CLUBS_BY_REGION_WORLD_POINTS_FILE_NAME,
   ClubsByRegionShardSchema,
@@ -378,6 +380,7 @@ const TOP_LEVEL_SCHEMAS: Record<string, ObjectSchema> = {
     'global-club-race',
     GlobalClubRaceSchema
   ),
+  [CLUB_STANDING_FILE_NAME]: schemaOf('club-standing', ClubStandingSchema),
   [SUSPENDED_CLUBS_FILE_NAME]: schemaOf(
     'suspended-clubs',
     SuspendedClubsSchema
