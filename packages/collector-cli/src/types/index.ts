@@ -376,6 +376,10 @@ export interface ComputeAnalyticsResult {
   globalClubRacePath?: string
   /** True when the race projection could not be written (#1556). Never publish-blocking. */
   globalClubRaceFailed?: boolean
+  /** Path of `snapshots/{date}/club-standing.json` written (#3595). */
+  clubStandingPath?: string
+  /** True when club-standing.json could not be written (#3595). Never publish-blocking. */
+  clubStandingFailed?: boolean
   /** Path of `snapshots/{date}/region-rollups.json` written (#1799). */
   regionRollupsPath?: string
   /** True when the region rollups were refused or threw (#1799). Never publish-blocking. */

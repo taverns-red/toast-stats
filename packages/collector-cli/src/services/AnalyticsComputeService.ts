@@ -228,6 +228,10 @@ export interface ComputeOperationResult {
    * snapshot never recomputes.
    */
   globalClubRaceFailed: boolean
+  /** Path of `snapshots/{date}/club-standing.json` (#3595). */
+  clubStandingPath?: string
+  /** True when club-standing.json could not be written (#3595). */
+  clubStandingFailed?: boolean
   /**
    * Path of `snapshots/{date}/region-rollups.json` (#1799), or undefined when
    * the date was skipped (no rankings file) or the artifact was refused.
