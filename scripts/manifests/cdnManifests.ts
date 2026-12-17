@@ -10,6 +10,11 @@
  * `generatedAt` is a parameter so the bytes are testable.
  */
 
+import {
+  clubStandingPath,
+  type ClubStandingLatest,
+} from '@taverns-red/shared-contracts'
+
 export interface BuiltManifest {
   json: string
   count: number
@@ -72,10 +77,19 @@ export function rankingsManifestJson(
   return { json: JSON.stringify(data, null, 2), count: src.rankings.length }
 }
 
-/** v1/club-standing-latest.json (#3595): placeholder until the builder lands. */
+/**
+ * v1/club-standing-latest.json (#3595): where the newest club-standing.json
+ * is. The caller writes it only after checking the file exists in staging.
+ */
 export function clubStandingLatestJson(
-  _date: string,
-  _generatedAt: string
+  date: string,
+  generatedAt: string
 ): string {
-  throw new Error('club-standing-latest: not implemented')
+  const pointer: ClubStandingLatest = {
+    _format: { version: '1.0.0', type: 'club-standing-latest' },
+    date,
+    path: clubStandingPath(date),
+    generatedAt,
+  }
+  return JSON.stringify(pointer, null, 2)
 }

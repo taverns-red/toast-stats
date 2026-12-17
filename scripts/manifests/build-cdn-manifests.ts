@@ -16,7 +16,12 @@
  *     --latest-date 2026-10-10 --latest-out /tmp/latest.json \
  *     --dates-file /tmp/all-dates.txt --dates-out /tmp/dates.json \
  *     [--rankings-src <all-districts-rankings.json> --rankings-out /tmp/rankings.json] \
- *     [--rank-history-src /tmp/rank-history-src --rank-history-out /tmp/rank-history-out]
+ *     [--rank-history-src /tmp/rank-history-src --rank-history-out /tmp/rank-history-out] \
+ *     [--club-standing-date 2026-10-10 --club-standing-out /tmp/club-standing-latest.json]
+ *
+ * The club-standing pair (#3595) is passed only when the date's
+ * club-standing.json exists in staging: the pointer must never name a file
+ * that is not there.
  *
  * Exits non-zero when an input cannot be read or the rankings source cannot
  * be parsed. A single unreadable rank-history file is skipped, as before.
@@ -25,6 +30,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import {
+  clubStandingLatestJson,
   datesIndexJson,
   latestManifestJson,
   rankingsManifestJson,
@@ -72,6 +78,7 @@ const datesFile = required('dates-file')
 const datesOut = required('dates-out')
 const rankings = pair('rankings-src', 'rankings-out')
 const rankHistory = pair('rank-history-src', 'rank-history-out')
+const clubStanding = pair('club-standing-date', 'club-standing-out')
 
 const generatedAt = (): string => new Date().toISOString()
 
@@ -91,6 +98,12 @@ if (rankings) {
   )
   write(out, built.json)
   log('Generated v1/rankings.json with ' + built.count + ' districts')
+}
+
+if (clubStanding) {
+  const [date, out] = clubStanding
+  write(out, clubStandingLatestJson(date, generatedAt()))
+  log(`Generated v1/club-standing-latest.json for ${date}`)
 }
 
 if (rankHistory) {

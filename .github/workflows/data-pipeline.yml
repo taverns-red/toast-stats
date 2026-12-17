@@ -1393,6 +1393,18 @@ jobs:
           if [ "${RANK_FILE_COUNT}" -gt "0" ]; then
             GEN_ARGS+=(--rank-history-src /tmp/rank-history-src --rank-history-out /tmp/rank-history-out)
           fi
+          # The club-standing pointer (#3595). latest.json can name a date
+          # whose club-standing.json was never written (a failed worldwide
+          # race file is recorded but does not block the publish), so the
+          # pointer moves only to a date whose file staging holds. If it is
+          # not there the pointer stays on its previous date; this step
+          # does not fail.
+          rm -f /tmp/club-standing-latest.json
+          if gcloud storage ls "gs://${GCS_BUCKET}/snapshots/${LATEST_DATE}/club-standing.json" >/dev/null 2>&1; then
+            GEN_ARGS+=(--club-standing-date "${LATEST_DATE}" --club-standing-out /tmp/club-standing-latest.json)
+          else
+            echo "::warning::snapshots/${LATEST_DATE}/club-standing.json is not in staging; the club-standing pointer stays on its previous date"
+          fi
           npx tsx scripts/manifests/build-cdn-manifests.ts \
             --latest-date "${LATEST_DATE}" --latest-out /tmp/latest.json \
             --dates-file /tmp/all-dates.txt --dates-out /tmp/dates.json \
@@ -1418,6 +1430,15 @@ jobs:
               /tmp/rankings.json "gs://${GCS_BUCKET}/v1/rankings.json"
           else
             echo "::warning::all-districts-rankings.json not found, skipping v1/rankings.json"
+          fi
+
+          # v1/club-standing-latest.json (short TTL, 5 min): only when built
+          # above, that is, only once the file it names is in staging (#3595).
+          if [ -f /tmp/club-standing-latest.json ]; then
+            bash scripts/pipeline/gcs-upload.sh cdn-manifests cp \
+              --content-type="application/json" \
+              --cache-control="public, max-age=300" \
+              /tmp/club-standing-latest.json "gs://${GCS_BUCKET}/v1/club-standing-latest.json"
           fi
 
           # v1/rank-history/{districtId}.json

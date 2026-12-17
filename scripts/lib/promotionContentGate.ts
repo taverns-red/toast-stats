@@ -22,6 +22,12 @@
 import { createHash } from 'node:crypto'
 import { gunzipSync } from 'node:zlib'
 import {
+  CLUB_STANDING_FILE_NAME,
+  CLUB_STANDING_LATEST_PATH,
+  CLUB_STANDING_SCHEMA_VERSION,
+  ClubStandingLatestSchema,
+  ClubStandingSchema,
+  clubStandingPath,
   CLUBS_BY_REGION_DIR,
   CLUBS_BY_REGION_UNASSIGNED,
   ClosedClubNameIndexSchema,
@@ -124,6 +130,8 @@ export type ObjectKind =
   | 'education-rollup-index'
   | 'education-timeline'
   | 'meeting-times'
+  | 'club-standing'
+  | 'club-standing-latest'
   | 'reconciliation-revision'
   | 'reconciliation-revision-index'
   | 'reconciliation-revision-rankings'
@@ -186,6 +194,9 @@ const REPORTS_ROLLUPS = new RegExp(
 )
 const MEETING_TIMES = new RegExp(
   `^snapshots/(\\d{4}-\\d{2}-\\d{2})/${MEETING_TIMES_FILE_NAME.replace('.', '\\.')}$`
+)
+const CLUB_STANDING = new RegExp(
+  `^snapshots/(\\d{4}-\\d{2}-\\d{2})/${CLUB_STANDING_FILE_NAME.replace('.', '\\.')}$`
 )
 /** The daily-reports sidecar (#1069, #1767): one district's reports. */
 const DISTRICT_REPORTS =
@@ -294,6 +305,8 @@ export function classifyObject(path: string): ObjectKind | null {
   if (REPORTS_ROLLUPS.test(path)) return 'reports-rollups'
   if (DISTRICT_REPORTS.test(path)) return 'district-reports'
   if (MEETING_TIMES.test(path)) return 'meeting-times'
+  if (CLUB_STANDING.test(path)) return 'club-standing'
+  if (path === CLUB_STANDING_LATEST_PATH) return 'club-standing-latest'
   if (EDUCATION_ROLLUP_YEAR.test(path)) return 'education-rollup-program-year'
   if (path === EDUCATION_ROLLUP_INDEX) return 'education-rollup-index'
   if (parseEducationTimelinePath(path)) return 'education-timeline'
@@ -447,6 +460,8 @@ export function planContentChecks(
       c.kind === 'region-membership-series' ||
       c.kind === 'reports-rollups' ||
       c.kind === 'meeting-times' ||
+      c.kind === 'club-standing' ||
+      c.kind === 'club-standing-latest' ||
       c.kind === 'reconciliation-revision-index' ||
       c.kind === 'reconciliation-revision-rankings'
     ) {
@@ -1075,6 +1090,67 @@ function datedArtifact(
   return programYear === expected
     ? null
     : `programYear ${programYear}, but ${snapshotDate} is in ${expected}`
+}
+
+/**
+ * snapshots/<date>/club-standing.json (#3595): the strict shared-contracts
+ * schema, whose keys are the allowlist an outside reader is promised (a
+ * street, location, link or person field fails here); served under its own
+ * date; this release's schemaVersion; at least one club; every club filed
+ * under its own number; no place beyond the group it is placed in.
+ */
+function checkClubStanding(path: string, value: unknown): string | null {
+  const parsed = ClubStandingSchema.safeParse(value)
+  if (!parsed.success) {
+    return `schema validation failed: ${summarizeZodIssues(parsed.error.issues)}`
+  }
+  const file = parsed.data
+  const served = CLUB_STANDING.exec(path)?.[1]
+  if (file.date !== served) {
+    return `holds date ${file.date} but is served under ${served}`
+  }
+  if (file.schemaVersion !== CLUB_STANDING_SCHEMA_VERSION) {
+    return `schemaVersion ${file.schemaVersion}, but this release writes ${CLUB_STANDING_SCHEMA_VERSION}`
+  }
+  const entries = Object.entries(file.clubs)
+  if (entries.length === 0) return 'has no clubs'
+  for (const [key, club] of entries) {
+    if (club.clubNumber !== key) {
+      return `club ${key} is filed under a different number, ${club.clubNumber}`
+    }
+    for (const [measure, m] of Object.entries(club.standing)) {
+      for (const group of ['area', 'division', 'district'] as const) {
+        const rank = m[group]
+        if (rank && rank.rank > rank.of) {
+          return `club ${key} ${measure}: ${group} place ${rank.rank} is beyond ${rank.of} clubs`
+        }
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * v1/club-standing-latest.json (#3595): the schema, a path that is the
+ * named date's file, and a date staging lists. The workflow writes it only
+ * after the file exists; this is the second look.
+ */
+function checkClubStandingLatest(
+  value: unknown,
+  ctx: CheckContext
+): string | null {
+  const parsed = ClubStandingLatestSchema.safeParse(value)
+  if (!parsed.success) {
+    return `schema validation failed: ${summarizeZodIssues(parsed.error.issues)}`
+  }
+  const { date, path } = parsed.data
+  if (path !== clubStandingPath(date)) {
+    return `path ${path} is not ${clubStandingPath(date)}`
+  }
+  if (ctx.availableDates.length > 0 && !ctx.availableDates.includes(date)) {
+    return `names ${date}, which staging's ${DATES_PATH} does not list`
+  }
+  return null
 }
 
 /**
@@ -1722,6 +1798,10 @@ export function checkObject(
       return checkDistrictReports(check.path, value)
     case 'meeting-times':
       return checkMeetingTimes(check.path, value)
+    case 'club-standing':
+      return checkClubStanding(check.path, value)
+    case 'club-standing-latest':
+      return checkClubStandingLatest(value, ctx)
     case 'education-rollup-program-year':
       return checkEducationRollupYear(check.path, value)
     case 'education-rollup-index':
@@ -1917,6 +1997,10 @@ export const ASSERTIONS: Record<ObjectKind | 'cross-check', string> = {
     'decoded, EducationTimelineEntitySchema (strict: counts only), the program year and entity its path names (#2591)',
   'meeting-times':
     'decoded, MeetingTimesSchema, served under its snapshotDate with that date’s program year, totals = Σ districts, each district’s counts within its clubs and every mode cell within the all-meetings cell (#1814)',
+  'club-standing':
+    'decoded, ClubStandingSchema (strict: the allowlisted keys, no street, location, link or person field), served under its snapshotDate, this release’s schemaVersion, at least one club, each filed under its own club number with every place inside its group (#3595)',
+  'club-standing-latest':
+    'decoded, ClubStandingLatestSchema, naming the file for its date at snapshots/<date>/club-standing.json, a date staging lists (#3595)',
   'reconciliation-revision':
     'decoded, JSON, no club contact field; a sample of its own so revisions never displace month-end objects (#2486)',
   'reconciliation-revision-index':

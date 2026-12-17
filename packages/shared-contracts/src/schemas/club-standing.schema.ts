@@ -132,10 +132,33 @@ export const CLUB_STANDING_FORMAT: ClubStandingFormat = {
 /** The published file name, so writer and readers cannot drift apart. */
 export const CLUB_STANDING_FILE_NAME = 'club-standing.json'
 
-/** Placeholder until the latest pointer lands (#3595). */
-export const CLUB_STANDING_LATEST_PATH = 'v1/club-standing-latest.json'
-export const ClubStandingLatestSchema = z.object({}).strict()
-export type ClubStandingLatest = z.infer<typeof ClubStandingLatestSchema>
-export function clubStandingPath(_date: string): string {
-  return ''
+/** `snapshots/{date}/club-standing.json`. */
+export function clubStandingPath(date: string): string {
+  return `snapshots/${date}/${CLUB_STANDING_FILE_NAME}`
 }
+
+/**
+ * The stable pointer to the newest club-standing.json: `v1/latest.json`
+ * names the newest snapshot date, but a date can be published without this
+ * file (a failed worldwide race file does not block the publish). The
+ * pointer is written only once the file it names exists in the bucket.
+ */
+export const CLUB_STANDING_LATEST_PATH = 'v1/club-standing-latest.json'
+
+export const ClubStandingLatestSchema = z
+  .object({
+    _format: z
+      .object({
+        version: z.string(),
+        type: z.literal('club-standing-latest'),
+      })
+      .strict(),
+    /** The snapshot date of the file `path` names. */
+    date: IsoDate,
+    /** Object path under the CDN root: `snapshots/{date}/club-standing.json`. */
+    path: z.string(),
+    generatedAt: z.string(),
+  })
+  .strict()
+
+export type ClubStandingLatest = z.infer<typeof ClubStandingLatestSchema>
