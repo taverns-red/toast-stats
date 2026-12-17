@@ -757,8 +757,18 @@ export {
   type SlimDistrictAnalytics,
 } from './types/district-analytics-club-lists.js'
 
+// Daily club-standing file for other club tools: snapshots/{date}/club-standing.json (#3595)
+export {
+  ClubStandingSchema,
+  CLUB_STANDING_FILE_NAME,
+  CLUB_STANDING_SCHEMA_VERSION,
+  CLUB_STANDING_FORMAT,
+  type ClubStanding,
+} from './schemas/club-standing.schema.js'
+
 // Reader variants of the published artifacts: tolerate an added field (#2493)
 export {
+  ClubStandingReaderSchema,
   DistrictReportsDatasetReaderSchema,
   SuspendedClubsReaderSchema,
   ReinstatableClubsReaderSchema,
