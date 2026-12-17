@@ -208,4 +208,35 @@ describe('AnalyticsComputeService: club-standing.json (#3595)', () => {
     }
     expect(determineComputeAnalyticsExitCode(cli)).toBe(ExitCode.SUCCESS)
   })
+
+  it('refuses a file that fails its own schema: no file, an error, the race file still written', async () => {
+    await writeDate()
+    // A club row with no name: the district file reads, the standing file cannot.
+    await fs.writeFile(
+      path.join(dirOf(), 'district_61.json'),
+      JSON.stringify(
+        districtSnapshot('61', [
+          club(),
+          club({ clubId: '9', clubName: undefined as unknown as string }),
+        ])
+      )
+    )
+
+    const result = await service.compute({ date: DATE, districts: ['61'] })
+
+    expect(result.globalClubRaceFailed).toBe(false)
+    expect(result.clubStandingPath).toBeUndefined()
+    expect(result.clubStandingFailed).toBe(true)
+    expect(
+      result.errors.some(
+        e =>
+          e.error.includes(CLUB_STANDING_FILE_NAME) &&
+          e.error.includes('refused')
+      )
+    ).toBe(true)
+    await expect(fs.access(standingPath())).rejects.toThrow()
+    await expect(
+      fs.access(path.join(dirOf(), 'global-club-race.json'))
+    ).resolves.toBeUndefined()
+  })
 })
