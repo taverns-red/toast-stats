@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.85.0](https://github.com/taverns-red/toast-stats/compare/frontend-v3.84.0...frontend-v3.85.0) (2026-12-19)
+
+
+### Features
+
+* publish a daily club-standing data file ([#3595](https://github.com/taverns-red/toast-stats/issues/3595)) ([#3597](https://github.com/taverns-red/toast-stats/issues/3597)) ([f56e8d8](https://github.com/taverns-red/toast-stats/commit/f56e8d8e43c7a00837a62301c8104e31f4d39c95))
+
 ## [3.84.0](https://github.com/taverns-red/toast-stats/compare/frontend-v3.83.0...frontend-v3.84.0) (2026-12-15)
 
 
