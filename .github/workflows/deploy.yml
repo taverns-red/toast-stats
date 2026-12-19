@@ -83,6 +83,24 @@ jobs:
       AUTO_ROLLBACK: ${{ (inputs.skip_auto_rollback || vars.HOSTING_AUTO_ROLLBACK == 'off') && 'off' || 'on' }}
 
     steps:
+      # Dispatches and re-runs must come from an allowed actor; first-attempt
+      # automatic runs pass. Pinned by prodWorkflowActorGuard.test.ts.
+      - name: Guard manual and re-run starts by actor
+        id: actor
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [ "${EVENT_NAME}" != "workflow_dispatch" ] && [ "${RUN_ATTEMPT}" = "1" ]; then
+            exit 0
+          fi
+          case "${TRIGGERING_ACTOR}" in
+            rservant) exit 0 ;;
+          esac
+          echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
+          exit 1
+
       - name: Checkout code
         uses: actions/checkout@v7
         with:
@@ -206,7 +224,7 @@ jobs:
       # Runs when the smoke failed OR crashed (no `healthy` output).
       - name: Roll back to the recorded version
         id: rollback
-        if: ${{ !cancelled() && steps.deploy.outcome == 'success' && steps.smoke.outputs.healthy != 'true' && env.AUTO_ROLLBACK == 'on' }}
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' && steps.smoke.outputs.healthy != 'true' && env.AUTO_ROLLBACK == 'on' && steps.actor.outcome == 'success' }}
         run: npx tsx scripts/hosting-release.ts rollback production
         env:
           PROJECT: ${{ secrets.GCP_PROJECT_ID }}
@@ -214,7 +232,7 @@ jobs:
 
       - name: Smoke the restored release
         id: restored_smoke
-        if: ${{ !cancelled() && steps.rollback.outputs.rolled_back == 'true' }}
+        if: ${{ !cancelled() && steps.rollback.outputs.rolled_back == 'true' && steps.actor.outcome == 'success' }}
         run: npx tsx scripts/hosting-smoke.ts
         env:
           BASE_URL: https://ts.taverns.red
@@ -223,7 +241,7 @@ jobs:
 
       - name: Build the rollback report
         id: report
-        if: ${{ !cancelled() && steps.deploy.outcome == 'success' && steps.smoke.outputs.healthy != 'true' }}
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' && steps.smoke.outputs.healthy != 'true' && steps.actor.outcome == 'success' }}
         run: npx tsx scripts/hosting-release.ts report
         env:
           SITE: ${{ steps.record.outputs.site }}
@@ -241,7 +259,7 @@ jobs:
           RESTORED_FINISHED_AT: ${{ steps.restored_smoke.outputs.finished_at }}
 
       - name: Open or update the rollback issue
-        if: ${{ !cancelled() && steps.deploy.outcome == 'success' && steps.smoke.outputs.healthy != 'true' }}
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' && steps.smoke.outputs.healthy != 'true' && steps.actor.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TITLE: ${{ steps.report.outputs.title || 'Hosting release failed its smoke (auto-rollback)' }}
@@ -266,7 +284,7 @@ jobs:
           fi
 
       - name: Fail the deploy when the smoke failed
-        if: ${{ !cancelled() && steps.deploy.outcome == 'success' && steps.smoke.outputs.healthy != 'true' }}
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' && steps.smoke.outputs.healthy != 'true' && steps.actor.outcome == 'success' }}
         env:
           OUTCOME: ${{ steps.report.outputs.outcome || 'unknown' }}
         run: |

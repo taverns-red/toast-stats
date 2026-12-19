@@ -133,8 +133,8 @@ const commonOutputRules = (
       expect(checkouts[0]!.with?.['persist-credentials']).toBe(false)
     })
 
-    it('refuses any ref but main in its first step, before checkout', () => {
-      const first = steps[0]
+    it('refuses any ref but main right after the actor guard, before checkout', () => {
+      const first = steps[1]
       expect(first?.uses).toBeUndefined()
       expect(first?.env?.['REF']).toBe('${{ github.ref }}')
       expect(first?.run ?? '').toMatch(/"\$\{REF\}" != "refs\/heads\/main"/)
