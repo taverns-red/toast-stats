@@ -26,6 +26,7 @@ const GUARD_NAME = 'Guard manual and re-run starts by actor'
 const ALLOWED_ACTORS = ['rservant', 'github-actions[bot]']
 
 interface Step {
+  id?: string
   name?: string
   run?: string
   uses?: string
@@ -81,6 +82,7 @@ describe('prod workflow actor guard', () => {
     (_label, { job }) => {
       const first = job.steps[0]
       expect(first?.name).toBe(GUARD_NAME)
+      expect(first?.id).toBe('actor')
       expect(first?.uses).toBeUndefined()
       expect(first?.run).toBeTruthy()
     }

@@ -57,9 +57,10 @@ const authSteps = steps.filter(s =>
 )
 const runs = steps.map(s => s.run ?? '').join('\n')
 
-/** The conjuncts every step after the two guards must carry (B1). */
+/** The conjuncts every step after the three guards must carry (B1). */
 const GATE = [
   "github.ref == 'refs/heads/main'",
+  "steps.actor.outcome == 'success'",
   "steps.ref.outcome == 'success'",
   "steps.inputcheck.outcome == 'success'",
 ]
@@ -161,8 +162,14 @@ describe('data-restore-drill.yml: only as the read-only data reader (#3019)', ()
     expect(EXPECTED['data-restore-drill.yml::drill']).toBe(DATA_READER)
   })
 
-  it('checks the ref first of all, before checkout or npm ci, on every run', () => {
-    const ref = steps[0]
+  it('checks the actor first of all, before the ref, checkout or npm ci (prodWorkflowActorGuard.test.ts pins the body)', () => {
+    const actor = steps[0]
+    expect(actor?.id).toBe('actor')
+    expect(actor?.if).toBeUndefined()
+  })
+
+  it('checks the ref second, before checkout or npm ci, on every run', () => {
+    const ref = steps[1]
     expect(ref?.id).toBe('ref')
     // No `if`: it must run (and succeed) on main for the gate below to open.
     expect(ref?.if).toBeUndefined()
@@ -171,15 +178,15 @@ describe('data-restore-drill.yml: only as the read-only data reader (#3019)', ()
     expect(ref?.run ?? '').toMatch(/exit 1/)
   })
 
-  it('checks the inputs second, before checkout or npm ci', () => {
-    const check = steps[1]
+  it('checks the inputs third, before checkout or npm ci', () => {
+    const check = steps[2]
     expect(check?.id).toBe('inputcheck')
     expect(check?.if).toBeUndefined()
     expect(check?.run ?? '').toMatch(/exit 1/)
   })
 
   it('gates every later step on main and both guards succeeding, so a failed guard stops everything (B1)', () => {
-    const later = steps.slice(2)
+    const later = steps.slice(3)
     expect(later.length).toBeGreaterThan(0)
     const ungated = later
       .filter(s => {
