@@ -113,7 +113,7 @@ jobs:
             exit 0
           fi
           case "${TRIGGERING_ACTOR}" in
-            rservant | 'github-actions[bot]') exit 0 ;;
+            rservant) exit 0 ;;
           esac
           echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
           exit 1
@@ -223,7 +223,7 @@ jobs:
           npx tsx scripts/location-rewrite.ts "${ARGS[@]}" > /dev/null
 
       - name: Write the step summary
-        if: ${{ !cancelled() && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure') }}
+        if: ${{ (!cancelled() && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure')) && steps.actor.outcome == 'success' }}
         run: |
           OUT="${RUNNER_TEMP}/location-rewrite"
           if [ -f "${OUT}/location-rewrite.md" ]; then
@@ -239,6 +239,7 @@ jobs:
           !cancelled()
           && steps.mode.outputs.write == 'true'
           && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure')
+          && steps.actor.outcome == 'success'
         env:
           TARGET: ${{ steps.mode.outputs.target }}
           FROM: ${{ inputs.from }}
@@ -260,6 +261,7 @@ jobs:
           !cancelled()
           && steps.mode.outputs.write == 'true'
           && (steps.census.outcome == 'success' || steps.census.outcome == 'failure')
+          && steps.actor.outcome == 'success'
         env:
           FAMILIES: ${{ inputs.families }}
         run: |
@@ -278,6 +280,7 @@ jobs:
           !cancelled()
           && steps.mode.outputs.write == 'true'
           && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure')
+          && steps.actor.outcome == 'success'
         uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
         with:
           # Exact pin (#1720), as in data-pipeline.yml.
@@ -293,6 +296,7 @@ jobs:
           !cancelled()
           && steps.mode.outputs.write == 'true'
           && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure')
+          && steps.actor.outcome == 'success'
         env:
           TARGET: ${{ steps.mode.outputs.target }}
         run: |
@@ -310,7 +314,7 @@ jobs:
           esac
 
       - name: Upload the counts
-        if: ${{ !cancelled() && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure') }}
+        if: ${{ (!cancelled() && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure')) && steps.actor.outcome == 'success' }}
         uses: actions/upload-artifact@v7
         with:
           name: location-rewrite-${{ github.run_id }}

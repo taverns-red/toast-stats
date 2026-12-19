@@ -66,7 +66,7 @@ jobs:
             exit 0
           fi
           case "${TRIGGERING_ACTOR}" in
-            rservant | 'github-actions[bot]') exit 0 ;;
+            rservant) exit 0 ;;
           esac
           echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
           exit 1
@@ -151,7 +151,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload run manifest
-        if: always()
+        if: always() && steps.actor.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: education-timeline-manifest-${{ github.run_id }}

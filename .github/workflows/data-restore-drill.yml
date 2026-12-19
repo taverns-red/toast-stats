@@ -60,7 +60,7 @@ jobs:
       issues: write
     timeout-minutes: 10
 
-    # Every step after the two guards carries their gate, because a later
+    # Every step after the three guards carries their gate, because a later
     # `!cancelled()` would otherwise run past a failed guard (the gate test in
     # dataRestoreDrill.test.ts).
     steps:
@@ -77,7 +77,7 @@ jobs:
             exit 0
           fi
           case "${TRIGGERING_ACTOR}" in
-            rservant | 'github-actions[bot]') exit 0 ;;
+            rservant) exit 0 ;;
           esac
           echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
           exit 1

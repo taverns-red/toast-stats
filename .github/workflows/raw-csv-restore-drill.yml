@@ -67,7 +67,7 @@ jobs:
             exit 0
           fi
           case "${TRIGGERING_ACTOR}" in
-            rservant | 'github-actions[bot]') exit 0 ;;
+            rservant) exit 0 ;;
           esac
           echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
           exit 1
@@ -121,7 +121,7 @@ jobs:
           npx tsx scripts/raw-csv-restore-drill.ts --out-dir "${OUT}" --run-id "${RUN_ID}" > /dev/null
 
       - name: Write the step summary
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.actor.outcome == 'success' }}
         run: |
           OUT="${RUNNER_TEMP}/raw-csv-restore-drill"
           if [ -f "${OUT}/raw-csv-restore-drill.md" ]; then
@@ -131,7 +131,7 @@ jobs:
           fi
 
       - name: Upload the counts
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.actor.outcome == 'success' }}
         uses: actions/upload-artifact@v7
         with:
           name: raw-csv-restore-drill-${{ github.run_id }}
@@ -143,7 +143,7 @@ jobs:
 
       # One open alert at a time: comment on it rather than filing another.
       - name: Open or update the restore-drill alert
-        if: ${{ failure() }}
+        if: ${{ failure() && steps.actor.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

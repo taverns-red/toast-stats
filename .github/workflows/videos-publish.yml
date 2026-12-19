@@ -91,7 +91,7 @@ jobs:
             exit 0
           fi
           case "${TRIGGERING_ACTOR}" in
-            rservant | 'github-actions[bot]') exit 0 ;;
+            rservant) exit 0 ;;
           esac
           echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
           exit 1

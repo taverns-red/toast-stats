@@ -304,7 +304,7 @@ jobs:
             exit 0
           fi
           case "${TRIGGERING_ACTOR}" in
-            rservant | 'github-actions[bot]') exit 0 ;;
+            rservant) exit 0 ;;
           esac
           echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
           exit 1
@@ -1995,7 +1995,7 @@ jobs:
       # that uploaded nothing has nothing to publish.
       - name: Publish run manifest (#1762)
         id: runmanifest
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.actor.outcome == 'success' }}
         run: |
           # The removals log (#2232) first, so it is published even when the
           # run uploaded nothing.
@@ -2182,7 +2182,7 @@ jobs:
       # too: a removal that failed part way is still on record.
       - name: Publish prod removal record (#2856)
         id: prodremovals
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.actor.outcome == 'success' }}
         run: |
           if [ -s "${PROD_REMOVALS_FILE}" ]; then
             gcloud storage cp --content-type="application/x-ndjson" \
@@ -2385,7 +2385,7 @@ jobs:
 
       # ── Summary ──
       - name: Pipeline summary
-        if: always()
+        if: always() && steps.actor.outcome == 'success'
         run: |
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "---" >> "$GITHUB_STEP_SUMMARY"
@@ -2724,7 +2724,7 @@ jobs:
             exit 0
           fi
           case "${TRIGGERING_ACTOR}" in
-            rservant | 'github-actions[bot]') exit 0 ;;
+            rservant) exit 0 ;;
           esac
           echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
           exit 1
@@ -2982,7 +2982,7 @@ jobs:
             exit 0
           fi
           case "${TRIGGERING_ACTOR}" in
-            rservant | 'github-actions[bot]') exit 0 ;;
+            rservant) exit 0 ;;
           esac
           echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
           exit 1
@@ -3180,7 +3180,7 @@ jobs:
       # manifest, and the promote-reports job content-gates and promotes
       # them through the manifest promoter, with the carry.
       - name: '[reports] Publish run manifest'
-        if: ${{ !cancelled() && steps.seed.outputs.seeded == 'true' }}
+        if: ${{ !cancelled() && steps.seed.outputs.seeded == 'true' && steps.actor.outcome == 'success' }}
         run: |
           gcloud storage cp --content-type="application/x-ndjson" \
             "${RUN_MANIFEST_FILE}" "gs://${GCS_BUCKET}/runs/${GITHUB_RUN_ID}/written.jsonl"
@@ -3190,7 +3190,7 @@ jobs:
       # the datasets are cheap to regenerate and a wrong-program-year set has
       # no forensic value.
       - name: '[reports] Clean up the incoming prefix'
-        if: always()
+        if: always() && steps.actor.outcome == 'success'
         run: |
           RAW_DATE="${{ needs.daily-reports.outputs.raw_date }}"
           if [ -z "${RAW_DATE}" ]; then
@@ -3249,7 +3249,7 @@ jobs:
             exit 0
           fi
           case "${TRIGGERING_ACTOR}" in
-            rservant | 'github-actions[bot]') exit 0 ;;
+            rservant) exit 0 ;;
           esac
           echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
           exit 1
@@ -3362,7 +3362,7 @@ jobs:
           fi
 
       - name: '[rollup] Publish run manifest'
-        if: ${{ !cancelled() && steps.seed.outputs.seeded == 'true' }}
+        if: ${{ !cancelled() && steps.seed.outputs.seeded == 'true' && steps.actor.outcome == 'success' }}
         run: |
           gcloud storage cp --content-type="application/x-ndjson" \
             "${RUN_MANIFEST_FILE}" "gs://${GCS_BUCKET}/runs/${GITHUB_RUN_ID}/written.jsonl"
@@ -3375,6 +3375,7 @@ jobs:
         if: >-
           !cancelled()
           && steps.education.outputs.refusal_persists == 'true'
+          && steps.actor.outcome == 'success'
         run: |
           echo "::error title=Education rollup refused::refused for more than one run; see the build step's log"
           exit 1
@@ -3436,7 +3437,7 @@ jobs:
             exit 0
           fi
           case "${TRIGGERING_ACTOR}" in
-            rservant | 'github-actions[bot]') exit 0 ;;
+            rservant) exit 0 ;;
           esac
           echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
           exit 1
@@ -3537,6 +3538,7 @@ jobs:
           !cancelled()
           && steps.plan.outputs.rollup_objects != ''
           && steps.plan.outputs.rollup_objects != '0'
+          && steps.actor.outcome == 'success'
         continue-on-error: true
         run: npx tsx scripts/plan-report-sidecars.ts --apply-rollup-hold
 
@@ -3546,6 +3548,7 @@ jobs:
           !cancelled()
           && steps.rolluphold.outputs.rollup_objects != ''
           && steps.rolluphold.outputs.rollup_objects != '0'
+          && steps.actor.outcome == 'success'
         continue-on-error: true
         env:
           RUN_MANIFEST_FILE: ${{ env.EDUCATION_ROLLUP_MANIFEST_FILE }}
@@ -3560,6 +3563,7 @@ jobs:
         if: >-
           !cancelled()
           && steps.rollupgate.outputs.content_promote == 'true'
+          && steps.actor.outcome == 'success'
         continue-on-error: true
         env:
           RUN_MANIFEST_FILE: ${{ env.EDUCATION_ROLLUP_MANIFEST_FILE }}
@@ -3570,6 +3574,7 @@ jobs:
         if: >-
           !cancelled()
           && steps.rollupgate.outputs.content_promote == 'false'
+          && steps.actor.outcome == 'success'
         run: |
           echo "::warning title=Education rollup::the content gate held the education rollup — prod keeps its copy; the report sidecars are not affected"
           echo "- 🎓 ⏸️ Education rollup held by the content gate (#2222): prod keeps its copy; see the content gate summary" \
@@ -3584,6 +3589,7 @@ jobs:
           && (steps.rolluphold.outcome == 'failure'
             || steps.rollupgate.outcome == 'failure'
             || steps.rolluppromote.outcome == 'failure')
+          && steps.actor.outcome == 'success'
         env:
           HOLD: ${{ steps.rolluphold.outcome }}
           GATE: ${{ steps.rollupgate.outcome }}
@@ -3601,6 +3607,7 @@ jobs:
         if: >-
           !cancelled()
           && steps.rolluppromote.outputs.timeline_removals_refused == 'true'
+          && steps.actor.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -3645,7 +3652,7 @@ jobs:
       # pipeline job's file lives on another runner; the restore plan reads both.
       - name: Publish prod removal record (#2856)
         id: prodremovals
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.actor.outcome == 'success' }}
         run: |
           if [ -s "${PROD_REMOVALS_FILE}" ]; then
             gcloud storage cp --content-type="application/x-ndjson" \
@@ -3663,7 +3670,7 @@ jobs:
       # pipeline job's alert steps skip this issue, and these skip its.
       - name: '[reports] Evaluate the report sidecar alert (#2227)'
         id: sidecaralert
-        if: ${{ !cancelled() && steps.contenthold.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.contenthold.outcome == 'success' && steps.actor.outcome == 'success' }}
         env:
           ALERT_SCOPE: report-sidecars
           COUNT_PROMOTE: 'true'
@@ -3676,7 +3683,7 @@ jobs:
         run: npx tsx scripts/promotion-alert.ts
 
       - name: '[reports] Ensure promotion-held label exists (#2227)'
-        if: ${{ !cancelled() && steps.sidecaralert.outputs.blocked == 'true' }}
+        if: ${{ !cancelled() && steps.sidecaralert.outputs.blocked == 'true' && steps.actor.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -3686,7 +3693,7 @@ jobs:
             2>/dev/null || echo "Label already exists"
 
       - name: '[reports] File or refresh the report sidecar alert (#2227)'
-        if: ${{ !cancelled() && steps.sidecaralert.outputs.blocked == 'true' }}
+        if: ${{ !cancelled() && steps.sidecaralert.outputs.blocked == 'true' && steps.actor.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TITLE: ${{ steps.sidecaralert.outputs.title }}
@@ -3712,6 +3719,7 @@ jobs:
           !cancelled()
           && steps.sidecaralert.outputs.promoted == 'true'
           && steps.promote.outcome == 'success'
+          && steps.actor.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -3731,7 +3739,7 @@ jobs:
 
       - name: '[reports] Completeness gate: promoted dates have their reports (#2144)'
         id: completeness
-        if: ${{ !cancelled() && needs.pipeline.outputs.promoted_dates != '' }}
+        if: ${{ !cancelled() && needs.pipeline.outputs.promoted_dates != '' && steps.actor.outcome == 'success' }}
         env:
           PROMOTED_DATES: ${{ needs.pipeline.outputs.promoted_dates }}
         run: bash scripts/pipeline/check-report-sidecars.sh "${GCS_BUCKET}" "${GCS_BUCKET_PRODUCTION}" "${PROMOTED_DATES}"
@@ -3749,6 +3757,7 @@ jobs:
           && steps.completeness.outcome == 'success'
           && needs.pipeline.outputs.promoted_dates != ''
           && needs.pipeline.outputs.globals_promoted == 'true'
+          && steps.actor.outcome == 'success'
         env:
           RUN_MANIFEST_FILE: ${{ env.RUN_MANIFEST_FILE }}
           COMPLETENESS_GATE_FILE: ${{ env.REPORT_SIDECAR_VERDICT_FILE }}
@@ -3758,7 +3767,7 @@ jobs:
       # Non-fatal, as the pipeline job's purge: the edge expires latest.json
       # on its own short TTL.
       - name: '[reports] Purge the CDN edge after latest.json moves (#3183)'
-        if: ${{ !cancelled() && steps.movelatest.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.movelatest.outcome == 'success' && steps.actor.outcome == 'success' }}
         continue-on-error: true
         run: gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/v1/latest.json' --async
 
@@ -4181,7 +4190,7 @@ jobs:
             exit 0
           fi
           case "${TRIGGERING_ACTOR}" in
-            rservant | 'github-actions[bot]') exit 0 ;;
+            rservant) exit 0 ;;
           esac
           echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
           exit 1
@@ -4256,7 +4265,7 @@ jobs:
 
       - name: Decide whether to restore
         id: decide
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.actor.outcome == 'success' }}
         run: npx tsx scripts/data-auto-restore.ts decide --plan "${RUNNER_TEMP}/data-restore/plan.json"
         env:
           DATA_AUTO_RESTORE: ${{ vars.DATA_AUTO_RESTORE }}
@@ -4277,6 +4286,7 @@ jobs:
           !cancelled()
           && needs.data-smoke.outputs.restore_eligible == 'true'
           && steps.decide.outputs.execute == 'true'
+          && steps.actor.outcome == 'success'
         env:
           PROD_BUCKET: ${{ env.GCS_BUCKET_PRODUCTION }}
         run: |
@@ -4290,13 +4300,13 @@ jobs:
       # WRITE (the edge cache only). Also after a partial restore.
       - name: Purge the CDN after the restore
         id: purge
-        if: ${{ !cancelled() && (steps.execute.outcome == 'success' || steps.execute.outcome == 'failure') }}
+        if: ${{ (!cancelled() && (steps.execute.outcome == 'success' || steps.execute.outcome == 'failure')) && steps.actor.outcome == 'success' }}
         continue-on-error: true
         run: gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*' --async
 
       - name: Re-check the published data
         id: recheck
-        if: ${{ !cancelled() && (steps.execute.outcome == 'success' || steps.execute.outcome == 'failure') }}
+        if: ${{ (!cancelled() && (steps.execute.outcome == 'success' || steps.execute.outcome == 'failure')) && steps.actor.outcome == 'success' }}
         continue-on-error: true
         env:
           CDN_BASE_URL: https://cdn.taverns.red
@@ -4306,7 +4316,7 @@ jobs:
           npx tsx scripts/check-cdn-schema.ts
 
       - name: Attach the plan
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.actor.outcome == 'success' }}
         uses: actions/upload-artifact@v7
         with:
           name: data-restore-plan
@@ -4317,7 +4327,7 @@ jobs:
 
       - name: Write the issue body
         id: report
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.actor.outcome == 'success' }}
         env:
           DATA_AUTO_RESTORE: ${{ vars.DATA_AUTO_RESTORE }}
           RUN_MODE: ${{ needs.pipeline.outputs.mode }}
@@ -4335,7 +4345,7 @@ jobs:
       # plan and the result on it, whether or not the restore ran. The
       # GITHUB_TOKEN holds issues: write.
       - name: Comment the plan and result on the data-rollback issue
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.actor.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ needs.data-auto-restore-decide.outputs.issue_number }}
@@ -4357,7 +4367,7 @@ jobs:
           gh issue comment "${ISSUE_NUMBER}" --body-file "${BODY_FILE}"
 
       - name: Fail the run when the restore did not complete
-        if: ${{ !cancelled() && steps.execute.outcome == 'failure' }}
+        if: ${{ !cancelled() && steps.execute.outcome == 'failure' && steps.actor.outcome == 'success' }}
         run: |
           echo "::error title=Data restore::the restore failed part way; some objects may be restored and some not. See the execute step and docs/runbooks/data-restore.md."
           exit 1
@@ -4416,7 +4426,7 @@ jobs:
             exit 0
           fi
           case "${TRIGGERING_ACTOR}" in
-            rservant | 'github-actions[bot]') exit 0 ;;
+            rservant) exit 0 ;;
           esac
           echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
           exit 1
@@ -4602,7 +4612,7 @@ jobs:
             exit 0
           fi
           case "${TRIGGERING_ACTOR}" in
-            rservant | 'github-actions[bot]') exit 0 ;;
+            rservant) exit 0 ;;
           esac
           echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
           exit 1
@@ -4723,7 +4733,7 @@ jobs:
           fi
 
       - name: '[ledger] Publish run manifest'
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.actor.outcome == 'success' }}
         run: |
           if [ ! -s "${RUN_MANIFEST_FILE}" ]; then
             echo "No uploads recorded in ${RUN_MANIFEST_FILE}; nothing to publish"

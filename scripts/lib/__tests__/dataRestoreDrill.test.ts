@@ -185,7 +185,7 @@ describe('data-restore-drill.yml: only as the read-only data reader (#3019)', ()
     expect(check?.run ?? '').toMatch(/exit 1/)
   })
 
-  it('gates every later step on main and both guards succeeding, so a failed guard stops everything (B1)', () => {
+  it('gates every later step on main and all three guards succeeding, so a failed guard stops everything (B1)', () => {
     const later = steps.slice(3)
     expect(later.length).toBeGreaterThan(0)
     const ungated = later
