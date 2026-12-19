@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { parse } from 'yaml'
+import { topLevelConjuncts } from '../prodWriteGuard.js'
 
 const ROOT = process.cwd()
 const WORKFLOW_DIR = path.resolve(ROOT, '.github/workflows')
@@ -27,7 +28,15 @@ const REUSABLE_CALLERS: Record<string, string> = {
   'release-please.yml:deploy': './.github/workflows/deploy.yml',
 }
 const GUARD_NAME = 'Guard manual and re-run starts by actor'
-const ALLOWED_ACTORS = ['rservant', 'github-actions[bot]']
+// Only Ron. The bot is not listed: no workflow grants `actions: write`, so
+// nothing dispatches or re-runs these as it (the permissions test below).
+const ALLOWED_ACTORS = ['rservant']
+const ACTOR_OK = "steps.actor.outcome == 'success'"
+const STATUS_FN = /\b(always|cancelled|failure)\(\)/
+const unwrap = (v: unknown): string =>
+  String(v ?? '')
+    .replace(/^\s*\$\{\{([\s\S]*)\}\}\s*$/, '$1')
+    .trim()
 
 interface Step {
   id?: string
@@ -144,6 +153,26 @@ describe('prod workflow actor guard', () => {
     }
   )
 
+  it.each(prodJobs.map(j => [`${j.file}:${j.name}`, j] as const))(
+    '%s: every always/cancelled/failure step also needs the guard to have passed',
+    (_label, { job }) => {
+      const open = (job.steps ?? [])
+        .filter(s => STATUS_FN.test(String(s.if ?? '')))
+        .filter(s => !topLevelConjuncts(unwrap(s.if)).includes(ACTOR_OK))
+        .map(s => s.name)
+      expect(open).toEqual([])
+    }
+  )
+
+  it('grants actions: write in no workflow, so the bot cannot launder a start', () => {
+    const offenders = FILES.filter(f =>
+      /^\s*actions:\s*write\b/m.test(
+        fs.readFileSync(path.join(WORKFLOW_DIR, f), 'utf-8')
+      )
+    )
+    expect(offenders).toEqual([])
+  })
+
   it('uses one identical guard step everywhere', () => {
     const guards = prodJobs.map(j => JSON.stringify(j.job.steps?.[0]))
     expect(new Set(guards).size).toBe(1)
@@ -183,17 +212,20 @@ describe('prod workflow actor guard', () => {
 
     it('fails a dispatch by anyone else', () => {
       expect(run('workflow_dispatch', '1', 'someone-else')).not.toBe(0)
+      expect(run('workflow_dispatch', '1', 'github-actions[bot]')).not.toBe(0)
       expect(run('workflow_dispatch', '1', 'github-actions-bot')).not.toBe(0)
       expect(run('workflow_dispatch', '1', '')).not.toBe(0)
     })
 
     it('fails a re-run by anyone else', () => {
       expect(run('push', '2', 'someone-else')).not.toBe(0)
+      expect(run('push', '2', 'github-actions[bot]')).not.toBe(0)
       expect(run('workflow_dispatch', '3', 'rservant-evil')).not.toBe(0)
     })
 
     it('treats the allow list as literal names, not patterns', () => {
-      expect(run('workflow_dispatch', '1', 'github-actions' + 'b')).not.toBe(0)
+      expect(run('workflow_dispatch', '1', 'rservan?')).not.toBe(0)
+      expect(run('workflow_dispatch', '1', '*')).not.toBe(0)
     })
   })
 })
