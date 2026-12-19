@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.0](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.36.0...shared-contracts-v1.37.0) (2026-12-19)
+
+
+### Features
+
+* publish a daily club-standing data file ([#3595](https://github.com/taverns-red/toast-stats/issues/3595)) ([#3597](https://github.com/taverns-red/toast-stats/issues/3597)) ([f56e8d8](https://github.com/taverns-red/toast-stats/commit/f56e8d8e43c7a00837a62301c8104e31f4d39c95))
+
 ## [1.36.0](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.35.1...shared-contracts-v1.36.0) (2026-12-15)
 
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.109.0](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.108.0...toast-stats-v2.109.0) (2026-12-19)
+
+
+### Features
+
+* publish a daily club-standing data file ([#3595](https://github.com/taverns-red/toast-stats/issues/3595)) ([#3597](https://github.com/taverns-red/toast-stats/issues/3597)) ([f56e8d8](https://github.com/taverns-red/toast-stats/commit/f56e8d8e43c7a00837a62301c8104e31f4d39c95))
+
+
+### Bug Fixes
+
+* **ci:** guard manual and re-run starts of prod workflows by actor ([#3605](https://github.com/taverns-red/toast-stats/issues/3605)) ([#3606](https://github.com/taverns-red/toast-stats/issues/3606)) ([365df9e](https://github.com/taverns-red/toast-stats/commit/365df9e2700d0a6cb8929a077588e4f4d3074036))
+
 ## [2.108.0](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.107.0...toast-stats-v2.108.0) (2026-12-15)
 
 
