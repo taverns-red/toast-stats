@@ -291,6 +291,24 @@ jobs:
       promotion_held_title: ${{ steps.promoalert.outputs.title }}
 
     steps:
+      # Dispatches and re-runs must come from an allowed actor; first-attempt
+      # automatic runs pass. Pinned by prodWorkflowActorGuard.test.ts.
+      - name: Guard manual and re-run starts by actor
+        id: actor
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [ "${EVENT_NAME}" != "workflow_dispatch" ] && [ "${RUN_ATTEMPT}" = "1" ]; then
+            exit 0
+          fi
+          case "${TRIGGERING_ACTOR}" in
+            rservant | 'github-actions[bot]') exit 0 ;;
+          esac
+          echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
+          exit 1
+
       # ── Setup ────────────────────────────────────────────────
       - name: Checkout code
         uses: actions/checkout@v7
@@ -2693,6 +2711,24 @@ jobs:
       staged: ${{ steps.reports-stage.outputs.staged }}
 
     steps:
+      # Dispatches and re-runs must come from an allowed actor; first-attempt
+      # automatic runs pass. Pinned by prodWorkflowActorGuard.test.ts.
+      - name: Guard manual and re-run starts by actor
+        id: actor
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [ "${EVENT_NAME}" != "workflow_dispatch" ] && [ "${RUN_ATTEMPT}" = "1" ]; then
+            exit 0
+          fi
+          case "${TRIGGERING_ACTOR}" in
+            rservant | 'github-actions[bot]') exit 0 ;;
+          esac
+          echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
+          exit 1
+
       - name: Checkout code
         uses: actions/checkout@v7
 
@@ -2933,6 +2969,24 @@ jobs:
     timeout-minutes: 15
 
     steps:
+      # Dispatches and re-runs must come from an allowed actor; first-attempt
+      # automatic runs pass. Pinned by prodWorkflowActorGuard.test.ts.
+      - name: Guard manual and re-run starts by actor
+        id: actor
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [ "${EVENT_NAME}" != "workflow_dispatch" ] && [ "${RUN_ATTEMPT}" = "1" ]; then
+            exit 0
+          fi
+          case "${TRIGGERING_ACTOR}" in
+            rservant | 'github-actions[bot]') exit 0 ;;
+          esac
+          echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
+          exit 1
+
       # For scripts/pipeline/gcs-upload.sh (#1767).
       - name: Checkout code
         uses: actions/checkout@v7
@@ -3182,6 +3236,24 @@ jobs:
     timeout-minutes: 15
 
     steps:
+      # Dispatches and re-runs must come from an allowed actor; first-attempt
+      # automatic runs pass. Pinned by prodWorkflowActorGuard.test.ts.
+      - name: Guard manual and re-run starts by actor
+        id: actor
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [ "${EVENT_NAME}" != "workflow_dispatch" ] && [ "${RUN_ATTEMPT}" = "1" ]; then
+            exit 0
+          fi
+          case "${TRIGGERING_ACTOR}" in
+            rservant | 'github-actions[bot]') exit 0 ;;
+          esac
+          echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
+          exit 1
+
       - name: Checkout code
         uses: actions/checkout@v7
 
@@ -3351,6 +3423,24 @@ jobs:
     timeout-minutes: 30
 
     steps:
+      # Dispatches and re-runs must come from an allowed actor; first-attempt
+      # automatic runs pass. Pinned by prodWorkflowActorGuard.test.ts.
+      - name: Guard manual and re-run starts by actor
+        id: actor
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [ "${EVENT_NAME}" != "workflow_dispatch" ] && [ "${RUN_ATTEMPT}" = "1" ]; then
+            exit 0
+          fi
+          case "${TRIGGERING_ACTOR}" in
+            rservant | 'github-actions[bot]') exit 0 ;;
+          esac
+          echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
+          exit 1
+
       - name: Checkout code
         uses: actions/checkout@v7
 
@@ -4078,6 +4168,24 @@ jobs:
     timeout-minutes: 30
 
     steps:
+      # Dispatches and re-runs must come from an allowed actor; first-attempt
+      # automatic runs pass. Pinned by prodWorkflowActorGuard.test.ts.
+      - name: Guard manual and re-run starts by actor
+        id: actor
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [ "${EVENT_NAME}" != "workflow_dispatch" ] && [ "${RUN_ATTEMPT}" = "1" ]; then
+            exit 0
+          fi
+          case "${TRIGGERING_ACTOR}" in
+            rservant | 'github-actions[bot]') exit 0 ;;
+          esac
+          echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
+          exit 1
+
       - name: Checkout code
         uses: actions/checkout@v7
 
@@ -4295,6 +4403,24 @@ jobs:
     timeout-minutes: 10
 
     steps:
+      # Dispatches and re-runs must come from an allowed actor; first-attempt
+      # automatic runs pass. Pinned by prodWorkflowActorGuard.test.ts.
+      - name: Guard manual and re-run starts by actor
+        id: actor
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [ "${EVENT_NAME}" != "workflow_dispatch" ] && [ "${RUN_ATTEMPT}" = "1" ]; then
+            exit 0
+          fi
+          case "${TRIGGERING_ACTOR}" in
+            rservant | 'github-actions[bot]') exit 0 ;;
+          esac
+          echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
+          exit 1
+
       - name: Checkout code
         uses: actions/checkout@v7
 
@@ -4463,6 +4589,24 @@ jobs:
     timeout-minutes: 240
 
     steps:
+      # Dispatches and re-runs must come from an allowed actor; first-attempt
+      # automatic runs pass. Pinned by prodWorkflowActorGuard.test.ts.
+      - name: Guard manual and re-run starts by actor
+        id: actor
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [ "${EVENT_NAME}" != "workflow_dispatch" ] && [ "${RUN_ATTEMPT}" = "1" ]; then
+            exit 0
+          fi
+          case "${TRIGGERING_ACTOR}" in
+            rservant | 'github-actions[bot]') exit 0 ;;
+          esac
+          echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
+          exit 1
+
       - name: Checkout code
         uses: actions/checkout@v7
 

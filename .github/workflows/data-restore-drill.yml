@@ -64,6 +64,24 @@ jobs:
     # `!cancelled()` would otherwise run past a failed guard (the gate test in
     # dataRestoreDrill.test.ts).
     steps:
+      # Dispatches and re-runs must come from an allowed actor; first-attempt
+      # automatic runs pass. Pinned by prodWorkflowActorGuard.test.ts.
+      - name: Guard manual and re-run starts by actor
+        id: actor
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [ "${EVENT_NAME}" != "workflow_dispatch" ] && [ "${RUN_ATTEMPT}" = "1" ]; then
+            exit 0
+          fi
+          case "${TRIGGERING_ACTOR}" in
+            rservant | 'github-actions[bot]') exit 0 ;;
+          esac
+          echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
+          exit 1
+
       - name: Refuse any ref but main
         id: ref
         env:
@@ -90,18 +108,18 @@ jobs:
           [[ "${REPORT_ISSUES}" =~ ${issues} ]] || { echo "::error::report_issues must be issue numbers"; exit 1; }
 
       - name: Checkout code
-        if: github.ref == 'refs/heads/main' && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
+        if: github.ref == 'refs/heads/main' && steps.actor.outcome == 'success' && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
         uses: actions/checkout@v7
 
       - name: Setup Node.js
-        if: github.ref == 'refs/heads/main' && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
+        if: github.ref == 'refs/heads/main' && steps.actor.outcome == 'success' && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
         uses: actions/setup-node@v7
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
 
       - name: Install dependencies
-        if: github.ref == 'refs/heads/main' && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
+        if: github.ref == 'refs/heads/main' && steps.actor.outcome == 'success' && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
         run: npm ci
 
       # An empty reader variable must fail here, before auth: the auth action
@@ -112,7 +130,7 @@ jobs:
         id: reader
         if: >-
           !cancelled() && github.ref == 'refs/heads/main'
-          && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
+          && steps.actor.outcome == 'success' && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
         continue-on-error: true
         env:
           READER_SA: ${{ vars.GCP_DATA_READER_SA }}
@@ -126,7 +144,7 @@ jobs:
         id: auth
         if: >-
           !cancelled() && github.ref == 'refs/heads/main'
-          && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
+          && steps.actor.outcome == 'success' && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
           && steps.reader.outcome == 'success'
         continue-on-error: true
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
@@ -137,7 +155,7 @@ jobs:
       - name: Set up Cloud SDK
         if: >-
           !cancelled() && github.ref == 'refs/heads/main'
-          && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
+          && steps.actor.outcome == 'success' && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
           && steps.auth.outcome == 'success'
         uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
         with:
@@ -146,7 +164,7 @@ jobs:
       - name: Log Cloud SDK version
         if: >-
           !cancelled() && github.ref == 'refs/heads/main'
-          && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
+          && steps.actor.outcome == 'success' && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
           && steps.auth.outcome == 'success'
         run: gcloud version
 
@@ -157,7 +175,7 @@ jobs:
         id: enumerate
         if: >-
           !cancelled() && github.ref == 'refs/heads/main'
-          && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
+          && steps.actor.outcome == 'success' && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
           && steps.auth.outcome == 'success'
         continue-on-error: true
         env:
@@ -197,7 +215,7 @@ jobs:
       - name: Attach the full plan
         if: >-
           !cancelled() && github.ref == 'refs/heads/main'
-          && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
+          && steps.actor.outcome == 'success' && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: data-restore-plan-dry-run
@@ -214,7 +232,7 @@ jobs:
         id: intent
         if: >-
           !cancelled() && github.ref == 'refs/heads/main'
-          && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
+          && steps.actor.outcome == 'success' && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
         run: env -u GITHUB_RUN_ID npx tsx scripts/data-auto-restore.ts intent
         env:
           DATA_AUTO_RESTORE: 'dry-run'
@@ -235,7 +253,7 @@ jobs:
       - name: Comment the drill plan on the report issues
         if: >-
           !cancelled() && github.ref == 'refs/heads/main'
-          && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
+          && steps.actor.outcome == 'success' && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
           && steps.intent.outputs.file_issue == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -262,7 +280,7 @@ jobs:
       - name: Fail the drill when the plan was not enumerated
         if: >-
           !cancelled() && github.ref == 'refs/heads/main'
-          && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
+          && steps.actor.outcome == 'success' && steps.ref.outcome == 'success' && steps.inputcheck.outcome == 'success'
           && steps.enumerate.outcome != 'success'
         run: |
           echo "::error title=Restore drill::the plan was not enumerated cleanly (refused entries or a failure); the comment and the enumerate step log say which"
