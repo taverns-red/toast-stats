@@ -298,7 +298,7 @@ jobs:
           echo "Expires: $EXPIRES"
 
       - name: Post sticky PR comment with preview URL
-        uses: marocchino/sticky-pull-request-comment@v3
+        uses: marocchino/sticky-pull-request-comment@v4
         with:
           header: pr-preview
           message: |
@@ -1105,7 +1105,7 @@ jobs:
       - name: Post the verdict and timing in the sticky preview comment
         if: needs.preview.outputs.heavy == 'true' && steps.timing.outcome == 'success'
         continue-on-error: true
-        uses: marocchino/sticky-pull-request-comment@v3
+        uses: marocchino/sticky-pull-request-comment@v4
         with:
           header: pr-preview
           path: ${{ runner.temp }}/preview-comment.md
