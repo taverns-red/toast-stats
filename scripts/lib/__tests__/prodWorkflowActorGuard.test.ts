@@ -11,6 +11,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { parse } from 'yaml'
 import { topLevelConjuncts } from '../prodWriteGuard.js'
+import { actionsWriteGrants } from '../actionsWritePermission.js'
 
 const ROOT = process.cwd()
 const WORKFLOW_DIR = path.resolve(ROOT, '.github/workflows')
@@ -165,12 +166,42 @@ describe('prod workflow actor guard', () => {
   )
 
   it('grants actions: write in no workflow, so the bot cannot launder a start', () => {
-    const offenders = FILES.filter(f =>
-      /^\s*actions:\s*write\b/m.test(
-        fs.readFileSync(path.join(WORKFLOW_DIR, f), 'utf-8')
-      )
+    const offenders = FILES.filter(
+      f =>
+        actionsWriteGrants(fs.readFileSync(path.join(WORKFLOW_DIR, f), 'utf-8'))
+          .length > 0
     )
     expect(offenders).toEqual([])
+  })
+
+  describe('actionsWriteGrants', () => {
+    const wrap = (top: string, job: string) =>
+      `name: x\non: push\n${top}\njobs:\n  a:\n    runs-on: x\n${job}    steps: []\n`
+    it.each([
+      ['workflow write-all', wrap('permissions: write-all', '')],
+      ['job write-all', wrap('', '    permissions: write-all\n')],
+      [
+        'workflow block map',
+        wrap('permissions:\n  actions: write\n  contents: read', ''),
+      ],
+      ['job flow map', wrap('', '    permissions: { actions: write }\n')],
+      [
+        'quoted keys and values',
+        wrap('', '    permissions:\n      "actions": "write"\n'),
+      ],
+    ])('flags %s', (_label, text) => {
+      expect(actionsWriteGrants(text).length).toBeGreaterThan(0)
+    })
+    it.each([
+      ['no permissions', wrap('', '')],
+      ['read-all', wrap('permissions: read-all', '')],
+      ['actions read', wrap('permissions:\n  actions: read', '')],
+      ['other write', wrap('', '    permissions:\n      contents: write\n')],
+      ['empty map', wrap('permissions: {}', '')],
+      ['comment only', wrap('# actions: write is banned', '')],
+    ])('passes %s', (_label, text) => {
+      expect(actionsWriteGrants(text)).toEqual([])
+    })
   })
 
   it('uses one identical guard step everywhere', () => {
