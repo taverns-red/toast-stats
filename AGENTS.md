@@ -44,7 +44,7 @@ All workspaces enforce minimum coverage thresholds via Vitest:
 | Lines    | 50%     |
 | Branches | 40%     |
 
-Coverage is checked on every `git push` and in CI. PRs that reduce coverage below the floor are rejected.
+Coverage is checked in CI. PRs that reduce coverage below the floor are rejected.
 
 ## Quality Gates
 
