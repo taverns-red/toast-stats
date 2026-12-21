@@ -14,11 +14,14 @@
 # holds the originals. Each run has its own stamp, so a stopped run is resumed
 # by running it again.
 #
-# round_coordinates also rounds lat/lng to 3 decimals. The script refuses it
-# until the forward rounding change is merged, and it needs its own phrase.
+# round_coordinates also rounds lat/lng to 3 decimals, with its own phrase.
+# The script refuses it until the forward rounding change is merged, and a prod
+# write must include it. The other conditions for a prod write are in
+# prodWriteRefusal (scripts/lib/streetRewrite.ts).
 #
 # Signs in as the pipeline identity, from main only, in the data-pipeline
-# concurrency group. The backup needs the owner's grant on the street-3593-
+# concurrency group, joined only after a check that no data-pipeline run is
+# waiting: a second waiting run would cancel it. The backup needs the owner's grant on the street-3593-
 # prefix. Pinned by scripts/lib/__tests__/streetRewriteWorkflow.test.ts.
 
 name: Street Rewrite
@@ -70,7 +73,7 @@ on:
         type: string
         default: ''
       round_coordinates:
-        description: 'Also round lat/lng to 3 decimals (refused until forward rounding is merged)'
+        description: 'Also round lat/lng to 3 decimals (needed for a prod write; refused until forward rounding is merged)'
         required: false
         type: boolean
         default: false
@@ -83,14 +86,33 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: data-pipeline
-  cancel-in-progress: false
-
 jobs:
+  # A group keeps one waiting run, so joining it while a daily run waits would
+  # cancel the daily. This job is outside the group.
+  preflight:
+    name: 'check no data-pipeline run is waiting (#3593)'
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: read
+    timeout-minutes: 5
+    steps:
+      - name: Refuse while a data-pipeline run is queued or in progress
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BUSY=$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow data-pipeline.yml --limit 100 --json status --jq '[.[] | select(.status != "completed")] | length')
+          if [ "${BUSY}" != "0" ]; then
+            echo "::error title=Street rewrite::a data-pipeline run is queued or in progress (${BUSY:-unknown}); start this again after it finishes"
+            exit 1
+          fi
+
   rewrite:
     name: 'remove past club streets (#3593)'
+    needs: preflight
     runs-on: ubuntu-26.04
+    concurrency:
+      group: data-pipeline
+      cancel-in-progress: false
     # No environment: it would change the OIDC subject the pipeline
     # identity's binding admits.
     permissions:
@@ -215,6 +237,7 @@ jobs:
           STAMP: ${{ steps.mode.outputs.stamp }}
           ROUND: ${{ inputs.round_coordinates }}
           CONFIRM_ROUNDING: ${{ inputs.confirm_rounding }}
+          DATA_AUTO_RESTORE: ${{ vars.DATA_AUTO_RESTORE }}
         run: |
           OUT="${RUNNER_TEMP}/street-rewrite"
           ARGS=(--from "${FROM}" --to "${TO}" --families "${FAMILIES}" --out-dir "${OUT}")

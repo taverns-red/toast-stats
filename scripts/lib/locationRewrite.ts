@@ -371,12 +371,12 @@ function newSchemaIssues(
   return [...issueKeys(schema.safeParse(after))].filter(k => !old.has(k)).length
 }
 
-type Decoded = { text: string; layers: number } | null
+type Decoded = { text: string; data: Buffer; layers: number } | null
 
 export function decodeStored(stored: Buffer): Decoded {
   try {
     const { data, layers } = peelGzipLayers(stored)
-    return { text: data.toString('utf-8'), layers }
+    return { text: data.toString('utf-8'), data, layers }
   } catch (err) {
     if (err instanceof GzipLayerError) return null
     throw err
@@ -407,7 +407,7 @@ export function rewriteLocation(stored: Buffer, kind: RowKind): RewriteOutcome {
   if (values === 0 && countKeys(value).locationNonEmpty === 0) {
     return { kind: 'clean' }
   }
-  const format = detectJsonFormat(decoded.text)
+  const format = detectJsonFormat(decoded.data)
   if (format === null)
     return { kind: 'skip', reason: 'format-not-reproducible' }
   const fixed = fixLocations(value, kind)

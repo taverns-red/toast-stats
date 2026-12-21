@@ -9,9 +9,8 @@
  * Counts, paths and commands only; no value is ever written.
  */
 
-import { runCensus, type CensusObject } from './locationCensus.js'
+import { familyOf, runCensus, type CensusObject } from './locationCensus.js'
 import type { RestorePlan } from './dataRestorePlan.js'
-import { FORWARD_ROUNDING_MERGED } from './streetRewrite.js'
 
 const SNAPSHOT = /^snapshots\/(\d{4}-\d{2}-\d{2})\//
 
@@ -25,22 +24,25 @@ export function restoredDates(plan: RestorePlan): string[] {
   return [...dates].sort()
 }
 
+/** A comment holds 65,536 characters; each command is about 230. */
+const MAX_COMMANDS = 100
+
 function fixSteps(dates: readonly string[]): string[] {
-  const range = `-f from=${dates[0]} -f to=${dates.at(-1)}`
-  const rounding = FORWARD_ROUNDING_MERGED
-    ? ' -f round_coordinates=true -f confirm_rounding="round coordinates in prod"'
-    : ''
-  const run = `gh workflow run street-rewrite.yml --ref main -f target=prod ${range}`
+  const command = (date: string) =>
+    `gh workflow run street-rewrite.yml --ref main -f target=prod -f from=${date} -f to=${date} -f dry_run=false -f confirm="remove street in prod" -f round_coordinates=true -f confirm_rounding="round coordinates in prod"`
+  const rest = dates.length - MAX_COMMANDS
   return [
     '',
-    'The owner starts the rewrite for the restored dates. Dry run first, then the write:',
+    'The owner starts the rewrite, one command per restored date, one at a time: wait for each run to finish, because a second waiting run cancels the first. Use `-f dry_run=true` to see counts first.',
     '',
     '```',
-    `${run} -f dry_run=true`,
-    `${run} -f dry_run=false -f confirm="remove street in prod"${rounding}`,
+    ...dates.slice(0, MAX_COMMANDS).map(command),
     '```',
+    ...(rest > 0
+      ? ['', `Then the same command for the other ${rest} dates listed above.`]
+      : []),
     '',
-    'The write run purges the CDN itself. To purge again by hand:',
+    'Each run purges the CDN itself. To purge again by hand:',
     '',
     '```',
     "gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*'",
@@ -74,7 +76,13 @@ export async function restoreCensus(
     }
   }
   const { summary } = result
-  const unread = summary.objectsInScope === 0 || summary.errors > 0
+  const read = new Set(
+    objects
+      .filter(o => familyOf(o.name, 'all') !== null)
+      .map(o => SNAPSHOT.exec(o.name)?.[1])
+  )
+  const missing = dates.filter(d => !read.has(d))
+  const unread = missing.length > 0 || summary.errors > 0
   const found = Object.entries(summary.families)
     .map(([family, t]) => ({
       family,
@@ -92,8 +100,11 @@ export async function restoreCensus(
   if (unread) {
     lines.push(
       '',
-      '**The census could not check the restore.** It read no file, or failed to read one. Run it again before treating the restore as clean.'
+      '**The census could not check the restore.** A restored date had no file to read, or a read failed. Run it again before treating the restore as clean.'
     )
+    if (missing.length > 0) {
+      lines.push('', `No file read for ${missing.join(', ')}.`)
+    }
   }
   if (!opts.on) {
     lines.push(

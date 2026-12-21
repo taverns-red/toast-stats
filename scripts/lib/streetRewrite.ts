@@ -332,7 +332,7 @@ export function rewriteStreetObject(
   const streets = found.streetNonEmpty
   const coordinates = opts.roundCoordinates ? found.coordinatesOver3dp : 0
   if (streets === 0 && coordinates === 0) return { kind: 'clean' }
-  const format = detectJsonFormat(decoded.text)
+  const format = detectJsonFormat(decoded.data)
   if (format === null) return skip('format-not-reproducible')
   const next = change(value, opts.roundCoordinates)
   if (addsSchemaIssues(name, value, next)) return skip('schema-regression')
@@ -843,7 +843,45 @@ export interface StreetArgs {
   checkCdn: string | null
 }
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/
+/** A YYYY-MM-DD date that exists. */
+export function isRealDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const t = Date.parse(`${value}T00:00:00Z`)
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === value
+}
+
+/**
+ * "Re-run failed jobs" replays the old workflow, which restores with no
+ * census, for longer than the restore's 13-day limit allows.
+ */
+const RERUN_DAYS = 13
+
+/** Why a prod write is refused today, or null. */
+function prodWriteRefusal(
+  gate: StreetGate,
+  roundCoordinates: boolean
+): string | null {
+  const { checkSince, today } = gate
+  if (!gate.forwardRoundingMerged) {
+    return 'a prod write waits for the forward rounding change (FORWARD_ROUNDING_MERGED)'
+  }
+  if (checkSince === null) {
+    return 'a prod write is refused while the post-restore check is off (POST_RESTORE_CHECK_SINCE)'
+  }
+  if (!isRealDate(checkSince) || checkSince > today) {
+    return 'POST_RESTORE_CHECK_SINCE is not a past date'
+  }
+  if (!roundCoordinates) {
+    return 'a prod write rounds coordinates in the same pass (--round-coordinates)'
+  }
+  // Anything but the two modes that restore nothing counts as execute.
+  const restores = !['off', 'dry-run'].includes(gate.autoRestore ?? '')
+  const days = (Date.parse(today) - Date.parse(checkSince)) / 86_400_000
+  if (restores && days <= RERUN_DAYS) {
+    return `DATA_AUTO_RESTORE can restore: wait until more than ${RERUN_DAYS} days after ${checkSince}`
+  }
+  return null
+}
 
 /** Our own usage text on refusal; never text from an input file. */
 /** What a prod write depends on. */
@@ -875,7 +913,9 @@ export function parseStreetArgs(
   const from = value('--from') || null
   const to = value('--to') || null
   for (const d of [from, to]) {
-    if (d !== null && !DATE.test(d)) return refuse('dates must be YYYY-MM-DD')
+    if (d !== null && !isRealDate(d)) {
+      return refuse('dates must be real dates, YYYY-MM-DD')
+    }
   }
   if (from !== null && to !== null && from > to) {
     return refuse('--from is after --to')
@@ -908,10 +948,9 @@ export function parseStreetArgs(
     return refuse('clubs-by-region has no street; it needs --round-coordinates')
   }
   const execute = argv.includes('--execute')
-  if (execute && name === 'prod' && gate.checkSince === null) {
-    return refuse(
-      'a prod write is refused while the post-restore check is off (POST_RESTORE_CHECK_SINCE)'
-    )
+  if (execute && name === 'prod') {
+    const why = prodWriteRefusal(gate, roundCoordinates)
+    if (why !== null) return refuse(why)
   }
   if (execute && value('--confirm') !== target.confirm) {
     return refuse(`--execute on ${name} needs the confirmation phrase`)

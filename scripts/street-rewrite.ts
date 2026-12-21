@@ -42,14 +42,18 @@ async function checkCensus(args: StreetArgs, file: string): Promise<void> {
     args.families,
     args.roundCoordinates
   )
+  // A census that read nothing proves nothing.
   const clean =
-    left.objects === 0 && left.unrecognised === 0 && left.errors === 0
+    census.objectsInScope > 0 &&
+    left.objects === 0 &&
+    left.unrecognised === 0 &&
+    left.errors === 0
   const lines = [
     '## Census after the street rewrite (#3593)',
     '',
     clean
       ? `Clean: 0 objects with a street, families ${args.families}.`
-      : `NOT clean: ${left.objects} objects remain, ${left.unrecognised} unrecognised keys; the census failed to read ${left.errors}.`,
+      : `NOT clean: ${census.objectsInScope} objects read, ${left.objects} objects remain, ${left.unrecognised} unrecognised keys; the census failed to read ${left.errors}.`,
     ...Object.entries(left.byFamily).map(([f, n]) => `- ${f}: ${n}`),
   ]
   await writeFile(
@@ -135,6 +139,12 @@ export async function main(
     result.objectsCsv
   )
   process.stdout.write(json)
+  if (result.summary.objectsInScope === 0) {
+    console.error(
+      '::error::[street-rewrite] 0 objects in scope; check the dates and families'
+    )
+    process.exitCode = 1
+  }
   const t = result.summary.total
   if (t.errors + t.backupFailed + t.preconditionFailed + t.skipped > 0) {
     console.error(

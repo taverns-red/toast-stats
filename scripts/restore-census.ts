@@ -18,7 +18,7 @@ import { censusObjects } from './lib/gcsMedia.js'
 import { restoreCensus, restoredDates } from './lib/restoreCensus.js'
 import type { CensusObject } from './lib/locationCensus.js'
 import { PROD_BUCKET } from './lib/locationRewrite.js'
-import { POST_RESTORE_CHECK_SINCE } from './lib/streetRewrite.js'
+import { POST_RESTORE_CHECK_SINCE, isRealDate } from './lib/streetRewrite.js'
 
 type Value = (flag: string) => string | undefined
 
@@ -30,8 +30,7 @@ async function datesFromArgs(value: Value): Promise<string[] | null> {
     )
   }
   const dates = (value('--dates') ?? '').split(',').filter(Boolean)
-  const valid = dates.every(d => /^\d{4}-\d{2}-\d{2}$/.test(d))
-  return dates.length > 0 && valid ? dates.sort() : null
+  return dates.length > 0 && dates.every(isRealDate) ? dates.sort() : null
 }
 
 export interface Deps {
