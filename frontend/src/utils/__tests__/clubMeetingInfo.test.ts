@@ -62,6 +62,21 @@ describe('toastmastersClubPageUrl', () => {
   })
 })
 
+describe('the club street is never shown (#3593)', () => {
+  it('builds the place from city, region and country only', () => {
+    // Files published before the collector change still carry the street.
+    expect(buildClubMeetingInfo(LIVE_SHAPE)?.place).toBe('Kingston, ON, Canada')
+  })
+
+  it('shows no place when the street is all there is', () => {
+    const info = buildClubMeetingInfo({
+      ...LIVE_SHAPE,
+      address: { street: '123 Example St' },
+    })
+    expect(info?.place).toBeNull()
+  })
+})
+
 describe('buildClubMeetingInfo', () => {
   it('builds schedule, mode, place, website and contact link from the live shape', () => {
     const info = buildClubMeetingInfo(LIVE_SHAPE)

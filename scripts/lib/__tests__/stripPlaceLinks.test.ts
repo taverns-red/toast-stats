@@ -113,7 +113,7 @@ const oracle = (original: string): string =>
     .split('\n')
     .flatMap(line => {
       if (line.includes(`"street": ${JSON.stringify(LINKED_STREET)}`)) {
-        return [line.replace(LINKED_STREET, '9999 Overland Ave')]
+        return []
       }
       if (line.includes(`"street": ${JSON.stringify(ONLY_LINK)}`)) return []
       if (line.includes(`"street": ${JSON.stringify(CREDENTIAL_STREET)}`)) {
@@ -127,12 +127,14 @@ const oracle = (original: string): string =>
     .join('\n')
 
 describe('scrubPlaceLinks (#2069)', () => {
-  it("keeps club 977's street and drops its label and link", () => {
+  // #3593: no street is published, so a dirty one goes whole.
+  it("removes club 977's street along with its label and link", () => {
     const { value, scrubbed } = scrubPlaceLinks(linkedClub())
     expect(value).toMatchObject({
-      address: { street: '9999 Overland Ave', city: 'Culver City' },
+      address: { city: 'Culver City' },
       meetingDay: 'Tuesday',
     })
+    expect((value as { address: object }).address).not.toHaveProperty('street')
     expect(scrubbed).toBe(2)
   })
 
