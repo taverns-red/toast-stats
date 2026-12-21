@@ -280,14 +280,58 @@ describe('meetingModeFromText (#1789)', () => {
     }
   )
 
-  it('keeps the day-text mode words: "remote" in the day does not override a venue', () => {
+  // #3458, agreed with Red District: this changed from in-person.
+  it('reads "remote attendance available" at a venue as hybrid', () => {
     const [slot] =
       parseMeetingSchedule({
         meetingDay: 'Tuesday, remote attendance available',
         meetingTime: '7pm',
         location: 'City Hall',
       }) ?? []
-    expect(slot?.mode).toBe('in-person')
+    expect(slot?.mode).toBe('hybrid')
+  })
+
+  // #3458: the shared fixture writes every link as "[link]".
+  it.each([
+    ['https://us02web.zoom.us/j/123456789', undefined, 'online'],
+    ['https://meet.google.com/abc-defg-hij', undefined, 'online'],
+    ['https://bit.ly/abc123<br>Collab Space', undefined, 'hybrid'],
+    ['https://www.example.org/our-club<br>Collab Space', false, 'in-person'],
+  ])('reads the meeting link in %j', (location, flag, mode) => {
+    const [slot] =
+      parseMeetingSchedule({
+        meetingDay: 'Tuesday',
+        location,
+        allowsVirtualAttendance: flag,
+      }) ?? []
+    expect(slot?.mode).toBe(mode)
+  })
+
+  // #3458: only a flag TI set to true makes a bare venue unknown.
+  it.each([
+    [true, undefined],
+    [false, 'in-person'],
+    [null, 'in-person'],
+  ])('reads a bare venue with the flag %j as %j', (flag, mode) => {
+    const [slot] =
+      parseMeetingSchedule({
+        meetingDay: 'Tuesday',
+        location: 'City Hall',
+        allowsVirtualAttendance: flag,
+      }) ?? []
+    expect(slot?.mode).toBe(mode)
+  })
+
+  it('keeps lastWeek for old readers beside weeksFromEnd', () => {
+    const entries =
+      parseMeetingSchedule({
+        meetingDay: 'Tuesday',
+        location:
+          'In person the last two Tuesdays of the month<br>Online meetings',
+      }) ?? []
+    const venue = entries.find(e => e.mode === 'in-person')
+    expect(venue).toMatchObject({ lastWeek: true, weeksFromEnd: [-2, -1] })
+    expect(venue).not.toHaveProperty('weeksOfMonth')
   })
 
   it('takes the venue mode for a week whose day-text mode is negated', () => {

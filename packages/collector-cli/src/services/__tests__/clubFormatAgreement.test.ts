@@ -3,8 +3,7 @@
  * and its wording file are vendored byte for byte from
  * taverns-red/red-district@93c6ccf (lib/clubs/fixtures/).
  *
- * Not compared: `virtualAttendance` and `mapped` (not parser outputs), and
- * `label` (display only; our schema has no field for it).
+ * Not compared: `virtualAttendance` and `mapped` (not parser outputs).
  */
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -28,6 +27,7 @@ interface FixtureEntry {
   weeksOfMonth?: number[]
   months?: number[]
   cadence?: 'weekly' | 'biweekly'
+  label?: string
 }
 
 interface FixtureCase {
@@ -37,6 +37,7 @@ interface FixtureCase {
     MeetingTime: string | null
     Location: string | null
     Street: string | null
+    AllowsVirtualAttendance: boolean | null
   }
   expected: { entries: FixtureEntry[]; format: string }
 }
@@ -51,6 +52,7 @@ const parse = ({ fac }: FixtureCase): MeetingScheduleEntry[] =>
     meetingTime: fac.MeetingTime,
     location: fac.Location,
     street: fac.Street,
+    allowsVirtualAttendance: fac.AllowsVirtualAttendance,
   }) ?? []
 
 /** Rule 3 of #3458: the club format from the per-entry modes. */
@@ -68,10 +70,13 @@ function clubFormat(modes: Mode[]): string {
   return 'unknown'
 }
 
-/** Our `lastWeek: true` is the fixture's week -1. */
+/** The fixture counts from the end with negative numbers: `lastWeek` is
+ *  week -1, and `weeksFromEnd` holds any that go further back. */
 const weeksOf = (entry: MeetingScheduleEntry): number[] => [
-  ...(entry.lastWeek ? [-1] : []),
-  ...(entry.weeksOfMonth ?? []),
+  ...new Set([
+    ...(entry.weeksFromEnd ?? (entry.lastWeek ? [-1] : [])),
+    ...(entry.weeksOfMonth ?? []),
+  ]),
 ]
 
 /** Sorted and de-duplicated: the fixture compares entries as a set. */
@@ -81,10 +86,11 @@ const detail = (
   mode: Mode,
   weeks: number[],
   months: number[] | undefined,
-  cadence: string | undefined
+  cadence: string | undefined,
+  label: string | undefined
 ): string =>
   `${mode} weeks=${[...weeks].sort((a, b) => a - b).join(',')} ` +
-  `months=${months?.join(',') ?? ''} cadence=${cadence ?? ''}`
+  `months=${months?.join(',') ?? ''} cadence=${cadence ?? ''} label=${label ?? ''}`
 
 describe('shared club-format fixture (#3458)', () => {
   it.each(Object.entries(PINNED))('%s matches the pinned copy', (file, sha) => {
@@ -109,18 +115,19 @@ describe('shared club-format fixture (#3458)', () => {
 
     // Cadence is compared only when the fixture states one for the case: it
     // leaves it out for a bare day name, and never says "monthly".
-    it('entries: mode, weeks, months, stated cadence', () => {
+    it('entries: mode, weeks, months, stated cadence, label', () => {
       const statesCadence = expected.entries.some(e => e.cadence)
       const ours = parse(testCase).map(e =>
         detail(
           e.mode ?? 'none',
           weeksOf(e),
           e.months,
-          statesCadence && e.cadence !== 'monthly' ? e.cadence : undefined
+          statesCadence && e.cadence !== 'monthly' ? e.cadence : undefined,
+          e.label
         )
       )
       const theirs = expected.entries.map(e =>
-        detail(e.mode, e.weeksOfMonth ?? [], e.months, e.cadence)
+        detail(e.mode, e.weeksOfMonth ?? [], e.months, e.cadence, e.label)
       )
       expect(asSet(ours)).toEqual(asSet(theirs))
     })
