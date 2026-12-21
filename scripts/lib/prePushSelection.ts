@@ -21,8 +21,8 @@ export interface PrePushDeps {
   /** git's pre-push input, one `<ref> <sha> <remote ref> <remote sha>` a line */
   stdin: string
   git: Git
-  /** Runs a command and returns its exit code. */
-  run: (command: string[]) => number
+  /** Runs a command in a directory and returns its exit code. */
+  run: (command: string[], dir: string) => number
   log: (message: string) => void
   /** The repo root. */
   cwd: string
@@ -140,7 +140,8 @@ export function runPrePush(deps: PrePushDeps): number {
         '--workspace=frontend',
         '--',
         '--maxWorkers=2',
-      ])
+      ]),
+      ''
     )
   }
 
@@ -172,7 +173,7 @@ export function runPrePush(deps: PrePushDeps): number {
           '--passWithNoTests',
           ...run.files.map(f => `${deps.cwd}/${f}`),
         ]
-    const status = deps.run(locked(['npx', 'vitest', ...command]))
+    const status = deps.run(locked(['npx', 'vitest', ...command]), '')
     if (status !== 0) return status
   }
   return 0

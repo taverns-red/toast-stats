@@ -174,6 +174,7 @@ describe('planRuns (#3604)', () => {
 describe('runPrePush (#3604)', () => {
   function deps(files: string[] | null, status = 0, deleted: string[] = []) {
     const commands: string[][] = []
+    const dirs: string[] = []
     const logs: string[] = []
     const d: PrePushDeps = {
       stdin: ref(A, B),
@@ -185,14 +186,15 @@ describe('runPrePush (#3604)', () => {
         if (!args.includes('--diff-filter=D')) return answer(args)
         return files ? deleted.map(f => `${f}\0`).join('') : null
       },
-      run: command => {
+      run: (command, dir) => {
         commands.push(command)
+        dirs.push(dir)
         return status
       },
       log: message => logs.push(message),
       cwd: '/repo',
     }
-    return { d, commands, logs }
+    return { d, commands, dirs, logs }
   }
 
   it('runs vitest related under the test lock with 2 workers', () => {
@@ -214,6 +216,22 @@ describe('runPrePush (#3604)', () => {
         '--passWithNoTests',
         '/repo/frontend/src/a.ts',
       ],
+    ])
+  })
+
+  // CI runs each workspace's tests from its own directory, and some tests
+  // resolve fixtures from it (pmtilesFixture.test.ts).
+  it('starts each run in the directory its tests expect', () => {
+    const { d, dirs } = deps([
+      'frontend/a.ts',
+      'packages/mcp-server/b.ts',
+      'scripts/c.ts',
+    ])
+    expect(runPrePush(d)).toBe(0)
+    expect(dirs).toEqual([
+      '/repo/frontend',
+      '/repo/packages/mcp-server',
+      '/repo',
     ])
   })
 
