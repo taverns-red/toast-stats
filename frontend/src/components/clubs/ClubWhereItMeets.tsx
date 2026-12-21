@@ -1,4 +1,5 @@
 import type { ClubMeetingInfo } from '../../utils/clubMeetingInfo'
+import { ListedWrongNote } from './ListedWrongNote'
 
 /* #3409 — the longest schedule kept whole on phones. A whole item longer
  * than the line wraps inside its own full-width box and pushes the next fact
@@ -30,15 +31,9 @@ export function ClubWhereItMeets({ info }: { info: ClubMeetingInfo | null }) {
     season ||
     holidayNote ||
     info.mode ||
+    info.formatNote ||
     info.place
   )
-  const hasLinks = !!(
-    info.websiteUrl ||
-    info.contactUrl ||
-    info.scheduleNote ||
-    info.placeNote
-  )
-
   // #1843 — two lists: the facts (one ellipsized line on phones; the full
   // place is printed again under the mini-map) and the links (their own
   // 44px row on phones, so neither is truncated away).
@@ -88,6 +83,11 @@ export function ClubWhereItMeets({ info }: { info: ClubMeetingInfo | null }) {
               <span>{info.mode}</span>
             </li>
           )}
+          {info.formatNote && (
+            <li className="club-meets__item">
+              <span>{info.formatNote}</span>
+            </li>
+          )}
           {info.place && (
             <li className="club-meets__item">
               <svg
@@ -108,43 +108,44 @@ export function ClubWhereItMeets({ info }: { info: ClubMeetingInfo | null }) {
           )}
         </ul>
       )}
-      {hasLinks && (
-        <ul className="club-meets__links" aria-label="Club links">
-          {info.websiteUrl && (
-            <li className="club-meets__item club-meets__item--website">
-              <a
-                className="club-meets__link"
-                href={info.websiteUrl}
-                {...external}
-                aria-label="Club website (opens in a new tab)"
-              >
-                Website <span aria-hidden="true">↗</span>
-              </a>
-            </li>
-          )}
-          {/* #2247 — TI's day/time arrived as "?" text: say so beside
+      <ul className="club-meets__links" aria-label="Club links">
+        {info.websiteUrl && (
+          <li className="club-meets__item club-meets__item--website">
+            <a
+              className="club-meets__link"
+              href={info.websiteUrl}
+              {...external}
+              aria-label="Club website (opens in a new tab)"
+            >
+              Website <span aria-hidden="true">↗</span>
+            </a>
+          </li>
+        )}
+        {/* #2247 — TI's day/time arrived as "?" text: say so beside
               the link that has the real schedule. */}
-          {info.scheduleNote && (
-            <li className="club-meets__item">{info.scheduleNote}</li>
-          )}
-          {/* #2268 — likewise for address parts TI sent as "?" text. */}
-          {info.placeNote && (
-            <li className="club-meets__item">{info.placeNote}</li>
-          )}
-          {info.contactUrl && (
-            <li className="club-meets__item">
-              <a
-                className="club-meets__link"
-                href={info.contactUrl}
-                {...external}
-                aria-label="Contact on toastmasters.org (opens in a new tab)"
-              >
-                Contact on toastmasters.org <span aria-hidden="true">↗</span>
-              </a>
-            </li>
-          )}
-        </ul>
-      )}
+        {info.scheduleNote && (
+          <li className="club-meets__item">{info.scheduleNote}</li>
+        )}
+        {/* #2268 — likewise for address parts TI sent as "?" text. */}
+        {info.placeNote && (
+          <li className="club-meets__item">{info.placeNote}</li>
+        )}
+        {info.contactUrl && (
+          <li className="club-meets__item">
+            <a
+              className="club-meets__link"
+              href={info.contactUrl}
+              {...external}
+              aria-label="Contact on toastmasters.org (opens in a new tab)"
+            >
+              Contact on toastmasters.org <span aria-hidden="true">↗</span>
+            </a>
+          </li>
+        )}
+        <li className="club-meets__item">
+          <ListedWrongNote />
+        </li>
+      </ul>
     </div>
   )
 }

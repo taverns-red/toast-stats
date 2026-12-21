@@ -3,7 +3,7 @@
  * Both read the parsed Find-a-Club `meetingSchedule[]` (#1789) and the
  * `allowsVirtualAttendance` flag on each club — no extra fetch.
  *
- * "Online only" is a club whose every parsed meeting is online. The
+ * The format comes from `clubMeetingFormat` (#3458). The
  * collector derives each meeting's `mode` from the club's own MeetingDay /
  * MeetingTime / Location text (`FacMeetingSchedule`), so this module never
  * reads the free-text day, time or location, and never a meeting link.
@@ -12,7 +12,11 @@
  * whose snapshot carries no such field for any club (before #1789, or an
  * enrichment-stripped date) is "Not available for this date".
  */
-import type { MeetingWeekday } from '@taverns-red/shared-contracts'
+import {
+  canAttendOnline,
+  clubMeetingFormat,
+  type MeetingWeekday,
+} from '@taverns-red/shared-contracts'
 import type { ClubTrend } from '../../hooks/useDistrictAnalytics'
 import { WEEKDAYS } from '../../utils/meetingHeatmap'
 import {
@@ -73,7 +77,7 @@ const ATTENDANCE_CATS: PinCategory[] = [
   },
   {
     key: 'online',
-    label: 'Online attendance possible',
+    label: 'Can attend online',
     fill: ATTENDANCE_FILLS.online,
     shape: 'fill50',
   },
@@ -111,26 +115,15 @@ const schedule = (c: ClubTrend) =>
 export type Attendance = 'inPerson' | 'online' | 'onlineOnly' | 'notStated'
 
 /**
- * How a club's members can attend. The club's own schedule text wins over
- * the coarse FAC flag: every meeting online → online only; the flag or any
- * online / hybrid meeting → online possible; a stated "no" or an in-person
- * meeting → in person only; otherwise not stated.
+ * How a club's members can attend, from the shared club format (#3458).
+ * An unknown club counts as online only if its listing allows virtual
+ * attendance. Tested in pinMeeting.test.ts.
  */
 export function attendanceOf(c: ClubTrend): Attendance {
-  const entries = schedule(c)
-  if (entries.length > 0 && entries.every(e => e.mode === 'online'))
-    return 'onlineOnly'
-  if (
-    c.allowsVirtualAttendance === true ||
-    entries.some(e => e.mode === 'online' || e.mode === 'hybrid')
-  )
-    return 'online'
-  if (
-    c.allowsVirtualAttendance === false ||
-    entries.some(e => e.mode === 'in-person')
-  )
-    return 'inPerson'
-  return 'notStated'
+  const format = clubMeetingFormat(c.meetingSchedule)
+  if (format === 'online') return 'onlineOnly'
+  if (format === 'in-person') return 'inPerson'
+  return canAttendOnline(c) ? 'online' : 'notStated'
 }
 
 function dayCategory(c: ClubTrend): PinCategory {
@@ -168,7 +161,7 @@ export function meetingModel(
   const note = !available
     ? `${title} is not available for ${date || 'this date'}.`
     : mode === 'attendance' && !scheduled
-      ? 'Online-only clubs are counted under “Online attendance possible” for this date.'
+      ? 'Online-only clubs are counted under “Can attend online” for this date.'
       : undefined
   return {
     mode,

@@ -76,10 +76,7 @@ describe('how members attend', () => {
     ).toBe('online')
   })
 
-  it('in person only needs a stated "no" or an in-person meeting; silence is "not stated"', () => {
-    expect(attendanceOf(club({ allowsVirtualAttendance: false }))).toBe(
-      'inPerson'
-    )
+  it('in person only needs an in-person meeting; silence is "not stated"', () => {
     expect(
       attendanceOf(
         club({ meetingSchedule: [{ day: 'Monday', mode: 'in-person' }] })
@@ -95,15 +92,18 @@ describe('how members attend', () => {
     const model = extendedModel('attendance', DATE, null, D61)
     const chips = legendChips(model, D61)
     expect(sum(chips)).toBe(161)
+    // #3458: TI's flag no longer moves an in-person schedule to "can attend
+    // online". These schedules predate the new parser, which leaves a bare
+    // venue with the flag on without a mode.
     expect(counts(chips)).toEqual({
-      online: 71,
-      inPerson: 45,
+      online: 27,
+      inPerson: 87,
       onlineOnly: 43,
-      notStated: 2,
+      notStated: 4,
     })
     expect(chips.map(c => c.label)).toEqual([
       'In person only',
-      'Online attendance possible',
+      'Can attend online',
       'Online only',
       'Not stated',
     ])

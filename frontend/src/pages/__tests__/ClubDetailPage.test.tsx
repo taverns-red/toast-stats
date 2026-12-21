@@ -551,6 +551,7 @@ describe('ClubDetailPage (#208)', () => {
             meetingDay: 'Tuesday',
             meetingTime: '7:30 pm',
             allowsVirtualAttendance: true,
+            meetingSchedule: [{ day: 'Tuesday', mode: 'hybrid' }],
           },
         ],
       },
@@ -561,7 +562,7 @@ describe('ClubDetailPage (#208)', () => {
     const { container } = renderWithRoute()
 
     expect(screen.getByText('Tuesday · 7:30 pm')).toBeInTheDocument()
-    expect(screen.getByText('Online or hybrid')).toBeInTheDocument()
+    expect(screen.getByText('Hybrid')).toBeInTheDocument()
     expect(
       screen.getByText('790 Edgar Street, Kingston, ON')
     ).toBeInTheDocument()
@@ -603,6 +604,7 @@ describe('ClubDetailPage (#208)', () => {
             meetingDay: 'Mondays',
             meetingTime: '18:30 - 20:00  Ottawa EST',
             allowsVirtualAttendance: true,
+            meetingSchedule: [{ day: 'Monday', mode: 'online' }],
           },
         ],
       },
@@ -612,7 +614,7 @@ describe('ClubDetailPage (#208)', () => {
 
     const { container } = renderWithRoute()
 
-    expect(screen.getByText('Meets online')).toBeInTheDocument()
+    expect(screen.getByText('Online')).toBeInTheDocument()
     expect(screen.getByText('Ottawa, ON')).toBeInTheDocument()
     // #1843: the hero link (≥768) and the phone row — both the filtered URL.
     const sites = screen.getAllByRole('link', { name: /club website/i })

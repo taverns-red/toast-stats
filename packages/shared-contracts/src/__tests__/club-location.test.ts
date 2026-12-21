@@ -60,26 +60,22 @@ describe('meetsOnlyOnline (#2160)', () => {
     ).toBe(false)
   })
 
-  it('is false when FAC says the club does not allow virtual attendance', () => {
+  // #3458: the club's own words decide; TI's flag does not.
+  it('is true for online words when FAC says no virtual attendance', () => {
     expect(
       meetsOnlyOnline(club('1', 'Kingston', 41.9, -74.0, ['online'], false))
-    ).toBe(false)
+    ).toBe(true)
   })
 
-  it('falls back to a city of "Virtual" / "Online" only when no meeting mode is known', () => {
+  it('does not read a city of "Virtual" / "Online" as the club\'s words', () => {
     const noMode = (city: string): ClubLocationInput => ({
       clubId: '1633651',
       coordinates: { lat: 30.2, lng: -97.7 },
       address: { city, country: 'United States' },
       allowsVirtualAttendance: true,
     })
-    expect(meetsOnlyOnline(noMode('Virtual'))).toBe(true)
-    expect(meetsOnlyOnline(noMode('Online'))).toBe(true)
-    expect(meetsOnlyOnline(noMode('Austin'))).toBe(false)
-    // A known in-person schedule wins over the place text.
-    expect(
-      meetsOnlyOnline(club('5829986', 'Virtual', 37.24, -121.79, ['in-person']))
-    ).toBe(false)
+    expect(meetsOnlyOnline(noMode('Virtual'))).toBe(false)
+    expect(meetsOnlyOnline(noMode('Online'))).toBe(false)
   })
 })
 

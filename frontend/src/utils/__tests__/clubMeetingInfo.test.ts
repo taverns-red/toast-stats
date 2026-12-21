@@ -39,6 +39,7 @@ const LIVE_SHAPE = {
   meetingTime: '7:30 pm',
   allowsVirtualAttendance: false,
   coordinates: { lat: 44.25, lng: -76.55 },
+  meetingSchedule: [{ day: 'Wednesday' as const, mode: 'hybrid' as const }],
 }
 
 describe('toastmastersClubPageUrl', () => {
@@ -67,7 +68,7 @@ describe('buildClubMeetingInfo', () => {
     const info = buildClubMeetingInfo(LIVE_SHAPE)
     expect(info).toEqual({
       schedule: 'Wed.1st and 3rd in person (2nd online) · 7:30 pm',
-      mode: 'In person',
+      mode: 'Hybrid',
       place: '790 Edgar Street, Court Building, Kingston, ON',
       websiteUrl: 'https://limestonetm.com/',
       contactUrl: 'https://www.toastmasters.org/Find-a-Club/00003045',
@@ -82,12 +83,12 @@ describe('buildClubMeetingInfo', () => {
     expect(serialised).not.toMatch(/mailto:|tel:/)
   })
 
-  it('labels virtual attendance as online or hybrid', () => {
+  it('keeps the parsed format whatever TI’s flag says (#3458)', () => {
     const info = buildClubMeetingInfo({
       ...LIVE_SHAPE,
       allowsVirtualAttendance: true,
     })
-    expect(info?.mode).toBe('Online or hybrid')
+    expect(info?.mode).toBe('Hybrid')
   })
 
   it('names the season and the holiday break from the parsed schedule (#3377)', () => {
@@ -126,8 +127,8 @@ describe('buildClubMeetingInfo', () => {
     ).not.toHaveProperty('season')
   })
 
-  it('omits the mode when attendance is unknown', () => {
-    const { allowsVirtualAttendance: _drop, ...rest } = LIVE_SHAPE
+  it('omits the mode when the format is unknown', () => {
+    const { meetingSchedule: _drop, ...rest } = LIVE_SHAPE
     void _drop
     expect(buildClubMeetingInfo(rest)?.mode).toBeNull()
   })
@@ -206,6 +207,7 @@ const LOS_AMIGOS_ONLINE = {
   meetingTime: '18:30 - 20:00  Ottawa EST',
   allowsVirtualAttendance: true,
   coordinates: { lat: 45.39933, lng: -75.72548 },
+  meetingSchedule: [{ day: 'Monday' as const, mode: 'online' as const }],
 }
 
 const PASSCODE_IN_STREET = {
@@ -241,7 +243,7 @@ describe('buildClubMeetingInfo — never a meeting link (#1879)', () => {
   })
 
   it('says the club meets online when its location is a meeting link', () => {
-    expect(buildClubMeetingInfo(LOS_AMIGOS_ONLINE)?.mode).toBe('Meets online')
+    expect(buildClubMeetingInfo(LOS_AMIGOS_ONLINE)?.mode).toBe('Online')
   })
 
   it('keeps a normal club website and the contact link', () => {
@@ -321,6 +323,7 @@ const CLUB_977 = {
   meetingDay: '1st Thu (online) | 3rd Thu (in-person)',
   meetingTime: '7:00 to 8:30 PM',
   allowsVirtualAttendance: true,
+  meetingSchedule: [{ day: 'Thursday' as const, mode: 'hybrid' as const }],
 }
 
 const SCHEMELESS_LINKS = [
@@ -364,7 +367,7 @@ describe('buildClubMeetingInfo — no link of any kind in the place (#2069)', ()
   })
 
   it('keeps the attendance mode when a street is left after the link', () => {
-    expect(buildClubMeetingInfo(CLUB_977)?.mode).toBe('Online or hybrid')
+    expect(buildClubMeetingInfo(CLUB_977)?.mode).toBe('Hybrid')
   })
 
   it('keeps the street after a Zoom link (D201 28675725 shape)', () => {
@@ -402,9 +405,11 @@ describe('buildClubMeetingInfo — no link of any kind in the place (#2069)', ()
     const info = buildClubMeetingInfo({
       ...CLUB_977,
       address: { ...CLUB_977.address, street: 'bit.ly/REDACTED00' },
+      // The collector reads a link-only street as online (#3458).
+      meetingSchedule: [{ day: 'Thursday', mode: 'online' }],
     })
     expect(info?.place).toBe('Culver City, CA')
-    expect(info?.mode).toBe('Meets online')
+    expect(info?.mode).toBe('Online')
   })
 
   it('drops a shortened website, which may hide a meeting link', () => {

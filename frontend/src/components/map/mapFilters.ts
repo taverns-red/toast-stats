@@ -11,10 +11,11 @@
  * division / area reuse the Clubs-table `?divisions=` / `?areas=` keys that
  * the territory legend chips already write. AND across facets, OR within.
  *
- * Privacy: online-capable is `allowsVirtualAttendance === true`, a boolean
- * and nothing else — never a meeting link, ID or passcode.
+ * Privacy: online-capable is `canAttendOnline` (#3458), read from parsed
+ * modes and a boolean — never a meeting link, ID or passcode. Tested in
+ * mapFilters.test.ts.
  */
-import { normalizeClubId } from '@taverns-red/shared-contracts'
+import { canAttendOnline, normalizeClubId } from '@taverns-red/shared-contracts'
 import type { ClubTrend } from '../../hooks/useDistrictAnalytics'
 import type { FilterSheetFacet } from '../filters/FilterSheet'
 import { fetchCdnDistrictSnapshot } from '../../services/cdn'
@@ -113,8 +114,7 @@ export function applyMapFilters(
       return v !== undefined && rounds.some(r => !v[r])
     })
   }
-  if (params.get('online') === ONLINE)
-    out = out.filter(c => c.allowsVirtualAttendance === true)
+  if (params.get('online') === ONLINE) out = out.filter(canAttendOnline)
   // `?meets=` (#1796): the heatmap's own predicate, so the map shows exactly
   // the clubs a cell lists. OR within; a garbage token matches nothing.
   const meets = values(params, 'meets')
@@ -194,7 +194,7 @@ export function mapFilterFacets(
       { value: 'r2', label: 'Round 2' },
     ]),
     facet('online', 'How members attend', [
-      { value: ONLINE, label: 'Online attendance possible' },
+      { value: ONLINE, label: 'Can attend online' },
     ]),
     facet(
       'divisions',

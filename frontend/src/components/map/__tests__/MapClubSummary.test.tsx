@@ -107,6 +107,7 @@ describe('MapClubSummary', () => {
               meetingTime: '7:00 PM Meeting ID 812 Passcode 999',
               allowsVirtualAttendance: true,
               address: { street: 'https://us02web.zoom.us/j/812' },
+              meetingSchedule: [{ day: 'Tuesday', mode: 'online' }],
             }),
           ]}
           districtId="61"
@@ -115,9 +116,8 @@ describe('MapClubSummary', () => {
     )
     expect(screen.getByText('14 members · 3 goals')).toBeVisible()
     // The time carries meeting credentials: since #2157 the shared place
-    // scrub removes them and keeps the time. A street that is a meeting
-    // link means the club meets online.
-    expect(screen.getByText('Tuesdays · 7:00 PM · Meets online')).toBeVisible()
+    // scrub removes them and keeps the time. The format is the parsed one.
+    expect(screen.getByText('Tuesdays · 7:00 PM · Online')).toBeVisible()
     const text = document.body.textContent ?? ''
     expect(text).not.toContain('zoom.us')
     expect(text).not.toContain('Passcode')
@@ -138,6 +138,7 @@ describe('MapClubSummary', () => {
                 {
                   day: 'Tuesday',
                   startTime: '19:00',
+                  mode: 'in-person',
                   months: [1, 2, 3, 4, 5, 6, 9, 10, 11, 12],
                   exceptHolidays: true,
                 },
@@ -172,9 +173,7 @@ describe('MapClubSummary', () => {
       </MemoryRouter>
     )
     expect(
-      screen.getByText(
-        'Meeting time not readable — see toastmasters.org · In person'
-      )
+      screen.getByText('Meeting time not readable — see toastmasters.org')
     ).toBeVisible()
     expect(document.body.textContent).not.toContain('??')
   })
@@ -197,7 +196,7 @@ describe('MapClubSummary', () => {
     )
     expect(
       screen.getByText(
-        '6:30 - 8:30 PM · day not readable — see toastmasters.org · In person'
+        '6:30 - 8:30 PM · day not readable — see toastmasters.org'
       )
     ).toBeVisible()
   })

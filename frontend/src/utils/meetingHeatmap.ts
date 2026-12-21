@@ -356,6 +356,7 @@ export function hourRangeLabel(hour: number): string {
 }
 
 const ORDINALS = ['1st', '2nd', '3rd', '4th', '5th']
+const FROM_END = ['last', '2nd last', '3rd last', '4th last', '5th last']
 
 const MODE_TEXT: Record<NonNullable<MeetingScheduleEntry['mode']>, string> = {
   'in-person': 'In person',
@@ -376,11 +377,14 @@ export function describeMeetingEntry(e: MeetingScheduleEntry): string {
     // The last week is its own flag (#2627), read after the numbered weeks.
     const weeks = [
       ...(e.weeksOfMonth ?? []).map(w => ORDINALS[w - 1] ?? `${w}th`),
-      ...(e.lastWeek ? ['last'] : []),
+      // `weeksFromEnd` includes the last week that `lastWeek` also says.
+      ...(e.weeksFromEnd?.map(w => FROM_END[-w - 1] ?? 'last') ??
+        (e.lastWeek ? ['last'] : [])),
     ]
     parts.push(weeks.length ? `${weeks.join(' & ')} of the month` : 'Monthly')
   }
-  if (e.mode) parts.push(MODE_TEXT[e.mode])
+  if (e.label) parts.push(e.label)
+  else if (e.mode) parts.push(MODE_TEXT[e.mode])
   const season = describeSeason(e)
   if (season) parts.push(season)
   if (e.exceptHolidays === true) parts.push(HOLIDAY_NOTE)

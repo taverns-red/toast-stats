@@ -383,6 +383,16 @@ const MethodologyPage: React.FC = () => {
         >
           <ul>
             <li>
+              <strong>How a club meets.</strong> We read the club's own Find a
+              Club listing. A club whose meetings are all online is online. One
+              that lists both online and in person, or says hybrid, is hybrid.
+              One that meets only in person is in person. When the listing does
+              not say, we show no format and ask you to contact the club. A
+              named meeting place also counts as in person when the listing does
+              not allow virtual attendance. Red District uses the same rule.
+              Changes show within a day.
+            </li>
+            <li>
               {/* #2657: the same earliest year /history shows. */}
               <strong>Pre-{EARLIEST_ARCHIVED_PROGRAM_YEAR} data.</strong> Toast
               Stats only stores snapshots from program year{' '}

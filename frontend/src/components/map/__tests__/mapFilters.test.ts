@@ -273,7 +273,7 @@ describe('mapFilterFacets', () => {
     expect(visit!.options.map(o => o.value)).toEqual(['r1', 'r2'])
     expect(visit!.selected).toEqual(['r1'])
     expect(online!.options).toEqual([
-      { value: 'yes', label: 'Online attendance possible' },
+      { value: 'yes', label: 'Can attend online' },
     ])
     expect(online!.selected).toEqual(['yes'])
     expect(divisions!.options.map(o => o.value)).toEqual([

@@ -6,6 +6,7 @@ import { toastmastersClubPageUrl } from '../../utils/toastmastersClubPageUrl'
 import { buildClubMeetingInfo } from '../../utils/clubMeetingInfo'
 import { buildModeModel, type PinCategory } from './pinModes'
 import { PinSwatch } from './PinSwatch'
+import { ListedWrongNote } from '../clubs/ListedWrongNote'
 
 /* The selected pin's summary (#1784): what a tap on a pin opens — in the
    phone sheet, or the side panel from 768. Name, where it sits, its health
@@ -39,8 +40,9 @@ function countsLine(club: ClubTrend): string | null {
   )
 }
 
-function meetingLine(club: ClubTrend): string | null {
-  const info = buildClubMeetingInfo(club)
+function meetingLine(
+  info: ReturnType<typeof buildClubMeetingInfo>
+): string | null {
   return (
     [
       info?.schedule,
@@ -87,7 +89,8 @@ export const MapClubSummary: React.FC<{
         const health = HEALTH.categoryOf(club)
         const ti = toastmastersClubPageUrl(club.clubId)
         const counts = countsLine(club)
-        const meeting = meetingLine(club)
+        const info = buildClubMeetingInfo(club)
+        const meeting = meetingLine(info)
         const district = districtOf?.(club)
         return (
           <article key={club.clubId} className="map-club__item">
@@ -109,6 +112,10 @@ export const MapClubSummary: React.FC<{
             </p>
             {counts && <p className="map-club__line">{counts}</p>}
             {meeting && <p className="map-club__line">{meeting}</p>}
+            {info?.formatNote && (
+              <p className="map-club__line">{info.formatNote}</p>
+            )}
+            {info && <ListedWrongNote />}
             <dl className="map-club__facts">
               <Fact term="Health" cat={health} />
               {health.shape !== 'suspended' && (

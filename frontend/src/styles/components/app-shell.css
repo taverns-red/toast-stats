@@ -2585,6 +2585,30 @@
     }
   }
 
+  /* #3458 — "Listed wrong?": opens in place, in the surface's own colour. */
+  .listed-wrong summary {
+    cursor: pointer;
+    text-decoration: underline;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
+  .listed-wrong p {
+    margin: 0 0 var(--rt-space-2);
+    max-width: 60ch;
+  }
+
+  .club-meets__item:has(> .listed-wrong[open]) {
+    flex-basis: 100%;
+  }
+
+  @media (min-width: 768px) {
+    .club-meets .listed-wrong summary {
+      min-height: 0;
+    }
+  }
+
   /* #1843 — the phone's "More about this club" rows; ≥768 keeps the hero's
      history link instead. */
   .club-more {

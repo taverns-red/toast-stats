@@ -1,8 +1,14 @@
 import {
+  clubMeetingFormat,
   isShortenedLink,
   scrubPlaceText,
   type MeetingScheduleEntry,
 } from '@taverns-red/shared-contracts'
+import {
+  CLUB_FORMAT_LABELS,
+  FORMAT_NOT_LISTED_NOTE,
+  VIRTUAL_ATTENDANCE_NOTE,
+} from './clubFormatWording'
 import { toastmastersClubPageUrl } from './toastmastersClubPageUrl'
 import { HOLIDAY_NOTE, clubSeason } from './meetingSeason'
 
@@ -35,11 +41,10 @@ export interface ClubMeetingInfo {
   season?: string
   /** #3377 — "Not on holidays" when the club says it skips them. */
   holidayNote?: string
-  /**
-   * "Meets online" when TI's street is a meeting link; else "Online or
-   * hybrid" / "In person" from allowsVirtualAttendance.
-   */
+  /** The shared club format (#3458); null when unknown. */
   mode: string | null
+  /** Set when the format is unknown: ask the club. */
+  formatNote?: string
   /** Street, city, region — no postal code, country or meeting link. */
   place: string | null
   /**
@@ -300,22 +305,19 @@ export function buildClubMeetingInfo(
   const { day, time, note: scheduleNote } = scheduleParts(club)
   const schedule = [day, time].filter(Boolean).join(' · ') || null
 
-  // A street that is only a link (or meeting access) means the club's
-  // meeting place is online. A street left after the link is kept (#2069).
-  const rawStreet = clean(club.address?.street)
+  // A link or meeting access in the street is never shown (#2069).
   const street = publicText(club.address?.street)?.replace(/,$/, '') ?? null
-  const meetsAtLink =
-    rawStreet !== null &&
-    street === null &&
-    (linklessText(rawStreet) !== rawStreet || containsMeetingAccess(rawStreet))
 
-  const mode = meetsAtLink
-    ? 'Meets online'
-    : club.allowsVirtualAttendance === true
-      ? 'Online or hybrid'
-      : club.allowsVirtualAttendance === false
-        ? 'In person'
-        : null
+  const format = clubMeetingFormat(club.meetingSchedule)
+  const mode = format === 'unknown' ? null : CLUB_FORMAT_LABELS[format]
+  // TI's flag picks the wording of the note, never the format (#3458):
+  // clubMeetingFormat.test.ts.
+  const formatNote =
+    format !== 'unknown'
+      ? null
+      : club.allowsVirtualAttendance === true && street !== null
+        ? VIRTUAL_ATTENDANCE_NOTE
+        : FORMAT_NOT_LISTED_NOTE
 
   const { place, note: placeNote } = placeParts([
     street,
@@ -329,6 +331,7 @@ export function buildClubMeetingInfo(
     scheduleNote !== null ||
     schedule !== null ||
     mode !== null ||
+    club.allowsVirtualAttendance !== undefined ||
     place !== null ||
     placeNote !== null ||
     websiteUrl !== null ||
@@ -343,6 +346,7 @@ export function buildClubMeetingInfo(
     ...(season !== null && { season }),
     ...(exceptHolidays && { holidayNote: HOLIDAY_NOTE }),
     mode,
+    ...(formatNote !== null && { formatNote }),
     place,
     ...(placeNote !== null && { placeNote }),
     websiteUrl,

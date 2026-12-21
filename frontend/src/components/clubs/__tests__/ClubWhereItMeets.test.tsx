@@ -115,7 +115,8 @@ describe('ClubWhereItMeets — unreadable meeting text (#2247)', () => {
     expect(
       screen.getByRole('link', { name: /contact on toastmasters\.org/i })
     ).toBeInTheDocument()
-    expect(document.body.textContent).not.toContain('?')
+    // "Listed wrong?" has its own "?"; TI's placeholders come in runs.
+    expect(document.body.textContent).not.toContain('??')
   })
 })
 

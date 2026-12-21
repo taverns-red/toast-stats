@@ -873,7 +873,7 @@ describe('DistrictMapPage — filters (#1788)', () => {
     const panel = await screen.findByRole('region', { name: 'Filters' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     fireEvent.click(
-      within(panel).getByRole('button', { name: 'Online attendance possible' })
+      within(panel).getByRole('button', { name: 'Can attend online' })
     )
     expect(search()).toContain('online=yes')
     expect(search()).toContain('color=tier')

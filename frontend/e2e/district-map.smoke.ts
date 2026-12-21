@@ -443,7 +443,7 @@ for (const theme of ['light', 'dark'] as const) {
           : page.getByRole('region', { name: 'Filters' })
       await expect(surface).toBeVisible()
       await expect(
-        surface.getByRole('button', { name: 'Online attendance possible' })
+        surface.getByRole('button', { name: 'Can attend online' })
       ).toHaveAttribute('aria-pressed', 'true')
 
       // Measure the sheet at rest (#1984). Mid bottom-sheet-in, WebKit maps
