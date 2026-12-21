@@ -4,6 +4,7 @@ import {
   ScrapedRecordSchema,
 } from '@taverns-red/shared-contracts'
 import { mergeFacIntoSnapshot } from '../FindAClubMerger.js'
+import type { DistrictSnapshot } from '../../types/findAClub.js'
 
 /*
  * #2160 — the merger applies the shared club-location rule per district.
@@ -152,5 +153,32 @@ describe('mergeFacIntoSnapshot — club location rule (#2160)', () => {
       lat: 41.659,
       lng: -73.931,
     })
+  })
+})
+
+describe('mergeFacIntoSnapshot — a row with no FAC match (#3593)', () => {
+  it('rounds the point an earlier merge left, and drops a (0, 0) one', () => {
+    const rows = (idKey: string) => [
+      { [idKey]: '9001', coordinates: { lat: 45.42197, lng: -75.69486 } },
+      { [idKey]: '9002', coordinates: { lat: 0, lng: 0 } },
+    ]
+    const result = mergeFacIntoSnapshot(
+      {
+        districtId: '53',
+        data: { clubPerformance: rows('Club Number'), clubs: rows('clubId') },
+      } as unknown as DistrictSnapshot,
+      { Clubs: [] }
+    )
+    const data = result.snapshot.data as unknown as Record<
+      string,
+      Array<Record<string, unknown>>
+    >
+    for (const key of ['clubPerformance', 'clubs']) {
+      expect(data[key]![0]!['coordinates']).toEqual({
+        lat: 45.422,
+        lng: -75.695,
+      })
+      expect(data[key]![1]).not.toHaveProperty('coordinates')
+    }
   })
 })
