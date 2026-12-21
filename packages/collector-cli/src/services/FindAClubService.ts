@@ -332,6 +332,7 @@ export function normaliseTiClub(club: TiClub): ClubEnrichment | null {
     meetingTime: club.MeetingTime,
     location: club.Location,
     street: club.Address?.Street,
+    allowsVirtualAttendance: club.AllowsVirtualAttendance,
   })
   if (meetingSchedule) result.meetingSchedule = meetingSchedule
 

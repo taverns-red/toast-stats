@@ -60,6 +60,13 @@ const ClockTimeSchema = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/)
  *   ("last Thursday", #2627). A separate field, not a `"last"` value in
  *   `weeksOfMonth`: published readers validate that array as numbers 1-5
  *   (ADR 0019). Set only for a string that names one day.
+ * - `weeksFromEnd`: weeks counted from the end of the month, -1 the last,
+ *   set only when the text goes further back than the last ("last two
+ *   Tuesdays" → [-2, -1], beside `lastWeek: true` for older readers).
+ *   Tested by "keeps lastWeek for old readers beside weeksFromEnd" (#3458).
+ * - `label`: the season a way of meeting belongs to ("Online in summer").
+ *   Built from fixed words, never copied from the club's text: tested by
+ *   "rejects free text as a label" (#3458).
  * - `startTime` / `endTime`: local 24-hour time; absent when the text is
  *   ambiguous (a bare "6:30") or unparsed.
  * - `mode`: what the club's own text says. Absent when it says nothing.
@@ -88,6 +95,11 @@ export const MeetingScheduleEntrySchema = z.strictObject({
   cadence: z.enum(['weekly', 'biweekly', 'monthly']).optional(),
   weeksOfMonth: z.array(z.number().int().min(1).max(5)).optional(),
   lastWeek: z.boolean().optional(),
+  weeksFromEnd: z.array(z.number().int().min(-5).max(-1)).optional(),
+  label: z
+    .string()
+    .regex(/^(?:Online|In person) in (?:summer|winter|spring|fall|autumn)$/)
+    .optional(),
   startTime: ClockTimeSchema.optional(),
   endTime: ClockTimeSchema.optional(),
   timeZone: z.string().optional(),

@@ -725,6 +725,7 @@ export {
   stripLinks,
   containsLink,
   isShortenedLink,
+  replaceMeetingLinks,
 } from './privacy/meeting-links.js'
 
 // One scrub for every published place text: credentials, links, emails (#2157)

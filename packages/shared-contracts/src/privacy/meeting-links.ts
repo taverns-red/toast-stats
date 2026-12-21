@@ -109,6 +109,16 @@ const LABEL_BEFORE_LINK = new RegExp(
 const DANGLING_LABEL =
   /\b(?:(?:zoom|teams|webex|google\s+meet|meet(?:ing)?|online|virtual)\s+)?(?:link|url)s?\s*[:=]\s*(?=[,;|)]|$)/gi
 
+const MEETING_URL = new RegExp(
+  `(?<![\\w.@-])(?:[a-z][a-z0-9+.-]*:\\/\\/)?(?:[a-z0-9-]+\\.)*(?:${LINK_HOSTS})(?![\\w-])(?:[/?#]${URL_REST}*)?`,
+  'gi'
+)
+
+/** The text with every meeting-host or shortener URL replaced by `mark`. */
+export function replaceMeetingLinks(text: string, mark: string): string {
+  return text.replace(MEETING_URL, mark)
+}
+
 /** Every link-like token, for `containsLink` (non-global: no lastIndex). */
 const ANY_LINK = new RegExp(LINK_TOKEN.source, 'i')
 

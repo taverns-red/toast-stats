@@ -295,7 +295,7 @@ describe('meetingModeFromText (#1789)', () => {
   it.each([
     ['https://us02web.zoom.us/j/123456789', undefined, 'online'],
     ['https://meet.google.com/abc-defg-hij', undefined, 'online'],
-    ['https://bit.ly/abc123<br>Collab Space', undefined, 'hybrid'],
+    ['https://bit.ly/abc123<br>Community Centre', undefined, 'hybrid'],
     ['https://www.example.org/our-club<br>Collab Space', false, 'in-person'],
   ])('reads the meeting link in %j', (location, flag, mode) => {
     const [slot] =
@@ -2080,13 +2080,6 @@ describe('parseMeetingSchedule (#2627) — gap 10: seasons and exceptions', () =
     ['Thursday', '7 pm, Dec.-Feb. off-season'],
     ['Jeudi', '19h, déc.-fév. hors saison'],
     ['Jeudi (de septembre à mai)', '19h', 'Salle 2<br>toute l’année en ligne'],
-    // Recorded D61 club 07749943: online every week, the venue only from
-    // September to June, so the club meets all year.
-    [
-      'Tuesdays',
-      '18:45',
-      'Online (every week)<br>Richcraft Recreation Complex (3rd week of the month, September to June)',
-    ],
   ])(
     '%j / %j / %j names no season',
     (meetingDay: string, meetingTime: string, location?: string) => {
@@ -2101,6 +2094,21 @@ describe('parseMeetingSchedule (#2627) — gap 10: seasons and exceptions', () =
       }
     }
   )
+
+  // Recorded D61 club 07749943: online every week, the venue only from
+  // September to June. #3458: the season is on the venue entry alone.
+  it('puts a venue season on the in-person entry only', () => {
+    const entries = parseMeetingSchedule({
+      meetingDay: 'Tuesdays',
+      meetingTime: '18:45',
+      location:
+        'Online (every week)<br>Richcraft Recreation Complex (3rd week of the month, September to June)',
+    })
+    expect(entries?.map(e => [e.mode, e.months])).toEqual([
+      ['in-person', [1, 2, 3, 4, 5, 6, 9, 10, 11, 12]],
+      ['online', undefined],
+    ])
+  })
 
   it.each([
     ['Monday (except holidays)', '7 pm'],
@@ -2134,8 +2142,18 @@ describe('parseMeetingSchedule (#2627) — gap 10: seasons and exceptions', () =
 })
 
 describe('parseMeetingSchedule (#3086) — a venue named beside an online option', () => {
-  const modeOf = (location: string, street: string | null = null) =>
-    parseMeetingSchedule({ meetingDay: 'Tuesday', location, street })?.[0]?.mode
+  // #3458: a venue week or season is its own entry now, so ask what the
+  // entries add up to.
+  const modeOf = (location: string, street: string | null = null) => {
+    const modes = new Set(
+      parseMeetingSchedule({ meetingDay: 'Tuesday', location, street })?.map(
+        e => e.mode
+      )
+    )
+    return modes.has('online') && modes.has('in-person')
+      ? 'hybrid'
+      : [...modes][0]
+  }
 
   it.each([
     [
@@ -2185,12 +2203,13 @@ describe('parseMeetingSchedule (#3086) — a venue named beside an online option
     ],
   ])('%s is hybrid', (_club, location, street) => {
     expect(modeOf(location, street)).toBe('hybrid')
-    const entry = parseMeetingSchedule({
+    // #3458: months belong to the venue entry, never to the online one.
+    const online = parseMeetingSchedule({
       meetingDay: 'Tuesday',
       location,
       street,
-    })?.[0]
-    expect(entry).not.toHaveProperty('months')
+    })?.find(e => e.mode !== 'in-person')
+    expect(online).not.toHaveProperty('months')
   })
 
   // Online-only by RT District's labels: "only", or wording that says how
