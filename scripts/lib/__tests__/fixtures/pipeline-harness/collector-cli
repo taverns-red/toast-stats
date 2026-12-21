@@ -8,7 +8,7 @@
 #       before the FAC merge (17-key clubs, no prospectiveClubs; README there)
 #   ../date-completeness/prod-district_02.json     the same file after the
 #       FAC merge (prospectiveClubs; 26-key clubs once the club contact keys
-#       email/phone are dropped, as every writer has since #2026)
+#       email/phone and the street are dropped, as every writer does)
 #   ../date-completeness/prod-{metadata,manifest}.json  the per-date
 #       metadata.json / manifest.json, reduced to the date's districts
 # Every district file is the recorded one re-keyed (districtId,
@@ -76,10 +76,12 @@ rekey() {
      | .data.districtId = $id | .data.snapshotDate = $d' "$1"
 }
 
-# The enriched file for <id> and <date>: no club contact keys (#2026).
+# The enriched file for <id> and <date>: no club contact keys (#2026) and no
+# street (#3593), as the real merger writes it (withoutPlaceText).
 enriched() {
   rekey "${ENRICHED}" "$1" "$2" |
-    jq -c 'walk(if type == "object" then del(.email, .phone) else . end)'
+    jq -c 'walk(if type == "object" then del(.email, .phone, .address.street?)
+      | if .address == {} then del(.address) else . end else . end)'
 }
 
 # metadata.json + manifest.json over the date's district files.

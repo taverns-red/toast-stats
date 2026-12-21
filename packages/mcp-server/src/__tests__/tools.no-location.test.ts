@@ -96,6 +96,17 @@ describe('MCP tools never return location (#3460)', () => {
     expect(env.data.data.clubs[0]).toHaveProperty('address')
   })
 
+  // #3593: files published before the collector change carry the street.
+  it('get-district-snapshot drops the street and keeps the city', async () => {
+    expect(snapshotWithLocation()).toContain('"street"')
+    const { env } = await call('get-district-snapshot', {
+      districtId: '61',
+      date: '2026-06-08',
+    })
+    expect(keysOf(env)).not.toContain('street')
+    expect(keysOf(env)).toContain('city')
+  })
+
   it('get-club-health returns no location', async () => {
     const { text, env } = await call('get-club-health', { districtId: '61' })
     expect(env.available).toBe(true)

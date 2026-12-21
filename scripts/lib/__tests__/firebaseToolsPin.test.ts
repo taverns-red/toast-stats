@@ -85,6 +85,13 @@ describe('firebase-tools pin (#2551)', () => {
   it('finds every workflow install of firebase-tools (sweep is not vacuous)', () => {
     expect(installs).toBeGreaterThanOrEqual(4)
   })
+
+  it('CI runs the tar test of the installed tree (#3530)', () => {
+    const ci = readFileSync(path.join(workflowsDir, 'ci.yml'), 'utf-8')
+    expect(ci).toMatch(
+      /^\s*run: node --test tools\/firebase-tools\/tar\.test\.cjs$/m
+    )
+  })
 })
 
 /**
@@ -118,6 +125,12 @@ const APPROVED_CROSS_MAJOR: Record<string, ApprovedOverride> = {
     version: '2.12.1',
     recheck:
       'drop when firebase-tools itself depends on @opentelemetry/core >=2',
+  },
+  // firebase-tools declares ^7.5.21. COO-approved 2026-12-21 (#3530); its
+  // real tar calls are covered by tools/firebase-tools/tar.test.cjs.
+  tar: {
+    version: '8.1.8',
+    recheck: 'drop when firebase-tools itself depends on tar >=8',
   },
 }
 const SCOPE = 'tools/firebase-tools/**'
@@ -191,6 +204,16 @@ describe('firebase-tools transitive alerts (#2551)', () => {
     expect(overrides.re2).toBe('1.27.1')
   })
 
+  // re2 declares ^13.1.0, and 13.1.0 cannot extract with tar 8. A re-lock
+  // kept it beside tar 8 until this override.
+  it('holds node-gyp to the one release tested with tar 8 (#3530)', () => {
+    expect(overrides['node-gyp']).toBe('13.2.0')
+    const resolved = Object.entries(lock.packages)
+      .filter(([key]) => key.endsWith('node_modules/node-gyp'))
+      .map(([, pkg]) => (pkg as { version?: string }).version)
+    expect(resolved).toEqual(['13.2.0'])
+  })
+
   it('holds each approved cross-major override to its exact version (#3530)', () => {
     expect(approvedViolations(overrides, APPROVED_CROSS_MAJOR)).toEqual([])
   })
@@ -249,7 +272,11 @@ describe('firebase-tools transitive alerts (#2551)', () => {
     it('a listed package at a different version', () => {
       expect(
         approvedViolations(
-          { uuid: '11.1.2', '@opentelemetry/core': '2.12.1' },
+          {
+            uuid: '11.1.2',
+            '@opentelemetry/core': '2.12.1',
+            tar: '8.1.8',
+          },
           APPROVED_CROSS_MAJOR
         )
       ).toEqual(['uuid override is 11.1.2, approved is 11.1.1'])

@@ -62,6 +62,11 @@ import {
 import { canonicalDistrictId } from './globalRollup.js'
 import { programYearForSnapshotDate } from './globalTotals.js'
 import { normalizeClubId } from '@taverns-red/shared-contracts'
+import {
+  BASE_COLUMNS,
+  MEMBERS_COLUMNS,
+  reportedCount,
+} from '../transformation/reportedNumber.js'
 
 /** One district file's clubs — `district_{id}.json` `data.clubs`. */
 export interface GlobalClubRaceDistrictInput {
@@ -471,12 +476,13 @@ export function buildGlobalClubRace(
       const current = currentFor(club, snapshotDate, programYear)
       today.set(clubId, current)
 
-      membershipKept.add(
-        membershipKeptPercent(current.members, current.membershipBase)
-      )
-      netGrowth.add(current.netGrowth)
-      members.add(current.members)
       const rawRow = rawRows.get(clubId)
+      const active = reportedCount(current.members, rawRow, MEMBERS_COLUMNS)
+      const base = reportedCount(current.membershipBase, rawRow, BASE_COLUMNS)
+      const hasCounts = active !== null && base !== null
+      membershipKept.add(hasCounts ? membershipKeptPercent(active, base) : null)
+      netGrowth.add(hasCounts ? active - base : null)
+      members.add(active)
       levelAwards.add(rawRow ? readLevelAwards(rawRow) : null)
 
       const bucket = goalsBucket(current.goalsMet)

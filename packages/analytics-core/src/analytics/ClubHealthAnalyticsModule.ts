@@ -40,6 +40,19 @@ import { RISK_FACTOR_MESSAGES } from './riskFactorMessages.js'
 import { clubOfficersTrained } from './officerTraining.js'
 
 /**
+ * The club's address without its street, which is never published (#3593).
+ * District files written earlier still hold it.
+ */
+function publicAddress(
+  address: ClubStatistics['address']
+): Pick<ClubTrend, 'address'> {
+  if (!address) return {}
+  const kept = { ...address }
+  delete kept.street
+  return Object.keys(kept).length > 0 ? { address: kept } : {}
+}
+
+/**
  * The snapshot's raw club performance rows keyed by canonical club id, read
  * with the same id columns as DataTransformer. Older test fixtures and
  * callers may omit the raw rows, so a missing array is an empty map.
@@ -267,7 +280,7 @@ export class ClubHealthAnalyticsModule {
         // (#2026): this JSON is promoted and served publicly.
         ...(club.charterDate && { charterDate: club.charterDate }),
         ...(coordinates && { coordinates }),
-        ...(club.address && { address: club.address }),
+        ...publicAddress(club.address),
         ...(club.website && { website: club.website }),
         ...(club.facebookLink && { facebookLink: club.facebookLink }),
         ...(club.twitterLink && { twitterLink: club.twitterLink }),

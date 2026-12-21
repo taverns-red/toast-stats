@@ -710,6 +710,8 @@ describe('ClubHealthAnalyticsModule', () => {
       expect(out?.charterDate).toBe('1987-02-15')
       expect(out?.coordinates).toEqual({ lat: 45.42, lng: -75.69 })
       expect(out?.address?.city).toBe('Ottawa')
+      // #3593: a district file written earlier still holds the street.
+      expect(out?.address).not.toHaveProperty('street')
       // #2026: contact fields stay out of the promoted analytics JSON.
       expect(out).not.toHaveProperty('email')
       expect(out).not.toHaveProperty('phone')

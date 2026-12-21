@@ -6,11 +6,11 @@ import { scrollUntilStable } from './helpers/scrollUntilStable'
  * Guards four things measured with bounding boxes on a real club page:
  * - UNIT-12: stacked panels are at least 16px apart (the last three had 0px,
  *   so their borders doubled), at 375 and 1280.
- * - UNIT-15: the phone hero shows the whole meeting place (it was cut to
- *   "875 Grande …").
+ * - UNIT-15: the phone hero shows the whole meeting place (it was cut with
+ *   an ellipsis).
  * - UNIT-34: goal timeline dates stay on one line at every width.
  * - UNIT-40: the club history page prints the full club name on a phone.
- * Club 9127 (Quebec, D61) has a long address, a former name and a lifecycle.
+ * Club 9127 (Quebec, D61) has a former name and a lifecycle.
  */
 
 const CLUB = '/district/61/club/9127'
@@ -82,7 +82,8 @@ test('the phone hero shows the whole meeting place at 375', async ({
       text: facts.textContent ?? '',
     }
   })
-  expect(m.text).toContain('Grande')
+  expect(m.text).toContain('Quebec, QC, Canada')
+  expect(m.text).not.toContain('Grande') // #3593: never the street
   expect(m.nowrap).toBe(false)
   expect(m.clipped).toBe(false)
 })
