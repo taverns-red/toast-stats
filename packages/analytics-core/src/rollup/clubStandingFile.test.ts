@@ -99,7 +99,7 @@ const D61_ROWS = [
   levels('1', 3),
   levels('2', 9),
   levels('3', 1),
-  levels('5', 3),
+  { ...levels('5', 3), 'Mem. Base': '0' },
   levels('6', 2),
 ]
 const D7 = [

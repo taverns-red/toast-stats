@@ -39,6 +39,10 @@ import {
   type DateMeasurement,
   type FieldPopulationStats,
 } from '../absenceAsZeroCensus.js'
+import {
+  BASE_COLUMNS,
+  MEMBERS_COLUMNS,
+} from '../../../packages/analytics-core/src/transformation/reportedNumber.js'
 
 /** Shorthand for one (date, field) population measurement. */
 function stat(
@@ -285,7 +289,7 @@ describe('EXTRACT_NUMBER_SOURCE_KEYS', () => {
    * Proven load-bearing by mutation: changing 'Active Members' to
    * 'Active Member' turns this test red.
    */
-  it('every candidate key is still a literal in DataTransformer.ts', () => {
+  it('every candidate key is still one DataTransformer.ts reads', () => {
     const transformer = readFileSync(
       join(
         __dirname,
@@ -294,7 +298,15 @@ describe('EXTRACT_NUMBER_SOURCE_KEYS', () => {
       'utf-8'
     )
 
-    const missing = Object.values(EXTRACT_NUMBER_SOURCE_KEYS)
+    const { membershipCount, membershipBase, ...inline } =
+      EXTRACT_NUMBER_SOURCE_KEYS
+
+    expect(transformer).toContain('...MEMBERS_COLUMNS')
+    expect(membershipCount.keys).toEqual(MEMBERS_COLUMNS)
+    expect(transformer).toContain('...BASE_COLUMNS')
+    expect(membershipBase.keys).toEqual(BASE_COLUMNS)
+
+    const missing = Object.values(inline)
       .flatMap(source => source.keys)
       .filter(key => !transformer.includes(`'${key}'`))
 
