@@ -83,7 +83,7 @@ describe('buildClubMeetingInfo', () => {
     expect(info).toEqual({
       schedule: 'Wed.1st and 3rd in person (2nd online) · 7:30 pm',
       mode: 'In person',
-      place: '790 Edgar Street, Court Building, Kingston, ON',
+      place: 'Kingston, ON, Canada',
       websiteUrl: 'https://limestonetm.com/',
       contactUrl: 'https://www.toastmasters.org/Find-a-Club/00003045',
     })
@@ -251,7 +251,7 @@ const MEETING_LINKS = [
 describe('buildClubMeetingInfo — never a meeting link (#1879)', () => {
   it('drops a Zoom link that TI carries in the street, keeping city and region', () => {
     const info = buildClubMeetingInfo(LOS_AMIGOS_ONLINE)
-    expect(info?.place).toBe('Ottawa, ON')
+    expect(info?.place).toBe('Ottawa, ON, Canada')
     expect(JSON.stringify(info)).not.toContain('zoom.us')
   })
 
@@ -297,12 +297,12 @@ describe('buildClubMeetingInfo — never a meeting link (#1879)', () => {
       ...LIVE_SHAPE,
       address: { ...LIVE_SHAPE.address, street: 'zoom.us/j/877614736' },
     })
-    expect(info?.place).toBe('Kingston, ON')
+    expect(info?.place).toBe('Kingston, ON, Canada')
   })
 
   it('keeps an address that only mentions online meetings in words', () => {
     // Live D61 values (clubs 676481, 5833, 654417): no link, nothing to join.
-    for (const street of [
+    for (const city of [
       'Zoom Only',
       'Virtual, Note: Currently meeting with zoom.',
       'Contact us for Zoom Details',
@@ -310,9 +310,9 @@ describe('buildClubMeetingInfo — never a meeting link (#1879)', () => {
       expect(
         buildClubMeetingInfo({
           ...LIVE_SHAPE,
-          address: { street, city: 'Ottawa', region: 'ON' },
+          address: { city, region: 'ON' },
         })?.place
-      ).toBe(`${street}, Ottawa, ON`)
+      ).toBe(`${city}, ON`)
     }
   })
 })
@@ -358,7 +358,7 @@ describe('buildClubMeetingInfo — no meeting credential in the place (#2157)', 
       ...CLUB_977,
       address: { ...CLUB_977.address, city: 'Culver City Passcode: 000000' },
     })
-    expect(info?.place).toBe('9999 Overland Ave, Culver City, CA')
+    expect(info?.place).toBe('Culver City, CA, United States')
     expect(JSON.stringify(info)).not.toMatch(/passcode|000000/i)
   })
 
@@ -367,22 +367,22 @@ describe('buildClubMeetingInfo — no meeting credential in the place (#2157)', 
       ...CLUB_977,
       address: { ...CLUB_977.address, city: 'Pine Bluff' },
     })
-    expect(info?.place).toBe('9999 Overland Ave, Pine Bluff, CA')
+    expect(info?.place).toBe('Pine Bluff, CA, United States')
   })
 })
 
 describe('buildClubMeetingInfo — no link of any kind in the place (#2069)', () => {
-  it("drops club 977's label and bit.ly link and keeps its street", () => {
+  it("drops club 977's label, link and street", () => {
     const info = buildClubMeetingInfo(CLUB_977)
-    expect(info?.place).toBe('9999 Overland Ave, Culver City, CA')
-    expect(JSON.stringify(info)).not.toMatch(/bit\.ly|zoom link/i)
+    expect(info?.place).toBe('Culver City, CA, United States')
+    expect(JSON.stringify(info)).not.toMatch(/bit\.ly|zoom link|Overland/i)
   })
 
   it('keeps the attendance mode when a street is left after the link', () => {
     expect(buildClubMeetingInfo(CLUB_977)?.mode).toBe('Online or hybrid')
   })
 
-  it('keeps the street after a Zoom link (D201 28675725 shape)', () => {
+  it('drops the street after a Zoom link too (D201 28675725 shape)', () => {
     const info = buildClubMeetingInfo({
       ...LIVE_SHAPE,
       address: {
@@ -392,7 +392,7 @@ describe('buildClubMeetingInfo — no link of any kind in the place (#2069)', ()
         region: 'CA',
       },
     })
-    expect(info?.place).toBe('9999 Airport Plaza Drive, Los Angeles, CA')
+    expect(info?.place).toBe('Los Angeles, CA')
   })
 
   it.each(SCHEMELESS_LINKS)(
@@ -407,7 +407,7 @@ describe('buildClubMeetingInfo — no link of any kind in the place (#2069)', ()
         meetingDay: `Tuesday ${link}`,
         meetingTime: `7:30 pm (${link})`,
       })
-      expect(info?.place).toBe('790 Edgar Street, Kingston, ON')
+      expect(info?.place).toBe('Kingston, ON, Canada')
       expect(info?.schedule).toBe('Tuesday · 7:30 pm')
       expect(JSON.stringify(info)).not.toContain(link.split('/')[0])
     }
@@ -418,7 +418,7 @@ describe('buildClubMeetingInfo — no link of any kind in the place (#2069)', ()
       ...CLUB_977,
       address: { ...CLUB_977.address, street: 'bit.ly/REDACTED00' },
     })
-    expect(info?.place).toBe('Culver City, CA')
+    expect(info?.place).toBe('Culver City, CA, United States')
     expect(info?.mode).toBe('Meets online')
   })
 
@@ -641,8 +641,7 @@ describe('buildClubMeetingInfo — unreadable address (#2268)', () => {
   const D88_06513503 = {
     clubId: '06513503',
     address: {
-      street: '1????31 Xishiku,Xic',
-      city: '??',
+      city: '1????31 Xishiku,Xic',
       region: 'BJ',
       country: 'China',
     },
@@ -651,7 +650,7 @@ describe('buildClubMeetingInfo — unreadable address (#2268)', () => {
 
   it('keeps the readable parts and says the address is partly lost', () => {
     const info = buildClubMeetingInfo(D88_06513503)
-    expect(info?.place).toBe('Xishiku, Xic, BJ')
+    expect(info?.place).toBe('Xishiku, Xic, BJ, China')
     expect(info?.placeNote).toBe(UNREADABLE_PARTIAL_ADDRESS_NOTE)
     expect(UNREADABLE_PARTIAL_ADDRESS_NOTE).toBe(
       'address partly not readable — see toastmasters.org'
@@ -662,7 +661,7 @@ describe('buildClubMeetingInfo — unreadable address (#2268)', () => {
   it('says the whole address is not readable when nothing is left', () => {
     const info = buildClubMeetingInfo({
       clubId: '1',
-      address: { street: '1????31 ??,???', city: '??', region: '?' },
+      address: { city: '1????31 ??,???', region: '?' },
     })
     expect(info).not.toBeNull()
     expect(info?.place).toBeNull()
@@ -673,16 +672,16 @@ describe('buildClubMeetingInfo — unreadable address (#2268)', () => {
   })
 
   it.each([
-    ['Where? Cafe, 12 King St', 'Where? Cafe, 12 King St, Kingston, ON'],
-    ['12 King St (Room ?)', '12 King St (Room ?), Kingston, ON'],
-    ['Suite 4?, 90 Elgin St', 'Suite 4?, 90 Elgin St, Kingston, ON'],
-    ['下午 Building, 5 Main', '下午 Building, 5 Main, Kingston, ON'],
-  ])('keeps a legitimate address with a "?" unchanged: %j', (street, place) => {
+    ['Where? Cafe, 12 King St'],
+    ['12 King St (Room ?)'],
+    ['Suite 4?, 90 Elgin St'],
+    ['下午 Building, 5 Main'],
+  ])('keeps a legitimate address part with a "?" unchanged: %j', city => {
     const info = buildClubMeetingInfo({
       clubId: '2',
-      address: { street, city: 'Kingston', region: 'ON' },
+      address: { city, region: 'ON' },
     })
-    expect(info?.place).toBe(place)
+    expect(info?.place).toBe(`${city}, ON`)
     expect(info?.placeNote).toBeUndefined()
   })
 })

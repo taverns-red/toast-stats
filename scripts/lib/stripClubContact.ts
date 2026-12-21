@@ -64,7 +64,6 @@ import {
 } from '@taverns-red/shared-contracts'
 import {
   scrubFacLocation,
-  scrubFacStreet,
   scrubFacText,
 } from '../../packages/collector-cli/src/services/FacMeetingSchedule.js'
 import {
@@ -229,7 +228,8 @@ const PLACE_SCRUBBERS: Record<string, Scrubber> = {
   region: scrubFacText,
 }
 const ADDRESS_SCRUBBERS: Record<string, Scrubber> = {
-  street: scrubFacStreet,
+  // #3593: no street is published, so one holding a secret goes whole.
+  street: () => undefined,
   city: scrubFacText,
   region: scrubFacText,
   postalCode: scrubFacText,
