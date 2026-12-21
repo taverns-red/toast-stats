@@ -55,7 +55,9 @@ const idx = (name: string) => {
 const step = (name: string) => steps[idx(name)] as Step
 
 const RECORD = 'Record the live Hosting version'
-const DEPLOY = 'Build and deploy production'
+const BUILD = 'Build production'
+const PRE_SMOKE = 'Smoke the build before release'
+const DEPLOY = 'Deploy production'
 const SMOKE = 'Smoke the new release'
 const ROLLBACK = 'Roll back to the recorded version'
 const RESTORED = 'Smoke the restored release'
@@ -70,12 +72,37 @@ describe('deploy.yml auto-rollback (#2492)', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b))
   })
 
+  it('smokes the built site with Playwright before anything is released (#3604)', () => {
+    const order = [BUILD, PRE_SMOKE, RECORD, DEPLOY].map(idx)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    const s = step(PRE_SMOKE)
+    expect(s.run).toContain('emulators:start --only hosting:production')
+    expect(s.run).toContain(
+      'npx playwright test --config frontend/playwright.config.ts'
+    )
+    expect(s.run).toContain('e2e/staging.smoke.ts')
+    // localhost:5173 is an origin the prod CDN's CORS allows.
+    expect(s.env?.['BASE_URL']).toBe('http://localhost:5173')
+    expect(s.env?.['CDN_BASE_URL']).toBe('https://cdn.taverns.red')
+    // A failed smoke must stop the job: no condition, no swallowed exit.
+    expect(s.if).toBeUndefined()
+    expect(step(DEPLOY).if).toBeUndefined()
+    expect(s.run).toContain('set -euo pipefail')
+    expect(s.run).not.toMatch(/playwright test[^\n]*\|\|/)
+    expect(s).not.toHaveProperty('continue-on-error')
+  })
+
+  it('releases the build that was smoked, without rebuilding it (#3604)', () => {
+    expect(step(BUILD).run).toContain('npm run build:frontend')
+    expect(step(DEPLOY).run).not.toContain('build:frontend')
+  })
+
   it('installs the smoke browser before deploying, so its failure cannot strand an unsmoked release', () => {
     const install = steps.findIndex(s =>
       /npx playwright install --with-deps chromium/.test(s.run ?? '')
     )
     expect(install).toBeGreaterThan(-1)
-    expect(install).toBeLessThan(idx(DEPLOY))
+    expect(install).toBeLessThan(idx(PRE_SMOKE))
   })
 
   it('records the live version with the tested runner, after auth and before deploy', () => {
