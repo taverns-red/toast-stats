@@ -96,6 +96,18 @@ describe('the fixture', () => {
   })
 })
 
+describe('carried coordinates (#3593)', () => {
+  it('rounds a point published unrounded before to 3 decimals', () => {
+    const prior = structuredClone(ENRICHED)
+    const id = rows(prior, 'clubs')[0]!['clubId']
+    rows(prior, 'clubs')[0]!['coordinates'] = { lat: 44.23456, lng: -76.48765 }
+    const out = carryForwardFac(stripped(ENRICHED), prior).snapshot
+    expect(
+      rows(out, 'clubs').find(c => c['clubId'] === id)!['coordinates']
+    ).toEqual({ lat: 44.235, lng: -76.488 })
+  })
+})
+
 describe('isFacEnriched', () => {
   it('is false for a re-transformed (unenriched) snapshot', () => {
     expect(isFacEnriched(stripped(ENRICHED))).toBe(false)

@@ -282,3 +282,31 @@ describe('checkObject — no free-text location in files written this run (#3472
     expect(gate(REPORTS, v, false)).toBeNull()
   })
 })
+
+describe('checkObject — no coordinates finer than 3 decimals (#3593)', () => {
+  const at = (lat: number) =>
+    snapshot({ clubId: '1234', coordinates: { lat, lng: -75.695 } })
+
+  it('holds a written file with a finer point, naming the club, not the point', () => {
+    const failure = gate(SNAPSHOT, at(45.42197), true)
+    expect(failure).toContain('1234')
+    expect(failure).toContain('#3593')
+    expect(failure).not.toContain('45.42197')
+  })
+
+  it('passes a rounded point, and a finer one this run did not write', () => {
+    expect(gate(SNAPSHOT, at(45.422), true)).toBeNull()
+    expect(gate(SNAPSHOT, at(45.42197), false)).toBeNull()
+  })
+
+  it('holds a clubs-by-region row and a world-points tuple', () => {
+    const shard = 'snapshots/2026-10-08/clubs-by-region/1.json'
+    const points = 'snapshots/2026-10-08/clubs-by-region/world-points.json'
+    expect(
+      gate(shard, { clubs: [{ id: '9', lat: 45.422, lng: 1.23456 }] }, true)
+    ).toContain('#3593')
+    expect(
+      gate(points, { points: [['9', 45.42197, 1, '61', 'thriving']] }, true)
+    ).toContain('#3593')
+  })
+})
