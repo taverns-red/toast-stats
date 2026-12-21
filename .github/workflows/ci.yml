@@ -345,6 +345,12 @@ jobs:
       - name: Run scripts/lib tests
         run: npm run test:scripts
 
+      - name: Install firebase-tools
+        run: npm ci --prefix tools/firebase-tools
+
+      - name: Test the pinned Firebase CLI's tar calls (#3530)
+        run: node --test tools/firebase-tools/tar.test.cjs
+
       - name: Runner toolchain probe (#1740)
         # The pipeline's coreutils/findutils/jq/gzip come from the runner
         # image, not a setup action. Ubuntu 26.04 ships uutils coreutils and
