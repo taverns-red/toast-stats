@@ -7,7 +7,7 @@ import { fixtureFetch } from './helpers/cdnFixtures'
  * split as "Not on / holidays", and so could the time and the meeting mode.
  * The address and the season may wrap; they can be longer than a line. No
  * real club in the smoke set has a season long enough to show it, so this
- * gives the smoke club a long address, a long season and the holiday note.
+ * gives the smoke club a long season and the holiday note.
  * jsdom cannot measure line boxes, so this runs in a real browser.
  */
 
@@ -71,7 +71,9 @@ for (const width of [375, 390]) {
       await page.goto(CLUB, { waitUntil: 'networkidle', timeout: 60_000 })
       const facts = page.locator('.club-meets__facts')
       await expect(facts).toContainText('Not on holidays', { timeout: 30_000 })
-      await expect(facts).toContainText(STREET)
+      await expect(facts).toContainText(CITY)
+      // #3593: an older file's street is never shown.
+      await expect(facts).not.toContainText(STREET)
       await page.evaluate(() => document.fonts.ready.then(() => undefined))
 
       const m = await facts.evaluate((list, short) => {

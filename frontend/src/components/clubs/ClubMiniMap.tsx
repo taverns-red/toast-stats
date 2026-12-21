@@ -67,7 +67,7 @@ export interface ClubMiniMapProps {
   clubName: string
   /** The district's clubs for the page's date (R3: the page's own data). */
   clubs: readonly LocatorSource[]
-  /** The where-it-meets place line (street, city, region), if any. */
+  /** The where-it-meets place line (city, region, country), if any. */
   place?: string | null | undefined
   /** #2268 — set when part or all of the address is TI's "?" text. */
   placeNote?: string | undefined
