@@ -466,6 +466,30 @@ BASE_URL=https://ts.taverns.red CDN_BASE_URL=https://cdn.taverns.red SMOKE_WINDO
 Record: bad promote at → detected at → restore started → entry points
 restored → all restored → CDN purge issued → verified healthy.
 
+### 6b. Census the restored dates (required, read)
+
+A restore is not finished until this passes. It counts the restored snapshot dates and exits 1 if it cannot run or reads no file and, once the check is on, if it finds a street or a coordinate with more than 3 decimals.
+
+```bash
+npm run build:shared-contracts
+npx tsx scripts/restore-census.ts --plan "$WORK/plan.json" --out-dir "$WORK/census"
+```
+
+If it exits 1, open or update the `data-rollback` issue with `$WORK/census/restore-census.md`, then follow the commands in that file:
+
+```bash
+gh issue list --label data-rollback --state open
+gh issue comment <number> --body-file "$WORK/census/restore-census.md"
+# If none is open:
+gh issue create --title "Restored data failed the privacy census" --label data-rollback --body-file "$WORK/census/restore-census.md"
+```
+
+**A hand-run `gcloud storage restore` has no guard for the 30-day soft-delete window.** It can restore any generation, including one from before a privacy rewrite, and nothing checks it. That includes a bulk `--async` restore. Run the census yourself for every date you restored:
+
+```bash
+npx tsx scripts/restore-census.ts --dates 2026-10-14,2026-10-15 --out-dir "$WORK/census"
+```
+
 ### Staging after a restore (#2540)
 
 A restore touches prod only. If it removed a whole date from prod (the bad
@@ -1120,28 +1144,24 @@ gcloud storage cat gs://toast-stats-raw-csv-offsite/raw-csv-manifests/<date>.jso
   A backup step would use that grant; it can't overwrite or delete there.
 - Smoke the data after every promote, not only after a Hosting deploy.
 
-## Street rewrite backups (#3593)
+## Street rewrite (#3593)
 
 `street-rewrite.yml` removes `address.street` from past published files. A prod run copies each object to `gs://toast-stats-backups-ca/street-3593-<UTC stamp>/prod/<path>` before it writes, and needs the owner's `objectCreator` grant on that prefix. The bucket deletes the copies after 90 days.
 
+### Before the first prod write
+
+Turn on the post-restore check: set `POST_RESTORE_CHECK_ON` to `true` in `scripts/lib/streetRewrite.ts`. The rewrite refuses a prod write until then. Staging writes and dry runs are allowed.
+
 ### A restore can bring the street back
 
-Every overwritten generation stays in prod soft delete for 30 days (staging: 7). The restore planner has no content check, so for that time it can put a file with a street back.
+Every overwritten generation stays in prod soft delete for 30 days (staging: 7). The restore planner has no content check.
 
-- **Automatic restore.** The planner picks a pre-rewrite generation only when its window spans the rewrite. A normal run cannot do that: it shares the `data-pipeline` concurrency group with the rewrite, and a rewritten object written after its window is refused. The one way in is re-running failed jobs, data smoke included, of a run that promoted before the rewrite, within 13 days of it. Start a new run instead.
+- **Automatic restore.** It picks a pre-rewrite generation only when its window spans the rewrite. The one way in is re-running failed jobs, data smoke included, of a run that promoted before the rewrite, within 13 days of it. Start a new run instead.
 - **Manual planner** (step 2). The same happens with `--since` before the rewrite and `--until` after it.
-- **By hand.** `gcloud storage restore` of any older generation republishes it.
+- **By hand.** A hand-run `gcloud storage restore` can republish any older generation.
 
-`streetRewrite.test.ts` pins the three planner cases.
+`streetRewrite.test.ts` pins the planner cases. The census in step 6b, and the same census after the automatic restore (a step in the execute job), catch what comes back.
 
-### After any restore within 30 days of the rewrite
+### Restore test, in the one-date run
 
-1. Count what is published. This reads only:
-   `gh workflow run location-census.yml --ref main -f bucket=prod -f scope=all`
-2. In the run summary, "Objects with street" and "Unrecognised street-like keys" must be 0 in every family. If they are, stop here.
-3. If not, the `location-census-objects.csv` artifact lists each path with its `streetRows`. Note the first and last snapshot date among them.
-4. The owner runs the rewrite for that range, dry run first:
-   `gh workflow run street-rewrite.yml --ref main -f target=prod -f from=<first> -f to=<last> -f dry_run=true`
-5. Check the planned count against step 3, then run it again with `-f dry_run=false -f confirm="remove street in prod"`. The run takes its own census, purges the CDN and checks what it serves.
-
-**Restore test, in the one-date run.** Copy 3 backup objects to `gs://toast-stats-backups-ca/street-3593-<stamp>/restore-test/<path>`. Each copy's md5 must equal the `oldMd5` column for that path in the run's `street-rewrite-objects.csv`, and it must hold the same number of streets as the backup. To restore one object for real, copy the backup over the live object with `--if-generation-match=<live generation>`.
+Copy 3 backup objects to `gs://toast-stats-backups-ca/street-3593-<stamp>/restore-test/<path>`. Each copy's md5 must equal the `oldMd5` column for that path in the run's `street-rewrite-objects.csv`, and it must hold the same number of streets as the backup. To restore one object for real, copy the backup over the live object with `--if-generation-match=<live generation>`.

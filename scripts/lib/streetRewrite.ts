@@ -64,7 +64,13 @@ export const STREET_BACKUP_PREFIX = 'street-3593-'
  */
 export const FORWARD_ROUNDING_MERGED: boolean = false
 
-export const POST_RESTORE_CHECK_ON: boolean = true
+/**
+ * One switch for the post-restore census (./restoreCensus.ts) failing on a
+ * street or a long coordinate. Off until past files are about to be rewritten,
+ * because every restore of an old date would fail it. A prod write is refused
+ * while it is off (restoreCensus.test.ts).
+ */
+export const POST_RESTORE_CHECK_ON: boolean = false
 
 const round3 = (n: number): number => Math.round(n * 1000) / 1000
 
@@ -888,6 +894,11 @@ export function parseStreetArgs(
     return refuse('clubs-by-region has no street; it needs --round-coordinates')
   }
   const execute = argv.includes('--execute')
+  if (execute && name === 'prod' && !gate.postRestoreCheck) {
+    return refuse(
+      'a prod write is refused while the post-restore check is off (POST_RESTORE_CHECK_ON)'
+    )
+  }
   if (execute && value('--confirm') !== target.confirm) {
     return refuse(`--execute on ${name} needs the confirmation phrase`)
   }

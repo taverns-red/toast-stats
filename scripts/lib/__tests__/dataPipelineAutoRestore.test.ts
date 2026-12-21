@@ -514,6 +514,8 @@ describe('one planner, reused (#2539)', () => {
       // Read-only: fetches the run's prod removal record for the one planner (#2856).
       'scripts/pipeline/read-prod-removals.sh',
       'scripts/plan-data-restore.ts',
+      // Read-only: counts streets on the restored dates (#3593).
+      'scripts/restore-census.ts',
     ])
   })
 
@@ -642,9 +644,11 @@ describe('after a restore writes, the published dates are counted (#3593)', () =
     expect(step().run).toMatch(/exit "\$\{STATUS\}"/)
   })
 
-  it('opens or updates the data-rollback issue when it fails', () => {
-    expect(step().run).toMatch(/gh issue comment/)
-    expect(step().run).toMatch(/gh issue create .*--label data-rollback/)
+  it('adds a failure to the data-rollback issue the decide job opened', () => {
+    expect(step().env?.['ISSUE_NUMBER']).toContain(
+      'needs.data-auto-restore-decide.outputs.issue_number'
+    )
+    expect(step().run).toMatch(/gh issue comment "\$\{ISSUE_NUMBER\}"/)
   })
 
   it('writes nothing to a bucket', () => {
