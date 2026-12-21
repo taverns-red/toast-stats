@@ -20,10 +20,11 @@
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import * as path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { Storage } from '@google-cloud/storage'
 import { locationRewriteBucket } from './lib/gcsMedia.js'
 import type { CensusSummary } from './lib/locationCensus.js'
-import { BACKUP_BUCKET } from './lib/locationRewrite.js'
+import { BACKUP_BUCKET, type RewriteIo } from './lib/locationRewrite.js'
 import {
   STREET_TARGETS,
   checkCdn,
@@ -71,11 +72,25 @@ const fetchObject: CdnFetch = async url => {
   }
 }
 
-async function main(): Promise<void> {
-  const parsed = parseStreetArgs(process.argv.slice(2))
+export interface Deps {
+  io: (bucket: string) => RewriteIo
+  fetchObject: CdnFetch
+}
+
+const DEPS: Deps = {
+  io: bucket => locationRewriteBucket(new Storage(), bucket, BACKUP_BUCKET),
+  fetchObject,
+}
+
+export async function main(
+  argv: readonly string[],
+  deps: Deps = DEPS
+): Promise<void> {
+  const parsed = parseStreetArgs(argv)
   if (!parsed.ok) {
     console.error(`::error::[street-rewrite] ${parsed.usage}`)
-    process.exit(2)
+    process.exitCode = 2
+    return
   }
   const { args } = parsed
   const target = STREET_TARGETS[args.target]
@@ -88,7 +103,7 @@ async function main(): Promise<void> {
     const result = await checkCdn(
       await readFile(args.checkCdn, 'utf-8'),
       target.cdn,
-      fetchObject,
+      deps.fetchObject,
       args.roundCoordinates
     )
     await writeFile(
@@ -101,8 +116,7 @@ async function main(): Promise<void> {
     }
     return
   }
-  const io = locationRewriteBucket(new Storage(), target.bucket, BACKUP_BUCKET)
-  const result = await runStreetRewrite(io, {
+  const result = await runStreetRewrite(deps.io(target.bucket), {
     from: args.from,
     to: args.to,
     families: args.families,
@@ -130,10 +144,12 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((err: unknown) => {
-  // Name only: a message can quote object text, which must not reach CI logs.
-  console.error(
-    `::error::[street-rewrite] failed: ${err instanceof Error ? err.name : typeof err}`
-  )
-  process.exit(1)
-})
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2)).catch((err: unknown) => {
+    // Name only: a message can quote object text, which must not reach CI logs.
+    console.error(
+      `::error::[street-rewrite] failed: ${err instanceof Error ? err.name : typeof err}`
+    )
+    process.exit(1)
+  })
+}

@@ -311,7 +311,9 @@ const parseText = (
 export function rewriteStreetObject(
   stored: Buffer,
   name: string,
-  opts: DiffOptions
+  opts: DiffOptions,
+  /** Replaced only by tests, to prove each post-check holds on its own. */
+  change: (value: unknown, round: boolean) => unknown = transform
 ): StreetOutcome {
   const skip = (reason: StreetSkipReason): StreetOutcome => ({
     kind: 'skip',
@@ -334,7 +336,7 @@ export function rewriteStreetObject(
   if (streets === 0 && coordinates === 0) return { kind: 'clean' }
   const format = detectJsonFormat(decoded.text)
   if (format === null) return skip('format-not-reproducible')
-  const next = transform(value, opts.roundCoordinates)
+  const next = change(value, opts.roundCoordinates)
   if (addsSchemaIssues(name, value, next)) return skip('schema-regression')
 
   const level = gzipLevel(stored)
