@@ -137,10 +137,10 @@ describe('planRuns (#3604)', () => {
 
   it('keeps the frontend to its unit project', () => {
     const [run] = planRuns(['frontend/src/a.ts'])
-    expect(run?.vitestArgs).toEqual(['--root', 'frontend', '--project', 'unit'])
+    expect(run?.vitestArgs).toEqual(['--project', 'unit'])
   })
 
-  it('names a root or config that exists for every workspace', () => {
+  it('names a directory with a vitest config for every workspace', () => {
     const runs = planRuns([
       'frontend/a.ts',
       'packages/analytics-core/a.ts',
@@ -150,9 +150,9 @@ describe('planRuns (#3604)', () => {
       'scripts/a.ts',
     ])
     for (const run of runs) {
-      const [flag, value] = run.vitestArgs as [string, string]
-      const config =
-        flag === '--root' ? path.join(value, 'vitest.config.ts') : value
+      const config = run.vitestArgs.includes('--config')
+        ? (run.vitestArgs[1] as string)
+        : path.join(run.dir, 'vitest.config.ts')
       expect(existsSync(path.join(root, config)), config).toBe(true)
     }
   })
@@ -165,7 +165,7 @@ describe('planRuns (#3604)', () => {
         'docs/a.json',
         '.github/workflows/deploy.yml',
         '.husky/pre-push',
-        'scripts/test-lock.sh',
+        '/repo/scripts/test-lock.sh',
       ])
     ).toEqual([])
   })
@@ -203,13 +203,11 @@ describe('runPrePush (#3604)', () => {
     expect(commands).toEqual([
       [
         'sh',
-        'scripts/test-lock.sh',
+        '/repo/scripts/test-lock.sh',
         'npx',
         'vitest',
         'related',
         '--run',
-        '--root',
-        'frontend',
         '--project',
         'unit',
         '--maxWorkers=2',
@@ -254,7 +252,7 @@ describe('runPrePush (#3604)', () => {
     expect(commands).toEqual([
       [
         'sh',
-        'scripts/test-lock.sh',
+        '/repo/scripts/test-lock.sh',
         'npm',
         'run',
         'test:unit',
@@ -272,12 +270,10 @@ describe('runPrePush (#3604)', () => {
     expect(commands).toEqual([
       [
         'sh',
-        'scripts/test-lock.sh',
+        '/repo/scripts/test-lock.sh',
         'npx',
         'vitest',
         '--run',
-        '--root',
-        'frontend',
         '--project',
         'unit',
         '--maxWorkers=2',

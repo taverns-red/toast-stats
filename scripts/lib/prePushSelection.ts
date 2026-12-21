@@ -11,6 +11,8 @@ export type Git = (args: string[]) => string | null
 
 export interface Run {
   name: string
+  /** Where vitest runs, from the repo root: the directory CI runs it in. */
+  dir: string
   vitestArgs: string[]
   files: string[]
   /** Run the whole suite: a source file of the workspace was deleted. */
@@ -41,17 +43,20 @@ const WORKSPACES = [
   {
     name: 'frontend',
     prefix: 'frontend/',
+    dir: 'frontend',
     // The integration project's page mounts run on CI only (#482).
-    vitestArgs: ['--root', 'frontend', '--project', 'unit'],
+    vitestArgs: ['--project', 'unit'],
   },
   ...PACKAGES.map(name => ({
     name,
     prefix: `packages/${name}/`,
-    vitestArgs: ['--root', `packages/${name}`],
+    dir: `packages/${name}`,
+    vitestArgs: [],
   })),
   {
     name: 'scripts',
     prefix: 'scripts/',
+    dir: '',
     vitestArgs: ['--config', 'scripts/vitest.config.ts'],
   },
 ]
@@ -111,10 +116,11 @@ function diffFiles(stdin: string, git: Git, filter: string[]): string[] | null {
  * the workspace's whole suite.
  */
 export function planRuns(files: string[], deleted: string[] = []): Run[] {
-  return WORKSPACES.map(({ name, prefix, vitestArgs }) => {
+  return WORKSPACES.map(({ name, prefix, dir, vitestArgs }) => {
     const inWorkspace = (f: string) => f.startsWith(prefix) && MODULE.test(f)
     return {
       name,
+      dir,
       vitestArgs,
       files: files.filter(inWorkspace),
       all: deleted.some(f => inWorkspace(f) && !TEST_FILE.test(f)),
@@ -122,10 +128,13 @@ export function planRuns(files: string[], deleted: string[] = []): Run[] {
   }).filter(run => run.all || run.files.length > 0)
 }
 
-const locked = (command: string[]) => ['sh', 'scripts/test-lock.sh', ...command]
-
 /** Returns the hook's exit code. */
 export function runPrePush(deps: PrePushDeps): number {
+  const locked = (command: string[]) => [
+    'sh',
+    `${deps.cwd}/scripts/test-lock.sh`,
+    ...command,
+  ]
   const files = changedFiles(deps.stdin, deps.git)
   const deleted = deletedFiles(deps.stdin, deps.git)
   if (files === null || deleted === null) {
@@ -141,7 +150,7 @@ export function runPrePush(deps: PrePushDeps): number {
         '--',
         '--maxWorkers=2',
       ]),
-      ''
+      deps.cwd
     )
   }
 
@@ -173,7 +182,11 @@ export function runPrePush(deps: PrePushDeps): number {
           '--passWithNoTests',
           ...run.files.map(f => `${deps.cwd}/${f}`),
         ]
-    const status = deps.run(locked(['npx', 'vitest', ...command]), '')
+    const status = deps.run(
+      locked(['npx', 'vitest', ...command]),
+      // Tests resolve fixtures from the working directory.
+      run.dir ? `${deps.cwd}/${run.dir}` : deps.cwd
+    )
     if (status !== 0) return status
   }
   return 0

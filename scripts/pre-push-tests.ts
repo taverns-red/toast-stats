@@ -23,9 +23,12 @@ process.exit(
       })
       return r.status === 0 ? r.stdout : null
     },
-    run: ([command, ...args]) =>
-      spawnSync(command as string, args, { stdio: 'inherit', env: testEnv })
-        .status ?? 1,
+    run: ([command, ...args], dir) =>
+      spawnSync(command as string, args, {
+        cwd: dir,
+        stdio: 'inherit',
+        env: testEnv,
+      }).status ?? 1,
     log: message => console.error(message),
     cwd: process.cwd(),
   })
