@@ -174,6 +174,7 @@ export interface ClubTrend {
   location?: string
   /** Parsed meeting schedule (#1789); absent when the day text is unparsed. */
   meetingSchedule?: MeetingScheduleEntry[]
+  meetingFormat?: 'in-person' | 'online' | 'hybrid'
 }
 
 /**

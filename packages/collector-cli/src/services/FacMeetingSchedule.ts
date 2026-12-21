@@ -23,6 +23,7 @@
  */
 
 import {
+  clubMeetingFormat,
   containsMeetingCredential,
   containsPhoneNumber,
   replaceMeetingLinks,
@@ -32,6 +33,7 @@ import {
   stripPhoneNumbers,
 } from '@taverns-red/shared-contracts'
 import type {
+  ClubMeetingFormat,
   MeetingScheduleEntry,
   MeetingWeekday,
 } from '@taverns-red/shared-contracts'
@@ -350,9 +352,18 @@ export function meetingModeFromText(
 
 /* ── Signals in the raw text (#3458) ───────────────────────────────── */
 
-/** A mode word that is part of a street name ("12 Virtual Way"). */
-const CIVIC_MODE_WORD =
-  /(\b\d{1,6}[a-z]?,?\s+(?:[\w'.-]+\s+){0,2}?)(?:online|virtual|zoom|teams|hybrid|remote)(?=\s+(?:way|rd|road|st|street|ave|avenue|dr|drive|blvd|lane|ln|cres|court|ct|place|pl)\b)/gi
+const STREET_MODE_WORD = String.raw`(?:online|virtual\w*|virtuel\w*|zoom|teams|hybrid\w*|remote)`
+/** A mode word that names a street: before the street word ("12 Virtual
+ *  Way", "100 Teams Parkway") or after it ("12 Rue Virtuelle"). Tested by
+ *  "a mode word in a street name is part of the address". */
+const CIVIC_MODE_WORDS = [
+  String.raw`(\b\d{1,6}[a-z]?,?\s+(?:[\p{L}\d'.-]+\s+){0,2}?)${STREET_MODE_WORD}(?=\s+(?:way|rd|road|st|street|ave|avenue|dr|drive|blvd|boulevard|lane|ln|cres|crescent|court|ct|place|pl|pkwy|parkway|circle|terrace|square|hwy|highway|trail)\b)`,
+  String.raw`(\b\d{1,6}[a-z]?,?\s+(?:rue|avenue|ave|boul|boulevard|blvd|chemin|ch|route|rte|place|all[eé]e|impasse|c[oô]te)\.?\s+(?:(?:de|du|des)\s+(?:la\s+)?)?)${STREET_MODE_WORD}`,
+].map(source => new RegExp(source, 'giu'))
+/** Starts a clause about the dates that differ: it is read as its own line,
+ *  so it never gives the other meetings its week or season. Tested by "an
+ *  exception is not a season or a week". */
+const EXCEPTION = /(?=\b(?:except|excluding|sauf|no meetings?)\b)/gi
 /** "in-person events" are not how the club meets. */
 const IN_PERSON_EVENTS = /\bin[\s-]?person (?=events?\b)/gi
 
@@ -362,10 +373,17 @@ const IN_PERSON_EVENTS = /\bin[\s-]?person (?=events?\b)/gi
  * clubFormatAgreement.test.ts and "reads the meeting link in %j".
  */
 function markSignals(text: string): string {
-  return replaceMeetingLinks(text.replace(/\[link\]/gi, ' online '), ' online ')
+  // The link gets its own line, so a venue beside it still counts.
+  const online = '<br>online<br>'
+  const linked = replaceMeetingLinks(text, online)
+    .replace(/\[link\]/gi, online)
     .replace(/\[email\]/gi, ' ')
-    .replace(CIVIC_MODE_WORD, '$1civic')
+  return CIVIC_MODE_WORDS.reduce(
+    (marked, words) => marked.replace(words, '$1civic'),
+    linked
+  )
     .replace(IN_PERSON_EVENTS, '')
+    .replace(EXCEPTION, '<br>')
 }
 
 function negatesOnline(text: string): boolean {
@@ -374,7 +392,14 @@ function negatesOnline(text: string): boolean {
   )
 }
 
-const REMOTE_OPTION = /\bremote attendance\b/
+const REMOTE_OPTION =
+  /\bremote attendance\b(?!\s+(?:is\s+)?(?:not\s+|un)available)(?:\s+(?:is\s+)?available)?/g
+
+function offersRemote(text: string): boolean {
+  return [...text.matchAll(REMOTE_OPTION)].some(
+    match => !isNegatedMode(text, match.index)
+  )
+}
 
 /**
  * The mode from FAC Location and Street. The raw Location's words count
@@ -472,9 +497,9 @@ const LAST_WEEK = new RegExp(
   `\\b(?:last|dernier|derniere)\\s+(?:${Object.values(WEEKDAY_WORDS).join('|')})\\b|\\b(?:last|dernier|derniere)\\b.*\\b(?:of the month|du mois)\\b`
 )
 /** Mode words read in MeetingDay text. Narrower than the location words on
- *  purpose: a day-text mode overrides the venue, so "Tuesday, remote
- *  attendance available" at a hall must stay in-person (test: "keeps the
- *  day-text mode words"). */
+ *  purpose: a day-text mode overrides the venue, and "remote attendance"
+ *  adds to the venue instead (test: 'reads "remote attendance available"
+ *  at a venue as hybrid'). */
 const DAY_MODE_WORDS: [MeetingMode, string][] = [
   ['hybrid', 'hybri\\w*'],
   ['in-person', 'in[\\s-]?person|en personne|presentiel\\w*'],
@@ -1423,46 +1448,39 @@ function compact(entry: MeetingScheduleEntry): MeetingScheduleEntry {
   ) as MeetingScheduleEntry
 }
 
-/**
- * Parse FAC free text into meetingSchedule[] entries. Undefined when the
- * day text names no weekday.
- */
-export function parseMeetingSchedule(
-  source: MeetingScheduleSource
-): MeetingScheduleEntry[] | undefined {
-  if (typeof source.meetingDay !== 'string') return undefined
-  const dayText = fold(source.meetingDay)
-  const days = weekdaysIn(dayText)
-  if (days.length === 0) return undefined
-
+/** What the listing says about how the club meets, with or without a
+ *  weekday. */
+function readModes(source: MeetingScheduleSource): {
+  dayText: string
+  groups: WeekGroup[]
+  listed: string
+  defaultMode: MeetingScheduleEntry['mode']
+  ways: ReturnType<typeof waysByLine>
+} {
+  const dayText =
+    typeof source.meetingDay === 'string' ? fold(source.meetingDay) : ''
   const { groups, loose } = weekGroupsIn(dayText)
-  // "Last Thursday" (#2627): its own flag, because published readers read
-  // weeksOfMonth as numbers 1-5. Only for one day: "2nd Thursday and last
-  // Friday" cannot say which day the last week belongs to, so no cadence.
-  const lastMention = LAST_WEEK.test(dayText)
-  const lastWeek = lastMention && days.length === 1
-  let cadence: Cadence | undefined
-  if (lastMention) cadence = lastWeek ? 'monthly' : undefined
-  else if (BIWEEKLY.test(dayText)) cadence = 'biweekly'
-  else if (groups.length > 0) {
-    const weeks = new Set(groups.flatMap(g => g.weeks))
-    if (!EVERY_SECOND.test(dayText) || weeks.size > 1) cadence = 'monthly'
-  } else if (!UNCERTAIN_CADENCE.test(dayText)) cadence = 'weekly'
-
   const timeText =
     typeof source.meetingTime === 'string' ? fold(source.meetingTime) : ''
   const hasLocation = (source.location ?? '').trim().length > 0
-  const location = markSignals(
-    hasLocation
-      ? (source.location as string)
-      : (source.street ?? '').split(',').join('<br>')
-  )
+  const listed = hasLocation
+    ? (source.location as string)
+    : (source.street ?? '').split(',').join('<br>')
+  const location = markSignals(listed)
   const street = hasLocation ? markSignals(source.street ?? '') : ''
-  const negated = negatesOnline(`${dayText}\n${timeText}\n${fold(location)}`)
+  const texts = [dayText, timeText, fold(location)]
+  const negated = negatesOnline(texts.join('\n'))
   const stated = [...loose, ...modesIn(timeText)]
-  const atVenue = locationMode(location, street, false)
+  const venueText = location.replace(
+    /remote attendance(?:\s+(?:is\s+)?available)?/gi,
+    ''
+  )
+  const venueMode = locationMode(venueText, street, false)
   const remoteAtVenue =
-    REMOTE_OPTION.test(dayText) && atVenue !== undefined && stated.length === 0
+    texts.some(offersRemote) &&
+    !saysAllOnline(fold(location)) &&
+    stated.every(mode => mode === 'in-person') &&
+    (venueMode === 'in-person' || venueMode === 'hybrid')
   const defaultMode = remoteAtVenue
     ? 'hybrid'
     : (combineModes(stated) ??
@@ -1482,6 +1500,55 @@ export function parseMeetingSchedule(
             : []),
         ])
       : undefined
+  return { dayText, groups, listed, defaultMode, ways }
+}
+
+/**
+ * How the club meets, read without a weekday (#3458): a listing that says
+ * "Hybrid" or "Online" has no schedule entries to carry it. Undefined when
+ * the listing does not say.
+ */
+export function parseMeetingFormat(
+  source: MeetingScheduleSource
+): Exclude<ClubMeetingFormat, 'unknown'> | undefined {
+  const { groups, defaultMode, ways } = readModes(source)
+  const modes = ways
+    ? ways.map(way => way.mode)
+    : groups.length > 0
+      ? groups.map(group => group.mode ?? defaultMode)
+      : [defaultMode]
+  const format = clubMeetingFormat(modes.map(mode => ({ mode })))
+  return format === 'unknown' ? undefined : format
+}
+
+/**
+ * Parse FAC free text into meetingSchedule[] entries. Undefined when the
+ * day text names no weekday.
+ */
+export function parseMeetingSchedule(
+  source: MeetingScheduleSource
+): MeetingScheduleEntry[] | undefined {
+  if (typeof source.meetingDay !== 'string') return undefined
+  const dayText = fold(source.meetingDay)
+  const days = weekdaysIn(dayText)
+  if (days.length === 0) return undefined
+
+  const { groups, listed, defaultMode, ways } = readModes(source)
+  // "Last Thursday" (#2627): its own flag, because published readers read
+  // weeksOfMonth as numbers 1-5. Only for one day: "2nd Thursday and last
+  // Friday" cannot say which day the last week belongs to, so no cadence.
+  const lastMention = LAST_WEEK.test(dayText)
+  const lastWeek = lastMention && days.length === 1
+  let cadence: Cadence | undefined
+  if (lastMention) cadence = lastWeek ? 'monthly' : undefined
+  else if (BIWEEKLY.test(dayText)) cadence = 'biweekly'
+  else if (groups.length > 0) {
+    const weeks = new Set(groups.flatMap(g => g.weeks))
+    if (!EVERY_SECOND.test(dayText) || weeks.size > 1) cadence = 'monthly'
+  } else if (!UNCERTAIN_CADENCE.test(dayText)) cadence = 'weekly'
+
+  // Months the day and time give the whole club.
+  const dayMonths = seasonMonthsIn(source.meetingDay, source.meetingTime)
 
   const slots = timeSlotsIn(source.meetingTime)
   const perDay = daySlotsIn(source.meetingTime)
@@ -1499,18 +1566,14 @@ export function parseMeetingSchedule(
       ? true
       : undefined
   const timeZone = timeZoneIn(source.meetingTime)
-  const restricted = isRestricted(
-    source.meetingDay,
-    source.meetingTime,
-    location
-  )
+  const restricted = isRestricted(source.meetingDay, source.meetingTime, listed)
     ? true
     : undefined
-  const months = seasonMonthsIn(source.meetingDay, source.meetingTime, location)
+  const months = seasonMonthsIn(source.meetingDay, source.meetingTime, listed)
   const exceptHolidays = skipsHolidays(
     source.meetingDay,
     source.meetingTime,
-    location
+    listed
   )
     ? true
     : undefined
@@ -1520,6 +1583,9 @@ export function parseMeetingSchedule(
     const { startTime, endTime } = slotFor(day, index)
     if (ways) {
       for (const way of ways) {
+        const own = wayEntry(way)
+        // What the day text says still holds for a way with no weeks.
+        const fromDay = way.weeks.length === 0
         entries.push(
           compact({
             day,
@@ -1529,8 +1595,13 @@ export function parseMeetingSchedule(
             restricted,
             uncertain,
             exceptHolidays,
-            ...wayEntry(way),
-          })
+            ...own,
+            cadence:
+              own.cadence ??
+              (lastWeek || cadence === 'biweekly' ? cadence : undefined),
+            lastWeek: own.lastWeek ?? (fromDay && lastWeek ? true : undefined),
+            months: own.months ?? dayMonths,
+          } as MeetingScheduleEntry)
         )
       }
     } else if (cadence === 'monthly') {

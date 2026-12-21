@@ -29,6 +29,7 @@ import {
   type MeetingScheduleEntry,
 } from '@taverns-red/shared-contracts'
 import {
+  parseMeetingFormat,
   parseMeetingSchedule,
   scrubFacStreet,
   scrubFacText,
@@ -151,6 +152,7 @@ export interface ClubEnrichment {
   restrictedMembership?: boolean
   /** Parsed from MeetingDay / MeetingTime / Location (#1789). */
   meetingSchedule?: MeetingScheduleEntry[]
+  meetingFormat?: 'in-person' | 'online' | 'hybrid'
 }
 
 export interface FindAClubServiceConfig {
@@ -327,14 +329,19 @@ export function normaliseTiClub(club: TiClub): ClubEnrichment | null {
   // #3460 — the Location is never kept: clubs type a contact person there.
   // It is read only for the meeting schedule (#1789), whose fields are
   // enums, days and times, so nothing personal leaves through it.
-  const meetingSchedule = parseMeetingSchedule({
+  const listing = {
     meetingDay: club.MeetingDay,
     meetingTime: club.MeetingTime,
     location: club.Location,
     street: club.Address?.Street,
     allowsVirtualAttendance: club.AllowsVirtualAttendance,
-  })
+  }
+  const meetingSchedule = parseMeetingSchedule(listing)
   if (meetingSchedule) result.meetingSchedule = meetingSchedule
+  else {
+    const meetingFormat = parseMeetingFormat(listing)
+    if (meetingFormat) result.meetingFormat = meetingFormat
+  }
 
   return result
 }

@@ -260,6 +260,11 @@ export const ClubStatisticsFileSchema = z.object({
    * no weekday (consumers count the club as "unknown", never drop it).
    */
   meetingSchedule: z.array(MeetingScheduleEntrySchema).optional(),
+  /**
+   * How the club meets when its listing names no weekday, so there is no
+   * schedule to read it from (#3458). Read it with `clubMeetingFormat`.
+   */
+  meetingFormat: z.enum(['in-person', 'online', 'hybrid']).optional(),
 })
 
 /**

@@ -728,6 +728,12 @@ export {
   replaceMeetingLinks,
 } from './privacy/meeting-links.js'
 
+// How a club meets (#3458)
+export {
+  clubMeetingFormat,
+  type ClubMeetingFormat,
+} from './meeting/clubFormat.js'
+
 // One scrub for every published place text: credentials, links, emails (#2157)
 export {
   scrubPlaceText,

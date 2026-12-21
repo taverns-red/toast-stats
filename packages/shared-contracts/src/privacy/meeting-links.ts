@@ -109,18 +109,24 @@ const LABEL_BEFORE_LINK = new RegExp(
 const DANGLING_LABEL =
   /\b(?:(?:zoom|teams|webex|google\s+meet|meet(?:ing)?|online|virtual)\s+)?(?:link|url)s?\s*[:=]\s*(?=[,;|)]|$)/gi
 
-const MEETING_URL = new RegExp(
-  `(?<![\\w.@-])(?:[a-z][a-z0-9+.-]*:\\/\\/)?(?:[a-z0-9-]+\\.)*(?:${LINK_HOSTS})(?![\\w-])(?:[/?#]${URL_REST}*)?`,
-  'gi'
-)
-
-/** The text with every meeting-host or shortener URL replaced by `mark`. */
-export function replaceMeetingLinks(text: string, mark: string): string {
-  return text.replace(MEETING_URL, mark)
-}
-
 /** Every link-like token, for `containsLink` (non-global: no lastIndex). */
 const ANY_LINK = new RegExp(LINK_TOKEN.source, 'i')
+
+const MEETING_URL = new RegExp(
+  `^(?:[a-z][a-z0-9+.-]*:\\/\\/)?(?:[a-z0-9-]+\\.)*(?:${MEETING_HOSTS.join('|')})(?=[/?#:.]?(?:$|[/?#:]))`,
+  'i'
+)
+
+/**
+ * The text with every link on a meeting platform replaced by `mark`, and
+ * every other link or email removed: a map, form or shortened link does not
+ * say how a club meets. Tested by "%s gives no signal" (#3458).
+ */
+export function replaceMeetingLinks(text: string, mark: string): string {
+  return text.replace(LINK_TOKEN, token =>
+    MEETING_URL.test(token) ? mark : ' '
+  )
+}
 
 /** True when the text carries a URL, URL-like token or email. */
 export function containsLink(text: string): boolean {

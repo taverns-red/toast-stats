@@ -246,6 +246,8 @@ export interface ClubStatisticsFile {
    * names no weekday.
    */
   meetingSchedule?: MeetingScheduleEntry[]
+  /** How the club meets, set only when there is no schedule (#3458). */
+  meetingFormat?: 'in-person' | 'online' | 'hybrid'
 }
 
 /** English weekday name of a {@link MeetingScheduleEntry}. */

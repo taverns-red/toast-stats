@@ -140,6 +140,9 @@ export function mergeFacIntoSnapshot(
     if (facHit.meetingSchedule) {
       parsedOnly['meetingSchedule'] = facHit.meetingSchedule
     }
+    if (facHit.meetingFormat) {
+      parsedOnly['meetingFormat'] = facHit.meetingFormat
+    }
     parsedEnrichmentByClubId.set(clubId, parsedOnly)
   }
 
