@@ -45,6 +45,7 @@ describe('MethodologyPage — Distinguished club counts (#2390)', () => {
     const txt = sectionText()
     expect(txt).toMatch(/KPI card/i)
     expect(txt).toMatch(/\+N provisional/)
+    expect(txt).toMatch(/meet every requirement except the April renewals/)
     expect(txt).not.toMatch(/KPI card counts the clubs/i)
     expect(txt).not.toMatch(/KPI card counts paid clubs only/i)
     expect(txt).not.toMatch(/gap can be larger than the KPI card/i)

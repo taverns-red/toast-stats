@@ -204,6 +204,11 @@ describe('DivisionPage confirmed Distinguished headline (#2580)', () => {
     expect(row.textContent).toContain('+1 provisional')
   })
 
+  it('explains provisional in one note on the page', () => {
+    const { getByTestId } = renderDivision()
+    expect(getByTestId('distinguished-basis-note')).toBeInTheDocument()
+  })
+
   it('the narrative names the confirmed count and the extra', () => {
     const { getByTestId } = renderDivision()
     expect(getByTestId('division-progress-text').textContent).toContain(
@@ -225,6 +230,11 @@ describe('AreaPage confirmed Distinguished headline (#2580)', () => {
     const row = getByText('10', { selector: 'th' }).closest('tr')!
     expect(row.textContent).toContain('0/1 0%')
     expect(row.textContent).toContain('+1 provisional')
+  })
+
+  it('explains provisional in one note on the page', () => {
+    const { getByTestId } = renderArea()
+    expect(getByTestId('distinguished-basis-note')).toBeInTheDocument()
   })
 
   it('the narrative names the confirmed count and the extra', () => {

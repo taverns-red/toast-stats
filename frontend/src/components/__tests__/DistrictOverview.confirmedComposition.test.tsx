@@ -8,6 +8,10 @@ import { DistrictOverview } from '../DistrictOverview'
 import { snap } from '../../test-utils/snapshotDate'
 
 const analytics = vi.hoisted(() => ({ current: {} as object }))
+const rankings = vi.hoisted(() => ({
+  row: null as object | null,
+  isLoading: false,
+}))
 
 vi.mock('../../hooks/useDistrictAnalytics', () => ({
   useDistrictAnalytics: () => ({
@@ -17,7 +21,10 @@ vi.mock('../../hooks/useDistrictAnalytics', () => ({
   }),
 }))
 vi.mock('../../hooks/useDistrictRanking', () => ({
-  useDistrictRanking: () => ({ ranking: undefined }),
+  useDistrictRanking: () => ({
+    ranking: rankings.row,
+    isLoading: rankings.isLoading,
+  }),
 }))
 vi.mock('../PaymentComposition', () => ({ default: () => null }))
 
@@ -41,21 +48,32 @@ const tier = (confirmed: number, provisional: number) => ({
   provisional,
 })
 
+const row = (
+  distinguishedClubs: number,
+  presidentsDistinguished = 0,
+  selectDistinguished = 0,
+  smedleyDistinguished = 0
+) => ({
+  distinguishedClubs,
+  presidentsDistinguished,
+  selectDistinguished,
+  smedleyDistinguished,
+})
+
 function renderOverview(
   data: object,
-  distinguished?: {
-    current: number
-    basis?: 'confirmed' | 'qualifying-today'
-  }
+  ranking: object | null = null,
+  isLoading = false
 ) {
   analytics.current = data
+  rankings.row = ranking
+  rankings.isLoading = isLoading
   return render(
     <MemoryRouter>
       <DistrictOverview
         districtId="61"
         programYear="2026-2027"
         selectedDate={snap('2026-11-30')}
-        distinguished={distinguished}
       />
     </MemoryRouter>
   )
@@ -88,22 +106,32 @@ describe('District composition counts confirmed clubs only', () => {
     expect(screen.getByRole('img')).toHaveAccessibleName(/^Confirmed/)
   })
 
-  it('shows one confirmed segment when the file has no levels and the counts differ', () => {
-    renderOverview(base, { current: 2, basis: 'confirmed' })
+  // Older files have no per-level counts; the rankings row has TI's.
+  it('takes the levels from the rankings row, Distinguished the remainder', () => {
+    renderOverview(base, row(8, 3, 2, 1))
+    expect(panel()).toHaveTextContent('8 of 20 clubs (40%)')
+    expect(panel()).toHaveTextContent("President's · 3")
+    expect(panel()).toHaveTextContent('Select · 2')
+    expect(panel()).toHaveTextContent('Smedley · 1')
+    expect(panel()).toHaveTextContent('Distinguished · 2')
+  })
+
+  it('does not take matching totals as proof the current levels are confirmed', () => {
+    renderOverview(base, row(6, 4, 1))
+    expect(panel()).toHaveTextContent("President's · 4")
+    expect(panel()).toHaveTextContent('Select · 1')
+  })
+
+  it('shows one segment when the row has a total and no levels', () => {
+    renderOverview(base, row(2))
     expect(panel()).toHaveTextContent('2 of 20 clubs (10%)')
     expect(panel()).toHaveTextContent('Distinguished, any level · 2')
     expect(panel()).toHaveTextContent('Not yet · 18')
     expect(panel()).not.toHaveTextContent('Select ·')
   })
 
-  it('keeps the tiers when the file has no levels and nothing is provisional', () => {
-    renderOverview(base, { current: 6, basis: 'confirmed' })
-    expect(panel()).toHaveTextContent('6 of 20 clubs (30%)')
-    expect(panel()).toHaveTextContent('Select · 2')
-  })
-
   it('says so when no confirmed count exists', () => {
-    renderOverview(base, { current: 6, basis: 'qualifying-today' })
+    renderOverview(base, null)
     expect(panel()).toHaveTextContent(
       'No confirmed count is available for this date.'
     )
@@ -111,7 +139,7 @@ describe('District composition counts confirmed clubs only', () => {
   })
 
   it('draws nothing provisional while the confirmed count is loading', () => {
-    renderOverview(base)
+    renderOverview(base, null, true)
     // Only the invisible placeholder that holds the panel's height.
     expect(screen.getByRole('img').closest('[inert]')).not.toBeNull()
     expect(screen.queryByText(/6 of 20/)).toBeNull()

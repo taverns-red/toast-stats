@@ -1418,14 +1418,13 @@ describe('DistrictChangesPage — Distinguished clubs tile (#2601)', () => {
     expect(subLines(card)).toEqual(['Provisional not recorded'])
   })
 
-  it('offers the "provisional" explanation in the sub-line', () => {
+  it('explains provisional in one note, not in the sub-line', () => {
     const card = renderWith(
       {},
       { '2026-07-31': counts(3, 3), '2026-10-31': counts(3, 5) }
     )
-    expect(
-      within(card).getByRole('button', { name: 'provisional' })
-    ).toBeInTheDocument()
+    expect(within(card).queryByRole('button')).toBeNull()
+    expect(screen.getByTestId('distinguished-basis-note')).toBeInTheDocument()
   })
 
   it('says confirmed is not recorded instead of a silent 0', () => {
