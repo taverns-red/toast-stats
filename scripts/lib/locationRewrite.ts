@@ -373,7 +373,7 @@ function newSchemaIssues(
 
 type Decoded = { text: string; layers: number } | null
 
-function decode(stored: Buffer): Decoded {
+export function decodeStored(stored: Buffer): Decoded {
   try {
     const { data, layers } = peelGzipLayers(stored)
     return { text: data.toString('utf-8'), layers }
@@ -398,7 +398,7 @@ function parse(text: string): { ok: true; value: unknown } | { ok: false } {
  * same format and gzip layers, post-checked, or a reason to leave it alone.
  */
 export function rewriteLocation(stored: Buffer, kind: RowKind): RewriteOutcome {
-  const decoded = decode(stored)
+  const decoded = decodeStored(stored)
   if (decoded === null) return { kind: 'skip', reason: 'gzip-error' }
   const parsed = parse(decoded.text)
   if (!parsed.ok) return { kind: 'skip', reason: 'not-json' }
@@ -421,7 +421,7 @@ export function rewriteLocation(stored: Buffer, kind: RowKind): RewriteOutcome {
   let bytes = Buffer.from(serialize(fixed, format), 'utf-8')
   for (let i = 0; i < decoded.layers; i++) bytes = gzipSync(bytes, { level })
 
-  const check = decode(bytes)
+  const check = decodeStored(bytes)
   const reparsed = check === null ? null : parse(check.text)
   if (
     check === null ||
@@ -438,11 +438,11 @@ export function rewriteLocation(stored: Buffer, kind: RowKind): RewriteOutcome {
 
 // ── The run ──────────────────────────────────────────────────────────────
 
-const md5 = (bytes: Buffer): string =>
+export const md5 = (bytes: Buffer): string =>
   createHash('md5').update(bytes).digest('base64')
 
 /** A numeric HTTP status from an SDK or gaxios error, if it has one. */
-function httpStatus(err: unknown): number | null {
+export function httpStatus(err: unknown): number | null {
   if (typeof err !== 'object' || err === null) return null
   const e = err as { code?: unknown; status?: unknown; response?: unknown }
   if (typeof e.code === 'number') return e.code
@@ -452,7 +452,7 @@ function httpStatus(err: unknown): number | null {
 }
 
 /** A reason code that holds no object text. */
-const failure = (step: string, err: unknown): string => {
+export const failure = (step: string, err: unknown): string => {
   const status = httpStatus(err)
   return status === null ? `${step}-failed` : `${step}-http-${status}`
 }
@@ -465,7 +465,10 @@ const HEADER_KEYS = [
   'contentLanguage',
 ] as const
 
-const sameMetadata = (a: WriteMetadata, b: StoredObjectMeta): boolean => {
+export const sameMetadata = (
+  a: WriteMetadata,
+  b: StoredObjectMeta
+): boolean => {
   for (const k of HEADER_KEYS) if (a[k] !== b[k]) return false
   const x = a.metadata ?? {}
   const y = b.metadata ?? {}
@@ -475,7 +478,7 @@ const sameMetadata = (a: WriteMetadata, b: StoredObjectMeta): boolean => {
 }
 
 /** The backup copy holds the bytes we read, by its own reported hashes. */
-function backupMatches(
+export function backupMatches(
   source: StoredObjectMeta,
   readMd5: string,
   copy: StoredObjectMeta
@@ -593,7 +596,7 @@ async function rewriteOne(
 }
 
 /** Run `fn` over `items` with at most `limit` in flight, results in order. */
-async function pool<T, R>(
+export async function pool<T, R>(
   items: readonly T[],
   limit: number,
   fn: (item: T) => Promise<R>

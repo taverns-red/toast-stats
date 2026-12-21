@@ -1,0 +1,368 @@
+# Street rewrite (#3593): manual dispatch only.
+#
+# Files published before the site stopped showing the club meeting street
+# still carry `address.street`. This job removes it in place, by the same
+# per-object order as the location rewrite (#3460): back up the listed
+# generation to gs://toast-stats-backups-ca/street-3593-<UTC stamp>/prod/<path>
+# (create only), then write with ifGenerationMatch. Every leaf is compared
+# first; nothing but the street may change. Postal codes stay published.
+# See scripts/lib/streetRewrite.ts.
+#
+# Dry run is the default and writes nothing: no backup, no write, no purge.
+# A writing run needs dry_run=false AND confirm typed exactly as
+# "remove street in prod" (or "... in staging"). Staging has no backup: prod's
+# holds the originals. Each run has its own stamp, so a stopped run is resumed
+# by running it again.
+#
+# round_coordinates also rounds lat/lng to 3 decimals. The script refuses it
+# until the forward rounding change is merged, and it needs its own phrase.
+#
+# Signs in as the pipeline identity, from main only, in the data-pipeline
+# concurrency group. The backup needs the owner's grant on the street-3593-
+# prefix. Pinned by scripts/lib/__tests__/streetRewriteWorkflow.test.ts.
+
+name: Street Rewrite
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Bucket to clean: prod, or staging (no backup)'
+        required: true
+        type: choice
+        options:
+          - prod
+          - staging
+        default: prod
+      from:
+        description: 'First snapshot date (YYYY-MM-DD); empty for the earliest'
+        required: false
+        type: string
+        default: ''
+      to:
+        description: 'Last snapshot date (YYYY-MM-DD); empty for the latest'
+        required: false
+        type: string
+        default: ''
+      families:
+        description: 'Files to clean'
+        required: true
+        type: choice
+        options:
+          - all
+          - district
+          - analytics
+          - revisions
+          - clubhealth
+          - vulnerable-clubs
+          - club-trends-index
+          - other-legacy
+          - clubs-by-region
+        default: all
+      dry_run:
+        description: 'Dry run: count what would change, write nothing'
+        required: true
+        type: boolean
+        default: true
+      confirm:
+        description: 'To write (dry_run off), type exactly: remove street in prod (or in staging)'
+        required: false
+        type: string
+        default: ''
+      round_coordinates:
+        description: 'Also round lat/lng to 3 decimals (refused until forward rounding is merged)'
+        required: false
+        type: boolean
+        default: false
+      confirm_rounding:
+        description: 'To write with rounding, type exactly: round coordinates in prod (or in staging)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-pipeline
+  cancel-in-progress: false
+
+jobs:
+  rewrite:
+    name: 'remove past club streets (#3593)'
+    runs-on: ubuntu-26.04
+    # No environment: it would change the OIDC subject the pipeline
+    # identity's binding admits.
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 300
+
+    steps:
+      # Dispatches and re-runs must come from an allowed actor; first-attempt
+      # automatic runs pass. Pinned by prodWorkflowActorGuard.test.ts.
+      - name: Guard manual and re-run starts by actor
+        id: actor
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [ "${EVENT_NAME}" != "workflow_dispatch" ] && [ "${RUN_ATTEMPT}" = "1" ]; then
+            exit 0
+          fi
+          case "${TRIGGERING_ACTOR}" in
+            rservant) exit 0 ;;
+          esac
+          echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
+          exit 1
+
+      - name: Refuse any ref but main
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "${REF}" != "refs/heads/main" ]; then
+            echo "::error title=Street rewrite::dispatch from main; the pipeline identity's binding admits no other ref"
+            exit 1
+          fi
+
+      # Decided once, before sign-in. A boolean input reaches the shell as
+      # the string true/false (#1133).
+      - name: Decide dry run or write
+        id: mode
+        env:
+          TARGET: ${{ inputs.target }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          CONFIRM: ${{ inputs.confirm }}
+          ROUND: ${{ inputs.round_coordinates }}
+          CONFIRM_ROUNDING: ${{ inputs.confirm_rounding }}
+        run: |
+          case "${TARGET}" in
+            prod)
+              PHRASE="remove street in prod"
+              ROUNDING_PHRASE="round coordinates in prod"
+              ;;
+            staging)
+              PHRASE="remove street in staging"
+              ROUNDING_PHRASE="round coordinates in staging"
+              ;;
+            *)
+              echo "::error title=Street rewrite::target must be prod or staging; nothing was done"
+              exit 1
+              ;;
+          esac
+          if [ "${DRY_RUN}" = "false" ]; then
+            if [ "${CONFIRM}" != "${PHRASE}" ]; then
+              echo "::error title=Street rewrite::dry_run is off but confirm is not the phrase for this target; nothing was done"
+              exit 1
+            fi
+            if [ "${ROUND}" = "true" ] && [ "${CONFIRM_ROUNDING}" != "${ROUNDING_PHRASE}" ]; then
+              echo "::error title=Street rewrite::rounding needs its own phrase for this target; nothing was done"
+              exit 1
+            fi
+            echo "write=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "write=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "target=${TARGET}" >> "$GITHUB_OUTPUT"
+          echo "stamp=$(date -u +%Y%m%dT%H%M%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The scripts import the snapshot contracts from the workspace package,
+      # which resolves to its built dist/ (R2).
+      - name: Build shared contracts
+        run: npm run build:shared-contracts
+
+      # An empty pipeline variable must fail here, before auth: the auth action
+      # given no service account would fall back to direct workload identity.
+      - name: Require the pipeline identity variable
+        env:
+          PIPELINE_SA: ${{ vars.GCP_PIPELINE_SA }}
+        run: |
+          if [ -z "${PIPELINE_SA}" ]; then
+            echo "::error title=Missing variable::the repository variable GCP_PIPELINE_SA is empty"
+            exit 1
+          fi
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_PIPELINE_SA }}
+
+      # Dry run: read and count. Writing run: back up (prod only), then write.
+      - name: Remove streets
+        id: rewrite
+        env:
+          TARGET: ${{ steps.mode.outputs.target }}
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+          FAMILIES: ${{ inputs.families }}
+          WRITE: ${{ steps.mode.outputs.write }}
+          STAMP: ${{ steps.mode.outputs.stamp }}
+          ROUND: ${{ inputs.round_coordinates }}
+          CONFIRM_ROUNDING: ${{ inputs.confirm_rounding }}
+        run: |
+          OUT="${RUNNER_TEMP}/street-rewrite"
+          ARGS=(--from "${FROM}" --to "${TO}" --families "${FAMILIES}" --out-dir "${OUT}")
+          if [ "${ROUND}" = "true" ]; then
+            ARGS+=(--round-coordinates --confirm-rounding "${CONFIRM_ROUNDING}")
+          fi
+          case "${TARGET}" in
+            prod)
+              if [ "${WRITE}" = "true" ]; then
+                ARGS+=(--execute --confirm "remove street in prod" --backup-stamp "${STAMP}")
+              fi
+              ;;
+            staging)
+              ARGS+=(--bucket staging --no-backup)
+              if [ "${WRITE}" = "true" ]; then
+                ARGS+=(--execute --confirm "remove street in staging")
+              fi
+              ;;
+            *) exit 1 ;;
+          esac
+          npx tsx scripts/street-rewrite.ts "${ARGS[@]}" > /dev/null
+
+      - name: Write the step summary
+        if: ${{ (!cancelled() && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure')) && steps.actor.outcome == 'success' }}
+        run: |
+          OUT="${RUNNER_TEMP}/street-rewrite"
+          if [ -f "${OUT}/street-rewrite.md" ]; then
+            cat "${OUT}/street-rewrite.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The rewrite wrote no summary; see the Remove streets step." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # READ-ONLY: the census only lists and downloads. Scope all, so a street
+      # in a file the job does not know fails the run.
+      - name: Census after the rewrite
+        id: census
+        if: >-
+          !cancelled()
+          && steps.mode.outputs.write == 'true'
+          && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure')
+          && steps.actor.outcome == 'success'
+        env:
+          TARGET: ${{ steps.mode.outputs.target }}
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+        run: |
+          OUT="${RUNNER_TEMP}/street-rewrite"
+          npx tsx scripts/location-census.ts --bucket "${TARGET}" --scope all --from "${FROM}" --to "${TO}" --out-dir "${OUT}" > /dev/null
+
+      - name: Require 0 objects with a street
+        if: >-
+          !cancelled()
+          && steps.mode.outputs.write == 'true'
+          && (steps.census.outcome == 'success' || steps.census.outcome == 'failure')
+          && steps.actor.outcome == 'success'
+        env:
+          FAMILIES: ${{ inputs.families }}
+          ROUND: ${{ inputs.round_coordinates }}
+        run: |
+          OUT="${RUNNER_TEMP}/street-rewrite"
+          ARGS=(--check-census "${OUT}/location-census.json" --families "${FAMILIES}" --out-dir "${OUT}")
+          if [ "${ROUND}" = "true" ]; then
+            ARGS+=(--round-coordinates)
+          fi
+          set +e
+          npx tsx scripts/street-rewrite.ts "${ARGS[@]}" > /dev/null
+          STATUS=$?
+          set -e
+          if [ -f "${OUT}/street-census-check.md" ]; then
+            cat "${OUT}/street-census-check.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "${STATUS}"
+
+      - name: Set up Cloud SDK
+        if: >-
+          !cancelled()
+          && steps.mode.outputs.write == 'true'
+          && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure')
+          && steps.actor.outcome == 'success'
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        with:
+          # Exact pin (#1720), as in data-pipeline.yml.
+          version: '588.0.0'
+
+      # Purge after any writing run that reached the rewrite, even a partial
+      # one. Not --async: the CDN check below needs the purge finished.
+      - name: Purge the CDN edge
+        id: purge
+        if: >-
+          !cancelled()
+          && steps.mode.outputs.write == 'true'
+          && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure')
+          && steps.actor.outcome == 'success'
+        env:
+          TARGET: ${{ steps.mode.outputs.target }}
+        run: |
+          gcloud version
+          case "${TARGET}" in
+            prod)
+              gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*'
+              echo "Purged the Cloud CDN edge (toast-stats-cdn-url-map, path /*)." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            staging)
+              gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-staging-url-map --path '/*'
+              echo "Purged the staging Cloud CDN edge (toast-stats-cdn-staging-url-map, path /*)." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *) exit 1 ;;
+          esac
+
+      - name: Check what the CDN serves
+        if: >-
+          !cancelled()
+          && steps.mode.outputs.write == 'true'
+          && steps.purge.outcome == 'success'
+          && steps.actor.outcome == 'success'
+        env:
+          TARGET: ${{ steps.mode.outputs.target }}
+          ROUND: ${{ inputs.round_coordinates }}
+        run: |
+          OUT="${RUNNER_TEMP}/street-rewrite"
+          ARGS=(--check-cdn "${OUT}/street-rewrite-objects.csv" --out-dir "${OUT}")
+          if [ "${TARGET}" = "staging" ]; then
+            ARGS+=(--bucket staging --no-backup)
+          fi
+          if [ "${ROUND}" = "true" ]; then
+            ARGS+=(--round-coordinates)
+          fi
+          set +e
+          npx tsx scripts/street-rewrite.ts "${ARGS[@]}" > /dev/null
+          STATUS=$?
+          set -e
+          if [ -f "${OUT}/street-cdn-check.md" ]; then
+            cat "${OUT}/street-cdn-check.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "${STATUS}"
+
+      - name: Upload the counts
+        if: ${{ (!cancelled() && (steps.rewrite.outcome == 'success' || steps.rewrite.outcome == 'failure')) && steps.actor.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: street-rewrite-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/street-rewrite/street-rewrite.json
+            ${{ runner.temp }}/street-rewrite/street-rewrite.md
+            ${{ runner.temp }}/street-rewrite/street-rewrite-objects.csv
+            ${{ runner.temp }}/street-rewrite/location-census.json
+            ${{ runner.temp }}/street-rewrite/location-census.md
+            ${{ runner.temp }}/street-rewrite/street-census-check.md
+            ${{ runner.temp }}/street-rewrite/street-cdn-check.md
+          if-no-files-found: warn
+          retention-days: 90
