@@ -57,7 +57,7 @@ Coverage is checked on every `git push` and in CI. PRs that reduce coverage belo
 
 ### Pre-push (every push)
 
-- Full test suite **with coverage enforcement**
+- Tests related to the pushed changes
 
 ### CI/CD Pipeline
 
