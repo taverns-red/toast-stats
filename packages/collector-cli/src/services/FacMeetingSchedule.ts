@@ -360,6 +360,14 @@ const CIVIC_MODE_WORDS = [
   String.raw`(\b\d{1,6}[a-z]?,?\s+(?:[\p{L}\d'.-]+\s+){0,2}?)${STREET_MODE_WORD}(?=\s+(?:way|rd|road|st|street|ave|avenue|dr|drive|blvd|boulevard|lane|ln|cres|crescent|court|ct|place|pl|pkwy|parkway|circle|terrace|square|hwy|highway|trail)\b)`,
   String.raw`(\b\d{1,6}[a-z]?,?\s+(?:rue|avenue|ave|boul|boulevard|blvd|chemin|ch|route|rte|place|all[eé]e|impasse|c[oô]te)\.?\s+(?:(?:de|du|des)\s+(?:la\s+)?)?)${STREET_MODE_WORD}`,
 ].map(source => new RegExp(source, 'giu'))
+const ADDRESS = String.raw`\d{1,6}[a-z]?,?\s+(?:(?:rue|boul|boulevard|chemin|avenue)\b|(?:[\p{L}\d'.-]+\s+){0,3}(?:way|rd|road|st|street|ave|avenue|dr|drive|blvd|lane|ln|cres|court|ct|place|pl|pkwy|parkway)\b)`
+const ONLINE_SEGMENT = String.raw`\b(?:online|on-line|on line|en ligne|virtual|zoom|teams)\b`
+/** The comma in "Online, 123 Main St", either way round: two ways of
+ *  meeting. Tested by '"Online, <address>" in Location'. */
+const ONLINE_BESIDE_ADDRESS = [
+  String.raw`(${ONLINE_SEGMENT})\s*[,;]\s*(?=${ADDRESS})`,
+  String.raw`(\b${ADDRESS}[^,;<]*)[,;]\s*(?=${ONLINE_SEGMENT})`,
+].map(source => new RegExp(source, 'giu'))
 /** Starts a clause about the dates that differ: it is read as its own line,
  *  so it never gives the other meetings its week or season. Tested by "an
  *  exception is not a season or a week". */
@@ -378,9 +386,13 @@ function markSignals(text: string): string {
   const linked = replaceMeetingLinks(text, online)
     .replace(/\[link\]/gi, online)
     .replace(/\[email\]/gi, ' ')
-  return CIVIC_MODE_WORDS.reduce(
+  const civic = CIVIC_MODE_WORDS.reduce(
     (marked, words) => marked.replace(words, '$1civic'),
     linked
+  )
+  return ONLINE_BESIDE_ADDRESS.reduce(
+    (marked, comma) => marked.replace(comma, '$1<br>'),
+    civic
   )
     .replace(IN_PERSON_EVENTS, '')
     .replace(EXCEPTION, '<br>')
@@ -394,6 +406,13 @@ function negatesOnline(text: string): boolean {
 
 const REMOTE_OPTION =
   /\bremote attendance\b(?!\s+(?:is\s+)?(?:not\s+|un)available)(?:\s+(?:is\s+)?available)?/g
+
+const REMOTE_PHRASE = String.raw`(?:remote attendance|(?:participation|assistance) a distance)`
+/** "Aucune participation à distance", "remote attendance not available":
+ *  the flag does not count. Tested by '"%s" at a venue is in person'. */
+const REMOTE_DECLINED = new RegExp(
+  String.raw`\b(?:no|aucune?|sans|pas d(?:e\s+|['’]))\s*${REMOTE_PHRASE}|${REMOTE_PHRASE}\s+(?:is\s+|est\s+)?(?:not\s+|non\s+|pas\s+|un|in)(?:available|disponible)`
+)
 
 function offersRemote(text: string): boolean {
   return [...text.matchAll(REMOTE_OPTION)].some(
@@ -1469,7 +1488,9 @@ function readModes(source: MeetingScheduleSource): {
   const location = markSignals(listed)
   const street = hasLocation ? markSignals(source.street ?? '') : ''
   const texts = [dayText, timeText, fold(location)]
-  const negated = negatesOnline(texts.join('\n'))
+  const negated =
+    negatesOnline(texts.join('\n')) ||
+    texts.some(text => REMOTE_DECLINED.test(text))
   const stated = [...loose, ...modesIn(timeText)]
   const venueText = location.replace(
     /remote attendance(?:\s+(?:is\s+)?available)?/gi,
