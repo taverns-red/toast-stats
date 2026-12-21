@@ -145,6 +145,31 @@ describe('familyOf (#3460)', () => {
   })
 })
 
+describe('familyOf names the families the street rewrite needs (#3593)', () => {
+  const RETIRED = [
+    'club-trends-index',
+    'membership',
+    'membership-analytics',
+    'leadership-insights',
+    'distinguished-analytics',
+    'year-over-year',
+  ]
+
+  it.each(RETIRED)('names the retired %s files in an all run', type => {
+    const name = `snapshots/2026-10-11/analytics/district_61_${type}.json`
+    expect(familyOf(name, 'all')).toBe(`snapshot:${type}-legacy`)
+    expect(familyOf(name, 'targeted')).toBeNull()
+  })
+
+  it('names the clubs-by-region files, which hold coordinates', () => {
+    for (const file of ['07', 'world', 'world-points']) {
+      const name = `snapshots/2026-10-11/clubs-by-region/${file}.json`
+      expect(familyOf(name, 'all')).toBe('snapshot:clubs-by-region')
+      expect(familyOf(name, 'targeted')).toBeNull()
+    }
+  })
+})
+
 describe('countKeys (#3460)', () => {
   it('counts location keys, non-empty ones, and address.street as numbers', () => {
     expect(countKeys(district)).toEqual({
@@ -165,6 +190,95 @@ describe('countKeys (#3460)', () => {
 
   it('does not count a street key outside an address', () => {
     expect(countKeys({ street: 'x', a: { street: 'y' } }).street).toBe(0)
+  })
+})
+
+describe('countKeys counts precise coordinates (#3593)', () => {
+  it('counts a coordinate pair with more than 3 decimals on either value', () => {
+    const c = countKeys({
+      data: {
+        clubs: [
+          { coordinates: { lat: 45.12345, lng: -75.5 } },
+          { coordinates: { lat: 45.5, lng: -75.1234 } },
+          { coordinates: { lat: 45.123, lng: -75.699 } },
+          { coordinates: { lat: 45, lng: -75 } },
+        ],
+      },
+    })
+    expect(c).toMatchObject({ coordinates: 4, coordinatesOver3dp: 2 })
+  })
+
+  it('counts flat lat/lng rows and world-point tuples', () => {
+    const c = countKeys({
+      clubs: [
+        { lat: 45.12345, lng: -75.5 },
+        { lat: null, lng: null },
+      ],
+      points: [
+        ['1', 45.12345, -75.69999, '61', 't'],
+        ['2', 45.1, -75.6, '61', 't'],
+      ],
+    })
+    expect(c).toMatchObject({ coordinates: 3, coordinatesOver3dp: 2 })
+  })
+})
+
+describe('runCensus counts street and coordinates per family (#3593)', () => {
+  const row = {
+    address: { street: STREET_SENTINEL },
+    coordinates: { lat: 45.123456, lng: -75.654321 },
+  }
+  const objects: CensusObject[] = [
+    obj(
+      'snapshots/2026-10-11/analytics/district_61_club-trends-index.json',
+      { data: { a: row, b: row } },
+      true
+    ),
+    obj('snapshots/2026-10-12/analytics/district_61_club-trends-index.json', {
+      data: { a: { coordinates: { lat: 45.1, lng: -75.6 } } },
+    }),
+  ]
+  const run = async () => {
+    const logs: string[] = []
+    const result = await runCensus(objects, {
+      bucket: 'toast-stats-data-ca',
+      scope: 'all',
+      from: null,
+      to: null,
+      concurrency: 2,
+      log: line => logs.push(line),
+    })
+    return { result, logs }
+  }
+
+  it('gives objects and rows for both', async () => {
+    const { result } = await run()
+    expect(
+      result.summary.families['snapshot:club-trends-index-legacy']
+    ).toMatchObject({
+      objects: 2,
+      objectsWithStreet: 1,
+      streetNonEmpty: 2,
+      objectsWithCoordinatesOver3dp: 1,
+      coordinates: 3,
+      coordinatesOver3dp: 2,
+    })
+  })
+
+  it('shows them in the step summary, without a value', async () => {
+    const { result, logs } = await run()
+    expect(result.markdown).toContain(
+      '| snapshot:club-trends-index-legacy | 1 | 2 | 1 | 3 | 2 |'
+    )
+    const outputs = [
+      JSON.stringify(result.summary),
+      result.markdown,
+      result.perDateCsv,
+      result.objectsCsv,
+      ...logs,
+    ].join('\n')
+    expect(outputs).not.toContain('SENTINEL')
+    expect(outputs).not.toContain('45.12')
   })
 })
 
