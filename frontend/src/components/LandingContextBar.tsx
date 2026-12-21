@@ -34,6 +34,8 @@ export interface LandingContextBarProps {
   effectiveDate: SnapshotDate | undefined
   asOfDate: string | undefined
   isLatestSnapshot: boolean
+  /** True when `effectiveDate` closes an ended program year (#3440). */
+  resolvedYearEnded?: boolean
   /** The orientation copy (the desktop strip's sentence, phone-worded). */
   orientation: React.ReactNode
   /** Exports the visible rankings. Omitted while there is nothing to export
@@ -90,6 +92,7 @@ export const LandingContextBar: React.FC<LandingContextBarProps> = ({
   effectiveDate,
   asOfDate,
   isLatestSnapshot,
+  resolvedYearEnded = false,
   orientation,
   onExportCsv,
 }) => (
@@ -108,6 +111,8 @@ export const LandingContextBar: React.FC<LandingContextBarProps> = ({
         availableDates={cachedDates}
         selectedDate={selectedDate}
         onDateChange={setSelectedDate}
+        resolvedDate={effectiveDate}
+        resolvedYearEnded={resolvedYearEnded}
         freshness={formatFreshnessLine({
           asOfDate: isLatestSnapshot ? asOfDate : undefined,
           snapshotDate: effectiveDate,

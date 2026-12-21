@@ -243,6 +243,11 @@ describe('AnalyticsComputeService — global-club-race.json (#1556)', () => {
       counts: [1],
       withoutValue: 0,
     })
+    expect(race.distribution.members).toEqual({
+      values: [22],
+      counts: [1],
+      withoutValue: 0,
+    })
   })
 
   it('projects the accumulated store on a later date (crossing dates survive)', async () => {

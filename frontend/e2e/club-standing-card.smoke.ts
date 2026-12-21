@@ -5,15 +5,16 @@ import { reportCls, type ClsShiftEntry } from './helpers/clsReport'
 /* "Where this club stands" on a D61 club page (#3448).
  *
  * ── What this guards ─────────────────────────────────────────────────────
- * From 370px the card is a four-column table (scope × three measures).
- * Below 370px four columns are too narrow for "Membership" and "Worldwide",
+ * From 480px the card is a five-column table (scope × four measures).
+ * Below 480px five columns are too narrow for "Not available" (#3587),
  * so the card shows one stacked table per measure instead (review of #3514).
  * Nothing scrolls sideways at any width. The worldwide row reads
  * `global-club-race.json` after the card nears the viewport, so it goes from
  * "Loading…" to a note ("Not available for this date") or to figures. The
  * CSS reserves that row's height, so the change never moves the page. jsdom
  * cannot measure line boxes, so the widths, the wrap and the shift are
- * checked here, at 280, 320, 360, 375, 768 and 1280 px, light and dark.
+ * checked here at 280 to 1280 px (478 and 480 bracket the stacking
+ * breakpoint), light and dark.
  *
  * ── Method ───────────────────────────────────────────────────────────────
  * The worldwide read is held so the loading state paints for certain, then
@@ -52,10 +53,10 @@ const CLUB = `/district/61/club/${CLUB_ID}`
  * The site never lays out narrower than 320px (`body { min-width: 320px }`
  * in index.css), so there the page scrolls sideways by the difference and
  * the card is the 320px card. */
-const WIDTHS = [280, 320, 360, 375, 768, 1280] as const
+const WIDTHS = [280, 320, 360, 375, 430, 478, 480, 500, 768, 1280] as const
 const SITE_MIN_WIDTH = 320
-/* Below 370px the card shows the stacked tables (app-shell.css). */
-const STACKS_BELOW = 370
+/* Below 480px the card shows the stacked tables (app-shell.css). */
+const STACKS_BELOW = 480
 const SCHEMES = ['light', 'dark'] as const
 
 const CARD_CLS_BUDGET = 0.01
@@ -64,11 +65,16 @@ const MINIMAP = '.club-minimap'
 
 const CARD = '[data-testid="club-standing"]'
 const WORLD_ROW = `${CARD} tr.club-standing__world`
-const MEASURES = ['Membership kept', 'Net growth', 'Level awards']
+const MEASURES = ['Membership kept', 'Net growth', 'Level awards', 'Members']
 
 type Shape = 'longest' | 'none' | 'missing'
 
-const SPREAD_KEYS = ['membershipKeptPercent', 'netGrowth', 'levelAwards']
+const SPREAD_KEYS = [
+  'membershipKeptPercent',
+  'netGrowth',
+  'levelAwards',
+  'members',
+]
 
 /* 49 clubs at a figure below any real one and 51 above: every club with a
  * figure reads "Ahead of 49%", the longest share wording a cell can show. */
@@ -188,7 +194,7 @@ async function holdWorldRead(
   return { release: () => release() }
 }
 
-/** The visible worldwide rows: one in the wide table, three when stacked. */
+/** The visible worldwide rows: one in the wide table, four when stacked. */
 const visibleWorldRows = (page: Page) =>
   page.locator(WORLD_ROW).filter({ visible: true })
 
@@ -366,19 +372,8 @@ async function openCard(page: Page, shape: Shape) {
   const card = page.locator(CARD)
   await card.waitFor({ state: 'visible', timeout: 60_000 })
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
-  // "Recent changes", above the card, swaps 3 skeleton rows for its feed
-  // when it nears the viewport (199px to 518px at 360px). Scrolling straight
-  // to the card, scroll anchoring usually hides that, but about one run in
-  // four at 360px it moved the card 319px (0.017). That shift is the feed's,
-  // not this card's, so it lands first, with the panel's foot at the
-  // viewport's foot: it grows below the screen, so nothing on screen moves.
-  const changes = page.locator('.club-changes')
-  if ((await changes.count()) > 0) {
-    await changes.evaluate(el => el.scrollIntoView({ block: 'end' }))
-    await expect(page.locator('.club-changes__row--skeleton')).toHaveCount(0, {
-      timeout: 30_000,
-    })
-  }
+  // "Recent changes", above the card, holds its height while its feed loads
+  // (#3516, club-changes-cls.smoke.ts), so the card needs no wait for it.
   await card.scrollIntoViewIfNeeded()
   await expect(visibleWorldRows(page).first()).toContainText('Loading', {
     timeout: 30_000,
@@ -437,11 +432,11 @@ test.describe('club standing card at six widths (#3448)', () => {
         if (stacked) {
           expect(
             layout.stacksInCard,
-            'all three measures show, inside the card'
+            'all four measures show, inside the card'
           ).toEqual(MEASURES)
         }
         expect(loading.rowH, 'visible worldwide rows').toHaveLength(
-          stacked ? 3 : 1
+          stacked ? 4 : 1
         )
 
         // The worldwide rows hold their height and fit their text.

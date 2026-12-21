@@ -282,6 +282,33 @@ describe('DataControlsBar (#529 #528)', () => {
     expect(fresh.querySelector('[data-testid="freshness-dot"]')).not.toBeNull()
   })
 
+  // #3440 — the district and region headers render before their date and
+  // program-year list land, so `resolvedYearEnded` starts false and flips for
+  // an ended year. A sizer that followed it would grow the chip by 17px when
+  // the date resolves. By default the sizer is the widest label either way.
+  it('keeps one sizer when resolvedYearEnded flips after load', () => {
+    const { rerender } = render(
+      <DataControlsBar
+        {...baseProps}
+        selectedProgramYear={py2425}
+        namesResolvedDate
+        resolvedYearEnded={false}
+      />
+    )
+    const before = screen.getByTestId('date-chip-sizer').textContent
+    rerender(
+      <DataControlsBar
+        {...baseProps}
+        selectedProgramYear={py2425}
+        namesResolvedDate
+        resolvedDate="2025-06-30"
+        resolvedYearEnded
+      />
+    )
+    expect(screen.getByTestId('date-chip-sizer').textContent).toBe(before)
+    expect(before).toBe('May 30, 2026 · year end')
+  })
+
   it('draws each picker as a compact face with a caret (#2171)', () => {
     render(<DataControlsBar {...baseProps} />)
     for (const id of ['py-chip', 'date-chip']) {

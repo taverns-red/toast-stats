@@ -107,7 +107,7 @@ describe('contact-strip.yml', () => {
       s.uses?.startsWith('actions/upload-artifact@')
     )
     expect(upload).toBeDefined()
-    expect(upload!.if).toBe('always()')
+    expect(upload!.if).toBe("always() && steps.actor.outcome == 'success'")
     expect(String(upload!.with?.path)).toContain('contact-strip.jsonl')
   })
 

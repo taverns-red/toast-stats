@@ -6,10 +6,9 @@
  *   three cells cannot resize the columns and move the page (CLS);
  * - the worldwide row reserves its height in every state;
  * - the footnote is prose, so 16px (D3, #2725);
- * - below 480px the longest single words fit their columns (#3448, PR c):
- *   at 375px equal 25% columns with 6px side padding left 64px of text,
- *   and "Worldwide" (65px) and "Membership" (75px, 14px semibold) broke
- *   mid-word. club-standing-card.smoke.ts measures it in a real browser.
+ * - below 520px the longest single words fit their columns (#3448, PR c):
+ *   equal 20% columns with 6px side padding broke "Membership" mid-word.
+ *   club-standing-card.smoke.ts measures it in a real browser.
  */
 
 import { describe, it, expect } from 'vitest'
@@ -39,14 +38,16 @@ describe('club standing card layout (#3448)', () => {
     expect(cols).toMatch(/width:/)
   })
 
-  /* Review of #3514: on 320 and 360px phones the four columns are too
-     narrow for "Membership" and "Worldwide", and a sideways-scrolling table
-     hid a measure. Below 370px the card shows one stacked table per measure
-     instead, and nothing scrolls sideways at any width. */
-  describe('below 370px', () => {
+  /* Below 480px a column is too narrow for "Not available" (#3587). There
+     the card shows one stacked table per measure, and nothing scrolls
+     sideways at any width. The tier-line reserve keeps its own 369.98px
+     block. */
+  describe('below 480px', () => {
     const narrow = (): string => {
-      const start = css.search(/@media\s*\(max-width:\s*369\.98px\)\s*\{/)
-      expect(start, 'a max-width 369.98px block').toBeGreaterThan(-1)
+      const start = css.search(
+        /@media\s*\(max-width:\s*479\.98px\)\s*\{[^@]*club-standing__wide/
+      )
+      expect(start, 'a max-width 479.98px block').toBeGreaterThan(-1)
       let depth = 0
       for (let i = css.indexOf('{', start); i < css.length; i += 1) {
         if (css[i] === '{') depth += 1
@@ -74,6 +75,10 @@ describe('club standing card layout (#3448)', () => {
       ).toMatch(/height:/)
     })
 
+    it('does not move the worldwide tier line reserve (369.98px)', () => {
+      expect(narrow()).not.toMatch(/worldwide-standing__reached/)
+    })
+
     it('has no min-width and no sideways scroll left', () => {
       expect(declarations('.club-standing__table')).not.toMatch(/min-width/)
       expect(css).not.toMatch(/\.club-standing__scroll/)
@@ -90,12 +95,12 @@ describe('club standing card layout (#3448)', () => {
     )
   })
 
-  describe('below 480px', () => {
+  describe('below 520px', () => {
     const phone = (): string => {
       const start = css.search(
-        /@media\s*\(max-width:\s*479px\)\s*\{[^@]*club-standing__table/
+        /@media\s*\(max-width:\s*519px\)\s*\{[^@]*club-standing__table/
       )
-      expect(start, 'a max-width 479px block for the table').toBeGreaterThan(-1)
+      expect(start, 'a max-width 519px block for the table').toBeGreaterThan(-1)
       // The block runs to the first closing brace at depth 0.
       let depth = 0
       for (let i = css.indexOf('{', start); i < css.length; i += 1) {
@@ -121,17 +126,18 @@ describe('club standing card layout (#3448)', () => {
       expect(padding).toMatch(/padding:\s*8px\s+4px/)
     })
 
-    it('gives "Membership kept" a wider column, and the four still add to 100%', () => {
+    // #3587: Members is the fifth column (scope plus four measures).
+    it('gives "Membership kept" a wider column, and the five still add to 100%', () => {
       const block = phone()
-      const widths = [1, 2, 3, 4].map(n => {
+      const widths = [1, 2, 3, 4, 5].map(n => {
         const m = rule(
           block,
           `.club-standing__table col:nth-child(${n})`
         ).match(/width:\s*([\d.]+)%/)
         return m ? Number(m[1]) : NaN
       })
-      expect(widths[0]).toBeGreaterThanOrEqual(25)
-      expect(widths[1]).toBeGreaterThanOrEqual(28)
+      expect(widths[0]).toBeGreaterThanOrEqual(21)
+      expect(widths[1]).toBeGreaterThanOrEqual(24)
       expect(widths.reduce((a, b) => a + b, 0)).toBeCloseTo(100, 5)
     })
   })

@@ -16,6 +16,7 @@ import {
   DataControlsBar,
   FRESHNESS_PILL_WIDTH,
 } from '../components/DataControlsBar'
+import { isEndedProgramYear } from '../utils/latestDateLabel'
 import { useRankHistory } from '../hooks/useRankHistory'
 import InfoTooltip from '../components/InfoTooltip'
 import { RecognitionLegend } from '../components/recognition/RecognitionLegend'
@@ -92,7 +93,15 @@ const ACTIONS_SKELETON_WIDTHS = {
   // shorter than reserved; an accepted residual for that degraded path.
   freshnessPill: FRESHNESS_PILL_WIDTH,
   pyChip: 100, // "PY 26–27 ▾" picker (#2171 compact face, measured)
-  dateChip: 101, // "Latest in PY ▾" picker (#2171 compact face, measured)
+  // "Nov 26, 2026 · latest ▾" picker (#3440). A current-year face holds the
+  // widest "latest" label (May 30: 111.5px) + 24 padding + 2 border + 6 gap +
+  // 6.2 caret = 149.7px; the same sum for "year end" (128.5px) gives 166.7px,
+  // the width measured on the #3576 preview. No rule changes the font or
+  // padding from 768 up. Below 768 the skeleton is hidden;
+  // e2e/landing-header-tablet.smoke.ts checks the shell against the header.
+  dateChip: 150,
+  // An ended year's face: 166.7px measured on the preview, rounded up.
+  dateChipYearEnd: 167,
   exportBtn: 105, // "Export CSV" action button
   shareBtn: 85, // "Share" action button
 } as const
@@ -638,11 +647,18 @@ const DistrictsPage: React.FC = () => {
     })
   }
 
+  // The date control names the date on screen, and an ended year says
+  // "year end". Worked out once here and passed down (R3).
+  const resolvedYearEnded = isEndedProgramYear(
+    selectedProgramYear,
+    availableProgramYears
+  )
   // #1846 — the phone context bar, mounted in the shell AND the loaded tree
   // so the data landing never inserts it (CLS). The sheet's how-to is worded
   // for touch; since #2249 it carries no district count (the sentence that
   // did is gone with the orientation paragraph).
   const landingContextBarProps = {
+    resolvedYearEnded,
     selectedProgramYear,
     setSelectedProgramYear,
     availableProgramYears,
@@ -787,7 +803,11 @@ const DistrictsPage: React.FC = () => {
               />
               <span
                 className="districts-actions-skeleton__chip"
-                style={{ width: ACTIONS_SKELETON_WIDTHS.dateChip }}
+                style={{
+                  width: resolvedYearEnded
+                    ? ACTIONS_SKELETON_WIDTHS.dateChipYearEnd
+                    : ACTIONS_SKELETON_WIDTHS.dateChip,
+                }}
               />
             </div>
             <span
@@ -1312,6 +1332,10 @@ const DistrictsPage: React.FC = () => {
               availableDates={cachedDates}
               selectedDate={selectedDate}
               onDateChange={setSelectedDate}
+              namesResolvedDate
+              resolvedDate={effectiveRankingsDate}
+              resolvedYearEnded={resolvedYearEnded}
+              sizerFollowsYearEnd
               // #922 — reserve the pill slot until the dates/index query
               // settles, so the cold-load rankings-first paint doesn't
               // rewrap the toolbar when the pill lands (mobile CLS).

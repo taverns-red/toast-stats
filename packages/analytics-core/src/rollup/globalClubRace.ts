@@ -387,6 +387,37 @@ function currentFor(
   }
 }
 
+/**
+ * The date's own district set, never the directory: district files outside
+ * `rankings` are reported, not read, and ranked districts without a file
+ * are listed. Shared with club-standing.json, which must count the same
+ * clubs as the spreads it reads.
+ */
+export function districtsInScope(
+  rankings: readonly DistrictRanking[],
+  districts: readonly GlobalClubRaceDistrictInput[]
+): {
+  filesByDistrict: Map<string, GlobalClubRaceDistrictInput>
+  excludedDistricts: string[]
+  missingDistricts: string[]
+} {
+  const inScope = new Set(rankings.map(r => canonicalDistrictId(r.districtId)))
+  const excludedDistricts: string[] = []
+  const filesByDistrict = new Map<string, GlobalClubRaceDistrictInput>()
+  for (const district of districts) {
+    const key = canonicalDistrictId(district.districtId)
+    if (!inScope.has(key)) {
+      excludedDistricts.push(district.districtId)
+      continue
+    }
+    filesByDistrict.set(key, district)
+  }
+  const missingDistricts = rankings
+    .filter(row => !filesByDistrict.has(canonicalDistrictId(row.districtId)))
+    .map(row => row.districtId)
+  return { filesByDistrict, excludedDistricts, missingDistricts }
+}
+
 export function buildGlobalClubRace(
   input: GlobalClubRaceInput
 ): GlobalClubRace {
@@ -402,24 +433,8 @@ export function buildGlobalClubRace(
   // A rebuild of a past date must not see the store's later dates (#1689).
   const store = storeAsOf(input.store, snapshotDate)
 
-  // ── Scope: the date's own district set, never the directory ────────────
-  const inScope = new Map<string, DistrictRanking>()
-  for (const row of rankings)
-    inScope.set(canonicalDistrictId(row.districtId), row)
-
-  const excludedDistricts: string[] = []
-  const filesByDistrict = new Map<string, GlobalClubRaceDistrictInput>()
-  for (const district of input.districts) {
-    const key = canonicalDistrictId(district.districtId)
-    if (!inScope.has(key)) {
-      excludedDistricts.push(district.districtId)
-      continue
-    }
-    filesByDistrict.set(key, district)
-  }
-  const missingDistricts = rankings
-    .filter(row => !filesByDistrict.has(canonicalDistrictId(row.districtId)))
-    .map(row => row.districtId)
+  const { filesByDistrict, excludedDistricts, missingDistricts } =
+    districtsInScope(rankings, input.districts)
 
   // ── Today's clubs, keyed on the canonical id ────────────────────────────
   const today = new Map<string, GlobalClubRaceCurrent>()
@@ -444,6 +459,7 @@ export function buildGlobalClubRace(
   }
   const membershipKept = new ValueSpread()
   const netGrowth = new ValueSpread()
+  const members = new ValueSpread()
   const levelAwards = new ValueSpread()
   for (const [districtKey, district] of filesByDistrict) {
     const rawRows = rawRowsByClub(district.clubPerformance)
@@ -459,6 +475,7 @@ export function buildGlobalClubRace(
         membershipKeptPercent(current.members, current.membershipBase)
       )
       netGrowth.add(current.netGrowth)
+      members.add(current.members)
       const rawRow = rawRows.get(clubId)
       levelAwards.add(rawRow ? readLevelAwards(rawRow) : null)
 
@@ -480,6 +497,7 @@ export function buildGlobalClubRace(
   }
   distribution.membershipKeptPercent = membershipKept.toJSON()
   distribution.netGrowth = netGrowth.toJSON()
+  distribution.members = members.toJSON()
   distribution.levelAwards = levelAwards.toJSON()
 
   // ── Reached rows from the store, joined with today ──────────────────────

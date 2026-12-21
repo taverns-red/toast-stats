@@ -1359,6 +1359,7 @@ const ClubDetailPage: React.FC = () => {
                 ?.goalsAchieved ?? 0
             }
             members={latestMembership}
+            reserveReachedLine={club.distinguishedLevel !== 'NotDistinguished'}
           />
 
           {/* #1843 — "View multi-year history" leaves the phone hero and

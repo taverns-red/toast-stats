@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { render, screen, within, fireEvent, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ClubRecentChangesPanel } from '../ClubRecentChangesPanel'
 import {
@@ -196,5 +198,192 @@ describe('ClubRecentChangesPanel (#2430)', () => {
     expect(
       region.querySelectorAll('.club-changes__row--skeleton').length
     ).toBeGreaterThan(0)
+  })
+
+  // The panel holds one height from skeleton to loaded feed. jsdom cannot
+  // measure layout, so these check the structure and the stylesheet's rules;
+  // club-changes-cls.smoke.ts measures the real page shift.
+  describe('reserved height', () => {
+    const states: [
+      string,
+      Partial<React.ComponentProps<typeof ClubRecentChangesPanel>>,
+    ][] = [
+      ['loading', { feed: null, isLoading: true }],
+      ['waiting', { feed: null, isLoading: false }],
+      ['loaded', {}],
+      [
+        'no changes',
+        {
+          feed: { ...FEED, entries: [], truncated: false, hasReasons: false },
+        },
+      ],
+      [
+        'too little data',
+        { feed: { ...FEED, entries: [], comparable: false } },
+      ],
+    ]
+
+    it.each(states)(
+      '%s: one clipped list, one controls row, one link slot, no notes slot',
+      (_n, props) => {
+        const { container } = renderPanel(props)
+        for (const cls of ['clip', 'content', 'controls', 'linkrow']) {
+          expect(
+            container.querySelectorAll(`.club-changes__${cls}`)
+          ).toHaveLength(1)
+        }
+        expect(container.querySelector('.club-changes__notes')).toBeNull()
+      }
+    )
+
+    it('has no nested scroll area', () => {
+      const { container } = renderPanel()
+      const clip = container.querySelector('.club-changes__clip')!
+      expect(clip).not.toHaveAttribute('tabindex')
+      expect(clip).not.toHaveAttribute('role')
+      expect(clip).not.toHaveAttribute('aria-label')
+    })
+
+    it('puts the notes inside the clip after the list, and the link outside it', () => {
+      const { container } = renderPanel({
+        feed: { ...FEED, unavailableDates: ['2026-10-03'] },
+      })
+      const clip = container.querySelector('.club-changes__clip')!
+      const link = container.querySelector('.club-changes__linkrow')!
+      const list = clip.querySelector('.club-changes__list')!
+      const notes = [...clip.querySelectorAll('.club-changes__note')]
+      expect(notes.map(n => n.textContent).join(' ')).toMatch(
+        /Showing the latest 2 of 11 changes.*No data for 1 date.*Renewal Dues FAQ/
+      )
+      for (const note of notes) {
+        expect(
+          list.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy()
+      }
+      expect(clip.querySelector('a[href*="/changes?"]')).toBeNull()
+      expect(link.querySelector('a[href*="/changes?"]')).not.toBeNull()
+    })
+
+    it('sizes every slot in the stylesheet: same clip height, rem minimums, no margin collapse', () => {
+      const css = readFileSync(
+        resolve(__dirname, '../../../styles/components/app-shell.css'),
+        'utf8'
+      )
+      const rule = (sel: string) =>
+        new RegExp(`\\n\\s*${sel.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(
+          css
+        )?.[1] ?? ''
+      expect(rule('.club-changes__clip')).toMatch(/\bheight:\s*[\d.]+rem/)
+      expect(rule('.club-changes__clip')).toMatch(/overflow:\s*hidden/)
+      for (const slot of ['controls', 'linkrow']) {
+        expect(rule(`.club-changes__${slot}`)).toMatch(
+          /min-height:\s*[\d.]+rem/
+        )
+        expect(rule(`.club-changes__${slot}`)).toMatch(/display:\s*flow-root/)
+      }
+      expect(rule('.club-changes__more')).toMatch(/margin:\s*0\s*;/)
+    })
+  })
+
+  describe('Show all changes', () => {
+    // Only a browser can tell whether the list overflows its clip, so the
+    // test stands in for it.
+    const overflow = (over: boolean) => {
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(
+        over ? 400 : 100
+      )
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(
+        192
+      )
+    }
+    afterEach(() => vi.restoreAllMocks())
+
+    it('shows no button when the list fits', () => {
+      overflow(false)
+      renderPanel()
+      expect(screen.queryByRole('button')).toBeNull()
+    })
+
+    it('offers the count and toggles aria-expanded, opening and closing the list', () => {
+      overflow(true)
+      const { container } = renderPanel()
+      const clip = container.querySelector('.club-changes__clip')!
+      const button = screen.getByRole('button', { name: 'Show all 2 changes' })
+      expect(button).toHaveAttribute('aria-expanded', 'false')
+      expect(button).toHaveAttribute('aria-controls', clip.id)
+      expect(clip).toHaveAttribute('data-clipped', 'true')
+      expect(clip.className).not.toMatch(/club-changes__clip--open/)
+
+      fireEvent.click(button)
+      expect(button).toHaveAttribute('aria-expanded', 'true')
+      expect(button).toHaveTextContent('Show fewer changes')
+      expect(clip.className).toMatch(/club-changes__clip--open/)
+
+      fireEvent.click(button)
+      expect(button).toHaveAttribute('aria-expanded', 'false')
+      expect(clip.className).not.toMatch(/club-changes__clip--open/)
+    })
+
+    it('shows no button while loading', () => {
+      overflow(true)
+      renderPanel({ feed: null, isLoading: true })
+      expect(screen.queryByRole('button')).toBeNull()
+    })
+
+    it('is driven by overflow, not by the number of changes', () => {
+      overflow(true)
+      renderPanel({
+        feed: { ...FEED, entries: [], truncated: false, hasReasons: false },
+      })
+      expect(screen.getByRole('button', { name: 'Show more' })).toHaveAttribute(
+        'aria-expanded',
+        'false'
+      )
+    })
+
+    describe('watching the size', () => {
+      let callbacks: (() => void)[]
+      let observed: Element[]
+      beforeEach(() => {
+        callbacks = []
+        observed = []
+        vi.stubGlobal(
+          'ResizeObserver',
+          class {
+            constructor(cb: () => void) {
+              callbacks.push(cb)
+            }
+            observe(el: Element) {
+              observed.push(el)
+            }
+            disconnect() {}
+            unobserve() {}
+          }
+        )
+      })
+      afterEach(() => vi.unstubAllGlobals())
+
+      it('observes the clip and its content, and offers the button when they grow', () => {
+        overflow(false)
+        const { container } = renderPanel()
+        expect(screen.queryByRole('button')).toBeNull()
+        expect(observed).toContain(
+          container.querySelector('.club-changes__clip')
+        )
+        expect(observed).toContain(
+          container.querySelector('.club-changes__content')
+        )
+
+        overflow(true)
+        act(() => callbacks.forEach(cb => cb()))
+        expect(
+          screen.getByRole('button', { name: 'Show all 2 changes' })
+        ).toBeInTheDocument()
+        expect(container.querySelector('.club-changes__clip')).toHaveAttribute(
+          'data-clipped',
+          'true'
+        )
+      })
+    })
   })
 })

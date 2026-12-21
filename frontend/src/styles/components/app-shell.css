@@ -752,14 +752,20 @@
   /* #1917 — the landing's action cluster (freshness pill · PY · date ·
      Export · Share) is ~616px of unwrapped chips. Inline beside the intro on
      a tablet it left the intro 88px wide at 768 (140px at 820): a two-line
-     title, the lede at one word per line, a 671px-tall header. Below 1024 the
+     title, the lede at one word per line, a 671px-tall header. Below 1170 the
      landing header stacks instead, the same as on a phone, so the intro gets
      the full measure and the cluster sits on one row under it. Stacking is
      width-driven, not data-driven, so the loading shell's actions skeleton
      stacks too and the KPI strip lands at the same y in both states. Scoped
      to .districts-page-root (the landing only): the Regions, Awards, Clubs
-     and Division headers carry shorter clusters and keep a 290px+ intro. */
-  @media (min-width: 768px) and (max-width: 1023.98px) {
+     and Division headers carry shorter clusters and keep a 290px+ intro.
+
+     #3440 — 1170, not 1024. The dated chip (167px year-end face) makes the
+     toolbar 629px at most, so beside it the intro is 312px at 1024 and the
+     one-line title (419px at 28px) wraps. Inline needs W >= 15 scrollbar
+     + 48 page padding + 16 gap + 629 toolbar + 419 title + 35 slack = 1162;
+     1170 is the next round step. Pinned by landingHeaderStackBreakpoint. */
+  @media (min-width: 768px) and (max-width: 1169.98px) {
     .districts-page-root .districts-page-header {
       flex-direction: column;
       align-items: stretch;
@@ -3287,6 +3293,65 @@
     margin-bottom: var(--rt-space-4);
   }
 
+  /* The skeleton and every loaded state share these heights, so the feed
+     arriving moves nothing below the panel (club-changes-cls.smoke.ts). The
+     slots are rem minimums, so text zoom and a wrapped link at 320px stay
+     inside them; flow-root keeps child margins from adding to them. */
+  .club-changes__clip {
+    position: relative;
+    height: 12rem;
+    overflow: hidden;
+  }
+
+  .club-changes__clip--open {
+    height: auto;
+    overflow: visible;
+  }
+
+  .club-changes__clip[data-clipped='true']:not(
+      .club-changes__clip--open
+    )::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 3rem;
+    background: linear-gradient(to bottom, transparent, var(--surface));
+    pointer-events: none;
+  }
+
+  .club-changes__controls {
+    display: flow-root;
+    min-height: 3.5rem;
+    padding-top: var(--rt-space-2);
+  }
+
+  .club-changes__toggle {
+    min-height: 44px;
+    padding: 0 var(--rt-space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--rds-radius-md);
+    background: var(--surface);
+    color: var(--link);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .club-changes__toggle:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .club-changes__content {
+    display: flow-root;
+  }
+
+  .club-changes__linkrow {
+    display: flow-root;
+    min-height: 4.75rem;
+    padding-top: var(--rt-space-3);
+  }
+
   .club-changes__list {
     list-style: none;
     margin: 0;
@@ -3376,7 +3441,7 @@
   }
 
   .club-changes__more {
-    margin: var(--rt-space-3) 0 0;
+    margin: 0;
     font-family: var(--sans);
     font-size: 0.875rem;
   }
@@ -3653,13 +3718,45 @@
     }
   }
 
-  /* #3448 — "Where this club stands": a scope × measure table from 370px,
+  /* #3517 — the tier line's box, held by the pending shell and the loaded
+     card: 1 line, 2 to 1023.98px, 3 to 640px, 4 to 439.98px, 5 to 369.98px.
+     Measured every 10px from 320 to 1280 on the longest wording, with 7%
+     slack for Linux text. A shorter sentence leaves up to a line of gap.
+     club-worldwide-tier-line-cls.smoke.ts measures them;
+     worldwideTierLineReserve.test.ts pins them. */
+  .worldwide-standing__reached {
+    min-height: 1.5em;
+    min-height: 1lh;
+  }
+
+  @media (max-width: 1023.98px) {
+    .worldwide-standing__reached {
+      min-height: 3em;
+      min-height: 2lh;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .worldwide-standing__reached {
+      min-height: 4.5em;
+      min-height: 3lh;
+    }
+  }
+
+  @media (max-width: 439.98px) {
+    .worldwide-standing__reached {
+      min-height: 6em;
+      min-height: 4lh;
+    }
+  }
+
+  /* #3448 — "Where this club stands": a scope × measure table from 480px,
      and one stacked table per measure below it (review of #3514). Legacy
      neutrals only (they remap under [data-theme='dark']). Nothing scrolls
      sideways, so the card adds no tab stop. */
 
   /* Fixed layout with set widths: the worldwide row's one-cell note and its
-     three figures share the same columns, so its arrival cannot resize them
+     four figures share the same columns, so its arrival cannot resize them
      (CLS). The first column holds the row names. */
   .club-standing__table {
     table-layout: fixed;
@@ -3684,7 +3781,7 @@
   }
 
   .club-standing__table col {
-    width: 25%;
+    width: 20%;
   }
 
   .club-standing__table th,
@@ -3719,47 +3816,51 @@
 
   /* The worldwide row loads late, as "Loading…" (one line), then a note or
      figures. In the wide table its longest copy ("Ahead of 49%", "Not
-     available") wraps to two lines in a 22.5% column. The row always holds
-     two lines, and three below 480px in case a fallback font runs wider, so
+     available") wraps to two lines in a narrow column. The row always holds
+     two lines, and three below 520px in case a fallback font runs wider, so
      its arrival never moves the page. A cell's height is its minimum. */
   .club-standing__world > * {
     height: 4em; /* browsers without the lh unit */
     height: calc(2lh + 16px);
   }
 
-  @media (max-width: 479px) {
+  @media (max-width: 519px) {
     .club-standing__world > * {
       height: 5.25em;
       height: calc(3lh + 16px);
     }
 
-    /* At 375px equal columns with 6px side padding left 64px of text, and
-       "Worldwide" (65px) and "Membership" (75px) broke mid-word. Narrower
-       padding and a wider "Membership kept" column fit both down to a 286px
-       table, which a 370px viewport still clears (club-standing-card.smoke.ts). */
+    /* Equal columns with 6px side padding broke "Membership" mid-word from
+       480px to 509px. Narrower padding and wider first two columns hold it
+       and "Not available" down to 480px (club-standing-card.smoke.ts, 480
+       and 500px; club-standing-layout.test.ts pins the block). */
     .club-standing__table th,
     .club-standing__table td {
       padding: 8px 4px;
     }
 
     .club-standing__table col:nth-child(1) {
-      width: 26%;
+      width: 22%;
     }
 
     .club-standing__table col:nth-child(2) {
-      width: 29%;
+      width: 24%;
     }
 
     .club-standing__table col:nth-child(3) {
-      width: 22.5%;
+      width: 16%;
     }
 
     .club-standing__table col:nth-child(4) {
-      width: 22.5%;
+      width: 17%;
+    }
+
+    .club-standing__table col:nth-child(5) {
+      width: 21%;
     }
   }
 
-  /* Stacked: one table per measure, for phones under 370px. */
+  /* Stacked: one table per measure, for phones under 480px. */
   .club-standing__stacks {
     display: none;
   }
@@ -3796,13 +3897,22 @@
     height: calc(2lh + 17px);
   }
 
-  @media (max-width: 369.98px) {
+  @media (max-width: 479.98px) {
     .club-standing__wide {
       display: none;
     }
 
     .club-standing__stacks {
       display: block;
+    }
+  }
+
+  @media (max-width: 369.98px) {
+    /* #3517: the tier line's 5-line reserve, last in the cascade (see the
+       reserves above). */
+    .worldwide-standing__reached {
+      min-height: 7.5em;
+      min-height: 5lh;
     }
   }
 
@@ -5344,12 +5454,12 @@
     color: var(--tier-chart-smedley);
   }
 
-  /* #2475, #3466: "Month-end figures revised <date>" link. It takes no line
-     of its own: it fills the end of the header's action row (44px tall), and
-     wraps inside it to at most two 20px lines (768–979px leaves it 228px or
-     more), so filling it when the revision index loads moves nothing. Phones
-     hide the row; the context sheet carries the link there. Legacy link
-     token, which already remaps under [data-theme='dark']; no new colour. */
+  /* #2475, #3466: "Month-end figures revised <date>" link, in the header's
+     action row (44px tall). Below 980px it takes no line of its own: it wraps
+     inside the row to at most two 20px lines (768-979px leaves it 228px or
+     more). From 980px it reserves one line (rule below). Phones hide the
+     row; the context sheet carries the link. Legacy link token (dark remap),
+     no new colour. */
   .district-revised-note {
     margin: 0;
     font-family: var(--sans);
@@ -5360,18 +5470,26 @@
     text-align: right;
   }
 
-  /* Side by side (980px+), the action column is shorter than the intro, so
-     the note gets its own row under the controls at no cost to the page.
-     `contain: inline-size` keeps the sentence out of the column's width, so
-     the column stays as wide as its controls and the intro keeps its room. */
+  /* Side by side (980px+), the note gets its own row under the controls. The
+     row reserves the note's one line, so the action column is 72px before
+     and after the revision index lands and the section tabs never move.
+     `contain: inline-size` keeps the sentence out of the column's width.
+     Tested in DistrictRevisedNote.test.tsx; the smoke in
+     district-subpages-cls.smoke.ts (#3474) measures the tab row
+     (`district-subnav`). */
   @media (min-width: 980px) {
     .district-revised-note {
       flex-basis: 100%;
       contain: inline-size;
+      min-height: 20px;
     }
   }
 
+  /* `inherit`: responsive.css sets every span to max(1.4, ...) = 21px, which
+     would otherwise make the filled line 1px taller than the 20px reserve
+     (#3474). Tested in DistrictRevisedNote.test.tsx. */
   .district-revised-note__cta {
+    line-height: inherit;
     white-space: nowrap;
   }
 
@@ -5419,7 +5537,7 @@
        not move when the web font replaces the fallback (#2685). */
     max-width: 29.8em;
     /* #2646 (HUB-07): reserve two lines. A one-line lede (Divisions) put the
-       section bar 20px higher than a two-line one (Clubs, Map), so it moved
+       tab row 20px higher than a two-line one (Clubs, Map), so it moved
        under the pointer between tabs. */
     min-height: calc(2 * 1.45em);
   }

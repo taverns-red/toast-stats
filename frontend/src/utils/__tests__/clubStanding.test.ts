@@ -51,7 +51,23 @@ describe('clubMeasures (#3448)', () => {
       membershipKept: 58,
       netGrowth: -17,
       levelAwards: 13,
+      members: 23,
     })
+  })
+
+  it('reads members as the active member count, 0 included', () => {
+    expect(clubMeasures(club('1', 'A', '01', 58, 40), null).members).toBe(58)
+    expect(clubMeasures(club('1', 'A', '01', 0, 40), null).members).toBe(0)
+  })
+
+  it('has no members figure when the count is missing or not a number', () => {
+    const noCount = {
+      ...club('1', 'A', '01', 0, 40),
+      membershipCount: undefined as unknown as number,
+    }
+    expect(clubMeasures(noCount, null).members).toBeNull()
+    const nan = { ...noCount, membershipCount: Number.NaN }
+    expect(clubMeasures(nan, null).members).toBeNull()
   })
 
   it('has no membership kept for a club with a base of 0', () => {
@@ -186,6 +202,7 @@ describe('buildLocalStanding (#3448)', () => {
       membershipKept: 100,
       netGrowth: 0,
       levelAwards: 3,
+      members: 20,
     })
     expect(standing.areaLabel).toBe('Area 01')
     expect(standing.divisionLabel).toBe('Division A')
@@ -218,6 +235,33 @@ describe('buildLocalStanding (#3448)', () => {
     })
   })
 
+  it('ranks members at Area, Division and District, ties sharing a place', () => {
+    const standing = buildLocalStanding(clubs, rows, '1')!
+    // Area A/01 is clubs 1 (20), 2 (18) and 5 (8): club 1 is first.
+    expect(standing.area.members).toEqual({ rank: 1, of: 3, tied: false })
+    // Division A adds club 3 (25): club 1 is second of 4.
+    expect(standing.division.members).toEqual({ rank: 2, of: 4, tied: false })
+    // District: 30, 25, 20, 18, 8.
+    expect(standing.district.members).toEqual({ rank: 3, of: 5, tied: false })
+    const tie = [...clubs, club('6', 'A', '01', 20, 30)]
+    expect(buildLocalStanding(tie, rows, '1')!.area.members).toEqual({
+      rank: 1,
+      of: 4,
+      tied: true,
+    })
+  })
+
+  it('leaves a club with no member count out of the members ranking', () => {
+    const missing = {
+      ...club('6', 'A', '01', 0, 20),
+      membershipCount: undefined as unknown as number,
+    }
+    const all = [...clubs, missing]
+    expect(buildLocalStanding(all, rows, '6')!.area.members).toBeNull()
+    // Others rank among the 3 clubs of the Area with a count, not 4.
+    expect(buildLocalStanding(all, rows, '1')!.area.members?.of).toBe(3)
+  })
+
   it('shows no membership kept rank for a club with a base of 0', () => {
     const standing = buildLocalStanding(clubs, rows, '5')!
     expect(standing.club.membershipKept).toBeNull()
@@ -238,6 +282,7 @@ describe('buildLocalStanding (#3448)', () => {
       membershipKept: null,
       netGrowth: null,
       levelAwards: null,
+      members: null,
     }
     const noIds = buildLocalStanding(unassigned, rows, '6')!
     expect(noIds.area).toEqual(none)

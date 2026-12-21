@@ -213,3 +213,31 @@ describe('GlobalClubRaceSchema — worldwide value spreads (#3448)', () => {
     expect(GlobalClubRaceSchema.safeParse(fractional).success).toBe(false)
   })
 })
+
+/**
+ * #3587: worldwide member-count spread. Additive only (ADR 0019 in
+ * taverns-red/ops): a file without `members` must still parse.
+ */
+describe('GlobalClubRaceSchema — members spread (#3587)', () => {
+  const MEMBERS = { values: [8, 12, 20], counts: [1, 2, 3], withoutValue: 0 }
+
+  it('keeps a members spread through the writer and the reader', () => {
+    const artifact = structuredClone(ARTIFACT)
+    artifact.distribution.members = structuredClone(MEMBERS)
+    for (const parse of [
+      GlobalClubRaceSchema.parse,
+      GlobalClubRaceReaderSchema.parse,
+    ]) {
+      expect(parse(artifact).distribution.members).toEqual(MEMBERS)
+    }
+  })
+
+  it('an artifact without members (the current release) still parses', () => {
+    const old = structuredClone(ARTIFACT) as unknown as {
+      distribution: Record<string, unknown>
+    }
+    delete old.distribution['members']
+    expect(GlobalClubRaceSchema.safeParse(old).success).toBe(true)
+    expect(GlobalClubRaceReaderSchema.safeParse(old).success).toBe(true)
+  })
+})
