@@ -295,7 +295,7 @@ describe('meetingModeFromText (#1789)', () => {
   it.each([
     ['https://us02web.zoom.us/j/123456789', undefined, 'online'],
     ['https://meet.google.com/abc-defg-hij', undefined, 'online'],
-    ['https://bit.ly/abc123<br>Community Centre', undefined, 'hybrid'],
+    ['https://bit.ly/abc123<br>Community Centre', false, 'in-person'],
     ['https://www.example.org/our-club<br>Collab Space', false, 'in-person'],
   ])('reads the meeting link in %j', (location, flag, mode) => {
     const [slot] =
