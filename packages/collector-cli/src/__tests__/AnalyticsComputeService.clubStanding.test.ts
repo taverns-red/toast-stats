@@ -176,6 +176,30 @@ describe('AnalyticsComputeService: club-standing.json (#3595)', () => {
     expect(text).not.toContain('Kingston')
   })
 
+  // #3593: the prior year's district file, and a re-derived date's own, can
+  // predate the collector dropping the street.
+  it('writes no output holding a club street, from older district files', async () => {
+    await writeDate()
+    const priorYear = path.join(cacheDir, 'snapshots', '2025-08-12')
+    await fs.mkdir(priorYear, { recursive: true })
+    await fs.copyFile(
+      path.join(dirOf(), 'district_61.json'),
+      path.join(priorYear, 'district_61.json')
+    )
+
+    await service.compute({ date: DATE, districts: ['61'] })
+
+    const written = (
+      await fs.readdir(cacheDir, { recursive: true, withFileTypes: true })
+    )
+      .filter(e => e.isFile() && !/^district_[A-Z0-9]+\.json$/.test(e.name))
+      .map(e => path.join(e.parentPath, e.name))
+    expect(written.some(f => f.includes('analytics'))).toBe(true)
+    for (const file of written) {
+      expect(await fs.readFile(file, 'utf-8'), file).not.toContain('Secret')
+    }
+  })
+
   it('writes no file, without failing, when the date has no rankings file', async () => {
     await writeDate(false)
 

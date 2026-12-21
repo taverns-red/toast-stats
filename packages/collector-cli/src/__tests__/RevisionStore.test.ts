@@ -149,6 +149,43 @@ describe('recordRevision (#2475)', () => {
     )
   })
 
+  // #3593: staging's in-month copy may predate the collector dropping the
+  // street, and the promotion gate holds the whole run over one.
+  it('takes revision 0 without the club street, every other value unchanged', async () => {
+    const district = (address?: Record<string, unknown>) => ({
+      districtId: '61',
+      data: {
+        clubs: [
+          { clubId: '1', ...(address && { address }), membershipCount: 9 },
+          { clubId: '2', address: { city: 'Kingston' } },
+        ],
+        clubPerformance: [{ 'Club Number': '1', ...(address && { address }) }],
+      },
+    })
+    writeSnapshot(prior, {
+      createdAt: '2026-10-31T13:05:00.000Z',
+      districts: {
+        '61': district({ street: '12 Example St', city: 'Ottawa' }),
+        F: district({ Street: '12 Example St' }),
+      },
+    })
+    writeSnapshot(monthEndDir(), { closing: { collectionDate: '2026-11-01' } })
+
+    const r = await recordRevision({
+      snapshotsDir: snapshots,
+      date: MONTH_END,
+      asOf: '2026-11-01',
+      priorSnapshotDir: prior,
+    })
+
+    expect(r.revisionZero).toBe('recorded')
+    const zero = (id: string) =>
+      JSON.parse(read(`revisions/${MONTH_END}/district_${id}.json`)) as unknown
+    expect(zero('61')).toEqual(district({ city: 'Ottawa' }))
+    // An address holding only the street goes with it.
+    expect(zero('F')).toEqual(district())
+  })
+
   it('does not take revision 0 from a prior copy that is already a close', async () => {
     writeSnapshot(prior, { closing: { collectionDate: '2026-11-01' } })
     writeSnapshot(monthEndDir(), { closing: { collectionDate: '2026-11-02' } })
