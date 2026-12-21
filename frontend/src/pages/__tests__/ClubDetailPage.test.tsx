@@ -562,9 +562,8 @@ describe('ClubDetailPage (#208)', () => {
 
     expect(screen.getByText('Tuesday · 7:30 pm')).toBeInTheDocument()
     expect(screen.getByText('Online or hybrid')).toBeInTheDocument()
-    expect(
-      screen.getByText('790 Edgar Street, Kingston, ON')
-    ).toBeInTheDocument()
+    expect(screen.getByText('Kingston, ON, Canada')).toBeInTheDocument()
+    expect(container.innerHTML).not.toContain('Edgar Street') // #3593
     expect(
       screen.getByRole('link', { name: /contact on toastmasters\.org/i })
     ).toHaveAttribute(
@@ -613,7 +612,7 @@ describe('ClubDetailPage (#208)', () => {
     const { container } = renderWithRoute()
 
     expect(screen.getByText('Meets online')).toBeInTheDocument()
-    expect(screen.getByText('Ottawa, ON')).toBeInTheDocument()
+    expect(screen.getByText('Ottawa, ON, Canada')).toBeInTheDocument()
     // #1843: the hero link (≥768) and the phone row — both the filtered URL.
     const sites = screen.getAllByRole('link', { name: /club website/i })
     expect(sites).toHaveLength(2)
@@ -706,7 +705,7 @@ describe('ClubDetailPage (#208)', () => {
     const { container } = renderWithRoute()
 
     expect(container.innerHTML).not.toContain('Jane Example')
-    expect(screen.getByText('790 Edgar Street, Kingston')).toBeInTheDocument()
+    expect(screen.getByText('Kingston')).toBeInTheDocument()
   })
 
   it('omits the where-it-meets line when the snapshot has no FAC data (#1783)', () => {

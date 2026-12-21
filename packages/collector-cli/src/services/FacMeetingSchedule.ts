@@ -23,8 +23,6 @@
  */
 
 import {
-  containsMeetingCredential,
-  containsPhoneNumber,
   scrubPlaceText,
   stripLinks,
   stripMeetingCredentials,
@@ -101,58 +99,24 @@ function scrubLine(raw: string): string {
     CONTACT_CUE.test(fold(group)) ? ' ' : group
   )
   if (CONTACT_CUE.test(fold(line))) return ''
-  return withoutAccess(line, 7)
+  return withoutAccess(line)
 }
 
 /**
- * Credentials, phone-like digit runs (`minDigits` or more) and dangling
- * contact labels out; separators tidied.
+ * Credentials, phone-like digit runs and dangling contact labels out;
+ * separators tidied.
  */
-function withoutAccess(line: string, minDigits: number): string {
+function withoutAccess(line: string): string {
   // Meeting credentials and labelled or shaped phone numbers: the shared
   // place-text scrub's rules (#2157, #2167).
   return stripPhoneNumbers(stripMeetingCredentials(line))
-    .replace(DIGIT_RUN, run =>
-      run.replace(/\D/g, '').length >= minDigits ? ' ' : run
-    )
+    .replace(DIGIT_RUN, run => (run.replace(/\D/g, '').length >= 7 ? ' ' : run))
     .replace(DANGLING_LABEL, ' ')
     .replace(/\(\s*[,;:.-]*\s*\)/g, ' ')
     .replace(/\s+/g, ' ')
     .replace(/\s+([,;])/g, '$1')
     .replace(/([,;])(?:\s*[,;])+/g, '$1')
     .replace(/^[\s,;:|-]+|[\s,;:|-]+$/g, '')
-}
-
-/**
- * A street number run is not a phone number: Quebec unit-civic numbers
- * ("100-1234 Chemin …") reach 8 digits, a phone or meeting id 9+.
- */
-const STREET_MIN_PHONE_DIGITS = 9
-
-/**
- * FAC `Address.Street`, which is free text too (#2069: club 977 typed
- * "Zoom Link: <shortened link>, <street>"). Links, credentials and phone
- * numbers are removed and the street kept; a street that names a person
- * ("contact <name> for link") is dropped. A street with none of these is
- * returned verbatim. Undefined when nothing is left.
- */
-export function scrubFacStreet(
-  raw: string | null | undefined
-): string | undefined {
-  if (typeof raw !== 'string') return undefined
-  const tagless = raw.replace(/<[^>]*>/g, ' ')
-  const linkless = stripLinks(tagless)
-  if (namesSomeone(linkless)) return undefined
-  const hasAccess =
-    linkless !== tagless ||
-    containsMeetingCredential(tagless) ||
-    containsPhoneNumber(tagless) ||
-    [...tagless.matchAll(DIGIT_RUN)].some(
-      run => run[0].replace(/\D/g, '').length >= STREET_MIN_PHONE_DIGITS
-    )
-  if (!hasAccess) return tagless.trim().length > 0 ? raw : undefined
-  const street = withoutAccess(linkless, STREET_MIN_PHONE_DIGITS)
-  return street.length > 0 ? street : undefined
 }
 
 /**

@@ -73,16 +73,18 @@ function freshlyScrubbed(snap: DistrictSnapshot): DistrictSnapshot {
   for (const key of ['clubs', 'clubPerformance'] as const) {
     for (const r of rows(out, key)) {
       const a = r['address'] as Row | undefined
-      if (a && typeof a['city'] === 'string') a['city'] = a['city'].trim()
       const at = parseCoordinates(r['coordinates'])
       if (at) r['coordinates'] = at
+      if (!a) continue
+      delete a['street'] // #3593
+      if (typeof a['city'] === 'string') a['city'] = a['city'].trim()
     }
   }
   return out
 }
 
 describe('the fixture', () => {
-  it('differs from its fresh-scrubbed form by the city trim and rounding', () => {
+  it('differs from its fresh form only by city trim, street and rounding', () => {
     expect(rows(ENRICHED, 'clubs')[1]!['address']).toMatchObject({
       city: 'Kingston ',
     })
@@ -258,7 +260,6 @@ describe('carryForwardFac — carried text is scrubbed like fresh FAC (#2157, #2
     const club = rows(out, 'clubs')[0]!
     const address = club['address'] as Row
     const texts = [
-      address['street'],
       address['city'],
       club['meetingTime'],
       rows(out, 'clubPerformance')[0]!['meetingDay'],
@@ -269,8 +270,8 @@ describe('carryForwardFac — carried text is scrubbed like fresh FAC (#2157, #2
       expect(containsPlaceSecret(text as string), String(text)).toBe(false)
       expect(text as string).not.toMatch(/555-01|482913|123456/)
     }
-    // The public part stays.
-    expect(address['street']).toContain('790 Edgar Street')
+    // The public part stays; the street never does (#3593).
+    expect(address).not.toHaveProperty('street')
     expect(address['city']).toContain('Kingston')
     // #3460 — a Location is not carried at all, scrubbed or not.
     expect(club).not.toHaveProperty('location')

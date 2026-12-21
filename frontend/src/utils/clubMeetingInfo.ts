@@ -40,7 +40,7 @@ export interface ClubMeetingInfo {
    * hybrid" / "In person" from allowsVirtualAttendance.
    */
   mode: string | null
-  /** Street, city, region — no postal code, country or meeting link. */
+  /** City, region, country — never the street (#3593). */
   place: string | null
   /**
    * #2268 — set when part or all of TI's address is "?" text
@@ -300,13 +300,12 @@ export function buildClubMeetingInfo(
   const { day, time, note: scheduleNote } = scheduleParts(club)
   const schedule = [day, time].filter(Boolean).join(' · ') || null
 
-  // A street that is only a link (or meeting access) means the club's
-  // meeting place is online. A street left after the link is kept (#2069).
+  // #3593: the street is read for the mode only and never shown. Older files
+  // hold it, and one that is only a meeting link means the club meets online.
   const rawStreet = clean(club.address?.street)
-  const street = publicText(club.address?.street)?.replace(/,$/, '') ?? null
   const meetsAtLink =
     rawStreet !== null &&
-    street === null &&
+    publicText(club.address?.street) === null &&
     (linklessText(rawStreet) !== rawStreet || containsMeetingAccess(rawStreet))
 
   const mode = meetsAtLink
@@ -318,9 +317,9 @@ export function buildClubMeetingInfo(
         : null
 
   const { place, note: placeNote } = placeParts([
-    street,
     publicText(club.address?.city),
     publicText(club.address?.region),
+    publicText(club.address?.country),
   ])
 
   const websiteUrl = safeHttpUrl(club.website)

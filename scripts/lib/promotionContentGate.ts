@@ -1649,28 +1649,38 @@ const SAFE_WORD = /^[A-Za-z0-9_]{1,40}$/
  * analytics and clubPerformance files have no schema to catch an odd shape.
  * Enforced by promotionContentGateLocation.test.ts.
  */
-function leaksLocation(value: unknown): boolean {
+function leaksText(value: unknown): boolean {
   if (value === null || value === undefined) return false
   return typeof value !== 'string' || value.trim() !== ''
 }
 
+/** Whether `key`, held by the object under `parent`, must publish nothing. */
+type UnpublishedKey = (key: string, parent: string) => boolean
+
+const isLocation: UnpublishedKey = key => key.toLowerCase() === 'location'
+
+const isAddressStreet: UnpublishedKey = (key, parent) =>
+  key.toLowerCase() === 'street' && parent.toLowerCase() === 'address'
+
 /**
- * Where the first leaking `location` value is, or null. The key matches in
- * any casing at any depth; an empty or missing one passes, since it leaks
- * nothing. Returns only a path of safe key names and the nearest club id,
- * never the value: the step summary goes to CI logs.
+ * Where the first leaking value of an unpublished key is, or null. The key
+ * matches in any casing at any depth; an empty or missing one passes, since
+ * it leaks nothing. Returns only a path of safe key names and the nearest
+ * club id, never the value: the step summary goes to CI logs.
  */
-function findNonEmptyLocation(
-  value: unknown
+function findNonEmpty(
+  value: unknown,
+  unpublished: UnpublishedKey
 ): { path: string; club: string } | null {
   const walk = (
     node: unknown,
     path: string,
-    club: string
+    club: string,
+    parent: string
   ): { path: string; club: string } | null => {
     if (Array.isArray(node)) {
       for (let i = 0; i < node.length; i++) {
-        const hit = walk(node[i], `${path}[${i}]`, club)
+        const hit = walk(node[i], `${path}[${i}]`, club, parent)
         if (hit) return hit
       }
       return null
@@ -1691,15 +1701,15 @@ function findNonEmptyLocation(
     for (const [key, child] of Object.entries(row)) {
       const name = SAFE_WORD.test(key) ? key : '?'
       const at = path ? `${path}.${name}` : name
-      if (key.toLowerCase() === 'location' && leaksLocation(child)) {
+      if (unpublished(key, parent) && leaksText(child)) {
         return { path: at, club: here }
       }
-      const hit = walk(child, at, here)
+      const hit = walk(child, at, here, key)
       if (hit) return hit
     }
     return null
   }
-  return walk(value, '', '?')
+  return walk(value, '', '?', '')
 }
 
 /**
@@ -1710,7 +1720,7 @@ function findNonEmptyLocation(
 function checkNoClubLocation(path: string, value: unknown): string | null {
   const family = LOCATION_FAMILIES.find(f => f.test(path))
   if (!family) return null
-  const hit = findNonEmptyLocation(value)
+  const hit = findNonEmpty(value, isLocation)
   if (!hit) return null
   const date = family.exec(path)![1]
   const file = path.slice(path.lastIndexOf('/') + 1)
@@ -1748,6 +1758,18 @@ function checkCoordinatePrecision(path: string, value: unknown): string | null {
   return club === null
     ? null
     : `${path}: club ${club} has coordinates finer than 3 decimal places, which are never promoted (#3593)`
+}
+
+/**
+ * A promoted object must carry no non-empty `address.street`: clubs type
+ * home addresses there (#3593). Every family is checked, since a month-end
+ * revision 0 is a byte copy of a file an older release may have written.
+ * Enforced by promotionContentGateLocation.test.ts.
+ */
+function checkNoClubStreet(path: string, value: unknown): string | null {
+  const hit = findNonEmpty(value, isAddressStreet)
+  if (!hit) return null
+  return `${path}: club ${hit.club} (${hit.path}) carries a street; it can be a home address and is never promoted (#3593)`
 }
 
 function checkLatest(value: unknown): string | null {
@@ -1788,6 +1810,8 @@ export function checkObject(
     if (location !== null) return location
     const precision = checkCoordinatePrecision(check.path, value)
     if (precision !== null) return precision
+    const street = checkNoClubStreet(check.path, value)
+    if (street !== null) return street
   }
 
   switch (check.kind) {

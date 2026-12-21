@@ -18,10 +18,10 @@
  *     `normalizeClubId` (#1440), the FAC fields the prior row holds are
  *     copied over. A club the prior snapshot did not match gets nothing.
  *   - Carried free text goes through the same scrubs a fresh FAC parse
- *     applies (normaliseTiClub: scrubFacStreet, scrubFacText; #2069,
- *     #2157, #2167), so a staging copy written under older rules is never
+ *     applies (normaliseTiClub: scrubFacText; #2069, #2157,
+ *     #2167), so a staging copy written under older rules is never
  *     re-published unscrubbed. Contact fields never come along (#2026), and
- *     neither does the free-text Location (#3460).
+ *     neither does the free-text Location (#3460) or the street (#3593).
  *   - `data.prospectiveClubs` (the FAC-only clubs, #489) is carried, less any
  *     club the rebuild now lists (the merger's own rule: prospective means
  *     "in FAC, not in the snapshot", joined by canonical id), with its free
@@ -42,7 +42,7 @@ import {
   TI_CLUB_NUMBER_KEY,
   type DistrictSnapshot,
 } from '../types/findAClub.js'
-import { scrubFacStreet, scrubFacText } from './FacMeetingSchedule.js'
+import { scrubFacText } from './FacMeetingSchedule.js'
 import { onlyRanked, readRankedDistricts } from './rankedDistricts.js'
 
 /**
@@ -127,7 +127,7 @@ function scrubCarried(picked: Row): Row {
   const address = out['address']
   if (typeof address === 'object' && address !== null) {
     const a: Row = { ...(address as Row) }
-    scrubKey(a, 'street', scrubFacStreet)
+    delete a['street'] // #3593: never re-published
     for (const k of ['city', 'region', 'postalCode'])
       scrubKey(a, k, scrubFacText)
     if (Object.keys(a).length > 0) out['address'] = a

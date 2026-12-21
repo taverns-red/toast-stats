@@ -124,11 +124,11 @@ function projectClubHealthFields(club: {
 }
 
 /**
- * Find a Club's free-text Location (#3460). Clubs type a contact person
- * there, so no tool returns it, even from a snapshot published before the
- * collector stopped writing it.
+ * Find a Club's free-text Location (#3460) and Street (#3593). Clubs type
+ * contact people and home addresses there, so no tool returns them, even
+ * from a snapshot published before the collector stopped writing them.
  */
-const UNPUBLISHED_KEYS: ReadonlySet<string> = new Set(['location'])
+const UNPUBLISHED_KEYS: ReadonlySet<string> = new Set(['location', 'street'])
 
 /** A copy of `value` with every {@link UNPUBLISHED_KEYS} key removed, at any depth. */
 export function withoutUnpublished(value: unknown): unknown {
@@ -189,7 +189,7 @@ export const TOOLS: ToolDef[] = [
     name: 'get-district-snapshot',
     title: 'Get a district snapshot',
     description:
-      'Return the full per-district snapshot (club roster, division/area aggregates, district totals) for a date. Omit date for the latest snapshot. Free-text club Location is never returned.',
+      'Return the full per-district snapshot (club roster, division/area aggregates, district totals) for a date. Omit date for the latest snapshot. Club street and free-text Location are never returned.',
     inputSchema: {
       districtId: z.string().min(1).describe('District id, e.g. "61" or "F"'),
       date: z
