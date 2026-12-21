@@ -568,6 +568,26 @@ describe('buildGlobalClubRace — worldwide value spreads (#3448)', () => {
     })
   })
 
+  it('leaves a figure the raw row does not report out of the spreads (#3590)', () => {
+    const { distribution } = buildGlobalClubRace({
+      snapshotDate: DATE,
+      rankings: [ranking('61')],
+      districts: [
+        {
+          districtId: '61',
+          clubs: [club({ clubId: '9', membershipCount: 0 })],
+          clubPerformance: [{ 'Club Number': '9', 'Mem. Base': '20' }],
+        },
+      ],
+      store: store(),
+      generatedAt: '2026-09-11T10:00:00.000Z',
+    })
+    const none = { values: [], counts: [], withoutValue: 1 }
+    expect(distribution.members).toEqual(none)
+    expect(distribution.netGrowth).toEqual(none)
+    expect(distribution.membershipKeptPercent).toEqual(none)
+  })
+
   it('a club in two district files counts once per file, as goalsMet does', () => {
     // Documents existing behaviour, not a new rule: the histograms count
     // each file's row, while clubsScanned counts the club once.

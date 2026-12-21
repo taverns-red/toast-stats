@@ -59,6 +59,47 @@ describe('clubMeasures (#3448)', () => {
     expect(clubMeasures(club('1', 'A', '01', 0, 40), null).members).toBe(0)
   })
 
+  it('reads a 0 the raw row does not report as no figure (#3590)', () => {
+    const noCount = clubMeasures(club('1', 'A', '01', 0, 40), {
+      'Club Number': '1',
+      'Mem. Base': '40',
+    })
+    expect(noCount.members).toBeNull()
+    expect(noCount.netGrowth).toBeNull()
+    expect(noCount.membershipKept).toBeNull()
+
+    const noBase = clubMeasures(club('1', 'A', '01', 23, 0), {
+      'Club Number': '1',
+      'Active Members': '23',
+      'Mem. Base': '',
+    })
+    expect(noBase.members).toBe(23)
+    expect(noBase.netGrowth).toBeNull()
+  })
+
+  it('keeps a 0 the raw row does report (#3590)', () => {
+    const measures = clubMeasures(club('1', 'A', '01', 0, 0), {
+      'Club Number': '1',
+      'Active Members': '0',
+      'Mem. Base': '0',
+    })
+    expect(measures.members).toBe(0)
+    expect(measures.netGrowth).toBe(0)
+  })
+
+  it('leaves a club with no member count out of "of N" (#3590)', () => {
+    const standing = buildLocalStanding(
+      [club('1', 'A', '01', 20, 20), club('2', 'A', '01', 0, 20)],
+      [
+        { 'Club Number': '1', 'Active Members': '20', 'Mem. Base': '20' },
+        { 'Club Number': '2', 'Mem. Base': '20' },
+      ],
+      '1'
+    )!
+    expect(standing.district.members).toEqual({ rank: 1, of: 1, tied: false })
+    expect(standing.district.netGrowth).toEqual({ rank: 1, of: 1, tied: false })
+  })
+
   it('has no members figure when the count is missing or not a number', () => {
     const noCount = {
       ...club('1', 'A', '01', 0, 40),
