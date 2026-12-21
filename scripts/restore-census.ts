@@ -18,7 +18,7 @@ import { censusObjects } from './lib/gcsMedia.js'
 import { restoreCensus, restoredDates } from './lib/restoreCensus.js'
 import type { CensusObject } from './lib/locationCensus.js'
 import { PROD_BUCKET } from './lib/locationRewrite.js'
-import { POST_RESTORE_CHECK_ON } from './lib/streetRewrite.js'
+import { POST_RESTORE_CHECK_SINCE } from './lib/streetRewrite.js'
 
 type Value = (flag: string) => string | undefined
 
@@ -36,12 +36,13 @@ async function datesFromArgs(value: Value): Promise<string[] | null> {
 
 export interface Deps {
   objects: () => Promise<CensusObject[]>
-  on: boolean
+  /** See POST_RESTORE_CHECK_SINCE. */
+  since: string | null
 }
 
 const DEPS: Deps = {
   objects: () => censusObjects(new Storage(), PROD_BUCKET),
-  on: POST_RESTORE_CHECK_ON,
+  since: POST_RESTORE_CHECK_SINCE,
 }
 
 export async function main(
@@ -64,7 +65,7 @@ export async function main(
   await mkdir(outDir, { recursive: true })
   const objects = dates.length === 0 ? [] : await deps.objects()
   const result = await restoreCensus(objects, dates, {
-    on: deps.on,
+    on: deps.since !== null,
     log: line => console.error(line),
   })
   await writeFile(path.join(outDir, 'restore-census.md'), result.markdown)

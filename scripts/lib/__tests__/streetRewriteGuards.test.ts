@@ -213,6 +213,26 @@ describe('scripts/street-rewrite.ts exit code and backup (#3593)', () => {
     expect(b.calls).toEqual(['write'])
   })
 
+  it('exits 1 when nothing is in scope', async () => {
+    const b = bucket(STAGING_BUCKET)
+    b.io.list = async () => []
+    expect(await exit(b)).toBe(1)
+  })
+
+  it('fails the after-check when it read no file', async () => {
+    const dir = tmp()
+    const census = path.join(dir, 'census.json')
+    fs.writeFileSync(
+      census,
+      JSON.stringify({ errors: 0, objectsInScope: 0, families: {} })
+    )
+    expect(
+      await exitOf(() =>
+        rewriteMain(['--check-census', census, '--out-dir', dir])
+      )
+    ).toBe(1)
+  })
+
   it('exits 1 on a skipped object', async () => {
     const spaced = Buffer.from(`{ "address": {"street":"${STREET}"} }`)
     expect(await exit(bucket(STAGING_BUCKET, spaced))).toBe(1)
@@ -251,16 +271,20 @@ describe('scripts/restore-census.ts exit code and switch (#3593)', () => {
     size: 1,
     read: async () => compact(body()),
   }
-  const exit = (on: boolean) =>
+  const exit = (since: string | null, dates = '2026-10-14') =>
     exitOf(() =>
-      censusMain(['--dates', '2026-10-14', '--out-dir', tmp()], {
+      censusMain(['--dates', dates, '--out-dir', tmp()], {
         objects: async () => [object],
-        on,
+        since,
       })
     )
 
   it('exits 1 on a street with the check on, 0 with it off', async () => {
-    expect(await exit(true)).toBe(1)
-    expect(await exit(false)).toBe(0)
+    expect(await exit('2026-12-01')).toBe(1)
+    expect(await exit(null)).toBe(0)
+  })
+
+  it('refuses a date that does not exist', async () => {
+    expect(await exit(null, '2026-13-45')).toBe(2)
   })
 })

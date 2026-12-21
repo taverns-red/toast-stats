@@ -9,6 +9,8 @@
 import { describe, it, expect } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import * as os from 'node:os'
+import { spawnSync } from 'node:child_process'
 import { parse } from 'yaml'
 import { topLevelConjuncts } from '../prodWriteGuard.js'
 import { EXPECTED, PIPELINE } from '../gcpIdentityMap.js'
@@ -28,6 +30,8 @@ interface Job {
   environment?: unknown
   permissions?: Record<string, string>
   'timeout-minutes'?: number
+  needs?: string | string[]
+  concurrency?: { group?: string; 'cancel-in-progress'?: boolean }
   steps?: Step[]
 }
 interface Input {
@@ -67,17 +71,20 @@ describe('street-rewrite.yml: dispatch only, from main (#3593)', () => {
     expect(Object.keys((wf.on ?? {}) as object)).toEqual(['workflow_dispatch'])
   })
 
-  it('has one job, the rewrite, bounded in time', () => {
-    expect(Object.keys(wf.jobs ?? {})).toEqual(['rewrite'])
+  it('has a queue check and the rewrite, bounded in time', () => {
+    expect(Object.keys(wf.jobs ?? {})).toEqual(['preflight', 'rewrite'])
     expect(Number(job?.['timeout-minutes'])).toBeGreaterThan(0)
     expect(Number(job?.['timeout-minutes'])).toBeLessThanOrEqual(360)
   })
 
-  it('shares the data-pipeline concurrency group and never cancels it', () => {
-    expect(wf.concurrency).toEqual({
+  it('joins the data-pipeline group only at the rewrite job, never cancelling', () => {
+    expect(wf.concurrency).toBeUndefined()
+    expect(wf.jobs?.['preflight']?.concurrency).toBeUndefined()
+    expect(job?.concurrency).toEqual({
       group: 'data-pipeline',
       'cancel-in-progress': false,
     })
+    expect([job?.needs ?? []].flat()).toContain('preflight')
   })
 
   it('refuses any ref but main right after the actor guard, before checkout', () => {
@@ -274,5 +281,50 @@ describe('street-rewrite.yml: outputs are counts and paths only (#3593)', () => 
     )) {
       expect(s.run ?? '', s.name).toMatch(/> \/dev\/null/)
     }
+  })
+})
+
+describe('street-rewrite.yml: a waiting daily run is never cancelled (#3593)', () => {
+  const preflight = wf.jobs?.['preflight']
+  const check = preflight?.steps?.[0]
+
+  // Runs the step's script with a stand-in `gh` that prints `count`.
+  const exit = (count: string, ghStatus = 0): number => {
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gh-3593-'))
+    fs.writeFileSync(
+      path.join(bin, 'gh'),
+      `#!/bin/sh\necho "${count}"\nexit ${ghStatus}\n`,
+      { mode: 0o755 }
+    )
+    return (
+      spawnSync('bash', ['-e', '-c', check?.run ?? 'exit 99'], {
+        env: { PATH: `${bin}:${process.env['PATH']}` },
+      }).status ?? -1
+    )
+  }
+
+  it('reads the runs without signing in to GCP', () => {
+    expect(preflight?.permissions).toEqual({ actions: 'read' })
+    expect(check?.uses).toBeUndefined()
+    expect(check?.run).toMatch(/gh run list .*--workflow data-pipeline\.yml/)
+    expect(check?.run).toContain('.status != "completed"')
+  })
+
+  it('goes on only when no data-pipeline run is queued or running', () => {
+    expect(exit('0')).toBe(0)
+    expect(exit('1')).not.toBe(0)
+    expect(exit('')).not.toBe(0)
+    expect(exit('0', 1)).not.toBe(0)
+  })
+})
+
+describe('street-rewrite.yml: the restore mode reaches the script (#3593)', () => {
+  it('passes DATA_AUTO_RESTORE from the repository variable', () => {
+    const [rewrite] = stepRunning(
+      /scripts\/street-rewrite\.ts\b(?![\s\S]*--check-c)/
+    )
+    expect(rewrite!.env?.['DATA_AUTO_RESTORE']).toBe(
+      '${{ vars.DATA_AUTO_RESTORE }}'
+    )
   })
 })

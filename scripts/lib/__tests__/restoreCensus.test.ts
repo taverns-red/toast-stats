@@ -10,7 +10,13 @@ import * as path from 'node:path'
 import type { CensusObject } from '../locationCensus.js'
 import type { RestorePlan } from '../dataRestorePlan.js'
 import { restoreCensus, restoredDates } from '../restoreCensus.js'
-import { POST_RESTORE_CHECK_ON, parseStreetArgs } from '../streetRewrite.js'
+import {
+  FORWARD_ROUNDING_MERGED,
+  POST_RESTORE_CHECK_SINCE,
+  parseStreetArgs,
+  runStreetRewrite,
+  type StreetGate,
+} from '../streetRewrite.js'
 
 const STREET = 'SENTINEL-12-Hidden-Lane'
 
@@ -24,29 +30,88 @@ const withStreet = { a: { address: { street: STREET } } }
 const longPoint = { a: { coordinates: { lat: 45.12345, lng: -75.5 } } }
 const clean = { a: { address: { city: 'Ottawa' } } }
 
+const rerun = (date: string) =>
+  `gh workflow run street-rewrite.yml --ref main -f target=prod -f from=${date} -f to=${date} -f dry_run=false -f confirm="remove street in prod" -f round_coordinates=true -f confirm_rounding="round coordinates in prod"`
+
 const run = (objects: CensusObject[], dates: string[], on = true) =>
   restoreCensus(objects, dates, { on, log: () => {} })
 
 describe('the switch (#3593)', () => {
-  it('is off today', () => {
-    expect(POST_RESTORE_CHECK_ON).toBe(false)
+  const base = ['--out-dir', 'o']
+  const stamp = ['--backup-stamp', '20261222T120000Z']
+  const prodWrite = [
+    ...base,
+    '--execute',
+    '--confirm',
+    'remove street in prod',
+    ...stamp,
+    '--round-coordinates',
+    '--confirm-rounding',
+    'round coordinates in prod',
+  ]
+  const live: StreetGate = {
+    forwardRoundingMerged: true,
+    checkSince: '2026-12-01',
+    autoRestore: 'execute',
+    today: '2026-12-21',
+  }
+  const ok = (argv: string[], gate: Partial<StreetGate> = {}) =>
+    parseStreetArgs(argv, { ...live, ...gate }).ok
+
+  it('is off today, and cannot be on before forward rounding', () => {
+    expect(POST_RESTORE_CHECK_SINCE).toBeNull()
+    expect(POST_RESTORE_CHECK_SINCE === null || FORWARD_ROUNDING_MERGED).toBe(
+      true
+    )
   })
 
-  it('refuses a prod write while off, and allows dry runs and staging', () => {
-    const base = ['--out-dir', 'o']
-    const prod = [
-      ...base,
-      '--execute',
-      '--confirm',
-      'remove street in prod',
-      '--backup-stamp',
-      '20261222T120000Z',
-    ]
-    const off = { forwardRoundingMerged: false, postRestoreCheck: false }
-    expect(parseStreetArgs(prod, off).ok).toBe(false)
-    expect(parseStreetArgs(base, off).ok).toBe(true)
+  it('allows a prod write only when every condition holds', () => {
+    expect(ok(prodWrite)).toBe(true)
+    expect(ok(prodWrite, { checkSince: null })).toBe(false)
+    expect(ok(prodWrite, { forwardRoundingMerged: false })).toBe(false)
+  })
+
+  it('makes a prod write round coordinates in the same pass', () => {
     expect(
-      parseStreetArgs(
+      ok(prodWrite.slice(0, prodWrite.indexOf('--round-coordinates')))
+    ).toBe(false)
+  })
+
+  it.each(['execute', undefined, '', 'Dry-Run'])(
+    'waits more than 13 days while DATA_AUTO_RESTORE is %j',
+    autoRestore => {
+      expect(ok(prodWrite, { autoRestore, checkSince: '2026-12-08' })).toBe(
+        false
+      )
+      expect(ok(prodWrite, { autoRestore, checkSince: '2026-12-07' })).toBe(
+        true
+      )
+    }
+  )
+
+  it.each(['off', 'dry-run'])(
+    'does not wait while DATA_AUTO_RESTORE is %s',
+    autoRestore => {
+      expect(ok(prodWrite, { autoRestore, checkSince: '2026-12-21' })).toBe(
+        true
+      )
+    }
+  )
+
+  it('refuses a go-live date that is in the future or not a date', () => {
+    for (const checkSince of ['2026-12-22', '2026-13-01', 'yes']) {
+      expect(
+        ok(prodWrite, { checkSince, autoRestore: 'off' }),
+        checkSince
+      ).toBe(false)
+    }
+  })
+
+  it('allows dry runs and staging writes with the check off', () => {
+    const off = { checkSince: null, forwardRoundingMerged: false }
+    expect(ok(base, off)).toBe(true)
+    expect(
+      ok(
         [
           ...base,
           '--bucket',
@@ -57,11 +122,8 @@ describe('the switch (#3593)', () => {
           'remove street in staging',
         ],
         off
-      ).ok
+      )
     ).toBe(true)
-    expect(parseStreetArgs(prod, { ...off, postRestoreCheck: true }).ok).toBe(
-      true
-    )
   })
 })
 
@@ -124,13 +186,26 @@ describe('restoreCensus (#3593)', () => {
     }
   )
 
+  it.each([true, false])(
+    'fails when one restored date has no file (switch %s)',
+    async on => {
+      const result = await run(
+        [obj(file('2026-10-14'), clean)],
+        ['2026-09-30', '2026-10-14'],
+        on
+      )
+      expect(result.ok).toBe(false)
+      expect(result.markdown).toContain('No file read for 2026-09-30')
+    }
+  )
+
   it('passes a restore with no snapshot date, saying so', async () => {
     const result = await run([], [])
     expect(result.ok).toBe(true)
     expect(result.markdown).toContain('No snapshot date was restored')
   })
 
-  it('gives the rerun for the restored dates and the purge, with no value', async () => {
+  it('gives one rerun per restored date, with rounding, and the purge', async () => {
     const result = await run(
       [
         obj(file('2026-09-30'), withStreet),
@@ -138,9 +213,11 @@ describe('restoreCensus (#3593)', () => {
       ],
       ['2026-09-30', '2026-10-14']
     )
-    expect(result.markdown).toContain(
-      'gh workflow run street-rewrite.yml --ref main -f target=prod -f from=2026-09-30 -f to=2026-10-14 -f dry_run=false -f confirm="remove street in prod"'
-    )
+    for (const date of ['2026-09-30', '2026-10-14']) {
+      expect(result.markdown).toContain(rerun(date))
+    }
+    expect(result.markdown).not.toContain('from=2026-09-30 -f to=2026-10-14')
+    expect(result.markdown).toContain('one at a time')
     expect(result.markdown).toContain(
       "gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*'"
     )
@@ -165,5 +242,49 @@ describe('the restore runbook (#3593)', () => {
     expect(text).toContain(
       'A hand-run `gcloud storage restore` has no guard for the 30-day soft-delete window.'
     )
+  })
+
+  it('has the rerun command, one restored date at a time', () => {
+    expect(text).toContain(rerun('YYYY-MM-DD'))
+    expect(text).toContain('One command per restored date')
+  })
+
+  it.each([
+    'FORWARD_ROUNDING_MERGED',
+    'POST_RESTORE_CHECK_SINCE',
+    'DATA_AUTO_RESTORE',
+    '#3584',
+    'staging rewrite',
+    'objectCreator',
+    'restore test',
+  ])('lists %s before the first prod write', condition => {
+    const section = text.split('### Before the first prod write')[1] ?? ''
+    expect(section.split('\n### ')[0]).toContain(condition)
+  })
+
+  it('puts back every backup copy, by the columns the CSV really has', async () => {
+    const header = (
+      await runStreetRewrite(
+        {
+          list: async () => [],
+        } as unknown as Parameters<typeof runStreetRewrite>[0],
+        {
+          from: null,
+          to: null,
+          families: 'all',
+          dryRun: true,
+          backupStamp: null,
+          roundCoordinates: false,
+          log: () => {},
+        }
+      )
+    ).objectsCsv
+      .trim()
+      .split(',')
+    const column = (name: string) => `$${header.indexOf(name) + 1}`
+    expect(text).toContain(
+      `awk -F, 'NR>1 && ${column('newGeneration')}!="" {print ${column('backupObject')}, ${column('path')}, ${column('newGeneration')}}' street-rewrite-objects.csv`
+    )
+    expect(text).toContain('--if-generation-match="$2"')
   })
 })

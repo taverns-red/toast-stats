@@ -625,6 +625,7 @@ describe('the skip_promotion guard sees the new prod writers (#1754)', () => {
 
 describe('after a restore writes, the published dates are counted (#3593)', () => {
   const step = () => byId('restore_census')!
+  const post = () => byId('restore_census_report')!
 
   it('runs after the issue comment, on a full or partial restore', () => {
     expect(idx('restore_census')).toBeGreaterThan(idx('report'))
@@ -636,23 +637,36 @@ describe('after a restore writes, the published dates are counted (#3593)', () =
     )
   })
 
+  it('has its own time limit, shorter than the job', () => {
+    expect(
+      Number((step() as { 'timeout-minutes'?: number })['timeout-minutes'])
+    ).toBeLessThanOrEqual(10)
+  })
+
   it('counts the restored dates from the plan and can fail the run', () => {
     expect(step().run).toMatch(
       /scripts\/restore-census\.ts --plan "\$\{W\}\/plan\.json"/
     )
     expect(step()['continue-on-error']).toBeUndefined()
-    expect(step().run).toMatch(/exit "\$\{STATUS\}"/)
+    expect(step().run).not.toMatch(/gh issue/)
   })
 
-  it('adds a failure to the data-rollback issue the decide job opened', () => {
-    expect(step().env?.['ISSUE_NUMBER']).toContain(
+  it('posts a failure from a separate step, so a timeout still reports', () => {
+    expect(idx('restore_census_report')).toBeGreaterThan(idx('restore_census'))
+    expect(topLevelConjuncts(post().if ?? '')).toContain(
+      "steps.restore_census.outcome == 'failure'"
+    )
+    expect(post().env?.['ISSUE_NUMBER']).toContain(
       'needs.data-auto-restore-decide.outputs.issue_number'
     )
-    expect(step().run).toMatch(/gh issue comment "\$\{ISSUE_NUMBER\}"/)
+    expect(post().run).toMatch(/gh issue comment "\$\{ISSUE_NUMBER\}"/)
+    expect(post().run).toMatch(/could not finish/)
   })
 
   it('writes nothing to a bucket', () => {
-    expect(prodWriteReasons(step().run ?? '', step().env ?? {})).toEqual([])
-    expect(step().run).not.toMatch(/gcloud|gsutil/)
+    for (const s of [step(), post()]) {
+      expect(prodWriteReasons(s.run ?? '', s.env ?? {})).toEqual([])
+      expect(s.run).not.toMatch(/gcloud|gsutil/)
+    }
   })
 })

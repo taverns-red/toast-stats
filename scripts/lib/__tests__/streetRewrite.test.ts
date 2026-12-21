@@ -459,6 +459,21 @@ describe('runStreetRewrite (#3593)', () => {
   })
 })
 
+describe('a file that is not valid UTF-8 (#3593)', () => {
+  it('is skipped, not rewritten with replacement characters', () => {
+    const bytes = Buffer.concat([
+      Buffer.from('{"name":"'),
+      Buffer.from([0xff]),
+      Buffer.from(`","address":{"street":"${STREET}","city":"O"}}`),
+    ])
+    expect(
+      rewriteStreetObject(bytes, 'snapshots/2026-10-14/district_61.json', {
+        roundCoordinates: false,
+      })
+    ).toEqual({ kind: 'skip', reason: 'format-not-reproducible' })
+  })
+})
+
 describe('parseStreetArgs (#3593)', () => {
   const base = ['--out-dir', 'o']
   const writing = [
@@ -472,7 +487,9 @@ describe('parseStreetArgs (#3593)', () => {
   const ok = (argv: string[], merged = false) =>
     parseStreetArgs(argv, {
       forwardRoundingMerged: merged,
-      postRestoreCheck: true,
+      checkSince: '2026-12-01',
+      autoRestore: 'off',
+      today: '2026-12-21',
     }).ok
 
   it('is a dry run without rounding by default', () => {
@@ -486,9 +503,27 @@ describe('parseStreetArgs (#3593)', () => {
   })
 
   it('writes only with the phrase for the target', () => {
-    expect(ok(writing)).toBe(true)
-    expect(ok([...base, '--execute', '--backup-stamp', STAMP])).toBe(false)
-    expect(ok([...writing, '--bucket', 'staging', '--no-backup'])).toBe(false)
+    const rounded = [
+      ...writing,
+      '--round-coordinates',
+      '--confirm-rounding',
+      'round coordinates in prod',
+    ]
+    expect(ok(rounded, true)).toBe(true)
+    expect(ok([...base, '--execute', '--backup-stamp', STAMP], true)).toBe(
+      false
+    )
+    expect(ok([...rounded, '--bucket', 'staging', '--no-backup'], true)).toBe(
+      false
+    )
+  })
+
+  it('refuses dates that do not exist', () => {
+    for (const date of ['2026-13-45', '2026-02-30', '2026-00-10']) {
+      expect(ok([...base, '--from', date]), date).toBe(false)
+      expect(ok([...base, '--to', date]), date).toBe(false)
+    }
+    expect(ok([...base, '--from', '2028-02-29'])).toBe(true)
   })
 
   it('backs up prod and not staging', () => {

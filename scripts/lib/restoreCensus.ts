@@ -3,7 +3,7 @@
  *
  * A restore can put back a file published before the street rewrite
  * (./streetRewrite.ts): the planner picks a generation, not its content. This
- * counts the restored snapshot dates and, once POST_RESTORE_CHECK_ON, fails
+ * counts the restored snapshot dates and, once POST_RESTORE_CHECK_SINCE, fails
  * on a street or a coordinate with more than 3 decimals. A census that cannot
  * run, or reads no file for a restored date, fails whatever the switch says.
  * Counts, paths and commands only; no value is ever written.

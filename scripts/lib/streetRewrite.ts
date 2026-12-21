@@ -65,12 +65,10 @@ export const STREET_BACKUP_PREFIX = 'street-3593-'
 export const FORWARD_ROUNDING_MERGED: boolean = false
 
 /**
- * One switch for the post-restore census (./restoreCensus.ts) failing on a
- * street or a long coordinate. Off until past files are about to be rewritten,
- * because every restore of an old date would fail it. A prod write is refused
- * while it is off (restoreCensus.test.ts).
+ * The date (YYYY-MM-DD, UTC) the post-restore census (./restoreCensus.ts)
+ * started failing on a street or a long coordinate; null is off.
  */
-export const POST_RESTORE_CHECK_ON: boolean = false
+export const POST_RESTORE_CHECK_SINCE: string | null = null
 
 const round3 = (n: number): number => Math.round(n * 1000) / 1000
 
@@ -848,12 +846,26 @@ export interface StreetArgs {
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
 /** Our own usage text on refusal; never text from an input file. */
+/** What a prod write depends on. */
+export interface StreetGate {
+  forwardRoundingMerged: boolean
+  checkSince: string | null
+  /** The DATA_AUTO_RESTORE repository variable, as read. */
+  autoRestore: string | undefined
+  /** YYYY-MM-DD, UTC. */
+  today: string
+}
+
+export const currentGate = (): StreetGate => ({
+  forwardRoundingMerged: FORWARD_ROUNDING_MERGED,
+  checkSince: POST_RESTORE_CHECK_SINCE,
+  autoRestore: process.env['DATA_AUTO_RESTORE'],
+  today: new Date().toISOString().slice(0, 10),
+})
+
 export function parseStreetArgs(
   argv: readonly string[],
-  gate: { forwardRoundingMerged: boolean; postRestoreCheck: boolean } = {
-    forwardRoundingMerged: FORWARD_ROUNDING_MERGED,
-    postRestoreCheck: POST_RESTORE_CHECK_ON,
-  }
+  gate: StreetGate = currentGate()
 ): { ok: true; args: StreetArgs } | { ok: false; usage: string } {
   const refuse = (usage: string) => ({ ok: false as const, usage })
   const value = (flag: string): string | undefined => {
@@ -896,9 +908,9 @@ export function parseStreetArgs(
     return refuse('clubs-by-region has no street; it needs --round-coordinates')
   }
   const execute = argv.includes('--execute')
-  if (execute && name === 'prod' && !gate.postRestoreCheck) {
+  if (execute && name === 'prod' && gate.checkSince === null) {
     return refuse(
-      'a prod write is refused while the post-restore check is off (POST_RESTORE_CHECK_ON)'
+      'a prod write is refused while the post-restore check is off (POST_RESTORE_CHECK_SINCE)'
     )
   }
   if (execute && value('--confirm') !== target.confirm) {
