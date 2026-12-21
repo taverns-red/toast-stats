@@ -46,7 +46,7 @@ describe('provisional term', () => {
     )
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.getByTestId('distinguished-provisional')).toHaveTextContent(
-      TEXT
+      /meets everything except the April renewals/
     )
   })
 })

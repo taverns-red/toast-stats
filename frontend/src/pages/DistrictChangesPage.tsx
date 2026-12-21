@@ -25,7 +25,7 @@ import { ContextBar } from '../components/ContextBar'
 import { DatePairPicker } from '../components/DatePairPicker'
 import { DatePairPresetChips } from '../components/DatePairPresetChips'
 import { KpiDeltaCard } from '../components/KpiDeltaCard'
-import { PROVISIONAL_NOTE } from '../components/DistinguishedCount'
+import { ProvisionalWord } from '../components/DistinguishedCount'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import ErrorBoundary from '../components/ErrorBoundary'
 import { ErrorDisplay } from '../components/ErrorDisplay'
@@ -90,7 +90,7 @@ function countLine(label: string, c: { to: number; delta: number }): string {
 function activeClubsTile(diff: SnapshotDiffView): {
   current: number | null
   secondaryLabel: string
-  subLines: string[]
+  subLines: React.ReactNode[]
 } {
   const t = diff.clubStatusTotals
   if (!t || t.statusMissingFrom || t.statusMissingTo) {
@@ -136,17 +136,17 @@ type CountsRead = ReturnType<typeof useDistinguishedCountsAt>
 /**
  * Props for the "Distinguished clubs" tile (#2601, Ron 2026-11-09; supersedes
  * the TI-count headline of #2438). Confirmed is the headline everywhere, with
- * "+N qualifying today" (the pipeline's provisional) beside it, never summed
+ * "+N provisional" beside it, never summed
  * in (#2554, label per Ron's D5):
  *
  *   0                          signed change in CONFIRMED clubs (to - from)
  *   Confirmed 3 → 3
- *   +5 qualifying today (+2)   at the "to" date; change only if != 0
+ *   +5 provisional (+2)   at the "to" date; change only if != 0
  *
  * Per date, confirmed is the analytics file's `distinguishedCounts`, falling
  * back to the dated rankings row's `distinguishedClubs` (the #2579 source
  * order). Provisional only exists in `distinguishedCounts`, so a file written
- * before it says "Qualifying today not recorded". A missing confirmed value on
+ * before it says "Provisional not recorded". A missing confirmed value on
  * either date renders a dash and says so - never a silent 0.
  */
 function distinguishedClubsTile(
@@ -157,8 +157,7 @@ function distinguishedClubsTile(
 ): {
   current: number | null
   secondaryLabel: string
-  subLines: string[]
-  subLinesNote?: string
+  subLines: React.ReactNode[]
 } {
   const loading =
     fromRanking.isLoading ||
@@ -178,27 +177,27 @@ function distinguishedClubsTile(
   const from = fromResolved.confirmed ?? undefined
   const to = toResolved.confirmed ?? undefined
 
-  let provisional: string
-  let subLinesNote: string | undefined
+  let provisional: React.ReactNode
   if (toResolved.source === 'analytics' && toResolved.provisional !== null) {
-    subLinesNote = `Qualifying today: ${PROVISIONAL_NOTE}`
-    const base = `+${toResolved.provisional.toLocaleString()} qualifying today`
+    let change = ''
     if (
       fromResolved.source === 'analytics' &&
       fromResolved.provisional !== null
     ) {
       const delta = toResolved.provisional - fromResolved.provisional
-      provisional = delta === 0 ? base : `${base} (${signed(delta)})`
-    } else {
+      if (delta !== 0) change = ` (${signed(delta)})`
+    } else if (!fromCounts.isLoading) {
       // No provisional at "from": a bare "+5" would read as unchanged.
-      provisional = fromCounts.isLoading
-        ? base
-        : `${base} (change not recorded)`
+      change = ' (change not recorded)'
     }
+    provisional = (
+      <>
+        +{toResolved.provisional.toLocaleString()} <ProvisionalWord />
+        {change}
+      </>
+    )
   } else {
-    provisional = loading
-      ? 'Qualifying today …'
-      : 'Qualifying today not recorded'
+    provisional = loading ? 'Provisional …' : 'Provisional not recorded'
   }
 
   if (from === undefined || to === undefined) {
@@ -214,7 +213,6 @@ function distinguishedClubsTile(
     current: to - from,
     secondaryLabel: `Confirmed ${from.toLocaleString()} → ${to.toLocaleString()}`,
     subLines: [provisional],
-    ...(subLinesNote ? { subLinesNote } : {}),
   }
 }
 

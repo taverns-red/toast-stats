@@ -55,7 +55,7 @@ function renderOverview(
         districtId="61"
         programYear="2026-2027"
         selectedDate={snap('2026-11-30')}
-        {...({ distinguished } as object)}
+        distinguished={distinguished}
       />
     </MemoryRouter>
   )
@@ -112,7 +112,8 @@ describe('District composition counts confirmed clubs only', () => {
 
   it('draws nothing provisional while the confirmed count is loading', () => {
     renderOverview(base)
-    expect(screen.queryByRole('img')).toBeNull()
+    // Only the invisible placeholder that holds the panel's height.
+    expect(screen.getByRole('img').closest('[inert]')).not.toBeNull()
     expect(screen.queryByText(/6 of 20/)).toBeNull()
   })
 })

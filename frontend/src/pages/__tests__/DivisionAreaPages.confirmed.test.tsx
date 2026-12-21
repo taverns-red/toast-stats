@@ -2,7 +2,7 @@
  * Division and Area pages: confirmed Distinguished headline (#2580, part).
  *
  * The snapshot says one club holds a level today, but the published
- * `distinguishedCountsByDivision` has it unconfirmed: the pages headline 0 and show "+1 qualifying today" beside it, in the
+ * `distinguishedCountsByDivision` has it unconfirmed: the pages headline 0 and show "+1 provisional" beside it, in the
  * summary pill, the area table and the narrative.
  */
 import React from 'react'
@@ -194,20 +194,20 @@ describe('DivisionPage confirmed Distinguished headline (#2580)', () => {
     expect(
       container.querySelector('[data-testid="distinguished-provisional"]')
         ?.textContent
-    ).toContain('+1 qualifying today')
+    ).toContain('+1 provisional')
   })
 
   it('the area row shows the confirmed count and percentage', () => {
     const { getByText } = renderDivision()
     const row = getByText('10', { selector: 'th' }).closest('tr')!
     expect(row.textContent).toContain('0/1 0%')
-    expect(row.textContent).toContain('+1 qualifying today')
+    expect(row.textContent).toContain('+1 provisional')
   })
 
   it('the narrative names the confirmed count and the extra', () => {
     const { getByTestId } = renderDivision()
     expect(getByTestId('division-progress-text').textContent).toContain(
-      '0 of 3 distinguished (+1 qualifying today)'
+      '0 of 3 distinguished (+1 provisional)'
     )
   })
 })
@@ -224,13 +224,13 @@ describe('AreaPage confirmed Distinguished headline (#2580)', () => {
     const { getByText } = renderArea()
     const row = getByText('10', { selector: 'th' }).closest('tr')!
     expect(row.textContent).toContain('0/1 0%')
-    expect(row.textContent).toContain('+1 qualifying today')
+    expect(row.textContent).toContain('+1 provisional')
   })
 
   it('the narrative names the confirmed count and the extra', () => {
     const { container } = renderArea()
     expect(container.textContent).toContain(
-      '0 of 1 distinguished (+1 qualifying today)'
+      '0 of 1 distinguished (+1 provisional)'
     )
   })
 })

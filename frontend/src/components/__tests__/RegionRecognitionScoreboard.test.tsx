@@ -83,7 +83,7 @@ describe('RegionRecognitionScoreboard (#2307)', () => {
     renderBoard(board)
     const note = screen.getByTestId('recognition-basis')
     expect(note).toHaveTextContent(/confirmed by April renewals/i)
-    expect(note).toHaveTextContent(/qualifying today/i)
+    expect(note).toHaveTextContent(/provisional clubs are not counted/i)
     expect(note).toHaveTextContent(/not counted/i)
   })
 

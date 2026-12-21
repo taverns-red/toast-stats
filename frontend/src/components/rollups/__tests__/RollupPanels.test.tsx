@@ -133,7 +133,7 @@ describe('RollupPanels Distinguished tile (#2580)', () => {
     expect(
       within(tile()).getByTestId('distinguished-confirmed')
     ).toHaveTextContent('113')
-    expect(tile()).toHaveTextContent('+773 qualifying today')
+    expect(tile()).toHaveTextContent('+773 provisional')
     expect(tile()).not.toHaveTextContent('527')
     expect(tile()).not.toHaveTextContent('886')
   })

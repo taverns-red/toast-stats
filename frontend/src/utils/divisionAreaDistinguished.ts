@@ -32,14 +32,14 @@ export function provisionalOf(x: DistinguishedSplit): number {
   return x.provisionalDistinguishedClubs ?? 0
 }
 
-/** "3 of 10 distinguished", with " (+2 qualifying today)" when some clubs are
+/** "3 of 10 distinguished", with " (+2 provisional)" when some clubs are
  *  not yet confirmed. The narratives use it for their metrics clause. */
 export function describeDistinguished(
   x: DistinguishedSplit,
   clubBase: number
 ): string {
   const extra =
-    provisionalOf(x) > 0 ? ` (+${provisionalOf(x)} qualifying today)` : ''
+    provisionalOf(x) > 0 ? ` (+${provisionalOf(x)} provisional)` : ''
   return `${x.distinguishedClubs} of ${clubBase} distinguished${extra}`
 }
 

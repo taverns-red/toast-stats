@@ -212,7 +212,8 @@ describe('visible focus rings (#2632)', () => {
       resolve(srcDir, 'components/InfoTooltip.tsx'),
       'utf8'
     )
-    const cls = /className="(info-tooltip__trigger[^"]*)"/.exec(src)?.[1] ?? ''
+    const cls =
+      /className=\{?[`"](info-tooltip__trigger[^`"]*)/.exec(src)?.[1] ?? ''
     expect(cls, 'trigger className not found').not.toBe('')
     expect(cls).not.toMatch(/focus:outline-hidden/)
     expect(cls).toMatch(/focus-visible:(outline|ring)/)

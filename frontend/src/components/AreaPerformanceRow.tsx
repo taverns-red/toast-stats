@@ -7,7 +7,7 @@ import {
   calculateDistinguishedPercentage,
 } from '../utils/areaGapAnalysis'
 import { renderRecognitionBadge } from '../utils/areaRecognitionBadge'
-import { QualifyingTodayExtra } from './DistinguishedCount'
+import { ProvisionalExtra } from './DistinguishedCount'
 
 /**
  * Props for the AreaPerformanceRow component
@@ -157,9 +157,7 @@ export const AreaPerformanceRow: React.FC<AreaPerformanceRowProps> = ({
       >
         <span className="text-gray-900 tabular-nums">
           {confirmedClubs}/{area.clubBase} {distinguishedPercentage}%
-          <QualifyingTodayExtra
-            provisional={area.provisionalDistinguishedClubs}
-          />
+          <ProvisionalExtra provisional={area.provisionalDistinguishedClubs} />
         </span>
       </td>
 

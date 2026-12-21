@@ -1,6 +1,6 @@
 /**
  * #2580 group 2: the region page shows the confirmed Distinguished count as
- * the headline, "+N qualifying today" beside it from the pipeline's
+ * the headline, "+N provisional" beside it from the pipeline's
  * region-rollups `distinguishedCounts` (#2553), and the visible basis note.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
@@ -114,12 +114,12 @@ describe('RegionPage — confirmed headline + qualifying today (#2580)', () => {
     vi.clearAllMocks()
   })
 
-  it('KPI card: confirmed headline with +N qualifying today beside it', async () => {
+  it('KPI card: confirmed headline with +N provisional beside it', async () => {
     setup()
     const card = await screen.findByLabelText('Distinguished Clubs KPI')
     expect(
       await within(card).findByTestId('distinguished-provisional')
-    ).toHaveTextContent('+25 qualifying today')
+    ).toHaveTextContent('+25 provisional')
     expect(
       within(card).getByTestId('distinguished-confirmed')
     ).toHaveTextContent(/^100$/)
@@ -135,7 +135,7 @@ describe('RegionPage — confirmed headline + qualifying today (#2580)', () => {
     const r86 = rows.find(r => /D86/.test(r.textContent ?? ''))!
     expect(
       await within(r86).findByTestId('distinguished-provisional')
-    ).toHaveTextContent('+7 qualifying today')
+    ).toHaveTextContent('+7 provisional')
     const r74 = rows.find(r => /D74/.test(r.textContent ?? ''))!
     expect(within(r74).queryByTestId('distinguished-provisional')).toBeNull()
   })

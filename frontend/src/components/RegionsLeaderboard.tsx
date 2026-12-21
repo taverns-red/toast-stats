@@ -16,7 +16,7 @@ import {
   type PriorityMetric,
 } from './PriorityColumnsTable'
 import { DistrictTrendSparkline } from './DistrictTrendSparkline'
-import { DistinguishedCount, QualifyingTodayExtra } from './DistinguishedCount'
+import { DistinguishedCount, ProvisionalExtra } from './DistinguishedCount'
 import { DataTable } from './dataTable/DataTable'
 import { ExportButton } from './ExportButton'
 import { downloadRegionsLeaderboardCsv } from './regionsLeaderboardCsv'
@@ -628,7 +628,7 @@ export const RegionsLeaderboard: React.FC<RegionsLeaderboardProps> = ({
           <span className="text-gray-600 theme-dark:text-gray-300 ml-1">
             {'\u00b7'} {distinguishedPercentOf(info.row.original)}%
           </span>
-          <QualifyingTodayExtra
+          <ProvisionalExtra
             provisional={provisionalByRegion?.get(info.row.original.region)}
           />
         </span>

@@ -1,26 +1,42 @@
 import React from 'react'
+import InfoTooltip from './InfoTooltip'
 
 /* The one place a Distinguished-club count is drawn (#2554, epic #2555).
 
-   Confirmed is the headline; the rest follows as "+N qualifying today" (Ron's
-   D5, 2026-11-12; the pipeline still calls it provisional) and is
-   never added in. Every surface that shows the count goes through this, so
-   they cannot drift apart again. Plain spans only (no block elements, no
-   focus stop), so it sits inside a <p>, a <div> or a tile <button> without
-   adding a tap target or a row.
+   Confirmed is the headline; the rest follows as "+N provisional" and is never
+   added in. Every surface that shows the count goes through this, so they
+   cannot drift apart again. Spans only, so it sits inside a <p> or a <div>.
+   Pass `plain` inside another control (a tile <button>, a row link), where the
+   word "provisional" must not be a button of its own.
 
    `provisional` absent or 0 draws the confirmed count alone, which is the
    landing KPI today (rankings carry no provisional figure). Legacy palette:
    the provisional part is the muted ink, never colour alone. */
 
 export const PROVISIONAL_TOOLTIP =
-  'Qualifying today: clubs that qualify on current membership but whose April renewals do not yet confirm the level. Not counted in the confirmed total or in the rank.'
+  'A provisional club is not fully Distinguished yet. It meets every requirement except the April renewals.'
 
-/** The same explanation as the tooltip, in the text itself (no digits, so it
- *  never reads as a second count). */
-export const PROVISIONAL_NOTE = 'not yet confirmed by April renewals'
+/** The short form read out where the word cannot open the tooltip (no digits,
+ *  so it never reads as a second count). */
+export const PROVISIONAL_NOTE = 'meets everything except the April renewals'
 
-/** Visible one-line key to the confirmed / qualifying-today pair (#2580). */
+/** The word "provisional" with its explanation (ProvisionalTerm.test.tsx). */
+export const ProvisionalWord: React.FC<{ plain?: boolean | undefined }> = ({
+  plain = false,
+}) =>
+  plain ? (
+    <>
+      provisional
+      <span data-testid="distinguished-provisional-note" className="sr-only">
+        {' '}
+        {PROVISIONAL_NOTE}
+      </span>
+    </>
+  ) : (
+    <InfoTooltip term="provisional" text={PROVISIONAL_TOOLTIP} />
+  )
+
+/** Visible one-line key to the confirmed / provisional pair (#2580). */
 export const DistinguishedBasisNote: React.FC<{ className?: string }> = ({
   className,
 }) => (
@@ -30,17 +46,18 @@ export const DistinguishedBasisNote: React.FC<{ className?: string }> = ({
     className={className}
   >
     Distinguished clubs: the headline is confirmed by April renewals, and rank
-    and % use it. &quot;+N qualifying today&quot; counts clubs that meet a level
-    on current membership but are not yet confirmed; it is never added in.
+    and % use it. &quot;+N provisional&quot; counts clubs that meet every
+    requirement except the April renewals; it is never added in.
   </p>
 )
 
-/** The "+N qualifying today" extra beside a confirmed count: nothing when N is
- *  0 or unknown. Shared by every surface that draws the pair itself (#2580). */
-export const QualifyingTodayExtra: React.FC<{
+/** The "+N provisional" extra beside a confirmed count: nothing when N is 0 or
+ *  unknown. Shared by every surface that draws the pair itself (#2580). */
+export const ProvisionalExtra: React.FC<{
   provisional?: number | null | undefined
   stacked?: boolean | undefined
-}> = ({ provisional, stacked = false }) =>
+  plain?: boolean | undefined
+}> = ({ provisional, stacked = false, plain }) =>
   provisional != null && provisional > 0 ? (
     <>
       {' '}
@@ -51,14 +68,8 @@ export const QualifyingTodayExtra: React.FC<{
             ? 'distinguished-count__provisional distinguished-count__provisional--stacked'
             : 'distinguished-count__provisional'
         }
-        title={PROVISIONAL_TOOLTIP}
       >
-        +{provisional.toLocaleString()} qualifying today
-        {/* `title` does not reach touch or most screen readers (#2580). */}
-        <span data-testid="distinguished-provisional-note" className="sr-only">
-          {' '}
-          {PROVISIONAL_NOTE}
-        </span>
+        +{provisional.toLocaleString()} <ProvisionalWord plain={plain} />
       </span>
     </>
   ) : null
@@ -90,6 +101,8 @@ export interface DistinguishedCountProps {
   /** Compact phone table (#2580): the extra sits on its own line under the
    *  confirmed count, at the 14px data size rather than the desktop 12px. */
   stacked?: boolean | undefined
+  /** Inside another control: "provisional" is text, not a button. */
+  plain?: boolean | undefined
 }
 
 export const DistinguishedCount: React.FC<DistinguishedCountProps> = ({
@@ -97,6 +110,7 @@ export const DistinguishedCount: React.FC<DistinguishedCountProps> = ({
   provisional,
   basis = 'confirmed',
   stacked = false,
+  plain,
 }) => (
   <>
     <span
@@ -119,7 +133,11 @@ export const DistinguishedCount: React.FC<DistinguishedCountProps> = ({
       </>
     )}
     {basis === 'confirmed' && (
-      <QualifyingTodayExtra provisional={provisional} stacked={stacked} />
+      <ProvisionalExtra
+        provisional={provisional}
+        stacked={stacked}
+        plain={plain}
+      />
     )}
   </>
 )

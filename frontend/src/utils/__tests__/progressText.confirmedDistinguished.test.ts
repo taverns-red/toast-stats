@@ -89,13 +89,13 @@ const areaText = (a: AreaPerformance & { divisionId: string }) =>
 describe('progress text, confirmed Distinguished count (#2580)', () => {
   it('division: confirmed count, then the qualifying-today extra', () => {
     expect(divisionText(division(2))).toContain(
-      '3 of 10 distinguished (+2 qualifying today)'
+      '3 of 10 distinguished (+2 provisional)'
     )
   })
 
   it('area: confirmed count, then the qualifying-today extra', () => {
     expect(areaText(area(2))).toContain(
-      '3 of 10 distinguished (+2 qualifying today)'
+      '3 of 10 distinguished (+2 provisional)'
     )
   })
 
@@ -107,7 +107,7 @@ describe('progress text, confirmed Distinguished count (#2580)', () => {
       areaText(area()),
     ]) {
       expect(text).toContain('3 of 10 distinguished')
-      expect(text).not.toContain('qualifying today')
+      expect(text).not.toContain('provisional)')
     }
   })
 })

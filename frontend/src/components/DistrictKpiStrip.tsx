@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { KpiBulletCard } from './KpiBulletCard'
-import { PROVISIONAL_NOTE } from './DistinguishedCount'
+import { ProvisionalWord } from './DistinguishedCount'
 import { KpiDeltaCard } from './KpiDeltaCard'
 import type { MetricRankings, RecognitionTargets } from '../types/districts'
 import {
@@ -181,14 +181,8 @@ const KpiSummary: React.FC<KpiBodyProps> = ({ kpis, ghost }) => (
       {(kpis.distinguishedClubs.basis ?? 'confirmed') === 'confirmed' &&
         (kpis.distinguishedClubs.provisional ?? 0) > 0 && (
           <>
-            {` +${formatCompact(kpis.distinguishedClubs.provisional ?? 0)} qualifying today`}
-            <span
-              data-testid="distinguished-provisional-note"
-              className="sr-only"
-            >
-              {' '}
-              {PROVISIONAL_NOTE}
-            </span>
+            {` +${formatCompact(kpis.distinguishedClubs.provisional ?? 0)} `}
+            <ProvisionalWord />
           </>
         )}
     </span>

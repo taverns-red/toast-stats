@@ -11,7 +11,9 @@ import { clipEdges, shouldPlaceBelow } from '../utils/tooltipViewportShift'
 interface InfoTooltipProps {
   /** What the tooltip is about, e.g. "paid clubs". The trigger is named
    * "About <label>" so a screen reader does not hear "info" six times (#2644). */
-  label: string
+  label?: string
+  /** A word to use as the trigger in place of the icon. It names the button. */
+  term?: string
   /** The tooltip text to display on hover/focus/tap */
   text: string
 }
@@ -29,7 +31,7 @@ interface InfoTooltipProps {
  * (`.info-tooltip__trigger`), so it adds no height to the line it sits in; the
  * 44px hit area is an `::after` that overflows the line box.
  */
-const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, text }) => {
+const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, term, text }) => {
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   const [pinned, setPinned] = useState(false)
@@ -111,14 +113,21 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, text }) => {
   }
 
   return (
-    <span ref={rootRef} className="relative inline-flex items-center ml-1">
+    <span
+      ref={rootRef}
+      className={`relative inline-flex items-center${term ? '' : ' ml-1'}`}
+    >
       <button
         ref={triggerRef}
         type="button"
-        aria-label={`About ${label}`}
+        aria-label={term ? undefined : `About ${label}`}
         aria-expanded={isVisible}
         aria-describedby={isVisible ? panelId : undefined}
-        className="info-tooltip__trigger text-[var(--ink-3)] hover:text-[var(--ink-2)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+        className={`info-tooltip__trigger ${
+          term
+            ? 'info-tooltip__trigger--fit info-tooltip__trigger--term cursor-help underline decoration-dotted underline-offset-2'
+            : 'text-[var(--ink-3)] hover:text-[var(--ink-2)] transition-colors'
+        } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]`}
         onMouseEnter={() => {
           setDismissed(false)
           setHovered(true)
@@ -134,18 +143,20 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, text }) => {
         }}
         onClick={handleClick}
       >
-        <svg
-          className="w-3.5 h-3.5"
-          fill="currentColor"
-          viewBox="0 0 20 20"
-          aria-hidden="true"
-        >
-          <path
-            fillRule="evenodd"
-            d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z"
-            clipRule="evenodd"
-          />
-        </svg>
+        {term ?? (
+          <svg
+            className="w-3.5 h-3.5"
+            fill="currentColor"
+            viewBox="0 0 20 20"
+            aria-hidden="true"
+          >
+            <path
+              fillRule="evenodd"
+              d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z"
+              clipRule="evenodd"
+            />
+          </svg>
+        )}
       </button>
       {isVisible && (
         <span

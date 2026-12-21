@@ -26,7 +26,7 @@ import { Link } from 'react-router-dom'
 import { signedDelta } from '../utils/displayFormat'
 import type { DistinguishedStatus } from '../utils/divisionStatus'
 import type { DivisionGapAnalysis } from '../utils/divisionGapAnalysis'
-import { CountPending, QualifyingTodayExtra } from './DistinguishedCount'
+import { CountPending, ProvisionalExtra } from './DistinguishedCount'
 
 export interface DivisionSummaryProps {
   /** Division identifier (e.g., "A", "B", "C") */
@@ -373,9 +373,7 @@ const DivisionSummary: React.FC<DivisionSummaryProps> = ({
                   </span>
                 )}
               </div>
-              <QualifyingTodayExtra
-                provisional={provisionalDistinguishedClubs}
-              />
+              <ProvisionalExtra provisional={provisionalDistinguishedClubs} />
             </>
           )}
         </div>

@@ -78,6 +78,7 @@ const Tile: React.FC<TileProps> = ({
             confirmed={distinguished.confirmed}
             provisional={distinguished.provisional}
             basis={distinguished.basis}
+            plain
           />
         ) : (
           value

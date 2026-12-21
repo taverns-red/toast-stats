@@ -10,7 +10,6 @@ import {
 import { MemoryRouter } from 'react-router-dom'
 
 import { DistrictKpiStrip } from '../DistrictKpiStrip'
-import { PROVISIONAL_NOTE } from '../DistinguishedCount'
 import type { MetricRankings, RecognitionTargets } from '../../types/districts'
 
 /* #572 — sticky KPI strip extracted from DistrictOverview. Presentational
@@ -99,7 +98,7 @@ describe('DistrictKpiStrip (#572)', () => {
     ).toBeInTheDocument()
   })
 
-  it('collapsed summary shows confirmed with +N qualifying today when provisional > 0 (#2554)', () => {
+  it('collapsed summary shows confirmed with +N provisional when provisional > 0 (#2554)', () => {
     window.sessionStorage.setItem('district-kpi-strip-collapsed', 'true')
     renderStrip(
       <DistrictKpiStrip
@@ -113,11 +112,11 @@ describe('DistrictKpiStrip (#572)', () => {
       />
     )
     expect(screen.getByTestId('district-kpi-strip-summary')).toHaveTextContent(
-      '84 dist. +3 qualifying today'
+      '84 dist. +3 provisional'
     )
   })
 
-  it('explains "qualifying today" to screen readers in the collapsed summary (#2776)', () => {
+  it('offers the "provisional" explanation in the collapsed summary (#2776)', () => {
     window.sessionStorage.setItem('district-kpi-strip-collapsed', 'true')
     renderStrip(
       <DistrictKpiStrip
@@ -130,9 +129,9 @@ describe('DistrictKpiStrip (#572)', () => {
         }}
       />
     )
-    const note = screen.getByTestId('distinguished-provisional-note')
-    expect(note).toHaveClass('sr-only')
-    expect(note).toHaveTextContent(PROVISIONAL_NOTE)
+    expect(
+      screen.getByRole('button', { name: 'provisional' })
+    ).toBeInTheDocument()
   })
 
   it('collapsed summary has no provisional part when there is none', () => {
@@ -140,7 +139,7 @@ describe('DistrictKpiStrip (#572)', () => {
     renderStrip(<DistrictKpiStrip kpis={sampleKpis} />)
     expect(
       screen.getByTestId('district-kpi-strip-summary')
-    ).not.toHaveTextContent(/prov\.|qualifying today/)
+    ).not.toHaveTextContent(/prov|qualifying today/)
   })
 
   it('persists the collapsed state in sessionStorage', () => {

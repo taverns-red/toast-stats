@@ -766,9 +766,9 @@ const MethodologyPage: React.FC = () => {
               <strong>confirmed</strong> clubs, with the{' '}
               <strong>provisional</strong> clubs (those that qualify today on
               current membership but are not yet confirmed) shown beside it as
-              &ldquo;+N qualifying today&rdquo;. The two are never added
-              together, and the rank and percentage beside the count use the
-              confirmed count.
+              &ldquo;+N provisional&rdquo;. The two are never added together,
+              and the rank and percentage beside the count use the confirmed
+              count.
             </p>
             <h4>The KPI card</h4>
             <p>
@@ -835,7 +835,7 @@ const MethodologyPage: React.FC = () => {
               rankings row either the page shows the qualifying-today figure
               labelled as such, not as confirmed. On What Changed there is no
               qualifying-today figure, so a date that has only the rankings row
-              shows the confirmed count and &ldquo;Qualifying today not
+              shows the confirmed count and &ldquo;Provisional not
               recorded&rdquo;.
             </p>
           </div>

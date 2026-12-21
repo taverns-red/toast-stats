@@ -110,4 +110,17 @@
     bottom: 0;
     translate: -50% 0;
   }
+
+  /* A word as the trigger (InfoTooltip `term`). Its 44px hit area grows
+     upwards, off the line that follows, and sits above the hit areas of later
+     rows such as the KPI card's rank line. */
+  .info-tooltip__trigger.info-tooltip__trigger--term {
+    z-index: 1;
+  }
+
+  .info-tooltip__trigger.info-tooltip__trigger--term::after {
+    top: auto;
+    bottom: 0;
+    translate: -50% 0;
+  }
 }

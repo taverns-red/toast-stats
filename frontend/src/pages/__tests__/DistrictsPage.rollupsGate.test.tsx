@@ -1,6 +1,6 @@
 /**
  * #3308: the landing's Distinguished KPI, basis note and table cells take
- * their "+N qualifying today" from the region rollups. The page must not draw
+ * their "+N provisional" from the region rollups. The page must not draw
  * the rows until the rollups have answered, or the figures and rows shift
  * under the reader when they arrive.
  */
@@ -116,6 +116,6 @@ describe('DistrictsPage waits for the rollups before drawing rows (#3308)', () =
     const kpi = screen.getByTestId('kpi-distinguished-clubs')
     expect(
       within(kpi).getByTestId('distinguished-provisional')
-    ).toHaveTextContent('+11 qualifying today')
+    ).toHaveTextContent('+11 provisional')
   })
 })
