@@ -470,7 +470,10 @@ describe('parseStreetArgs (#3593)', () => {
     STAMP,
   ]
   const ok = (argv: string[], merged = false) =>
-    parseStreetArgs(argv, { forwardRoundingMerged: merged }).ok
+    parseStreetArgs(argv, {
+      forwardRoundingMerged: merged,
+      postRestoreCheck: true,
+    }).ok
 
   it('is a dry run without rounding by default', () => {
     const p = parseStreetArgs(base)

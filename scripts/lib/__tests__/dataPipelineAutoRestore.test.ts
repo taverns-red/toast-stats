@@ -620,3 +620,35 @@ describe('the skip_promotion guard sees the new prod writers (#1754)', () => {
     expect(found.filter(f => !f.guarded)).toEqual([])
   })
 })
+
+describe('after a restore writes, the published dates are counted (#3593)', () => {
+  const step = () => byId('restore_census')!
+
+  it('runs after the issue comment, on a full or partial restore', () => {
+    expect(idx('restore_census')).toBeGreaterThan(idx('report'))
+    const cond = step().if ?? ''
+    expect(cond).toContain("steps.execute.outcome == 'success'")
+    expect(cond).toContain("steps.execute.outcome == 'failure'")
+    expect(topLevelConjuncts(cond)).toContain(
+      "steps.actor.outcome == 'success'"
+    )
+  })
+
+  it('counts the restored dates from the plan and can fail the run', () => {
+    expect(step().run).toMatch(
+      /scripts\/restore-census\.ts --plan "\$\{W\}\/plan\.json"/
+    )
+    expect(step()['continue-on-error']).toBeUndefined()
+    expect(step().run).toMatch(/exit "\$\{STATUS\}"/)
+  })
+
+  it('opens or updates the data-rollback issue when it fails', () => {
+    expect(step().run).toMatch(/gh issue comment/)
+    expect(step().run).toMatch(/gh issue create .*--label data-rollback/)
+  })
+
+  it('writes nothing to a bucket', () => {
+    expect(prodWriteReasons(step().run ?? '', step().env ?? {})).toEqual([])
+    expect(step().run).not.toMatch(/gcloud|gsutil/)
+  })
+})

@@ -64,6 +64,8 @@ export const STREET_BACKUP_PREFIX = 'street-3593-'
  */
 export const FORWARD_ROUNDING_MERGED: boolean = false
 
+export const POST_RESTORE_CHECK_ON: boolean = true
+
 const round3 = (n: number): number => Math.round(n * 1000) / 1000
 
 export const STREET_FAMILIES = [
@@ -840,7 +842,10 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/
 /** Our own usage text on refusal; never text from an input file. */
 export function parseStreetArgs(
   argv: readonly string[],
-  gate = { forwardRoundingMerged: FORWARD_ROUNDING_MERGED }
+  gate: { forwardRoundingMerged: boolean; postRestoreCheck: boolean } = {
+    forwardRoundingMerged: FORWARD_ROUNDING_MERGED,
+    postRestoreCheck: POST_RESTORE_CHECK_ON,
+  }
 ): { ok: true; args: StreetArgs } | { ok: false; usage: string } {
   const refuse = (usage: string) => ({ ok: false as const, usage })
   const value = (flag: string): string | undefined => {
