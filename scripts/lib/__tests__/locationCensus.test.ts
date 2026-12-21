@@ -91,7 +91,10 @@ const FIXTURE: CensusObject[] = [
     `${SENTINEL} {"data":{"clubs":[{"location":"${SENTINEL}"}]}}`
   ),
   // Out of scope in targeted runs.
-  obj('snapshots/2026-10-11/analytics/district_61_membership.json', analytics),
+  obj(
+    'snapshots/2026-10-11/analytics/district_61_performance-targets.json',
+    analytics
+  ),
   obj('time-series/district_61/2026-2027.json', district),
 ]
 
@@ -137,7 +140,8 @@ describe('familyOf (#3460)', () => {
   })
 
   it('leaves other files out of a targeted run and counts them in an all run', () => {
-    const other = 'snapshots/2026-10-11/analytics/district_61_membership.json'
+    const other =
+      'snapshots/2026-10-11/analytics/district_61_performance-targets.json'
     expect(familyOf(other, 'targeted')).toBeNull()
     expect(familyOf(other, 'all')).toBe('snapshot:other')
     expect(familyOf('time-series/district_61/2026-2027.json', 'all')).toBeNull()
@@ -178,6 +182,8 @@ describe('countKeys (#3460)', () => {
       street: 3,
       streetNonEmpty: 3,
       streetNoDigit: 1,
+      coordinates: 0,
+      coordinatesOver3dp: 0,
     })
     expect(countKeys(reports).locationNonEmpty).toBe(3)
     expect(countKeys(analytics)).toMatchObject({

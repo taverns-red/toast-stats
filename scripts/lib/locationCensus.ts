@@ -16,7 +16,9 @@
  *   analytics/district_<id>_clubhealth.json and _vulnerable-clubs.json (legacy,
  *   address.street only in samples)
  * Scope `all` also reads every other `.json` under `snapshots/`, to check
- * nothing else carries the keys.
+ * nothing else carries the keys. It names the retired analytics files and
+ * clubs-by-region (#3593), so their street and coordinate counts do not
+ * land in `other`.
  */
 
 import { gunzipSync } from 'node:zlib'
@@ -30,6 +32,9 @@ export interface KeyCounts {
   streetNonEmpty: number
   /** Heuristic only: a non-empty street with no digit (no house number). */
   streetNoDigit: number
+  /** Latitude and longitude pairs. */
+  coordinates: number
+  coordinatesOver3dp: number
 }
 
 export interface CensusObject {
@@ -45,6 +50,7 @@ export interface FamilyTotals extends KeyCounts {
   objectsWithLocationNonEmpty: number
   bytesWithLocationNonEmpty: number
   objectsWithStreet: number
+  objectsWithCoordinatesOver3dp: number
   firstDateWithLocation: string | null
   lastDateWithLocation: string | null
   errors: number
@@ -89,6 +95,22 @@ const TARGETED: Array<[RegExp, string]> = [
   ],
 ]
 
+/** Named only in an `all` run: retired files and clubs-by-region (#3593). */
+const ALL_SCOPE: Array<[RegExp, string]> = [
+  ...[
+    'club-trends-index',
+    'membership',
+    'membership-analytics',
+    'leadership-insights',
+    'distinguished-analytics',
+    'year-over-year',
+  ].map((type): [RegExp, string] => [
+    new RegExp(`^analytics/district_[^/_]+_${type}\\.json$`),
+    `${type}-legacy`,
+  ]),
+  [/^clubs-by-region\/[^/]+\.json$/, 'clubs-by-region'],
+]
+
 /** The family of an object name, or null when the scope leaves it out. */
 export function familyOf(name: string, scope: Scope): string | null {
   const m = OBJECT.exec(name)
@@ -98,8 +120,11 @@ export function familyOf(name: string, scope: Scope): string | null {
   for (const [re, family] of TARGETED) {
     if (re.test(rest)) return prefix + family
   }
-  if (scope === 'all' && rest.endsWith('.json')) return `${prefix}other`
-  return null
+  if (scope !== 'all') return null
+  for (const [re, family] of ALL_SCOPE) {
+    if (re.test(rest)) return prefix + family
+  }
+  return rest.endsWith('.json') ? `${prefix}other` : null
 }
 
 /** The snapshot date an object sits under (`snapshots/<date>/...`). */
@@ -111,20 +136,41 @@ const zero = (): KeyCounts => ({
   street: 0,
   streetNonEmpty: 0,
   streetNoDigit: 0,
+  coordinates: 0,
+  coordinatesOver3dp: 0,
 })
 
 const nonEmpty = (v: unknown): v is string =>
   typeof v === 'string' && v.trim() !== ''
 
-/** Count `location` keys at any depth and `street` keys inside an `address`. */
+const overThreeDecimals = (n: number): boolean =>
+  Math.round(n * 1000) / 1000 !== n
+
+/**
+ * Count `location` keys at any depth, `street` keys inside an `address`, and
+ * coordinate pairs: `lat`/`lng` keys, or the `[id, lat, lng, district,
+ * health]` tuples of world-points.json.
+ */
 export function countKeys(value: unknown): KeyCounts {
   const acc = zero()
+  const pair = (lat: unknown, lng: unknown): void => {
+    if (typeof lat !== 'number' || typeof lng !== 'number') return
+    acc.coordinates++
+    if (overThreeDecimals(lat) || overThreeDecimals(lng)) {
+      acc.coordinatesOver3dp++
+    }
+  }
   const walk = (v: unknown, parentKey: string | null): void => {
     if (Array.isArray(v)) {
+      if (parentKey === 'points') {
+        for (const x of v) if (Array.isArray(x)) pair(x[1], x[2])
+      }
       for (const x of v) walk(x, parentKey)
       return
     }
     if (typeof v !== 'object' || v === null) return
+    const { lat, lng } = v as { lat?: unknown; lng?: unknown }
+    pair(lat, lng)
     for (const [k, child] of Object.entries(v)) {
       if (k === 'location') {
         acc.location++
@@ -157,6 +203,7 @@ const newTotals = (): FamilyTotals => ({
   objectsWithLocationNonEmpty: 0,
   bytesWithLocationNonEmpty: 0,
   objectsWithStreet: 0,
+  objectsWithCoordinatesOver3dp: 0,
   firstDateWithLocation: null,
   lastDateWithLocation: null,
   errors: 0,
@@ -228,6 +275,9 @@ export async function runCensus(
     t.street += c.street
     t.streetNonEmpty += c.streetNonEmpty
     t.streetNoDigit += c.streetNoDigit
+    t.coordinates += c.coordinates
+    t.coordinatesOver3dp += c.coordinatesOver3dp
+    if (c.coordinatesOver3dp > 0) t.objectsWithCoordinatesOver3dp++
     if (c.location > 0) t.objectsWithLocation++
     if (c.locationNonEmpty > 0) {
       t.objectsWithLocationNonEmpty++
@@ -310,6 +360,18 @@ export function renderMarkdown(s: CensusSummary): string {
       : 'none'
     lines.push(
       `| ${family} | ${t.objects} | ${t.bytes} | ${t.objectsWithLocation} | ${t.objectsWithLocationNonEmpty} | ${t.locationNonEmpty} | ${dates} | ${t.bytesWithLocationNonEmpty} | ${t.objectsWithStreet} | ${t.streetNonEmpty} | ${t.streetNoDigit} | ${t.errors} |`
+    )
+  }
+  lines.push(
+    '',
+    '### Street and coordinates (#3593)',
+    '',
+    '| Family | Objects with street | Street rows | Objects with coordinates over 3 decimals | Coordinate pairs | Pairs over 3 decimals |',
+    '|---|---|---|---|---|---|'
+  )
+  for (const [family, t] of Object.entries(s.families)) {
+    lines.push(
+      `| ${family} | ${t.objectsWithStreet} | ${t.streetNonEmpty} | ${t.objectsWithCoordinatesOver3dp} | ${t.coordinates} | ${t.coordinatesOver3dp} |`
     )
   }
   lines.push(
