@@ -204,6 +204,16 @@ describe('firebase-tools transitive alerts (#2551)', () => {
     expect(overrides.re2).toBe('1.27.1')
   })
 
+  // re2 declares ^13.1.0, and 13.1.0 cannot extract with tar 8. A re-lock
+  // kept it beside tar 8 until this override.
+  it('holds node-gyp to the one release tested with tar 8 (#3530)', () => {
+    expect(overrides['node-gyp']).toBe('13.2.0')
+    const resolved = Object.entries(lock.packages)
+      .filter(([key]) => key.endsWith('node_modules/node-gyp'))
+      .map(([, pkg]) => (pkg as { version?: string }).version)
+    expect(resolved).toEqual(['13.2.0'])
+  })
+
   it('holds each approved cross-major override to its exact version (#3530)', () => {
     expect(approvedViolations(overrides, APPROVED_CROSS_MAJOR)).toEqual([])
   })
