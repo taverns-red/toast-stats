@@ -363,6 +363,31 @@ export {
   type GlobalClubRaceDistrictInput,
 } from './rollup/globalClubRace.js'
 
+// Club standing rules shared by the club page and club-standing.json
+export {
+  SPREAD_KEYS,
+  STANDING_MEASURES,
+  NOT_AVAILABLE,
+  buildDistrictStandings,
+  buildLocalStanding,
+  clubMeasures,
+  formatSpreadStanding,
+  rankAmong,
+  spreadStanding,
+  spreadTotal,
+  type ClubMeasures,
+  type GroupRank,
+  type GroupRanks,
+  type LocalStanding,
+  type SpreadStanding,
+  type StandingClub,
+  type StandingMeasure,
+} from './rollup/clubStanding.js'
+export {
+  buildClubStanding,
+  type ClubStandingInput,
+} from './rollup/clubStandingFile.js'
+
 // Region and world rollups — snapshots/{date}/region-rollups.json (#1799)
 export {
   buildRegionRollups,

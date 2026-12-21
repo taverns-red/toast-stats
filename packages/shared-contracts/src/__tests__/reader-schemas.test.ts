@@ -15,6 +15,8 @@ import { describe, expect, it } from 'vitest'
 import type { ZodType } from 'zod'
 
 import {
+  ClubStandingReaderSchema,
+  ClubStandingSchema,
   ClubsByRegionShardReaderSchema,
   ClubsByRegionShardSchema,
   ClubsByRegionWorldReaderSchema,
@@ -46,6 +48,7 @@ import {
 import {
   EDUCATION_ROLLUP,
   EDUCATION_ROLLUP_INDEX,
+  CLUB_STANDING,
   EDUCATION_TIMELINE_ENTITY,
   GLOBAL_CLUB_RACE,
   REINSTATABLE_CLUBS,
@@ -100,6 +103,18 @@ const CASES: Case[] = [
     writer: GlobalClubRaceSchema,
     payload: GLOBAL_CLUB_RACE,
     at: [[], ['reached', 0, 'tiers']],
+  },
+  {
+    name: 'ClubStanding',
+    reader: ClubStandingReaderSchema,
+    writer: ClubStandingSchema,
+    payload: CLUB_STANDING,
+    at: [
+      [],
+      ['clubs', '3045'],
+      ['clubs', '3045', 'standing', 'members', 'area'],
+      ['clubs', '3045', 'standing', 'members', 'worldwide'],
+    ],
   },
   {
     name: 'RegionRollups',

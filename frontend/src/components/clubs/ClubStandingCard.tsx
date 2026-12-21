@@ -5,6 +5,7 @@ import {
   formatGroupRank,
   formatSpreadStanding,
   NOT_AVAILABLE,
+  SPREAD_KEYS,
   spreadStanding,
   STANDING_MEASURES,
   type GroupRanks,
@@ -34,16 +35,6 @@ const MEASURE_LABELS: Record<StandingMeasure, string> = {
   levelAwards: 'Level awards',
   members: 'Members',
 }
-
-/** The worldwide spread for each measure; `distribution` keys differ. A file
- *  published before the members spread has none: that cell reads "Not
- *  available" (ClubStandingCard.test.tsx). */
-const SPREAD_KEYS = {
-  membershipKept: 'membershipKeptPercent',
-  netGrowth: 'netGrowth',
-  levelAwards: 'levelAwards',
-  members: 'members',
-} as const satisfies Record<StandingMeasure, keyof GlobalClubRaceDistribution>
 
 function clubValue(measure: StandingMeasure, value: number | null): string {
   if (value === null) return NOT_AVAILABLE

@@ -686,6 +686,8 @@ export function createCLI(): Command {
         clubRaceStoreFailed: computeResult.clubRaceStoreFailed,
         globalClubRacePath: computeResult.globalClubRacePath,
         globalClubRaceFailed: computeResult.globalClubRaceFailed,
+        clubStandingPath: computeResult.clubStandingPath,
+        clubStandingFailed: computeResult.clubStandingFailed,
         regionRollupsPath: computeResult.regionRollupsPath,
         regionRollupsFailed: computeResult.regionRollupsFailed,
         clubsByRegionPaths: computeResult.clubsByRegionPaths,

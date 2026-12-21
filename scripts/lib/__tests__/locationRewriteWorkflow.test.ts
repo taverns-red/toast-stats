@@ -88,8 +88,8 @@ describe('location-rewrite.yml: dispatch only, from main (#3460)', () => {
     })
   })
 
-  it('refuses any ref but main in its first step, before checkout', () => {
-    const first = steps[0]
+  it('refuses any ref but main right after the actor guard, before checkout', () => {
+    const first = steps[1]
     expect(first?.uses).toBeUndefined()
     expect(first?.if).toBeUndefined()
     expect(first?.env?.['REF']).toBe('${{ github.ref }}')
@@ -133,7 +133,7 @@ describe('location-rewrite.yml: dry run unless confirmed (#3460)', () => {
       (s.uses ?? '').startsWith('google-github-actions/auth@')
     )
     expect(steps.indexOf(mode!)).toBeLessThan(authAt)
-    expect(steps.indexOf(mode!)).toBe(1)
+    expect(steps.indexOf(mode!)).toBe(2)
     expect(mode!.env?.['DRY_RUN']).toBe('${{ inputs.dry_run }}')
     expect(mode!.env?.['CONFIRM']).toBe('${{ inputs.confirm }}')
     const run = mode!.run ?? ''

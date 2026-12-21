@@ -33,6 +33,7 @@ import {
   EducationRollupProgramYearSchema,
 } from './education-rollup.schema.js'
 import { EducationTimelineEntitySchema } from './education-timeline.schema.js'
+import { ClubStandingSchema } from './club-standing.schema.js'
 import { GlobalClubRaceSchema } from './global-club-race.schema.js'
 import { PerDistrictDataSchema } from './per-district-data.schema.js'
 import { ReinstatableClubsSchema } from './reinstatable-clubs.schema.js'
@@ -48,6 +49,7 @@ export const SuspendedClubsReaderSchema = toTolerantReader(SuspendedClubsSchema)
 export const ReinstatableClubsReaderSchema = toTolerantReader(
   ReinstatableClubsSchema
 )
+export const ClubStandingReaderSchema = toTolerantReader(ClubStandingSchema)
 export const GlobalClubRaceReaderSchema = toTolerantReader(GlobalClubRaceSchema)
 export const RegionRollupsReaderSchema = toTolerantReader(RegionRollupsSchema)
 export const ClubsByRegionShardReaderSchema = toTolerantReader(
