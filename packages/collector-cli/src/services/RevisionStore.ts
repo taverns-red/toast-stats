@@ -40,6 +40,7 @@ import {
   ReconciliationRevisionIndexSchema,
   type ReconciliationRevision,
   type ReconciliationRevisionIndex,
+  roundCoordinate,
 } from '@taverns-red/shared-contracts'
 import { validateDistrictId } from '../utils/validateDistrictId.js'
 
@@ -164,12 +165,13 @@ function heldOnlyStreet(key: string, value: unknown): boolean {
 }
 
 /**
- * `bytes` without any `address.street`: the prior copy may predate the
- * collector dropping it (#3593), and the promotion gate holds the whole run
- * over one. A file with no street keeps its exact bytes. Enforced by
- * RevisionStore.test.ts and promotionContentGateLocation.test.ts.
+ * `bytes` without any `address.street` and with club points at the published
+ * precision: the prior copy may predate both (#3593), and the promotion gate
+ * holds the whole run over one. A file with nothing to change keeps its exact
+ * bytes. Enforced by RevisionStore.test.ts and
+ * promotionContentGateLocation.test.ts.
  */
-function withoutStreet(bytes: Buffer): Buffer {
+function asPublishable(bytes: Buffer): Buffer {
   let found = false
   const walk = (node: unknown, parent: string): unknown => {
     if (Array.isArray(node)) return node.map(item => walk(item, parent))
@@ -180,7 +182,14 @@ function withoutStreet(bytes: Buffer): Buffer {
         found = true
         continue
       }
-      const kept = walk(child, key.toLowerCase())
+      const fine =
+        (key === 'lat' || key === 'lng') &&
+        typeof child === 'number' &&
+        roundCoordinate(child) !== child
+      if (fine) found = true
+      const kept = fine
+        ? roundCoordinate(child)
+        : walk(child, key.toLowerCase())
       if (!heldOnlyStreet(key, child)) entries.push([key, kept])
     }
     return Object.fromEntries(entries)
@@ -243,7 +252,7 @@ async function planRevisionZero(
   const revRel = `${RECONCILIATION_REVISIONS_DIR}/${date}`
   const copies = (
     await planCopies(priorSnapshotDir, prior.successfulDistricts, revRel)
-  ).map(c => ({ rel: c.rel, bytes: withoutStreet(c.bytes) }))
+  ).map(c => ({ rel: c.rel, bytes: asPublishable(c.bytes) }))
   const rankings = await planRankings(priorSnapshotDir, revRel)
   if (rankings) copies.push(rankings)
   await assertWriteOnce(dir, copies)
