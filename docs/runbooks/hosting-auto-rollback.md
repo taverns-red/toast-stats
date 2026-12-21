@@ -13,14 +13,15 @@ is separate: see [data-restore.md](data-restore.md).
 `deploy.yml` → job `deploy-frontend`, in this order (pinned by
 `scripts/lib/__tests__/hostingRollbackWorkflow.test.ts`):
 
-1. **Install Chromium** for the smoke, before anything is released. If the
-   install fails, nothing is deployed.
+1. **Install Chromium**, **Build production**, then **Smoke the build before
+   release**: the build is served locally and `e2e/staging.smoke.ts` runs
+   against it with prod data. If any of these fails, nothing is deployed.
 2. **Record the live Hosting version** —
    `scripts/hosting-release.ts record production` reads the version the
    live channel serves now (`firebase hosting:channel:list --json`, the
    live channel's `release.version.name`) into `steps.record.outputs.version`.
-3. **Build and deploy production** — unchanged `firebase deploy --only
-hosting:production`.
+3. **Deploy production** — `firebase deploy --only hosting:production`,
+   releasing the build that passed step 1.
 4. **Smoke the new release** — `scripts/hosting-smoke.ts`, every 30 s for
    600 s:
    - home `https://ts.taverns.red/` is 200 and loads the **new build's**
