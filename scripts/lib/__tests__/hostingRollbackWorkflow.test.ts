@@ -15,6 +15,8 @@
 import { describe, it, expect } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import * as os from 'node:os'
+import { spawnSync } from 'node:child_process'
 import { parse } from 'yaml'
 
 const ROOT = process.cwd()
@@ -84,12 +86,27 @@ describe('deploy.yml auto-rollback (#2492)', () => {
     // localhost:5173 is an origin the prod CDN's CORS allows.
     expect(s.env?.['BASE_URL']).toBe('http://localhost:5173')
     expect(s.env?.['CDN_BASE_URL']).toBe('https://cdn.taverns.red')
-    // A failed smoke must stop the job: no condition, no swallowed exit.
-    expect(s.if).toBeUndefined()
+    // A failed smoke must stop the job: only the dispatch skip conditions it,
+    // and nothing swallows its exit.
+    expect(s.if).toBe("env.SKIP_PRE_SMOKE != 'true'")
     expect(step(DEPLOY).if).toBeUndefined()
     expect(s.run).toContain('set -euo pipefail')
     expect(s.run).not.toMatch(/playwright test[^\n]*\|\|/)
     expect(s).not.toHaveProperty('continue-on-error')
+  })
+
+  it('keeps the Playwright results when the pre-release smoke fails (#3604)', () => {
+    const smoke = step(PRE_SMOKE)
+    const upload = step('Upload the pre-release smoke results on failure')
+    expect(idx('Upload the pre-release smoke results on failure')).toBe(
+      idx(PRE_SMOKE) + 1
+    )
+    expect(smoke.id).toBe('pre_smoke')
+    expect(upload.if).toBe(
+      "${{ failure() && steps.actor.outcome == 'success' && steps.pre_smoke.outcome == 'failure' }}"
+    )
+    expect(upload.uses).toBe('actions/upload-artifact@v7')
+    expect(upload.with?.['path']).toBe('frontend/test-results/')
   })
 
   it('releases the build that was smoked, without rebuilding it (#3604)', () => {
@@ -282,5 +299,101 @@ describe('deploy.yml auto-rollback (#2492)', () => {
   it('bounds the job so a hung smoke cannot hold the deploy lock forever', () => {
     expect(job['timeout-minutes']).toBeGreaterThanOrEqual(30)
     expect(job['timeout-minutes']).toBeLessThanOrEqual(60)
+  })
+})
+
+/**
+ * The dispatch-only skip of the pre-release smoke (#3604), for when the live
+ * CDN or the smoke's fixed test club is what failed, not the build.
+ */
+describe('deploy.yml pre-release smoke skip (#3604)', () => {
+  const INPUT = 'skip_pre_release_smoke'
+  const REASON = 'pre_release_smoke_skip_reason'
+  const REQUIRE = 'Require a reason to skip the pre-release smoke'
+
+  it('is a dispatch input, off by default, with a reason input', () => {
+    const inputs = wf.on['workflow_dispatch']?.inputs
+    expect(inputs?.[INPUT]?.['type']).toBe('boolean')
+    expect(inputs?.[INPUT]?.['default']).toBe(false)
+    expect(inputs?.[REASON]?.['type']).toBe('string')
+    expect(inputs?.[REASON]?.['default']).toBe('')
+  })
+
+  it('cannot be set by a release: not a workflow_call input, dispatch only', () => {
+    expect(wf.on['workflow_call']?.inputs).not.toHaveProperty(INPUT)
+    expect(wf.on['workflow_call']?.inputs).not.toHaveProperty(REASON)
+    expect(job.env?.['SKIP_PRE_SMOKE']).toBe(
+      "${{ github.event_name == 'workflow_dispatch' && inputs.skip_pre_release_smoke == true }}"
+    )
+    const caller = fs.readFileSync(
+      path.resolve(ROOT, '.github/workflows/release-please.yml'),
+      'utf-8'
+    )
+    expect(caller).not.toContain(INPUT)
+  })
+
+  it('skips the pre-release smoke and nothing else', () => {
+    const conditioned = steps
+      .filter(s => (s.if ?? '').includes('SKIP_PRE_SMOKE'))
+      .map(s => [s.name, s.if])
+    expect(conditioned).toEqual([
+      [REQUIRE, "env.SKIP_PRE_SMOKE == 'true'"],
+      [PRE_SMOKE, "env.SKIP_PRE_SMOKE != 'true'"],
+    ])
+    expect(steps[0]?.id).toBe('actor')
+    expect(step(SMOKE).if).toBeUndefined()
+    expect(step(ROLLBACK).if).not.toContain('SKIP_PRE_SMOKE')
+  })
+
+  it('asks for the reason before anything is built or released', () => {
+    expect(idx(REQUIRE)).toBeGreaterThan(0)
+    expect(idx(REQUIRE)).toBeLessThan(idx(BUILD))
+    const s = step(REQUIRE)
+    expect(s.env?.['SKIP_REASON']).toBe(
+      '${{ inputs.pre_release_smoke_skip_reason }}'
+    )
+    // Env only: an expression inside the script could inject commands.
+    expect(s.run).not.toContain('${{')
+  })
+
+  function runRequire(reason: string) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skip-reason-3604-'))
+    const summary = path.join(dir, 'summary.md')
+    fs.writeFileSync(summary, '')
+    const r = spawnSync('bash', ['-e', '-c', step(REQUIRE).run ?? 'exit 99'], {
+      cwd: dir,
+      encoding: 'utf-8',
+      env: {
+        PATH: '/usr/bin:/bin',
+        SKIP_REASON: reason,
+        GITHUB_STEP_SUMMARY: summary,
+      },
+    })
+    const out = {
+      status: r.status,
+      stdout: r.stdout,
+      summary: fs.readFileSync(summary, 'utf-8'),
+      files: fs.readdirSync(dir),
+    }
+    fs.rmSync(dir, { recursive: true, force: true })
+    return out
+  }
+
+  it.each(['', '   ', ' \t\n '])('fails on an empty reason (%j)', reason => {
+    const r = runRequire(reason)
+    expect(r.status).toBe(1)
+    expect(r.stdout).toContain('::error')
+    expect(r.summary).toBe('')
+  })
+
+  it('writes the reason to the run summary as text, never running it', () => {
+    const reason = 'CDN is down $(touch pwned) `id`; "x"'
+    const r = runRequire(reason)
+    expect(r.status).toBe(0)
+    expect(r.summary).toContain('Pre-release smoke skipped')
+    expect(r.summary).toContain(reason)
+    expect(r.stdout).toContain('::warning')
+    expect(r.stdout).not.toContain(reason)
+    expect(r.files).toEqual(['summary.md'])
   })
 })
