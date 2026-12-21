@@ -216,3 +216,25 @@ describe('meeting day', () => {
     expect(ids('attendance=onlineOnly')).toHaveLength(43)
   })
 })
+
+/** #3458 — the parsed format decides; TI's flag counts only when unknown. */
+describe('attendanceOf — the shared club format (#3458)', () => {
+  it('reads an in-person club as in person, whatever the flag says', () => {
+    expect(
+      attendanceOf(
+        club({
+          allowsVirtualAttendance: true,
+          meetingSchedule: [{ day: 'Monday', mode: 'in-person' }],
+        })
+      )
+    ).toBe('inPerson')
+  })
+
+  it('does not read a flag of false as in person', () => {
+    expect(
+      attendanceOf(
+        club({ allowsVirtualAttendance: false, meetingSchedule: undefined })
+      )
+    ).toBe('notStated')
+  })
+})
