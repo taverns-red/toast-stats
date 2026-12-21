@@ -1,7 +1,6 @@
 /**
- * #3458 — cases from the review of the parser on live listings, ours until
- * Red District adds them to the shared fixture. Shapes only; no club's own
- * text is copied.
+ * #3458 — cases from the review of the parser on live listings that the
+ * shared fixture does not cover. Shapes only; no club's own text is copied.
  */
 import { describe, expect, it } from 'vitest'
 import { clubMeetingFormat } from '@taverns-red/shared-contracts'
@@ -43,69 +42,69 @@ describe('only a meeting platform’s link says online', () => {
   })
 })
 
-// Red District's answers, 2026-12-21.
-describe('"Online, <address>" in Street', () => {
-  const street = 'Online, 123 Main St'
-
-  it('is hybrid when there is no Location', () => {
-    expect(formatOf({ street, allowsVirtualAttendance: true })).toBe('hybrid')
-  })
-
-  it('stays online beside an online Location', () => {
-    expect(
-      formatOf({
-        location: 'Online',
-        street: '123 Main St',
-        allowsVirtualAttendance: true,
-      })
-    ).toBe('online')
-  })
-})
-
 describe('a venue and a meeting URL on one line', () => {
   it.each([
     'Community Centre, https://us02web.zoom.us/j/1',
     '123 Main St https://teams.microsoft.com/l/meetup-join/x',
-    'City Hall [link]',
   ])('%j is hybrid', location => {
     expect(formatOf({ location, allowsVirtualAttendance: true })).toBe('hybrid')
   })
 })
 
 describe('an exception is not a season or a week', () => {
-  it.each([
-    'Online, no meetings in summer',
-    'Online except the 3rd Tuesday',
-    'Online, except in summer',
-    'En ligne, sauf en été',
-  ])('%j is online, with no label or week', location => {
-    for (const where of [location, `City Hall<br>${location}`]) {
-      for (const entry of parse({ location: where })) {
-        expect(entry).not.toHaveProperty('label')
-        expect(entry).not.toHaveProperty('weeksOfMonth')
-      }
+  it.each(['Online, except in summer', 'En ligne, sauf en été'])(
+    '%j is online, with no label or week',
+    location => {
+      const entries = parse({ location })
+      expect(entries.map(e => e.mode)).toEqual(['online'])
+      expect(entries[0]).not.toHaveProperty('label')
+      expect(entries[0]).not.toHaveProperty('weeksOfMonth')
     }
-    expect(formatOf({ location })).toBe('online')
-  })
+  )
 })
 
 describe('an exception that names a place or "in person"', () => {
-  it.each([
-    'Online except the 3rd Tuesday at City Hall',
-    'Online except the 3rd Tuesday, in person',
-    'Online, no meetings in summer<br>123 Main St',
-    'Zoom, except in person on the 3rd Tuesday',
-  ])('%j is hybrid', location => {
-    expect(formatOf({ location })).toBe('hybrid')
+  it('"no meetings" beside an address is hybrid', () => {
+    expect(
+      formatOf({ location: 'Online, no meetings in summer<br>123 Main St' })
+    ).toBe('hybrid')
+  })
+
+  it('puts "except in person on the 3rd Tuesday" on week 3', () => {
+    const entries = parse({
+      location: 'Zoom, except in person on the 3rd Tuesday',
+    })
+    expect(entries.map(e => [e.mode, e.weeksOfMonth])).toHaveLength(2)
+    expect(entries.map(e => [e.mode, e.weeksOfMonth])).toEqual(
+      expect.arrayContaining([
+        ['online', undefined],
+        ['in-person', [3]],
+      ])
+    )
   })
 })
 
+// The shared cases have this in Street only.
+describe('"Online, <address>" in Location', () => {
+  it.each(['Online, 123 Main St', 'En ligne, 123 rue Principale'])(
+    '%j is hybrid',
+    location => {
+      for (const allowsVirtualAttendance of [true, false]) {
+        expect(formatOf({ location, allowsVirtualAttendance })).toBe('hybrid')
+      }
+    }
+  )
+})
+
 describe('remote attendance', () => {
-  it('"no remote attendance" at a venue is in person', () => {
+  it.each([
+    'Aucune participation à distance',
+    'Pas d’assistance à distance',
+    'Participation à distance non disponible',
+  ])('"%s" at a venue is in person', words => {
     expect(
       formatOf({
-        meetingDay: 'Tuesday, no remote attendance',
-        location: 'City Hall',
+        location: `Hôtel de ville<br>${words}`,
         allowsVirtualAttendance: true,
       })
     ).toBe('in-person')
@@ -171,8 +170,6 @@ describe('a mode word in a street name is part of the address', () => {
 
 describe('a listing with no weekday still says how the club meets', () => {
   it.each([
-    [null, 'Hybrid', 'hybrid'],
-    [null, 'Online', 'online'],
     ['Twice a month', 'Online only', 'online'],
     ['1st and 3rd', 'City Hall<br>Zoom', 'hybrid'],
     [null, null, undefined],

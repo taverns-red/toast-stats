@@ -1,7 +1,7 @@
 /**
  * #3458 — the club meeting-format rule shared with Red District. The fixture
  * and its wording file are vendored byte for byte from
- * taverns-red/red-district@93c6ccf (lib/clubs/fixtures/).
+ * taverns-red/red-district@4f8c38c (lib/clubs/fixtures/).
  *
  * Not compared: `virtualAttendance` and `mapped` (not parser outputs).
  */
@@ -9,14 +9,21 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { MeetingScheduleEntry } from '@taverns-red/shared-contracts'
-import { parseMeetingSchedule } from '../FacMeetingSchedule.js'
+import {
+  clubMeetingFormat,
+  type MeetingScheduleEntry,
+} from '@taverns-red/shared-contracts'
+import {
+  parseMeetingFormat,
+  parseMeetingSchedule,
+  type MeetingScheduleSource,
+} from '../FacMeetingSchedule.js'
 
 const DIR = join(__dirname, 'fixtures/club-format')
 
-/** Git blob SHAs at red-district 93c6ccf42bf53be1de4c115afcee24a77af3de29. */
+/** Git blob SHAs at red-district 4f8c38c44dbef2ac8eeda2aa2abddb6faa104b73. */
 const PINNED = {
-  'club-format-cases.json': '0b6fb6870b76b07ac742c5e9d6e42649fdf2ac07',
+  'club-format-cases.json': 'd77a9ff9839a4efbc153d98ddcf1a86fd4ece786',
   'club-format-wording.md': '8511703fa91cc453c8c637c6551f3bc3f3c1cc31',
 }
 
@@ -46,29 +53,23 @@ const cases = JSON.parse(
   readFileSync(join(DIR, 'club-format-cases.json'), 'utf8')
 ) as FixtureCase[]
 
-const parse = ({ fac }: FixtureCase): MeetingScheduleEntry[] =>
-  parseMeetingSchedule({
-    meetingDay: fac.MeetingDay,
-    meetingTime: fac.MeetingTime,
-    location: fac.Location,
-    street: fac.Street,
-    allowsVirtualAttendance: fac.AllowsVirtualAttendance,
-  }) ?? []
+const sourceOf = ({ fac }: FixtureCase): MeetingScheduleSource => ({
+  meetingDay: fac.MeetingDay,
+  meetingTime: fac.MeetingTime,
+  location: fac.Location,
+  street: fac.Street,
+  allowsVirtualAttendance: fac.AllowsVirtualAttendance,
+})
 
-/** Rule 3 of #3458: the club format from the per-entry modes. */
-function clubFormat(modes: Mode[]): string {
-  if (
-    modes.includes('hybrid') ||
-    (modes.includes('online') && modes.includes('in-person'))
-  ) {
-    return 'hybrid'
-  }
-  if (modes.length > 0 && modes.every(m => m === 'online')) return 'online'
-  if (modes.length > 0 && modes.every(m => m === 'in-person')) {
-    return 'in-person'
-  }
-  return 'unknown'
-}
+const parse = (testCase: FixtureCase): MeetingScheduleEntry[] =>
+  parseMeetingSchedule(sourceOf(testCase)) ?? []
+
+/** As published: from the entries, else the no-weekday `meetingFormat`. */
+const formatOf = (testCase: FixtureCase): string =>
+  clubMeetingFormat(
+    parseMeetingSchedule(sourceOf(testCase)),
+    parseMeetingFormat(sourceOf(testCase))
+  )
 
 /** The fixture counts from the end with negative numbers: `lastWeek` is
  *  week -1, and `weeksFromEnd` holds any that go further back. */
@@ -107,7 +108,7 @@ describe('shared club-format fixture (#3458)', () => {
 
     it('modes and club format', () => {
       const modes = parse(testCase).map(e => e.mode ?? 'none')
-      expect({ modes: asSet(modes), format: clubFormat(modes) }).toEqual({
+      expect({ modes: asSet(modes), format: formatOf(testCase) }).toEqual({
         modes: asSet(expected.entries.map(e => e.mode)),
         format: expected.format,
       })

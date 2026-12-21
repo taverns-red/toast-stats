@@ -1892,5 +1892,467 @@
       "mapped": true
     },
     "note": "No Location text is published; the French contact instruction is not a place, 'Centre communautaire' is, so it is mapped."
+  },
+  {
+    "id": "blank-location-street-online-and-address",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": null,
+      "Street": "Online, 123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "With no Location, an online word beside a civic address is both ways of meeting."
+  },
+  {
+    "id": "blank-location-street-online-and-address-fr",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": null,
+      "Street": "En ligne, 123 rue Principale",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": false,
+      "mapped": true
+    },
+    "note": "French form of the online word beside a civic address."
+  },
+  {
+    "id": "map-link-venue-flag-false",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Community Centre<br>[map link]",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": false,
+      "mapped": true
+    },
+    "note": "A map link is not a meeting link."
+  },
+  {
+    "id": "map-link-venue-flag-true",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Community Centre<br>[map link]",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "none"
+        }
+      ],
+      "format": "unknown",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "A map link is not a meeting link: a venue with the flag and no mode words."
+  },
+  {
+    "id": "venue-and-link-one-line",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Community Centre [link]",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "A venue and a meeting link on one line."
+  },
+  {
+    "id": "venue-and-link-one-line-fr",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Centre communautaire, [link]",
+      "Street": "123 rue Principale",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": false,
+      "mapped": true
+    },
+    "note": "French venue and a meeting link on one line."
+  },
+  {
+    "id": "online-no-meetings-in-summer",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Online, no meetings in summer",
+      "Street": null,
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "A break with no meetings is not an online period."
+  },
+  {
+    "id": "online-no-meetings-in-summer-fr",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "En ligne, relâche l'été",
+      "Street": null,
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "French form of a summer break."
+  },
+  {
+    "id": "online-except-third-week",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Online except the 3rd Tuesday",
+      "Street": null,
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "The exception is not an online period and names no other way to meet."
+  },
+  {
+    "id": "online-except-third-week-fr",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "En ligne, sauf le 3e mardi",
+      "Street": null,
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "French form of an excepted week."
+  },
+  {
+    "id": "online-except-third-week-place",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Online except the 3rd Tuesday, at City Hall",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        },
+        {
+          "mode": "in-person",
+          "weeksOfMonth": [
+            3
+          ]
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "A place named for the excepted week: that week is in person."
+  },
+  {
+    "id": "online-except-third-week-in-person",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Online except the 3rd Tuesday, in person",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        },
+        {
+          "mode": "in-person",
+          "weeksOfMonth": [
+            3
+          ]
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "'In person' named for the excepted week."
+  },
+  {
+    "id": "online-except-third-week-in-person-fr",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "En ligne, sauf le 3e mardi en personne",
+      "Street": "123 rue Principale",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        },
+        {
+          "mode": "in-person",
+          "weeksOfMonth": [
+            3
+          ]
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "French 'en personne' named for the excepted week."
+  },
+  {
+    "id": "no-remote-attendance-flag-false",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "City Hall<br>No remote attendance",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": false,
+      "mapped": true
+    },
+    "note": "The club says there is no remote attendance."
+  },
+  {
+    "id": "no-remote-attendance-flag-true",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "City Hall<br>No remote attendance",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "The club's words win over the flag."
+  },
+  {
+    "id": "no-remote-attendance-fr",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Centre communautaire<br>Pas de participation à distance",
+      "Street": "123 rue Principale",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "French form of no remote attendance."
+  },
+  {
+    "id": "no-weekday-hybrid",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": null,
+      "MeetingTime": null,
+      "Location": "Hybrid",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "The stated format counts when no weekday is given."
+  },
+  {
+    "id": "no-weekday-online",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": null,
+      "MeetingTime": null,
+      "Location": "Online",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [],
+      "format": "online",
+      "virtualAttendance": false,
+      "mapped": false
+    },
+    "note": "The stated format counts when no weekday is given."
+  },
+  {
+    "id": "no-weekday-hybride-fr",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": null,
+      "MeetingTime": null,
+      "Location": "Hybride",
+      "Street": "123 rue Principale",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [],
+      "format": "hybrid",
+      "virtualAttendance": false,
+      "mapped": true
+    },
+    "note": "French stated format with no weekday."
+  },
+  {
+    "id": "no-weekday-en-ligne-fr",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": null,
+      "MeetingTime": null,
+      "Location": "En ligne",
+      "Street": null,
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "French stated format with no weekday."
   }
 ]
