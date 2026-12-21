@@ -272,6 +272,19 @@ describe('the restore runbook (#3593)', () => {
     expect(section.split('\n### ')[0]).toContain(condition)
   })
 
+  it('gives the prod census counts to compare a dry run with', () => {
+    for (const row of [
+      '| snapshot:district | 10,456 |',
+      '| snapshot:analytics | 10,456 |',
+      '| revisions | 940 |',
+      '| snapshot:clubs-by-region | 0 | 1,768 |',
+      '| All | 23,544 | 25,312 |',
+    ]) {
+      expect(text).toContain(row)
+    }
+    expect(text).toContain('before #3615 is live')
+  })
+
   it('puts back every backup copy, by the columns the CSV really has', async () => {
     const header = (
       await runStreetRewrite(

@@ -15,7 +15,7 @@ import { createHash } from 'node:crypto'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import type { StoredObjectMeta, WriteMetadata } from '../stripClubContact.js'
 import { PROD_BUCKET, type RewriteIo } from '../locationRewrite.js'
-import type { CensusSummary } from '../locationCensus.js'
+import { runCensus, type CensusSummary } from '../locationCensus.js'
 import { planRestore, type ObjectCopy } from '../dataRestorePlan.js'
 import {
   FORWARD_ROUNDING_MERGED,
@@ -422,7 +422,7 @@ describe('runStreetRewrite (#3593)', () => {
     b.calls.length = 0
     const { summary } = await run(b)
     expect(b.calls).toEqual([])
-    expect(summary.total).toMatchObject({ clean: 2, rewritten: 0 })
+    expect(summary.total).toMatchObject({ clean: 3, rewritten: 0 })
   })
 
   it('never writes when the backup fails', async () => {
@@ -443,12 +443,55 @@ describe('runStreetRewrite (#3593)', () => {
     expect(none.summary.objectsInScope).toBe(0)
   })
 
-  it('takes clubs-by-region into scope only when rounding', async () => {
+  it('reads clubs-by-region either way, and plans it only when rounding', async () => {
     const b = bucket(files())
     const off = await run(b, { dryRun: true })
-    expect(off.summary.objectsInScope).toBe(2)
+    expect(off.summary).toMatchObject({ objectsInScope: 3 })
+    expect(off.summary.total.planned).toBe(2)
     const on = await run(b, { dryRun: true, roundCoordinates: true })
-    expect(on.summary.objectsInScope).toBe(3)
+    expect(on.summary.total.planned).toBe(3)
+  })
+
+  it.each(['world.json', 'world-points.json', '07.json'])(
+    'covers clubs-by-region/%s',
+    file => {
+      expect(
+        streetFamilyOf(`snapshots/2026-10-14/clubs-by-region/${file}`)
+      ).toBe('clubs-by-region')
+    }
+  )
+
+  it('reports what it found in the census layout, to compare directly', async () => {
+    const b = bucket({
+      ...files(),
+      'snapshots/2026-10-14/revisions/2026-11-04/district_61.json': district(),
+    })
+    const { markdown } = await run(b, { dryRun: true })
+    const census = await runCensus(
+      (await b.io.list('snapshots/')).map(m => ({
+        name: m.name,
+        size: Number(m.size),
+        read: () => b.io.read(m.name, m.generation),
+      })),
+      {
+        bucket: PROD_BUCKET,
+        scope: 'all',
+        from: null,
+        to: null,
+        concurrency: 1,
+        log: () => {},
+      }
+    )
+    const table = (text: string) =>
+      text
+        .split('### Street and coordinates (#3593)')[1]!
+        .split('\n')
+        .filter(l => l.startsWith('|'))
+    expect(table(markdown)).toEqual(table(census.markdown))
+    expect(table(markdown).join('\n')).toContain('revisions:district')
+    expect(markdown).toContain(
+      '3 files with a street, 3 with a coordinate over 3 decimals'
+    )
   })
 
   it('outputs no value', async () => {
@@ -543,7 +586,21 @@ describe('parseStreetArgs (#3593)', () => {
     expect(
       ok([...argv, '--confirm-rounding', 'round coordinates in prod'], true)
     ).toBe(true)
-    expect(ok([...base, '--families', 'clubs-by-region'])).toBe(false)
+    // Counting is allowed without rounding; writing has nothing to do.
+    expect(ok([...base, '--families', 'clubs-by-region'])).toBe(true)
+    expect(
+      ok([
+        ...base,
+        '--bucket',
+        'staging',
+        '--no-backup',
+        '--families',
+        'clubs-by-region',
+        '--execute',
+        '--confirm',
+        'remove street in staging',
+      ])
+    ).toBe(false)
   })
 })
 
