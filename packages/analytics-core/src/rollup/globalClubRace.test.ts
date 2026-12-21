@@ -475,7 +475,10 @@ describe('buildGlobalClubRace — worldwide value spreads (#3448)', () => {
           ],
           clubPerformance: [
             NEW_HEADERS('3045', [3, 2, 1, 2, 1, 2]),
-            NEW_HEADERS('00000009', [0, 0, 0, 0, 0, 0]),
+            {
+              ...NEW_HEADERS('00000009', [0, 0, 0, 0, 0, 0]),
+              'Mem. Base': '0',
+            },
             // A row whose club is not on the roster is ignored.
             NEW_HEADERS('123456', [9, 9, 9, 9, 9, 9]),
           ],
@@ -566,6 +569,26 @@ describe('buildGlobalClubRace — worldwide value spreads (#3448)', () => {
       counts: [1, 1],
       withoutValue: 2,
     })
+  })
+
+  it('leaves a figure the raw row does not report out of the spreads (#3590)', () => {
+    const { distribution } = buildGlobalClubRace({
+      snapshotDate: DATE,
+      rankings: [ranking('61')],
+      districts: [
+        {
+          districtId: '61',
+          clubs: [club({ clubId: '9', membershipCount: 0 })],
+          clubPerformance: [{ 'Club Number': '9', 'Mem. Base': '20' }],
+        },
+      ],
+      store: store(),
+      generatedAt: '2026-09-11T10:00:00.000Z',
+    })
+    const none = { values: [], counts: [], withoutValue: 1 }
+    expect(distribution.members).toEqual(none)
+    expect(distribution.netGrowth).toEqual(none)
+    expect(distribution.membershipKeptPercent).toEqual(none)
   })
 
   it('a club in two district files counts once per file, as goalsMet does', () => {

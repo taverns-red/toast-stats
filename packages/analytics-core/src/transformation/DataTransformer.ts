@@ -34,6 +34,7 @@ import {
   readCSPCell,
 } from '../analytics/ClubEligibilityUtils.js'
 import { ANALYTICS_SCHEMA_VERSION } from '../version.js'
+import { BASE_COLUMNS, MEMBERS_COLUMNS, readNumber } from './reportedNumber.js'
 
 /**
  * Logger interface for dependency injection.
@@ -337,12 +338,7 @@ export class DataTransformer implements IDataTransformer {
         areaId,
         divisionName: divisionName || 'Unknown Division',
         areaName: areaName || 'Unknown Area',
-        membershipCount: this.extractNumber(
-          record,
-          'Active Members',
-          'Membership',
-          'Members'
-        ),
+        membershipCount: this.extractNumber(record, ...MEMBERS_COLUMNS),
         paymentsCount: this.extractNumber(
           paymentSource,
           'Total to Date',
@@ -371,12 +367,7 @@ export class DataTransformer implements IDataTransformer {
         ),
         newMembers: this.extractNumber(paymentSource, 'New Members', 'New'),
         // Membership base for net growth calculation
-        membershipBase: this.extractNumber(
-          record,
-          'Mem. Base',
-          'Membership Base',
-          'Base'
-        ),
+        membershipBase: this.extractNumber(record, ...BASE_COLUMNS),
       }
 
       const charterDate = this.extractString(
@@ -691,18 +682,6 @@ export class DataTransformer implements IDataTransformer {
    * @returns The number value or 0
    */
   private extractNumber(record: ParsedRecord, ...keys: string[]): number {
-    for (const key of keys) {
-      const value = record[key]
-      if (value !== null && value !== undefined) {
-        if (typeof value === 'number') {
-          return value
-        }
-        const parsed = parseInt(String(value), 10)
-        if (!isNaN(parsed)) {
-          return parsed
-        }
-      }
-    }
-    return 0
+    return readNumber(record, keys) ?? 0
   }
 }
