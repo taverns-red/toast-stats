@@ -18,6 +18,7 @@ import * as path from 'node:path'
 import * as os from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { parse } from 'yaml'
+import { writeStubExecutable } from './stubExecutable.js'
 
 const ROOT = process.cwd()
 const FILE = path.resolve(ROOT, '.github/workflows/deploy.yml')
@@ -55,6 +56,8 @@ const idx = (name: string) => {
   return i
 }
 const step = (name: string) => steps[idx(name)] as Step
+/** A step's script with backslash-continued lines joined. */
+const joined = (s: Step) => (s.run ?? '').replace(/\s*\\\n\s*/g, ' ')
 
 const RECORD = 'Record the live Hosting version'
 const BUILD = 'Build production'
@@ -90,9 +93,78 @@ describe('deploy.yml auto-rollback (#2492)', () => {
     // and nothing swallows its exit.
     expect(s.if).toBe("env.SKIP_PRE_SMOKE != 'true'")
     expect(step(DEPLOY).if).toBeUndefined()
-    expect(s.run).toContain('set -euo pipefail')
-    expect(s.run).not.toMatch(/playwright test[^\n]*\|\|/)
-    expect(s).not.toHaveProperty('continue-on-error')
+    expect(joined(s)).toContain('set -euo pipefail')
+    expect(joined(s)).not.toMatch(/set \+e/)
+    // The smoke is the last command, alone: its exit code is the step's.
+    expect(joined(s).trim().split('\n').at(-1)?.trim()).toBe(
+      'npx playwright test --config frontend/playwright.config.ts --project=smoke e2e/staging.smoke.ts'
+    )
+  })
+
+  /** The smoke step's script, against a stubbed server, curl and Playwright. */
+  function runSmokeStep(stubs: { curl: number; npx: number }) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-step-3604-'))
+    const bodies = {
+      nohup: 'exit 0',
+      sleep: 'exit 0',
+      curl: `exit ${stubs.curl}`,
+      npx: `echo "npx $*"\nexit ${stubs.npx}`,
+    }
+    for (const [name, body] of Object.entries(bodies)) {
+      writeStubExecutable(path.join(dir, name), `${body}\n`)
+    }
+    const r = spawnSync(
+      'bash',
+      ['-e', '-c', step(PRE_SMOKE).run ?? 'exit 99'],
+      {
+        cwd: dir,
+        encoding: 'utf-8',
+        env: {
+          PATH: `${dir}:/usr/bin:/bin`,
+          RUNNER_TEMP: dir,
+          BASE_URL: 'http://localhost:5173',
+        },
+      }
+    )
+    fs.rmSync(dir, { recursive: true, force: true })
+    return { status: r.status, smoked: r.stdout.includes('npx playwright') }
+  }
+
+  it('passes only when the server answers and the smoke passes (#3604)', () => {
+    expect(runSmokeStep({ curl: 0, npx: 0 })).toEqual({
+      status: 0,
+      smoked: true,
+    })
+    expect(runSmokeStep({ curl: 0, npx: 1 }).status).not.toBe(0)
+    const notReady = runSmokeStep({ curl: 1, npx: 0 })
+    expect(notReady.status).not.toBe(0)
+    expect(notReady.smoked).toBe(false)
+  })
+
+  it('lets no step carry on past a failure (#3604)', () => {
+    expect(job).not.toHaveProperty('continue-on-error')
+    expect(
+      steps.filter(s => 'continue-on-error' in s).map(s => s.name)
+    ).toEqual([])
+  })
+
+  it('does not rebuild between the smoke and the release (#3604)', () => {
+    const build =
+      /\b(npm|pnpm|yarn)\b[^\n;&|]*\bbuild\b|\bvite\b[^\n;&|]*\bbuild\b/
+    const rebuilds = steps
+      .slice(idx(PRE_SMOKE), idx(DEPLOY) + 1)
+      .filter(s => build.test(joined(s)))
+      .map(s => s.name)
+    expect(rebuilds).toEqual([])
+    expect(joined(step(BUILD))).toMatch(build)
+  })
+
+  it('never conditions the release or what follows on the pre-release smoke (#3604)', () => {
+    const conditioned = steps
+      .slice(idx(DEPLOY))
+      .filter(s => /pre_smoke|SKIP_PRE_SMOKE/.test(s.if ?? ''))
+      .map(s => s.name)
+    expect(conditioned).toEqual([])
   })
 
   it('keeps the Playwright results when the pre-release smoke fails (#3604)', () => {
@@ -378,6 +450,20 @@ describe('deploy.yml pre-release smoke skip (#3604)', () => {
     fs.rmSync(dir, { recursive: true, force: true })
     return out
   }
+
+  it('keeps a multi-line reason on one summary line', () => {
+    const r = runRequire('down\n## Not a heading\r\nstill down')
+    expect(r.status).toBe(0)
+    expect(r.summary.split('\n').filter(Boolean)).toEqual([
+      '## Pre-release smoke skipped',
+      'Reason: down ## Not a heading  still down',
+    ])
+  })
+
+  it('warns in the input description that the reason is public', () => {
+    const input = wf.on['workflow_dispatch']?.inputs?.[REASON]
+    expect(input?.['description']).toMatch(/nothing private/i)
+  })
 
   it.each(['', '   ', ' \t\n '])('fails on an empty reason (%j)', reason => {
     const r = runRequire(reason)

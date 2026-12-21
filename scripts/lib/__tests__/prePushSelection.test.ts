@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import * as path from 'node:path'
 import { gitEnv } from './gitEnv'
@@ -123,6 +129,7 @@ describe('planRuns (#3604)', () => {
       'packages/collector-cli/src/c.ts',
       'packages/mcp-server/src/d.ts',
       'packages/shared-contracts/src/e.ts',
+      'videos/src/g.ts',
       'scripts/lib/f.ts',
     ])
     expect(runs.map(r => [r.name, r.files])).toEqual([
@@ -131,6 +138,7 @@ describe('planRuns (#3604)', () => {
       ['collector-cli', ['packages/collector-cli/src/c.ts']],
       ['mcp-server', ['packages/mcp-server/src/d.ts']],
       ['shared-contracts', ['packages/shared-contracts/src/e.ts']],
+      ['videos', ['videos/src/g.ts']],
       ['scripts', ['scripts/lib/f.ts']],
     ])
   })
@@ -147,6 +155,7 @@ describe('planRuns (#3604)', () => {
       'packages/collector-cli/a.ts',
       'packages/mcp-server/a.ts',
       'packages/shared-contracts/a.ts',
+      'videos/a.ts',
       'scripts/a.ts',
     ])
     for (const run of runs) {
@@ -157,15 +166,16 @@ describe('planRuns (#3604)', () => {
     }
   })
 
-  it('picks nothing for docs, workflows, hooks and shell scripts', () => {
+  it('picks nothing for docs, workflows, other hooks and shell scripts', () => {
     expect(
       planRuns([
         'README.md',
         'frontend/README.md',
         'docs/a.json',
         '.github/workflows/deploy.yml',
-        '.husky/pre-push',
-        '/repo/scripts/test-lock.sh',
+        '.husky/pre-commit',
+        'scripts/check-hosting-site.sh',
+        'packages/mcp-server/README.md',
       ])
     ).toEqual([])
   })
@@ -315,5 +325,61 @@ describe('runPrePush (#3604)', () => {
     const deletions = seen.find(a => a.includes('--diff-filter=D'))
     expect(deletions).toContain('--no-renames')
     expect(deletions).toContain('-z')
+  })
+})
+
+/** What the old hook's whole-unit-project run covered that `related` cannot. */
+describe('what `vitest related` cannot reach (#3604)', () => {
+  const unit = (files: string[], deleted: string[] = []) =>
+    planRuns(files, deleted).find(r => r.name === 'frontend')
+
+  it.each([
+    'package.json',
+    'package-lock.json',
+    'packages/analytics-core/src/a.ts',
+    'packages/shared-contracts/package.json',
+  ])('runs the whole frontend unit project for %s', file => {
+    expect(unit([file])?.all).toBe(true)
+    expect(unit([], [file])?.all).toBe(true)
+  })
+
+  it('does not for a nested package.json or a package document', () => {
+    expect(unit(['frontend/package.json'])?.all).toBe(false)
+    expect(unit(['packages/mcp-server/README.md'])).toBeUndefined()
+  })
+
+  it.each([
+    '.husky/pre-push',
+    'scripts/pre-push-tests.ts',
+    'scripts/lib/prePushSelection.ts',
+    'scripts/test-lock.sh',
+  ])("runs the hook's own tests when %s changes or goes", file => {
+    for (const runs of [planRuns([file]), planRuns([], [file])]) {
+      const hook = runs.find(r => r.name === 'hook')
+      // A whole scripts run already includes them.
+      if (runs.some(r => r.name === 'scripts' && r.all)) {
+        expect(hook).toBeUndefined()
+        continue
+      }
+      expect(hook?.dir).toBe('')
+      expect(hook?.all).toBe(true)
+      expect(hook?.vitestArgs).toEqual([
+        '--config',
+        'scripts/vitest.config.ts',
+        'prePush',
+        'huskyWorktreeHooks',
+        'testLock',
+      ])
+    }
+  })
+
+  it('names filters that each match a real test file', () => {
+    const tests = readdirSync(path.join(root, 'scripts/lib/__tests__'))
+    for (const filter of ['prePush', 'huskyWorktreeHooks', 'testLock']) {
+      expect(
+        tests.some(t => t.includes(filter)),
+        filter
+      ).toBe(true)
+    }
   })
 })
