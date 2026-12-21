@@ -71,6 +71,16 @@ describe('the switch (#3593)', () => {
     expect(ok(prodWrite, { forwardRoundingMerged: false })).toBe(false)
   })
 
+  // Later checks would also refuse these, so the reason is what is pinned.
+  it.each([
+    [{ forwardRoundingMerged: false }, 'FORWARD_ROUNDING_MERGED'],
+    [{ checkSince: null }, 'post-restore check is off'],
+  ])('says why it refuses %j', (gate, reason) => {
+    const argv = prodWrite.slice(0, prodWrite.indexOf('--round-coordinates'))
+    const parsed = parseStreetArgs(argv, { ...live, ...gate })
+    expect(!parsed.ok && parsed.usage).toContain(reason)
+  })
+
   it('makes a prod write round coordinates in the same pass', () => {
     expect(
       ok(prodWrite.slice(0, prodWrite.indexOf('--round-coordinates')))
