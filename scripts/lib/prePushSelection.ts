@@ -2,6 +2,9 @@
  * Which tests a push needs (#3604, ops ADR 0028 in taverns-red/ops): the
  * ones related to the pushed files, per workspace. CI runs the full suite.
  *
+ * What `related` cannot reach and no rule here adds (workflows, shell
+ * scripts, snapshots, CSV fixtures, scripts/harness) is left to CI.
+ *
  * Git and the test command are injected; scripts/pre-push-tests.ts wires the
  * real ones. Pinned by prePushSelection.test.ts.
  */
@@ -32,6 +35,8 @@ export interface PrePushDeps {
 
 const ZERO = /^0+$/
 
+import { isNonCodeFile } from './changedFilesGate.js'
+
 const PACKAGES = [
   'analytics-core',
   'collector-cli',
@@ -54,6 +59,12 @@ const WORKSPACES = [
     vitestArgs: [],
   })),
   {
+    name: 'videos',
+    prefix: 'videos/',
+    dir: 'videos',
+    vitestArgs: [],
+  },
+  {
     name: 'scripts',
     prefix: 'scripts/',
     dir: '',
@@ -63,6 +74,25 @@ const WORKSPACES = [
 
 /** Files vitest can follow through imports. */
 const MODULE = /\.(m|c)?[jt]sx?$|\.(json|css)$/
+
+/**
+ * The frontend reads packages through their built output, which `related`
+ * cannot follow, so these run its whole unit project.
+ */
+const reachesFrontend = (file: string) =>
+  file === 'package.json' ||
+  file === 'package-lock.json' ||
+  (file.startsWith('packages/') && !isNonCodeFile(file))
+
+const HOOK_FILES = [
+  '.husky/pre-push',
+  'scripts/pre-push-tests.ts',
+  'scripts/lib/prePushSelection.ts',
+  'scripts/test-lock.sh',
+]
+
+/** Name filters for the hook's own tests in scripts/lib/__tests__. */
+const HOOK_TESTS = ['prePush', 'huskyWorktreeHooks', 'testLock']
 
 const TEST_FILE = /\.(test|spec|smoke)\.[^/]*$/
 
@@ -111,21 +141,38 @@ function diffFiles(stdin: string, git: Git, filter: string[]): string[] | null {
 }
 
 /**
- * One run per workspace with changed or deleted modules. `vitest related`
- * cannot follow an import of a deleted file, so a deleted source file runs
- * the workspace's whole suite.
+ * One run per workspace with changed or deleted modules, plus the hook's own
+ * tests when the hook changes. `vitest related` cannot follow an import of a
+ * deleted file, so a deleted source file runs the workspace's whole suite.
  */
 export function planRuns(files: string[], deleted: string[] = []): Run[] {
-  return WORKSPACES.map(({ name, prefix, dir, vitestArgs }) => {
+  const touched = [...files, ...deleted]
+  const runs = WORKSPACES.map(({ name, prefix, dir, vitestArgs }) => {
     const inWorkspace = (f: string) => f.startsWith(prefix) && MODULE.test(f)
     return {
       name,
       dir,
       vitestArgs,
       files: files.filter(inWorkspace),
-      all: deleted.some(f => inWorkspace(f) && !TEST_FILE.test(f)),
+      all:
+        deleted.some(f => inWorkspace(f) && !TEST_FILE.test(f)) ||
+        (name === 'frontend' && touched.some(reachesFrontend)),
     }
   }).filter(run => run.all || run.files.length > 0)
+
+  if (
+    touched.some(f => HOOK_FILES.includes(f)) &&
+    !runs.some(run => run.name === 'scripts' && run.all)
+  ) {
+    runs.push({
+      name: 'hook',
+      dir: '',
+      vitestArgs: ['--config', 'scripts/vitest.config.ts', ...HOOK_TESTS],
+      files: [],
+      all: true,
+    })
+  }
+  return runs
 }
 
 /** Returns the hook's exit code. */
@@ -165,7 +212,7 @@ export function runPrePush(deps: PrePushDeps): number {
   for (const run of runs) {
     deps.log(
       run.all
-        ? `pre-push: ${run.name}: a source file was deleted, so running all its tests.`
+        ? `pre-push: ${run.name}: running all of these tests (related files cannot reach this change).`
         : `pre-push: ${run.name}: tests related to ${run.files.length} changed file(s).`
     )
     // 2 workers: parallel pushes overloaded the shared machine (#3121).

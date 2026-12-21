@@ -99,7 +99,8 @@ The smoke reads the live CDN and a fixed test club (`01479548` in District
 61). Skip it only when one of those is what failed, not the build. Dispatch
 Deploy (Actions → Deploy → Run workflow) with `skip_pre_release_smoke: true`
 and a `pre_release_smoke_skip_reason`. An empty reason fails the run before
-anything is released. The reason goes to the run summary.
+anything is released. The reason goes to the run summary and the run log,
+which are public: put nothing private in it.
 
 Only the smoke before release is skipped. The build, the smoke of the new
 release and the rollback still run. A release started by release-please can

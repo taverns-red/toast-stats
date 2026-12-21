@@ -1,6 +1,6 @@
 // Unit tests for scripts/lib/changedFilesGate.ts
 //
-// The husky pre-commit / pre-push hooks use this pure classifier to decide
+// The husky pre-commit hook uses this pure classifier to decide
 // whether a set of changed files is "docs/lessons-only" — in which case the
 // expensive typecheck/lint/test gate can be skipped (CI remains the gate of
 // record). The classifier mirrors the CI/Deploy `paths-ignore` glob set from

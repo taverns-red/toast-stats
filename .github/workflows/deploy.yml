@@ -48,7 +48,7 @@ on:
         type: boolean
         default: false
       pre_release_smoke_skip_reason:
-        description: 'Why the pre-release smoke is skipped (required to skip)'
+        description: 'Why the smoke is skipped (required). Public in the log: nothing private'
         required: false
         type: string
         default: ''
@@ -120,8 +120,9 @@ jobs:
           echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
           exit 1
 
-      # The reason is free text: it reaches the script through env only, and
-      # goes to the summary file, never to a command line or the log.
+      # The reason is free text: it reaches the script through env only, so it
+      # cannot run as a command. GitHub prints a step's env in the log, so the
+      # reason is public.
       - name: Require a reason to skip the pre-release smoke
         if: env.SKIP_PRE_SMOKE == 'true'
         env:
@@ -133,7 +134,8 @@ jobs:
           fi
           {
             echo "## Pre-release smoke skipped"
-            printf 'Reason: %s\n' "${SKIP_REASON}"
+            # One line, so the reason cannot add headings to the summary.
+            printf 'Reason: %s\n' "$(printf '%s' "${SKIP_REASON}" | tr '\r\n' '  ')"
           } >> "${GITHUB_STEP_SUMMARY}"
           echo "::warning title=Pre-release smoke skipped::the reason is in the run summary"
 
