@@ -432,6 +432,31 @@ export async function runCensus(
 }
 
 /** The step summary: one row of counts per family. */
+export type StreetCounts = Pick<
+  FamilyTotals,
+  | 'objectsWithStreet'
+  | 'streetNonEmpty'
+  | 'objectsWithCoordinatesOver3dp'
+  | 'coordinates'
+  | 'coordinatesOver3dp'
+  | 'unrecognisedStreet'
+  | 'unrecognisedCoordinate'
+>
+
+/** Shared with the street rewrite's summary, so the two compare row by row. */
+export function streetTable(families: Record<string, StreetCounts>): string[] {
+  return [
+    '### Street and coordinates (#3593)',
+    '',
+    '| Family | Objects with street | Street rows | Objects with coordinates over 3 decimals | Coordinate pairs | Pairs over 3 decimals | Unrecognised street-like keys | Unrecognised coordinate-like keys |',
+    '|---|---|---|---|---|---|---|---|',
+    ...Object.entries(families).map(
+      ([family, t]) =>
+        `| ${family} | ${t.objectsWithStreet} | ${t.streetNonEmpty} | ${t.objectsWithCoordinatesOver3dp} | ${t.coordinates} | ${t.coordinatesOver3dp} | ${t.unrecognisedStreet} | ${t.unrecognisedCoordinate} |`
+    ),
+  ]
+}
+
 export function renderMarkdown(s: CensusSummary): string {
   const lines = [
     '## Location census (#3460)',
@@ -449,18 +474,7 @@ export function renderMarkdown(s: CensusSummary): string {
       `| ${family} | ${t.objects} | ${t.bytes} | ${t.objectsWithLocation} | ${t.objectsWithLocationNonEmpty} | ${t.locationNonEmpty} | ${dates} | ${t.bytesWithLocationNonEmpty} | ${t.objectsWithStreet} | ${t.streetNonEmpty} | ${t.streetNoDigit} | ${t.errors} |`
     )
   }
-  lines.push(
-    '',
-    '### Street and coordinates (#3593)',
-    '',
-    '| Family | Objects with street | Street rows | Objects with coordinates over 3 decimals | Coordinate pairs | Pairs over 3 decimals | Unrecognised street-like keys | Unrecognised coordinate-like keys |',
-    '|---|---|---|---|---|---|---|---|'
-  )
-  for (const [family, t] of Object.entries(s.families)) {
-    lines.push(
-      `| ${family} | ${t.objectsWithStreet} | ${t.streetNonEmpty} | ${t.objectsWithCoordinatesOver3dp} | ${t.coordinates} | ${t.coordinatesOver3dp} | ${t.unrecognisedStreet} | ${t.unrecognisedCoordinate} |`
-    )
-  }
+  lines.push('', ...streetTable(s.families))
   lines.push(
     '',
     `Skipped under snapshots/: ${s.skipped.notJson} not .json, ${s.skipped.undated} without a date.`,

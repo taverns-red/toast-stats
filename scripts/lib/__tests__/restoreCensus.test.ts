@@ -273,6 +273,8 @@ describe('the restore runbook (#3593)', () => {
   })
 
   it('gives the prod census counts to compare a dry run with', () => {
+    // The formatter pads table cells.
+    const cells = text.replace(/ +/g, ' ')
     for (const row of [
       '| snapshot:district | 10,456 |',
       '| snapshot:analytics | 10,456 |',
@@ -280,7 +282,7 @@ describe('the restore runbook (#3593)', () => {
       '| snapshot:clubs-by-region | 0 | 1,768 |',
       '| All | 23,544 | 25,312 |',
     ]) {
-      expect(text).toContain(row)
+      expect(cells).toContain(row)
     }
     expect(text).toContain('before #3615 is live')
   })

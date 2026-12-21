@@ -1148,6 +1148,23 @@ gcloud storage cat gs://toast-stats-raw-csv-offsite/raw-csv-manifests/<date>.jso
 
 `street-rewrite.yml` removes `address.street` from past published files and rounds their coordinates to 3 decimals. A prod run copies each object to `gs://toast-stats-backups-ca/street-3593-<UTC stamp>/prod/<path>` before it writes. The bucket deletes the copies after 90 days.
 
+### Expected counts
+
+The prod census of December 21, 2026 (run 50918734009) read 301,269 objects with none failed. A dry run of the rewrite prints the same table, so compare row by row.
+
+| Family                            | Files with a street | Files with a coordinate over 3 decimals |
+| --------------------------------- | ------------------- | --------------------------------------- |
+| snapshot:district                 | 10,456              | 10,456                                  |
+| snapshot:analytics                | 10,456              | 10,456                                  |
+| revisions                         | 940                 | 940                                     |
+| snapshot:clubhealth-legacy        | 564                 | 564                                     |
+| snapshot:vulnerable-clubs-legacy  | 564                 | 564                                     |
+| snapshot:club-trends-index-legacy | 564                 | 564                                     |
+| snapshot:clubs-by-region          | 0                   | 1,768                                   |
+| All                               | 23,544              | 25,312                                  |
+
+The streets are on 104 dates. `revisions` is the `revisions:district` and `revisions:analytics` rows added together. The other retired families are clean, and no key was unrecognised. Each daily run before #3615 is live adds more files with long coordinates, so a higher number there is expected. A higher street count is not: find out why before writing.
+
 ### Before the first prod write
 
 The job enforces 2, 4 and 5. Check the others yourself.

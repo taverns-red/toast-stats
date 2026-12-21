@@ -31,7 +31,10 @@ import {
   familyOf,
   parseObject,
   snapshotDateOf,
+  streetTable,
   type CensusSummary,
+  type KeyCounts,
+  type StreetCounts,
 } from './locationCensus.js'
 import {
   BACKUP_BUCKET,
@@ -397,6 +400,8 @@ export interface StreetRow {
   coordinates: number
   bytes: number
   oldGeneration: string
+  /** What the file held when read, as the census counts it. */
+  found?: KeyCounts
   /** For the restore test: the backup copy must have this md5. */
   oldMd5: string
   newGeneration: string
@@ -432,6 +437,43 @@ export interface StreetSummary {
 
 const STAMP = /^\d{8}T\d{6}Z$/
 
+function countFound(stored: Buffer): KeyCounts | undefined {
+  const decoded = decodeStored(stored)
+  const parsed = decoded === null ? null : parseText(decoded.text)
+  return parsed?.ok ? countKeys(parsed.value) : undefined
+}
+
+/** Keyed by the census's family names. */
+function foundByFamily(
+  rows: readonly StreetRow[]
+): Record<string, StreetCounts> {
+  const out: Record<string, StreetCounts> = {}
+  const sorted = [...rows].sort((a, b) =>
+    familyOf(a.path, 'all')!.localeCompare(familyOf(b.path, 'all')!)
+  )
+  for (const r of sorted) {
+    const t = (out[familyOf(r.path, 'all')!] ??= {
+      objectsWithStreet: 0,
+      streetNonEmpty: 0,
+      objectsWithCoordinatesOver3dp: 0,
+      coordinates: 0,
+      coordinatesOver3dp: 0,
+      unrecognisedStreet: 0,
+      unrecognisedCoordinate: 0,
+    })
+    const f = r.found
+    if (!f) continue
+    if (f.streetNonEmpty > 0) t.objectsWithStreet++
+    if (f.coordinatesOver3dp > 0) t.objectsWithCoordinatesOver3dp++
+    t.streetNonEmpty += f.streetNonEmpty
+    t.coordinates += f.coordinates
+    t.coordinatesOver3dp += f.coordinatesOver3dp
+    t.unrecognisedStreet += f.unrecognisedStreet
+    t.unrecognisedCoordinate += f.unrecognisedCoordinate
+  }
+  return out
+}
+
 async function rewriteOne(
   io: RewriteIo,
   meta: StoredObjectMeta,
@@ -464,6 +506,7 @@ async function rewriteOne(
     return row
   }
   row.oldMd5 = readMd5
+  row.found = countFound(original)
   const outcome = rewriteStreetObject(original, meta.name, opts)
   if (outcome.kind === 'clean') {
     row.action = 'clean'
@@ -618,6 +661,17 @@ function renderMarkdown(s: StreetSummary, rows: readonly StreetRow[]): string {
         '.'
     )
   }
+  const found = foundByFamily(rows)
+  const sum = (key: keyof StreetCounts) =>
+    Object.values(found).reduce((n, t) => n + t[key], 0)
+  lines.push(
+    '',
+    'What the files held when read, to compare with the census:',
+    '',
+    ...streetTable(found),
+    '',
+    `In all: ${sum('objectsWithStreet')} files with a street, ${sum('objectsWithCoordinatesOver3dp')} with a coordinate over 3 decimals.`
+  )
   lines.push(
     '',
     'Every object that changes, or did not finish, is listed in `street-rewrite-objects.csv` in the run artifact.'
@@ -655,8 +709,6 @@ export async function runStreetRewrite(
     const family = streetFamilyOf(meta.name)
     if (family === null) continue
     if (opts.families !== 'all' && family !== opts.families) continue
-    // These files have coordinates and no street.
-    if (family === 'clubs-by-region' && !opts.roundCoordinates) continue
     const date = snapshotDateOf(meta.name)
     if (opts.from !== null && date < opts.from) continue
     if (opts.to !== null && date > opts.to) continue
@@ -944,10 +996,10 @@ export function parseStreetArgs(
       '--round-coordinates is off until the forward rounding change is merged'
     )
   }
-  if (families === 'clubs-by-region' && !roundCoordinates) {
+  const execute = argv.includes('--execute')
+  if (execute && families === 'clubs-by-region' && !roundCoordinates) {
     return refuse('clubs-by-region has no street; it needs --round-coordinates')
   }
-  const execute = argv.includes('--execute')
   if (execute && name === 'prod') {
     const why = prodWriteRefusal(gate, roundCoordinates)
     if (why !== null) return refuse(why)
