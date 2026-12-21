@@ -197,8 +197,8 @@ describe('recordRevision (#2475)', () => {
     writeSnapshot(prior, {
       createdAt: '2026-10-31T13:05:00.000Z',
       districts: {
-        '61': district(45.42197, -75.69486),
-        F: district(45.422, -75.695),
+        '61': district(10.12345, -20.54321),
+        F: district(10.123, -20.543),
       },
     })
     writeSnapshot(monthEndDir(), { closing: { collectionDate: '2026-11-01' } })
@@ -212,7 +212,7 @@ describe('recordRevision (#2475)', () => {
 
     const zero = (id: string) =>
       read(`revisions/${MONTH_END}/district_${id}.json`)
-    expect(JSON.parse(zero('61'))).toEqual(district(45.422, -75.695))
+    expect(JSON.parse(zero('61'))).toEqual(district(10.123, -20.543))
     expect(zero('F')).toBe(
       fs.readFileSync(path.join(prior, 'district_F.json'), 'utf-8')
     )

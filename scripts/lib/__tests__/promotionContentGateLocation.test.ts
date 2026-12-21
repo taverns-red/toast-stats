@@ -288,28 +288,28 @@ describe('checkObject — no free-text location in files written this run (#3472
 
 describe('checkObject — no coordinates finer than 3 decimals (#3593)', () => {
   const at = (lat: number) =>
-    snapshot({ clubId: '1234', coordinates: { lat, lng: -75.695 } })
+    snapshot({ clubId: '1234', coordinates: { lat, lng: -20.543 } })
 
   it('holds a written file with a finer point, naming the club, not the point', () => {
-    const failure = gate(SNAPSHOT, at(45.42197), true)
+    const failure = gate(SNAPSHOT, at(10.12345), true)
     expect(failure).toContain('1234')
     expect(failure).toContain('#3593')
-    expect(failure).not.toContain('45.42197')
+    expect(failure).not.toContain('10.12345')
   })
 
   it('passes a rounded point, and a finer one this run did not write', () => {
-    expect(gate(SNAPSHOT, at(45.422), true)).toBeNull()
-    expect(gate(SNAPSHOT, at(45.42197), false)).toBeNull()
+    expect(gate(SNAPSHOT, at(10.123), true)).toBeNull()
+    expect(gate(SNAPSHOT, at(10.12345), false)).toBeNull()
   })
 
   it('holds a clubs-by-region row and a world-points tuple', () => {
     const shard = 'snapshots/2026-10-08/clubs-by-region/1.json'
     const points = 'snapshots/2026-10-08/clubs-by-region/world-points.json'
     expect(
-      gate(shard, { clubs: [{ id: '9', lat: 45.422, lng: 1.23456 }] }, true)
+      gate(shard, { clubs: [{ id: '9', lat: 10.123, lng: 1.23456 }] }, true)
     ).toContain('#3593')
     expect(
-      gate(points, { points: [['9', 45.42197, 1, '61', 'thriving']] }, true)
+      gate(points, { points: [['9', 10.12345, 1, '61', 'thriving']] }, true)
     ).toContain('#3593')
   })
 })
@@ -423,7 +423,7 @@ describe('a month-end close over a precise month end is not held (#3593)', () =>
         {},
         snapshot({
           clubId: '1234',
-          coordinates: { lat: 45.42197, lng: -75.69486 },
+          coordinates: { lat: 10.12345, lng: -20.54321 },
         })
       )
       write(

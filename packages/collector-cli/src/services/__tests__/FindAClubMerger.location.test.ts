@@ -159,7 +159,7 @@ describe('mergeFacIntoSnapshot — club location rule (#2160)', () => {
 describe('mergeFacIntoSnapshot — a row with no FAC match (#3593)', () => {
   it('rounds the point an earlier merge left, and drops a (0, 0) one', () => {
     const rows = (idKey: string) => [
-      { [idKey]: '9001', coordinates: { lat: 45.42197, lng: -75.69486 } },
+      { [idKey]: '9001', coordinates: { lat: 10.12345, lng: -20.54321 } },
       { [idKey]: '9002', coordinates: { lat: 0, lng: 0 } },
     ]
     const result = mergeFacIntoSnapshot(
@@ -175,8 +175,8 @@ describe('mergeFacIntoSnapshot — a row with no FAC match (#3593)', () => {
     >
     for (const key of ['clubPerformance', 'clubs']) {
       expect(data[key]![0]!['coordinates']).toEqual({
-        lat: 45.422,
-        lng: -75.695,
+        lat: 10.123,
+        lng: -20.543,
       })
       expect(data[key]![1]).not.toHaveProperty('coordinates')
     }
