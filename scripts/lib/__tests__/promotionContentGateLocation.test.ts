@@ -282,3 +282,43 @@ describe('checkObject — no free-text location in files written this run (#3472
     expect(gate(REPORTS, v, false)).toBeNull()
   })
 })
+
+describe('checkObject — no club street in files written this run (#3593)', () => {
+  const STREET = '12-345 Example St'
+  const club = (address: Record<string, unknown>) => ({
+    clubId: '1234',
+    address,
+  })
+
+  it.each([
+    [SNAPSHOT, snapshot(club({ street: STREET, city: 'Ottawa' }))],
+    [
+      SNAPSHOT,
+      {
+        districtId: '61',
+        data: { clubPerformance: [club({ Street: STREET })] },
+      },
+    ],
+    [ANALYTICS, analytics(club({ street: STREET }))],
+    // Revision 0 is a byte copy of a month-end file, however old.
+    [
+      'snapshots/2026-09-30/revisions/2026-10-05/district_61.json',
+      snapshot(club({ street: STREET })),
+    ],
+  ])('holds a street in %s, naming the club and not the text', (p, value) => {
+    const failure = gate(p, value, true)
+    expect(failure).toMatch(/#3593/)
+    expect(failure).toContain('1234')
+    expect(failure).not.toContain('Example')
+  })
+
+  it('passes a blank street, and an address without one', () => {
+    for (const address of [{ street: ' ', city: 'Ottawa' }, { city: 'X' }]) {
+      expect(gate(SNAPSHOT, snapshot(club(address)), true)).toBeNull()
+    }
+  })
+
+  it('leaves sampled objects this run did not write alone', () => {
+    expect(gate(SNAPSHOT, snapshot(club({ street: STREET })), false)).toBeNull()
+  })
+})
