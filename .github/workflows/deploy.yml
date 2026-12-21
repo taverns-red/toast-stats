@@ -17,7 +17,8 @@
 #
 # Pre-release smoke (#3604): the production build is served inside the runner
 # and the Playwright smoke runs against it; a failure stops the job before
-# anything is released.
+# anything is released. A dispatch (never a release) can skip that one smoke
+# with skip_pre_release_smoke and a reason; see the rollback runbook.
 #
 # Auto-rollback (#2492): the job records the live Hosting version before
 # `firebase deploy`, smokes the core path for ~10 minutes after it, and on a
@@ -41,6 +42,16 @@ on:
   # Manual / emergency hotfix deploy from any state.
   workflow_dispatch:
     inputs:
+      skip_pre_release_smoke:
+        description: 'Skip the smoke before release (only when the CDN or test club failed)'
+        required: false
+        type: boolean
+        default: false
+      pre_release_smoke_skip_reason:
+        description: 'Why the pre-release smoke is skipped (required to skip)'
+        required: false
+        type: string
+        default: ''
       skip_auto_rollback:
         description: 'Skip the automatic Hosting rollback after a failed smoke'
         required: false
@@ -86,6 +97,9 @@ jobs:
       # 'off' skips the auto-rollback (the issue is still filed and the job
       # still fails). See docs/runbooks/hosting-auto-rollback.md.
       AUTO_ROLLBACK: ${{ (inputs.skip_auto_rollback || vars.HOSTING_AUTO_ROLLBACK == 'off') && 'off' || 'on' }}
+      # Dispatch only, so a release can never skip (#3604). Pinned by
+      # hostingRollbackWorkflow.test.ts.
+      SKIP_PRE_SMOKE: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_pre_release_smoke == true }}
 
     steps:
       # Dispatches and re-runs must come from an allowed actor; first-attempt
@@ -105,6 +119,23 @@ jobs:
           esac
           echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
           exit 1
+
+      # The reason is free text: it reaches the script through env only, and
+      # goes to the summary file, never to a command line or the log.
+      - name: Require a reason to skip the pre-release smoke
+        if: env.SKIP_PRE_SMOKE == 'true'
+        env:
+          SKIP_REASON: ${{ inputs.pre_release_smoke_skip_reason }}
+        run: |
+          if [[ -z "${SKIP_REASON//[[:space:]]/}" ]]; then
+            echo "::error title=No reason::skip_pre_release_smoke needs pre_release_smoke_skip_reason; nothing was released"
+            exit 1
+          fi
+          {
+            echo "## Pre-release smoke skipped"
+            printf 'Reason: %s\n' "${SKIP_REASON}"
+          } >> "${GITHUB_STEP_SUMMARY}"
+          echo "::warning title=Pre-release smoke skipped::the reason is in the run summary"
 
       - name: Checkout code
         uses: actions/checkout@v7
@@ -187,6 +218,8 @@ jobs:
       # Port 5173 because the prod CDN's CORS allows http://localhost:5173.
       # Order and target are pinned by hostingRollbackWorkflow.test.ts.
       - name: Smoke the build before release
+        id: pre_smoke
+        if: env.SKIP_PRE_SMOKE != 'true'
         run: |
           set -euo pipefail
           nohup firebase emulators:start --only hosting:production \
@@ -213,6 +246,16 @@ jobs:
         env:
           BASE_URL: http://localhost:5173
           CDN_BASE_URL: https://cdn.taverns.red
+
+      # Screenshots and first-retry traces, as pr-preview.yml keeps them.
+      - name: Upload the pre-release smoke results on failure
+        if: ${{ failure() && steps.actor.outcome == 'success' && steps.pre_smoke.outcome == 'failure' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-results-pre-release-attempt-${{ github.run_attempt }}
+          path: frontend/test-results/
+          retention-days: 3
+          if-no-files-found: ignore
 
       # Fail fast with an actionable error if the production site is missing
       # (new projects get no default Hosting site since 2026-10-15). Checks

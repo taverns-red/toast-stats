@@ -13,6 +13,8 @@ export interface Run {
   name: string
   vitestArgs: string[]
   files: string[]
+  /** Run the whole suite: a source file of the workspace was deleted. */
+  all: boolean
 }
 
 export interface PrePushDeps {
@@ -57,12 +59,23 @@ const WORKSPACES = [
 /** Files vitest can follow through imports. */
 const MODULE = /\.(m|c)?[jt]sx?$|\.(json|css)$/
 
+const TEST_FILE = /\.(test|spec|smoke)\.[^/]*$/
+
 /**
  * The files the push changes, deletions left out. An existing branch is
  * compared with its remote sha, a new one with where it left origin/main.
  * Null when neither base can be worked out.
  */
 export function changedFiles(stdin: string, git: Git): string[] | null {
+  return diffFiles(stdin, git, ['--diff-filter=d'])
+}
+
+/** The files the push deletes, a rename's old path included. */
+export function deletedFiles(stdin: string, git: Git): string[] | null {
+  return diffFiles(stdin, git, ['--diff-filter=D', '--no-renames'])
+}
+
+function diffFiles(stdin: string, git: Git, filter: string[]): string[] | null {
   const refs = stdin
     .split('\n')
     .map(line => line.trim().split(/\s+/))
@@ -73,8 +86,10 @@ export function changedFiles(stdin: string, git: Git): string[] | null {
     }))
   if (refs.length === 0) refs.push({ local: 'HEAD', remote: '' })
 
+  // -z: line output quotes non-ASCII names, which would then match nothing.
+  // Pinned by the real-git case in prePushSelection.test.ts.
   const diff = (base: string, head: string) =>
-    git(['diff', '--name-only', '--diff-filter=d', base, head])
+    git(['diff', '-z', '--name-only', ...filter, base, head])
 
   const files = new Set<string>()
   for (const { local, remote } of refs) {
@@ -85,18 +100,26 @@ export function changedFiles(stdin: string, git: Git): string[] | null {
       out = base ? diff(base, local) : null
     }
     if (out === null) return null
-    for (const file of out.split('\n')) if (file) files.add(file)
+    for (const file of out.split('\0')) if (file) files.add(file)
   }
   return [...files]
 }
 
-/** One `vitest related` run per workspace with changed modules. */
-export function planRuns(files: string[]): Run[] {
-  return WORKSPACES.map(({ name, prefix, vitestArgs }) => ({
-    name,
-    vitestArgs,
-    files: files.filter(f => f.startsWith(prefix) && MODULE.test(f)),
-  })).filter(run => run.files.length > 0)
+/**
+ * One run per workspace with changed or deleted modules. `vitest related`
+ * cannot follow an import of a deleted file, so a deleted source file runs
+ * the workspace's whole suite.
+ */
+export function planRuns(files: string[], deleted: string[] = []): Run[] {
+  return WORKSPACES.map(({ name, prefix, vitestArgs }) => {
+    const inWorkspace = (f: string) => f.startsWith(prefix) && MODULE.test(f)
+    return {
+      name,
+      vitestArgs,
+      files: files.filter(inWorkspace),
+      all: deleted.some(f => inWorkspace(f) && !TEST_FILE.test(f)),
+    }
+  }).filter(run => run.all || run.files.length > 0)
 }
 
 const locked = (command: string[]) => ['sh', 'scripts/test-lock.sh', ...command]
@@ -104,7 +127,8 @@ const locked = (command: string[]) => ['sh', 'scripts/test-lock.sh', ...command]
 /** Returns the hook's exit code. */
 export function runPrePush(deps: PrePushDeps): number {
   const files = changedFiles(deps.stdin, deps.git)
-  if (files === null) {
+  const deleted = deletedFiles(deps.stdin, deps.git)
+  if (files === null || deleted === null) {
     deps.log(
       'pre-push: could not work out what changed, so running the frontend unit tests.'
     )
@@ -120,7 +144,7 @@ export function runPrePush(deps: PrePushDeps): number {
     )
   }
 
-  const runs = planRuns(files)
+  const runs = planRuns(files, deleted)
   if (runs.length === 0) {
     deps.log(
       'pre-push: no testable files changed, so no tests to run here (CI runs the full suite).'
@@ -130,23 +154,25 @@ export function runPrePush(deps: PrePushDeps): number {
 
   for (const run of runs) {
     deps.log(
-      `pre-push: ${run.name}: tests related to ${run.files.length} changed file(s).`
+      run.all
+        ? `pre-push: ${run.name}: a source file was deleted, so running all its tests.`
+        : `pre-push: ${run.name}: tests related to ${run.files.length} changed file(s).`
     )
-    const status = deps.run(
-      locked([
-        'npx',
-        'vitest',
-        'related',
-        '--run',
-        ...run.vitestArgs,
-        // 2 workers: parallel pushes overloaded the shared machine (#3121).
-        '--maxWorkers=2',
-        // A changed file no test imports is a pass here. CI's full run keeps
-        // passWithNoTests off (vitestZeroTestsGuard.test.ts).
-        '--passWithNoTests',
-        ...run.files.map(f => `${deps.cwd}/${f}`),
-      ])
-    )
+    // 2 workers: parallel pushes overloaded the shared machine (#3121).
+    const workers = '--maxWorkers=2'
+    const command = run.all
+      ? ['--run', ...run.vitestArgs, workers]
+      : [
+          'related',
+          '--run',
+          ...run.vitestArgs,
+          workers,
+          // A changed file no test imports is a pass here. CI's full run keeps
+          // passWithNoTests off (vitestZeroTestsGuard.test.ts).
+          '--passWithNoTests',
+          ...run.files.map(f => `${deps.cwd}/${f}`),
+        ]
+    const status = deps.run(locked(['npx', 'vitest', ...command]))
     if (status !== 0) return status
   }
   return 0

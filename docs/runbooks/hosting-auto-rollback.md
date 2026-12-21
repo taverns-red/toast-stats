@@ -16,6 +16,7 @@ is separate: see [data-restore.md](data-restore.md).
 1. **Install Chromium**, **Build production**, then **Smoke the build before
    release**: the build is served locally and `e2e/staging.smoke.ts` runs
    against it with prod data. If any of these fails, nothing is deployed.
+   A dispatch can skip the smoke (see "How to override it").
 2. **Record the live Hosting version** —
    `scripts/hosting-release.ts record production` reads the version the
    live channel serves now (`firebase hosting:channel:list --json`, the
@@ -91,6 +92,23 @@ What the issue's outcome line means:
   retained one, so the default retention is enough.
 
 ## How to override it
+
+### Skip the smoke before release
+
+The smoke reads the live CDN and a fixed test club (`01479548` in District
+61). Skip it only when one of those is what failed, not the build. Dispatch
+Deploy (Actions → Deploy → Run workflow) with `skip_pre_release_smoke: true`
+and a `pre_release_smoke_skip_reason`. An empty reason fails the run before
+anything is released. The reason goes to the run summary.
+
+Only the smoke before release is skipped. The build, the smoke of the new
+release and the rollback still run. A release started by release-please can
+never skip.
+
+If the CDN is still down, the smoke of the new release fails too and rolls
+it back.
+
+### Skip the rollback
 
 The rollback is skipped (the issue is still filed and the job still fails)
 when either is set:

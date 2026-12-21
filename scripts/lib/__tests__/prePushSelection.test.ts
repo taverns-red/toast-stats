@@ -272,7 +272,7 @@ describe('runPrePush (#3604)', () => {
       'scripts/lib/gone.ts',
     ])
     expect(runPrePush(d)).toBe(0)
-    expect(commands.map(c => c.slice(3))).toEqual([
+    expect(commands.map(c => c.slice(4))).toEqual([
       expect.arrayContaining(['related', '/repo/frontend/src/b.ts']),
       ['--run', '--config', 'scripts/vitest.config.ts', '--maxWorkers=2'],
     ])
