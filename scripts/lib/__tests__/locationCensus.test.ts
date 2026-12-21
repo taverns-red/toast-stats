@@ -184,6 +184,8 @@ describe('countKeys (#3460)', () => {
       streetNoDigit: 1,
       coordinates: 0,
       coordinatesOver3dp: 0,
+      unrecognisedStreet: 0,
+      unrecognisedCoordinate: 0,
     })
     expect(countKeys(reports).locationNonEmpty).toBe(3)
     expect(countKeys(analytics)).toMatchObject({
@@ -288,6 +290,126 @@ describe('runCensus counts street and coordinates per family (#3593)', () => {
   })
 })
 
+describe('countKeys reports shapes it does not recognise (#3593)', () => {
+  const street = (v: unknown) => countKeys(v).unrecognisedStreet
+  const coordinate = (v: unknown) => countKeys(v).unrecognisedCoordinate
+
+  it.each([
+    ['Address.Street', { Address: { Street: 'x' } }],
+    ['street beside a flat address', { address: 'Ottawa', street: 'x' }],
+    ['a flat address string', { address: '12 Example' }],
+    ['a street that is not text', { address: { street: ['x'] } }],
+    ['addressLine1', { addressLine1: 'x' }],
+  ])('counts %s as an unrecognised street', (_label, value) => {
+    expect(street(value)).toBeGreaterThan(0)
+    expect(countKeys(value).streetNonEmpty).toBe(0)
+  })
+
+  it.each([
+    ['numeric strings', { coordinates: { lat: '45.12345', lng: '-75.5' } }],
+    ['latitude/longitude', { latitude: 45.12345, longitude: -75.5 }],
+    ['Latitude/Longitude', { Coordinates: { Latitude: 45, Longitude: -75 } }],
+    ['one null', { lat: 45.12345, lng: null }],
+    ['a lone lng', { lng: -75.5 }],
+    ['an array pair', { coordinates: [45.12345, -75.5] }],
+    ['a text pair', { coords: '45.12345,-75.5' }],
+    ['a text world point', { points: [['1', '45.1', '-75.5', '61', 't']] }],
+  ])('counts %s as an unrecognised coordinate', (_label, value) => {
+    expect(coordinate(value)).toBeGreaterThan(0)
+    expect(countKeys(value).coordinates).toBe(0)
+  })
+
+  it('counts none for the shapes it reads, or for empty ones', () => {
+    const value = {
+      a: {
+        address: { street: 'x', city: 'y' },
+        coordinates: { lat: 1, lng: 2 },
+      },
+      b: { address: { street: '' }, lat: null, lng: null },
+      c: { address: {}, coordinates: null, street: null },
+      points: [['1', 45.1, -75.5, '61', 't']],
+    }
+    expect(countKeys(value)).toMatchObject({
+      unrecognisedStreet: 0,
+      unrecognisedCoordinate: 0,
+    })
+  })
+})
+
+describe('runCensus reports what a zero rests on (#3593)', () => {
+  const A = 'snapshots/2026-10-11/district_61.json'
+  const B = 'snapshots/2026-10-11/clubs-by-region/07.json'
+  const C =
+    'snapshots/2026-10-12/analytics/district_61_performance-targets.json'
+  const D = 'snapshots/2026-10-12/analytics/district_61_membership.json'
+  const objects: CensusObject[] = [
+    obj(A, { clubs: [{ coordinates: { lat: 45.12345, lng: -75.5 } }] }),
+    obj(B, { clubs: [{ lat: 45.1, lng: -75.5 }] }),
+    obj(C, { a: { address: { street: STREET_SENTINEL } } }),
+    obj(D, { a: { Address: { Street: STREET_SENTINEL }, latitude: 45.12345 } }),
+    obj('snapshots/2026-10-11/notes.txt', STREET_SENTINEL),
+    obj('snapshots/2026-10-11/district_61.json.bak', STREET_SENTINEL),
+    obj('snapshots/latest.json', district),
+    obj('snapshots/2030-01-01/notes.txt', STREET_SENTINEL),
+  ]
+  const run = () =>
+    runCensus(objects, {
+      bucket: 'toast-stats-data-ca',
+      scope: 'all',
+      from: null,
+      to: '2026-12-31',
+      concurrency: 1,
+      log: () => {},
+    })
+
+  it('shows unrecognised keys per family', async () => {
+    const result = await run()
+    expect(result.summary.families['snapshot:membership-legacy']).toMatchObject(
+      { unrecognisedStreet: 1, unrecognisedCoordinate: 1 }
+    )
+    expect(result.markdown).toContain(
+      '| snapshot:membership-legacy | 0 | 0 | 0 | 0 | 0 | 1 | 1 |'
+    )
+  })
+
+  it('keeps files with coordinates and no street in the per-date CSV', async () => {
+    const { perDateCsv } = await run()
+    expect(perDateCsv.trim().split('\n')).toEqual([
+      'date,family,objectsWithLocation,locationRows,objectsWithStreet,streetRows,objectsWithCoordinates,coordinatePairs,objectsWithCoordinatesOver3dp,coordinatePairsOver3dp,unrecognisedStreetKeys,unrecognisedCoordinateKeys',
+      '2026-10-11,snapshot:clubs-by-region,0,0,0,0,1,1,0,0,0,0',
+      '2026-10-11,snapshot:district,0,0,0,0,1,1,1,1,0,0',
+      '2026-10-12,snapshot:membership-legacy,0,0,0,0,0,0,0,0,1,1',
+      '2026-10-12,snapshot:other,0,0,1,1,0,0,0,0,0,0',
+    ])
+  })
+
+  it('lists the path of every object holding a street or coordinate', async () => {
+    const { objectsCsv } = await run()
+    expect(objectsCsv.trim().split('\n')).toEqual([
+      'path,family,locationRows,streetRows,coordinatePairs,coordinatePairsOver3dp,unrecognisedStreetKeys,unrecognisedCoordinateKeys',
+      `${B},snapshot:clubs-by-region,0,0,1,0,0,0`,
+      `${A},snapshot:district,0,0,1,1,0,0`,
+      `${D},snapshot:membership-legacy,0,0,0,0,1,1`,
+      `${C},snapshot:other,0,1,0,0,0,0`,
+    ])
+  })
+
+  it('counts the names it skipped, without printing them or a value', async () => {
+    const result = await run()
+    expect(result.summary.skipped).toEqual({ notJson: 2, undated: 1 })
+    expect(result.markdown).toContain(
+      'Skipped under snapshots/: 2 not .json, 1 without a date.'
+    )
+    const outputs = [
+      JSON.stringify(result.summary),
+      result.markdown,
+      result.perDateCsv,
+      result.objectsCsv,
+    ].join('\n')
+    expect(outputs).not.toMatch(/SENTINEL|45\.12|latest\.json|notes\.txt/)
+  })
+})
+
 describe('runCensus (#3460)', () => {
   it('counts files and rows with non-empty location per family', async () => {
     const { result } = await runFixture()
@@ -331,19 +453,19 @@ describe('runCensus (#3460)', () => {
   it('lists the paths of objects that carry non-empty location, with row counts', async () => {
     const { result } = await runFixture()
     expect(result.objectsCsv.trim().split('\n')).toEqual([
-      'path,family,locationRows',
-      'snapshots/2019-06-30/district_61_reports.json,snapshot:reports,3',
-      'snapshots/2026-10-11/analytics/district_61_analytics.json,snapshot:analytics,1',
-      'snapshots/2026-10-11/district_61.json,snapshot:district,2',
-      'snapshots/2026-10-12/district_61.json,snapshot:district,2',
-      'snapshots/2026-10-31/revisions/2026-11-04/district_61.json,revisions:district,2',
+      'path,family,locationRows,streetRows,coordinatePairs,coordinatePairsOver3dp,unrecognisedStreetKeys,unrecognisedCoordinateKeys',
+      'snapshots/2019-06-30/district_61_reports.json,snapshot:reports,3,0,0,0,0,0',
+      'snapshots/2026-10-11/analytics/district_61_analytics.json,snapshot:analytics,1,0,0,0,0,0',
+      'snapshots/2026-10-11/district_61.json,snapshot:district,2,3,0,0,0,0',
+      'snapshots/2026-10-12/district_61.json,snapshot:district,2,3,0,0,0,0',
+      'snapshots/2026-10-31/revisions/2026-11-04/district_61.json,revisions:district,2,3,0,0,0,0',
     ])
   })
 
   it('writes a per-date CSV of counts', async () => {
     const { result } = await runFixture()
     expect(result.perDateCsv.split('\n')[0]).toBe(
-      'date,family,objectsWithLocation,locationRows,objectsWithStreet,streetRows'
+      'date,family,objectsWithLocation,locationRows,objectsWithStreet,streetRows,objectsWithCoordinates,coordinatePairs,objectsWithCoordinatesOver3dp,coordinatePairsOver3dp,unrecognisedStreetKeys,unrecognisedCoordinateKeys'
     )
     expect(result.perDateCsv).toContain('2026-10-11,snapshot:district,1,2,1,3')
   })

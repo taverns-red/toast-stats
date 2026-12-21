@@ -35,6 +35,8 @@ export interface KeyCounts {
   /** Latitude and longitude pairs. */
   coordinates: number
   coordinatesOver3dp: number
+  unrecognisedStreet: number
+  unrecognisedCoordinate: number
 }
 
 export interface CensusObject {
@@ -63,6 +65,7 @@ export interface CensusSummary {
   to: string | null
   objectsInScope: number
   families: Record<string, FamilyTotals>
+  skipped: { notJson: number; undated: number }
   errors: number
 }
 
@@ -138,6 +141,8 @@ const zero = (): KeyCounts => ({
   streetNoDigit: 0,
   coordinates: 0,
   coordinatesOver3dp: 0,
+  unrecognisedStreet: 0,
+  unrecognisedCoordinate: 0,
 })
 
 const nonEmpty = (v: unknown): v is string =>
@@ -318,6 +323,7 @@ export async function runCensus(
     to: opts.to,
     objectsInScope: inScope.length,
     families: sortedFamilies,
+    skipped: { notJson: 0, undated: 0 },
     errors: [...families.values()].reduce((n, t) => n + t.errors, 0),
   }
 
