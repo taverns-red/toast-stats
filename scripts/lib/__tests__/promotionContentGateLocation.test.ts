@@ -399,3 +399,52 @@ describe('a month-end close over an older month end is not held (#3593)', () => 
     }
   })
 })
+
+describe('a month-end close over a precise month end is not held (#3593)', () => {
+  it('passes revision 0 taken from a district file with long coordinates', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-revision-point-'))
+    const write = (dir: string, meta: object, body: unknown) => {
+      fs.mkdirSync(dir, { recursive: true })
+      fs.writeFileSync(
+        path.join(dir, 'metadata.json'),
+        JSON.stringify({
+          createdAt: '2026-11-30T13:00:00.000Z',
+          dataAsOfDate: '2026-11-30',
+          successfulDistricts: ['61'],
+          ...meta,
+        })
+      )
+      fs.writeFileSync(path.join(dir, 'district_61.json'), JSON.stringify(body))
+    }
+    try {
+      const prior = path.join(tmp, 'prior')
+      write(
+        prior,
+        {},
+        snapshot({
+          clubId: '1234',
+          coordinates: { lat: 45.42197, lng: -75.69486 },
+        })
+      )
+      write(
+        path.join(tmp, 'snapshots', '2026-11-30'),
+        { isClosingPeriodData: true, collectionDate: '2026-12-01' },
+        snapshot({ clubId: '1234' })
+      )
+      await recordRevision({
+        snapshotsDir: path.join(tmp, 'snapshots'),
+        date: '2026-11-30',
+        asOf: '2026-12-01',
+        priorSnapshotDir: prior,
+      })
+
+      const rel = 'snapshots/2026-11-30/revisions/2026-11-30/district_61.json'
+      const zero = JSON.parse(
+        fs.readFileSync(path.join(tmp, rel), 'utf-8')
+      ) as unknown
+      expect(gate(rel, zero, true)).toBeNull()
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+})
