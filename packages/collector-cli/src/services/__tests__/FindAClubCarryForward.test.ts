@@ -31,6 +31,7 @@ import {
 } from '../FindAClubCarryForward.js'
 import { mergeFacIntoSnapshot } from '../FindAClubMerger.js'
 import type { DistrictSnapshot } from '../../types/findAClub.js'
+import { parseCoordinates } from '@taverns-red/shared-contracts'
 
 type Row = Record<string, unknown>
 
@@ -64,8 +65,8 @@ function stripped(snap: DistrictSnapshot): DistrictSnapshot {
 /**
  * The fixture as today's FAC parse would write it. Prod's 2026-10-10 merge
  * kept a trailing space in club 9560's city ("Kingston "); scrubFacText
- * (#2157, later) trims it. That trim is the only difference, so the carried
- * snapshot is checked against this, not against the raw fixture.
+ * (#2157, later) trims it, and coordinates are rounded (#3593). Those are the
+ * only differences, so the carried snapshot is checked against this, not against the raw fixture.
  */
 function freshlyScrubbed(snap: DistrictSnapshot): DistrictSnapshot {
   const out = clone(snap)
@@ -73,13 +74,15 @@ function freshlyScrubbed(snap: DistrictSnapshot): DistrictSnapshot {
     for (const r of rows(out, key)) {
       const a = r['address'] as Row | undefined
       if (a && typeof a['city'] === 'string') a['city'] = a['city'].trim()
+      const at = parseCoordinates(r['coordinates'])
+      if (at) r['coordinates'] = at
     }
   }
   return out
 }
 
 describe('the fixture', () => {
-  it('differs from its fresh-scrubbed form only by the city trim', () => {
+  it('differs from its fresh-scrubbed form by the city trim and rounding', () => {
     expect(rows(ENRICHED, 'clubs')[1]!['address']).toMatchObject({
       city: 'Kingston ',
     })
@@ -141,7 +144,7 @@ describe('carryForwardFac', () => {
     const out = carryForwardFac(rebuilt, ENRICHED).snapshot
     expect(rows(out, 'clubs')[0]!['membershipCount']).toBe(99)
     expect(rows(out, 'clubs')[0]!['coordinates']).toEqual(
-      rows(ENRICHED, 'clubs')[0]!['coordinates']
+      rows(freshlyScrubbed(ENRICHED), 'clubs')[0]!['coordinates']
     )
     expect(rows(out, 'clubPerformance')[0]!['Active Members']).toBe('99')
     expect(rows(out, 'clubPerformance')[0]!['meetingDay']).toBe(

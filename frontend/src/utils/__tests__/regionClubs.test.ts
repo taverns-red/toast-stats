@@ -40,7 +40,7 @@ describe('toRegionClubs', () => {
       isProvisionallyDistinguished: false,
       clubStatus: 'Active',
       membershipBase: 57,
-      coordinates: { lat: 46.83998, lng: -71.28312 },
+      coordinates: { lat: 46.84, lng: -71.283 },
     })
     // One-point trends at the shard's own (logical) date.
     expect(sainteFoy.membershipTrend).toEqual([

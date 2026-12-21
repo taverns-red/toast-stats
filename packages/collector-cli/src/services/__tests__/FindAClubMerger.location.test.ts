@@ -126,7 +126,7 @@ describe('mergeFacIntoSnapshot — club location rule (#2160)', () => {
     for (const rows of [data.clubs, data.clubPerformance]) {
       const voya = find(rows, '28675595')
       expect(voya['meetsOnline']).toBe(true)
-      expect(voya['coordinates']).toEqual({ lat: 41.8526, lng: -72.6437 })
+      expect(voya['coordinates']).toEqual({ lat: 41.853, lng: -72.644 })
     }
   })
 
@@ -144,13 +144,13 @@ describe('mergeFacIntoSnapshot — club location rule (#2160)', () => {
       tiClub('28675595', 'Windsor', 'CT', 19.18947, 72.95207, 'Online')
     )
     expect(find(data.clubs, '00004507')['coordinates']).toEqual({
-      lat: 41.40425,
-      lng: -74.32391,
+      lat: 41.404,
+      lng: -74.324,
     })
     expect(find(data.clubs, '00004507')).not.toHaveProperty('meetsOnline')
     expect(find(data.clubPerformance, '00000315')['coordinates']).toEqual({
-      lat: 41.65899,
-      lng: -73.93067,
+      lat: 41.659,
+      lng: -73.931,
     })
   })
 })

@@ -36,6 +36,7 @@ import { gunzipSync } from 'node:zlib'
 import {
   normalizeClubId,
   omitClubContactFields,
+  parseCoordinates,
 } from '@taverns-red/shared-contracts'
 import {
   TI_CLUB_NUMBER_KEY,
@@ -131,6 +132,12 @@ function scrubCarried(picked: Row): Row {
       scrubKey(a, k, scrubFacText)
     if (Object.keys(a).length > 0) out['address'] = a
     else delete out['address']
+  }
+  // A prior copy may predate the rounding (FindAClubCarryForward.test.ts).
+  if ('coordinates' in out) {
+    const at = parseCoordinates(out['coordinates'])
+    if (at) out['coordinates'] = at
+    else delete out['coordinates']
   }
   scrubKey(out, 'meetingDay', scrubFacText)
   scrubKey(out, 'meetingTime', scrubFacText)

@@ -635,6 +635,8 @@ export { districtDisplayName, isUndistrictedId } from './naming/districtName.js'
 // out-of-range values all count as "no coordinates".
 export {
   parseCoordinates,
+  roundCoordinate,
+  COORDINATE_DECIMALS,
   hasCoordinates,
   type LatLng,
 } from './geo/coordinates.js'

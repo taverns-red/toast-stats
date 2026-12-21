@@ -64,6 +64,7 @@ import {
   ReconciliationRevisionIndexSchema,
   repairReportsPlaceText,
   ReportsRollupsSchema,
+  roundCoordinate,
   type RegionRollupFigures,
   validateAllDistrictsRankings,
 } from '@taverns-red/shared-contracts'
@@ -1716,6 +1717,39 @@ function checkNoClubLocation(path: string, value: unknown): string | null {
   return `${date} ${file}: club ${hit.club} (${hit.path}) carries a free-text location; it can hold people's names and is never promoted (#3472, #3460)`
 }
 
+/**
+ * The club id of the first point finer than the published precision: an
+ * object's `lat`/`lng`, or a world-points `[id, lat, lng, …]` tuple.
+ */
+function findFineCoordinate(node: unknown, club = '?'): string | null {
+  if (typeof node !== 'object' || node === null) return null
+  const fine = (v: unknown) => typeof v === 'number' && roundCoordinate(v) !== v
+  const row = node as Record<string, unknown>
+  const id = row['clubId'] ?? row['Club Number'] ?? row['id'] ?? row['0']
+  const here =
+    typeof id === 'string' && /^[A-Za-z0-9]{1,12}$/.test(id) ? id : club
+  const tuple = Array.isArray(node) && typeof node[0] === 'string'
+  if (fine(row['lat']) || fine(row['lng'])) return here
+  if (tuple && (fine(node[1]) || fine(node[2]))) return here
+  for (const child of Object.values(row)) {
+    const hit = findFineCoordinate(child, here)
+    if (hit !== null) return hit
+  }
+  return null
+}
+
+/**
+ * A written file must carry no club point finer than about 100 m: it can give
+ * away a home address (#3593). Never names the point.
+ */
+function checkCoordinatePrecision(path: string, value: unknown): string | null {
+  if (!LOCATION_FAMILIES.some(f => f.test(path))) return null
+  const club = findFineCoordinate(value)
+  return club === null
+    ? null
+    : `${path}: club ${club} has coordinates finer than 3 decimal places, which are never promoted (#3593)`
+}
+
 function checkLatest(value: unknown): string | null {
   const date = (value as { latestSnapshotDate?: unknown } | null)
     ?.latestSnapshotDate
@@ -1752,6 +1786,8 @@ export function checkObject(
   if (check.expectedSha256 !== undefined) {
     const location = checkNoClubLocation(check.path, value)
     if (location !== null) return location
+    const precision = checkCoordinatePrecision(check.path, value)
+    if (precision !== null) return precision
   }
 
   switch (check.kind) {
