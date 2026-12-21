@@ -1,29 +1,14 @@
 #!/usr/bin/env sh
-# Pre-push gate restored 2026-05-23 (#482); made path-aware 2026-05-25 (#720).
+# Pre-push gate (#482, #720). Runs only the tests related to the pushed
+# changes (#3604, ops ADR 0028 in taverns-red/ops). CI runs the full suite and
+# is the gate of record.
 #
-# Runs the fast `unit` vitest project only. The full suite was removed in
-# May (exit 0) because the page-mount / journey / axe tests saturated worker
-# threads on multi-core dev machines and made the gate chronically flaky
-# (Lesson 53; tasks/473-flaky-prepush-diagnosis-2026-05-11.md).
+# What it picks and runs is in scripts/lib/prePushSelection.ts: a
+# `vitest related` run per changed workspace, through scripts/test-lock.sh,
+# capped at 2 workers. A push with no testable files skips. This is not a
+# --no-verify bypass.
 #
-# #482 split vitest into first-class `unit` and `integration` projects. The
-# `unit` project runs well under the 30s pre-push budget (~18-20s on a 10-core
-# Mac) with zero variance across 10 runs — fast and reliable enough to gate
-# every push. The heavy `integration` project still runs in CI (which runs both
-# projects with --coverage), so nothing is lost as the gate of record; this is
-# purely a fast inner-loop signal.
-#
-# Path-aware (#720): mirrors the CI/Deploy `paths-ignore` set from #704
-# (**/*.md, tasks/**, docs/**, .gitignore, LICENSE). When EVERY file in the
-# push range is non-code, skip `test:unit`. This is NOT a --no-verify bypass —
-# there is genuinely nothing code-relevant to test, exactly as CI now skips the
-# same pushes. CI remains the gate of record. ALL-not-ANY: a mixed code+docs
-# push runs the gate. Ambiguous ranges (new branch / no remote ref / deletion /
-# empty stdin) default to RUNNING the gate, never to skipping.
-#
-# POSIX sh only: husky runs this with `sh -e`, so no bashisms ([[ ]], +=,
-# pipefail). The classifier is scripts/lib/changedFilesGate.ts (unit-tested),
-# invoked via the CLI bridge so there is no parallel bash reimplementation.
+# POSIX sh only: husky runs this with `sh -e`.
 set -eu
 
 # A fresh worktree has no node_modules until `npm install` (#3124). Stop with
@@ -33,51 +18,5 @@ if [ ! -d node_modules ]; then
   exit 1
 fi
 
-ZERO='0000000000000000000000000000000000000000'
-
-run_gate() {
-  # Cap workers at 2 (#3121): parallel builder pushes overloaded the shared
-  # Mac. Same `unit` project, nothing skipped; CI calls vitest directly.
-  # Run through scripts/test-lock.sh: this repo's one-run lock, then a machine
-  # slot (ops#425). A caller already inside test-lock.sh passes straight
-  # through. Its exit 75 (no slot in 20 min) fails the push; there is no
-  # unthrottled fallback. Tested in prePushHook.test.ts.
-  exec sh scripts/test-lock.sh npm run test:unit --workspace=frontend -- --maxWorkers=2
-}
-
-# git feeds pre-push one line per ref on stdin:
-#   <local ref> <local sha> <remote ref> <remote sha>
-changed=''
-saw_ref=0
-while read -r local_ref local_sha remote_ref remote_sha; do
-  [ -z "$local_ref" ] && continue
-  saw_ref=1
-
-  # Deletion of a remote ref (local sha all-zeros): nothing to push for it.
-  [ "$local_sha" = "$ZERO" ] && continue
-
-  # New branch on the remote (remote sha all-zeros): no base to diff against →
-  # ambiguous, fall back to running the gate.
-  [ "$remote_sha" = "$ZERO" ] && run_gate
-
-  # Files changed in the range being pushed. If the diff can't be computed
-  # (e.g. remote sha not present locally), fall back to running the gate.
-  if ! files=$(git diff --name-only "$remote_sha" "$local_sha" 2>/dev/null); then
-    run_gate
-  fi
-  changed="$changed$files
-"
-done
-
-# No refs on stdin, or every ref was a deletion → nothing to test, but default
-# to running the gate (safe default; the no-op test run is cheap).
-if [ "$saw_ref" -eq 0 ] || [ -z "$(printf '%s' "$changed" | tr -d '[:space:]')" ]; then
-  run_gate
-fi
-
-if printf '%s' "$changed" | npx tsx scripts/changed-files-gate.ts is-docs-only; then
-  echo "pre-push: docs/lessons-only push — skipping test:unit (CI is the gate of record)."
-  exit 0
-fi
-
-run_gate
+# git's ref lines arrive on stdin and pass straight through to the runner.
+exec npx tsx scripts/pre-push-tests.ts

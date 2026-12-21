@@ -15,6 +15,10 @@
 #      entry points (workflow_dispatch and the release-please workflow_call)
 #      get from the job below, and it has no Cloud Storage access.
 #
+# Pre-release smoke (#3604): the production build is served inside the runner
+# and the Playwright smoke runs against it; a failure stops the job before
+# anything is released.
+#
 # Auto-rollback (#2492): the job records the live Hosting version before
 # `firebase deploy`, smokes the core path for ~10 minutes after it, and on a
 # failed smoke re-releases the recorded version, smokes that, files or
@@ -75,7 +79,8 @@ jobs:
       contents: read # checkout and `git log`; nothing pushes
       id-token: write # Workload Identity Federation (GCP auth)
       issues: write # hosting-rollback alert issue (#2492)
-    # Build + deploy + ~10 min smoke + rollback + restored smoke (#2492).
+    # Build + pre-release smoke + deploy + ~10 min smoke + rollback +
+    # restored smoke (#2492, #3604).
     timeout-minutes: 45
     env:
       # 'off' skips the auto-rollback (the issue is still filed and the job
@@ -167,8 +172,47 @@ jobs:
 
       # Before the deploy: if the browser cannot be installed, nothing is
       # released, so a release is never left live without its smoke (#2492).
-      - name: Install Chromium for the post-deploy smoke
+      - name: Install Chromium for the smokes
         run: npx playwright install --with-deps chromium
+
+      # Production builds read the prod CDN; the target is explicit so OG
+      # stubs never depend on a script default (#2982).
+      - name: Build production
+        run: VITE_CDN_BASE_URL=https://cdn.taverns.red npm run build:frontend
+        env:
+          VITE_APP_VERSION: v${{ steps.pkg.outputs.version }}
+
+      # The gate (#3604): the build that will be released, served with
+      # firebase.json's production headers and rewrites, on real prod data.
+      # Port 5173 because the prod CDN's CORS allows http://localhost:5173.
+      # Order and target are pinned by hostingRollbackWorkflow.test.ts.
+      - name: Smoke the build before release
+        run: |
+          set -euo pipefail
+          nohup firebase emulators:start --only hosting:production \
+            --project default > "${RUNNER_TEMP}/hosting-emulator.log" 2>&1 &
+          UPSTREAM=http://127.0.0.1:5050 PORT=5173 \
+            nohup node scripts/preview-local-server.mjs \
+            > "${RUNNER_TEMP}/preview-local-server.log" 2>&1 &
+          ready=false
+          for _ in $(seq 1 90); do
+            if curl -fs -o /dev/null "${BASE_URL}/district/61"; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "${ready}" != "true" ]; then
+            echo "::error::the local build did not answer ${BASE_URL} within 90 s; nothing was released"
+            cat "${RUNNER_TEMP}/hosting-emulator.log" \
+              "${RUNNER_TEMP}/preview-local-server.log" || true
+            exit 1
+          fi
+          npx playwright test --config frontend/playwright.config.ts \
+            --project=smoke e2e/staging.smoke.ts
+        env:
+          BASE_URL: http://localhost:5173
+          CDN_BASE_URL: https://cdn.taverns.red
 
       # Fail fast with an actionable error if the production site is missing
       # (new projects get no default Hosting site since 2026-10-15). Checks
@@ -185,13 +229,10 @@ jobs:
         env:
           PROJECT: ${{ secrets.GCP_PROJECT_ID }}
 
-      - name: Build and deploy production
+      - name: Deploy production
         id: deploy
         run: |
           set -o pipefail
-          # Production builds read the prod CDN; the target is explicit so
-          # OG stubs never depend on a script default (#2982).
-          VITE_CDN_BASE_URL=https://cdn.taverns.red npm run build:frontend
           # firebase-tools exits non-zero when the finalized version already IS the
           # live version (unchanged frontend content, or an internal retry re-issuing
           # the release after it already succeeded). Hosting then already serves the
@@ -206,8 +247,6 @@ jobs:
             exit 1
           fi
           echo "deployed_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
-        env:
-          VITE_APP_VERSION: v${{ steps.pkg.outputs.version }}
 
       # ── Auto-rollback (#2492) ──────────────────────
       # Decisions live in scripts/lib/hostingRollback.ts (unit-tested); the
