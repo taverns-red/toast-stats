@@ -225,7 +225,7 @@ describe('buildLocalStanding (#3448)', () => {
     levelRow('2', [5, 2, 1, 1, 0, 0]), // 9
     levelRow('3', [1, 0, 0, 0, 0, 0]), // 1
     // club 4 has no raw row
-    levelRow('5', [3, 0, 0, 0, 0, 0]), // 3
+    { ...levelRow('5', [3, 0, 0, 0, 0, 0]), 'Mem. Base': 0 }, // 3
   ]
 
   it('ranks the club within its Area, Division and District', () => {

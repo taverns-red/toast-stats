@@ -475,7 +475,10 @@ describe('buildGlobalClubRace — worldwide value spreads (#3448)', () => {
           ],
           clubPerformance: [
             NEW_HEADERS('3045', [3, 2, 1, 2, 1, 2]),
-            NEW_HEADERS('00000009', [0, 0, 0, 0, 0, 0]),
+            {
+              ...NEW_HEADERS('00000009', [0, 0, 0, 0, 0, 0]),
+              'Mem. Base': '0',
+            },
             // A row whose club is not on the roster is ignored.
             NEW_HEADERS('123456', [9, 9, 9, 9, 9, 9]),
           ],

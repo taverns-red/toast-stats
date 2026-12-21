@@ -14,6 +14,11 @@ import {
 } from '@taverns-red/shared-contracts'
 import { readLevelAwards } from '../analytics/dcpGoalDefinitions.js'
 import { membershipKeptPercent } from './globalClubRace.js'
+import {
+  BASE_COLUMNS,
+  MEMBERS_COLUMNS,
+  reportedCount,
+} from '../transformation/reportedNumber.js'
 
 export type StandingMeasure =
   'membershipKept' | 'netGrowth' | 'levelAwards' | 'members'
@@ -78,21 +83,18 @@ export interface LocalStanding {
 
 export const NOT_AVAILABLE = 'Not available'
 
-const finite = (n: unknown): n is number =>
-  typeof n === 'number' && Number.isFinite(n)
-
 export function clubMeasures(
   club: StandingClub,
   rawRow: ScrapedRecord | null
 ): ClubMeasures {
-  const hasCounts = finite(club.membershipCount) && finite(club.membershipBase)
+  const members = reportedCount(club.membershipCount, rawRow, MEMBERS_COLUMNS)
+  const base = reportedCount(club.membershipBase, rawRow, BASE_COLUMNS)
+  const hasCounts = members !== null && base !== null
   return {
-    membershipKept: hasCounts
-      ? membershipKeptPercent(club.membershipCount, club.membershipBase)
-      : null,
-    netGrowth: hasCounts ? club.membershipCount - club.membershipBase : null,
+    membershipKept: hasCounts ? membershipKeptPercent(members, base) : null,
+    netGrowth: hasCounts ? members - base : null,
     levelAwards: rawRow ? readLevelAwards(rawRow) : null,
-    members: finite(club.membershipCount) ? club.membershipCount : null,
+    members,
   }
 }
 
