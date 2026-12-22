@@ -1,4 +1,5 @@
 import {
+  isPlaceMaybeOnline,
   isShortenedLink,
   scrubPlaceText,
   type MeetingScheduleEntry,
@@ -36,8 +37,9 @@ export interface ClubMeetingInfo {
   /** #3377 — "Not on holidays" when the club says it skips them. */
   holidayNote?: string
   /**
-   * "Meets online" when TI's street is a meeting link; else "Online or
-   * hybrid" / "In person" from allowsVirtualAttendance.
+   * "Meets online" when TI's street is a meeting link; else the
+   * meeting-place sentence for a club isPlaceMaybeOnline accepts; else
+   * "Online or hybrid" / "In person" from allowsVirtualAttendance.
    */
   mode: string | null
   /** City, region, country — never the street (#3593). */
@@ -68,6 +70,9 @@ export interface ClubMeetingSource {
   meetingDay?: string
   meetingTime?: string
   allowsVirtualAttendance?: boolean
+  /** The listing names a meeting place (#3458). */
+  namesMeetingPlace?: boolean
+  meetingFormat?: 'in-person' | 'online' | 'hybrid'
   coordinates?: { lat: number; lng: number }
   meetingSchedule?: readonly MeetingScheduleEntry[] | null
 }
@@ -287,6 +292,11 @@ export function meetingWhen(
   return [when, note].filter(Boolean).join(' · ') || null
 }
 
+/** The wording shared with Red District for this case (#3458). */
+const PLACE_SENTENCE =
+  'This club lists a meeting place, and its listing says you can also ' +
+  'attend online. Ask the club how.'
+
 /**
  * Null when the snapshot carries no displayable FAC field for this club —
  * pre-2026-05-15 dates, dates whose enrichment was stripped, and clubs TI
@@ -310,11 +320,13 @@ export function buildClubMeetingInfo(
 
   const mode = meetsAtLink
     ? 'Meets online'
-    : club.allowsVirtualAttendance === true
-      ? 'Online or hybrid'
-      : club.allowsVirtualAttendance === false
-        ? 'In person'
-        : null
+    : isPlaceMaybeOnline(club)
+      ? PLACE_SENTENCE
+      : club.allowsVirtualAttendance === true
+        ? 'Online or hybrid'
+        : club.allowsVirtualAttendance === false
+          ? 'In person'
+          : null
 
   const { place, note: placeNote } = placeParts([
     publicText(club.address?.city),

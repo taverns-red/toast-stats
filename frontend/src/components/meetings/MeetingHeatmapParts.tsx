@@ -30,6 +30,8 @@ import {
    from 1024 (meetings.css). Every cell prints its count and carries a
    screen-reader value, so colour is never the only signal. */
 
+export const IN_PERSON_OR_PLACE = 'In person, or has a meeting place'
+
 const HOURS = Array.from({ length: 24 }, (_, h) => h)
 
 export const MeetingKpis: React.FC<{
@@ -37,9 +39,18 @@ export const MeetingKpis: React.FC<{
   totalClubs: number
   inPerson: number
   onlineCapable: number
+  /** The in-person count includes clubs with a meeting place (#3458). */
+  withPlace?: boolean
   /** The "Schedule not stated" value: a link where the page lists them. */
   unknown: React.ReactNode
-}> = ({ scheduled, totalClubs, inPerson, onlineCapable, unknown }) => (
+}> = ({
+  scheduled,
+  totalClubs,
+  inPerson,
+  onlineCapable,
+  withPlace = false,
+  unknown,
+}) => (
   <StatTileList family="meetings-kpis" aria-label="Meetings at a glance">
     <StatTile
       family="meetings-kpi"
@@ -48,7 +59,9 @@ export const MeetingKpis: React.FC<{
     />
     <StatTile
       family="meetings-kpi"
-      label="Meet in person"
+      label={
+        withPlace ? 'Meet in person, or have a meeting place' : 'Meet in person'
+      }
       value={inPerson.toLocaleString()}
       hint="incl. hybrid"
     />

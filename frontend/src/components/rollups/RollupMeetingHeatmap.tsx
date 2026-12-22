@@ -14,12 +14,14 @@ import {
   type ScopedMeetingTimes,
 } from '../../utils/meetingTimesRollup'
 import {
+  IN_PERSON_OR_PLACE,
   EveningGapsNote,
   MeetingGrid,
   MeetingKpis,
   MeetingModeSwitch,
   MeetingTable,
 } from '../meetings/MeetingHeatmapParts'
+import { MeetingPlaceNote } from '../meetings/MeetingPlaceNote'
 import {
   clubsText,
   isSlot,
@@ -149,12 +151,18 @@ export const RollupMeetingHeatmap: React.FC<RollupMeetingHeatmapProps> = ({
         totalClubs={sum.clubs}
         inPerson={sum.inPerson}
         onlineCapable={sum.onlineCapable}
+        withPlace={sum.placeClubs > 0}
         unknown={(sum.clubs - sum.scheduled).toLocaleString()}
       />
 
       <MeetingModeSwitch mode={mode} href={href} />
 
       <EveningGapsNote gaps={sum.eveningGaps} mode={mode}>
+        <MeetingPlaceNote
+          mode={mode}
+          counted={sum.placeClubs}
+          leftOut={sum.placeLeftOut}
+        />
         {sum.modeNotStated > 0 && (
           <>
             {' '}
@@ -248,7 +256,9 @@ export const RollupMeetingHeatmap: React.FC<RollupMeetingHeatmapProps> = ({
               <th scope="col">{isRegion ? 'District' : 'Region'}</th>
               <th scope="col">Clubs</th>
               <th scope="col">Schedule listed</th>
-              <th scope="col">In person</th>
+              <th scope="col">
+                {sum.placeClubs > 0 ? IN_PERSON_OR_PLACE : 'In person'}
+              </th>
               <th scope="col">Online-capable</th>
             </tr>
           </thead>

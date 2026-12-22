@@ -176,3 +176,24 @@ describe('ClubWhereItMeets — unreadable address (#2268)', () => {
     )
   })
 })
+
+// #3458 — a mode line longer than a phone line must wrap with the facts.
+describe('ClubWhereItMeets: the mode item on phones', () => {
+  const item = (mode: string) => {
+    render(<ClubWhereItMeets info={{ ...INFO, mode }} />)
+    return screen.getByText(mode).closest('li')
+  }
+
+  it('keeps a short mode whole', () => {
+    expect(item('Online or hybrid')).toHaveClass('club-meets__item--short')
+  })
+
+  it('lets a sentence wrap', () => {
+    expect(
+      item(
+        'This club lists a meeting place, and its listing says you can also ' +
+          'attend online. Ask the club how.'
+      )
+    ).not.toHaveClass('club-meets__item--short')
+  })
+})

@@ -39,6 +39,13 @@ export interface MeetingTimesDistrictView {
   inPerson: number
   onlineCapable: number
   modes: Record<MeetingMode, MeetingTimesGridView>
+  /** Clubs with a meeting place that may also meet online (#3458); absent
+   *  in a district with none and in older files. */
+  place?: MeetingTimesPlaceView
+}
+
+export interface MeetingTimesPlaceView extends MeetingTimesGridView {
+  clubs: number
 }
 
 export interface MeetingTimesView {
@@ -75,8 +82,12 @@ export interface ScopedMeetingTimes {
 export interface MeetingTimesAggregate extends MeetingTimesGridView {
   clubs: number
   scheduled: number
+  /** Includes `placeClubs`. */
   inPerson: number
   onlineCapable: number
+  placeClubs: number
+  /** Those of them the Online view leaves out. */
+  placeLeftOut: number
   max: number
   eveningGaps: MeetingWeekday[]
 }
@@ -140,6 +151,12 @@ function readDistrict(id: string, v: unknown): MeetingTimesDistrictView | null {
     if (!g) return null
     grids[mode] = g
   }
+  const apart = asRecord(d['placeMaybeOnline'])
+  const cells = readGrid(apart)
+  const place =
+    cells && isCount(apart?.['clubs'])
+      ? { ...cells, clubs: apart['clubs'] }
+      : undefined
   return {
     id,
     region,
@@ -148,6 +165,7 @@ function readDistrict(id: string, v: unknown): MeetingTimesDistrictView | null {
     inPerson,
     onlineCapable,
     modes: grids,
+    ...(place && { place }),
   }
 }
 
@@ -248,17 +266,27 @@ export function aggregateMeetingTimes(
   let scheduled = 0
   let inPerson = 0
   let onlineCapable = 0
-  for (const d of districts) {
-    const g = d.modes[mode]
+  let placeClubs = 0
+  let placeLeftOut = 0
+  const add = (g: MeetingTimesGridView) => {
     for (let day = 0; day < 7; day++) {
       const row = sum.counts[day]!
       for (let h = 0; h < 24; h++) row[h] = row[h]! + g.counts[day]![h]!
       sum.noTime[day] = sum.noTime[day]! + g.noTime[day]!
     }
-    sum.modeNotStated += g.modeNotStated
+  }
+  for (const d of districts) {
+    const g = d.modes[mode]
+    add(g)
+    // The published mode grids and `inPerson` leave these clubs out.
+    if (d.place && mode === 'in-person') add(d.place)
+    const apart = mode === 'all' ? 0 : (d.place?.modeNotStated ?? 0)
+    sum.modeNotStated += Math.max(0, g.modeNotStated - apart)
+    placeLeftOut += d.place?.modeNotStated ?? 0
+    placeClubs += d.place?.clubs ?? 0
     clubs += d.clubs
     scheduled += d.scheduled
-    inPerson += d.inPerson
+    inPerson += d.inPerson + (d.place?.clubs ?? 0)
     onlineCapable += d.onlineCapable
   }
   return {
@@ -267,6 +295,8 @@ export function aggregateMeetingTimes(
     scheduled,
     inPerson,
     onlineCapable,
+    placeClubs,
+    placeLeftOut,
     max: Math.max(0, ...sum.counts.flat()),
     eveningGaps: eveningGapsOf(sum.counts),
   }
