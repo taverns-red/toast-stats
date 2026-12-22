@@ -80,6 +80,28 @@ describe('the district heatmap', () => {
   })
 })
 
+describe('a place club with one online and one unstated meeting', () => {
+  const mixed: MeetingClub = {
+    ...place,
+    meetingSchedule: [
+      { day: 'Monday', startTime: '19:00', mode: 'online' },
+      { day: 'Friday', startTime: '19:00' },
+    ],
+  }
+
+  it('puts only the unstated meeting in the In person grid', () => {
+    const map = buildMeetingHeatmap([mixed], 'in-person')
+    expect(map.counts[0]![19]).toBe(0)
+    expect(map.counts[4]![19]).toBe(1)
+  })
+
+  it('is not left out of the Online view', () => {
+    const map = buildMeetingHeatmap([mixed], 'online')
+    expect(map.counts[0]![19]).toBe(1)
+    expect(map.placeLeftOut).toBe(0)
+  })
+})
+
 describe('the region and world heatmaps', () => {
   const view = parseMeetingTimes(recorded) as MeetingTimesView
   const raw = structuredClone(recorded) as unknown as {
@@ -127,6 +149,21 @@ describe('the region and world heatmaps', () => {
     }
   })
 
+  it.each([-1, '3', undefined])(
+    'ignores a block whose clubs value is %j',
+    clubs => {
+      const bad = structuredClone(raw)
+      Object.assign(Object.values(bad.districts)[0]!.placeMaybeOnline!, {
+        clubs,
+      })
+      const after = aggregateMeetingTimes(world(bad), 'in-person')
+      expect(after.placeClubs).toBe(0)
+      expect(after.counts).toEqual(
+        aggregateMeetingTimes(districts, 'in-person').counts
+      )
+    }
+  )
+
   it('reads a recorded file, which has no such count, as before', () => {
     expect(aggregateMeetingTimes(districts, 'in-person').placeClubs).toBe(0)
   })
@@ -154,5 +191,17 @@ describe('the club page', () => {
     expect(buildClubMeetingInfo({ ...club, ...extra })?.mode).toBe(
       'Online or hybrid'
     )
+  })
+})
+
+describe('the club page for a street that is only a meeting link', () => {
+  it('still says the club meets online', () => {
+    const info = buildClubMeetingInfo({
+      clubId: '1',
+      allowsVirtualAttendance: true,
+      namesMeetingPlace: true,
+      address: { street: 'https://us02web.zoom.us/j/0000000000' },
+    })
+    expect(info?.mode).toBe('Meets online')
   })
 })

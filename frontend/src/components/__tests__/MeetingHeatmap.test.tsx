@@ -252,7 +252,7 @@ describe('MeetingHeatmap: a meeting place, may also meet online (#3458)', () => 
   it('words the count truthfully and labels the club', () => {
     show('in-person', { day: 'Monday', hour: 19 })
     expect(
-      screen.getByText('In person, or has a meeting place')
+      screen.getByText('Meet in person, or have a meeting place')
     ).toBeInTheDocument()
     expect(
       screen.getByText('Has a meeting place, may also meet online')
@@ -261,6 +261,31 @@ describe('MeetingHeatmap: a meeting place, may also meet online (#3458)', () => 
       'The in-person count includes 1 club that has a meeting place and may also meet online.'
     )
     expect(screen.queryByText(/don.t say how they meet/)).toBeNull()
+  })
+
+  it('labels only the qualifying club in the cell list', () => {
+    const inPerson: MeetingClub = {
+      clubId: '2',
+      clubName: 'Room',
+      meetingSchedule: [
+        { day: 'Monday', startTime: '19:00', mode: 'in-person' },
+      ],
+    }
+    render(
+      <MemoryRouter>
+        <MeetingHeatmap
+          clubs={[place, inPerson]}
+          districtId="61"
+          mode="in-person"
+          selection={{ day: 'Monday', hour: 19 }}
+          mapContext={{}}
+        />
+      </MemoryRouter>
+    )
+    expect(screen.getByText('Room')).toBeInTheDocument()
+    expect(
+      screen.getAllByText('Has a meeting place, may also meet online')
+    ).toHaveLength(1)
   })
 
   it('says why the Online view leaves it out', () => {

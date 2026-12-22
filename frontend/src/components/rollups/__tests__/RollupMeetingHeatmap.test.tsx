@@ -202,7 +202,7 @@ describe('RollupMeetingHeatmap: a meeting place, may also meet online (#3458)', 
   }
   for (const district of Object.values(raw.districts)) {
     district['placeMaybeOnline'] = {
-      clubs: 1,
+      clubs: 2,
       modeNotStated: 1,
       counts: Array.from({ length: 7 }, () => Array<number>(24).fill(0)),
       noTime: [0, 0, 0, 0, 0, 0, 0],
@@ -213,10 +213,26 @@ describe('RollupMeetingHeatmap: a meeting place, may also meet online (#3458)', 
   it('words the in-person count truthfully', () => {
     renderBody({ v: added, mode: 'in-person' })
     expect(
-      screen.getAllByText('In person, or has a meeting place').length
-    ).toBeGreaterThan(1)
+      screen.getByText('Meet in person, or have a meeting place')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('columnheader', {
+        name: 'In person, or has a meeting place',
+      })
+    ).toBeInTheDocument()
     expect(screen.getByTestId('meeting-evening-gaps')).toHaveTextContent(
       /The in-person count includes \d+ clubs? that (has|have) a meeting place/
+    )
+  })
+
+  it('counts the clubs the Online view leaves out', () => {
+    const inRegion = scopeMeetingTimes(added, {
+      kind: 'region',
+      regionId: '05',
+    }).districts.length
+    renderBody({ v: added, mode: 'online' })
+    expect(screen.getByTestId('meeting-evening-gaps')).toHaveTextContent(
+      `${inRegion} clubs have a meeting place and may also meet online. Their listings don’t say how, so they are left out of this view.`
     )
   })
 
