@@ -3,9 +3,9 @@ import { hasCoordinates, parseCoordinates } from '../geo/coordinates.js'
 
 describe('parseCoordinates (#2153)', () => {
   it('keeps a real location, rounded to 3 decimals (#3593)', () => {
-    expect(parseCoordinates({ lat: 21.30694, lng: -157.85833 })).toEqual({
-      lat: 21.307,
-      lng: -157.858,
+    expect(parseCoordinates({ lat: 21.12345, lng: -157.54321 })).toEqual({
+      lat: 21.123,
+      lng: -157.543,
     })
   })
 

@@ -8,7 +8,7 @@
     "snapshotDate": "2026-10-09",
     "clubs": [
       {
-        "clubId": "3045",
+        "clubId": "9916",
         "clubName": "Limestone City Club",
         "divisionId": "A",
         "areaId": "01",
@@ -38,14 +38,14 @@
         "cspSubmitted": false,
         "charterDate": "1960-01-01",
         "coordinates": {
-          "lat": 44.25068,
-          "lng": -76.551
+          "lat": 44.501,
+          "lng": -76.501
         },
         "address": {
-          "street": "790 Edgar Street, Court Building ",
+          "street": "999 Example Street, Sample Building ",
           "city": "Kingston",
           "region": "ON",
-          "postalCode": "K7M 9G5",
+          "postalCode": "K0K 0A1",
           "country": "Canada"
         },
         "website": "https://limestonetm.com/",
@@ -55,7 +55,7 @@
         "isProspective": false
       },
       {
-        "clubId": "9560",
+        "clubId": "9918",
         "clubName": "CFB Kingston Toastmasters",
         "divisionId": "A",
         "areaId": "01",
@@ -85,14 +85,14 @@
         "cspSubmitted": false,
         "charterDate": "1993-08-01",
         "coordinates": {
-          "lat": 44.24505,
-          "lng": -76.4587
+          "lat": 44.502,
+          "lng": -76.502
         },
         "address": {
-          "street": "2 Sadie Ave",
+          "street": "9 Sample Ave",
           "city": "Kingston ",
           "region": "ON",
-          "postalCode": "K7K 5R5",
+          "postalCode": "K0K 0B2",
           "country": "Canada"
         },
         "website": "https://www.eventbrite.com/o/cfb-kingston-toastmasters-66865171583?aff=ebeseadeeplink",
@@ -165,7 +165,7 @@
         "District": "61",
         "Division": "A",
         "Area": "01",
-        "Club": "00003045",
+        "Club": "00009916",
         "Club Name": "Limestone City Club",
         "October Renewals": "1",
         "April Renewals": "0",
@@ -200,7 +200,7 @@
         "District": "61",
         "Division": "A",
         "Area": "01",
-        "Club": "00009560",
+        "Club": "00009918",
         "Club Name": "CFB Kingston Toastmasters",
         "October Renewals": "0",
         "April Renewals": "0",
@@ -272,7 +272,7 @@
         "District": "61",
         "Division": "A",
         "Area": "01",
-        "Club Number": "00003045",
+        "Club Number": "00009916",
         "Club Name": "Limestone City Club",
         "Club Status": "Active",
         "CSP": "N",
@@ -296,14 +296,14 @@
         "Club Distinguished Status": "",
         "charterDate": "1960-01-01",
         "coordinates": {
-          "lat": 44.25068,
-          "lng": -76.551
+          "lat": 44.501,
+          "lng": -76.501
         },
         "address": {
-          "street": "790 Edgar Street, Court Building ",
+          "street": "999 Example Street, Sample Building ",
           "city": "Kingston",
           "region": "ON",
-          "postalCode": "K7M 9G5",
+          "postalCode": "K0K 0A1",
           "country": "Canada"
         },
         "website": "https://limestonetm.com/",
@@ -316,7 +316,7 @@
         "District": "61",
         "Division": "A",
         "Area": "01",
-        "Club Number": "00009560",
+        "Club Number": "00009918",
         "Club Name": "CFB Kingston Toastmasters",
         "Club Status": "Low",
         "CSP": "N",
@@ -340,14 +340,14 @@
         "Club Distinguished Status": "",
         "charterDate": "1993-08-01",
         "coordinates": {
-          "lat": 44.24505,
-          "lng": -76.4587
+          "lat": 44.502,
+          "lng": -76.502
         },
         "address": {
-          "street": "2 Sadie Ave",
+          "street": "9 Sample Ave",
           "city": "Kingston ",
           "region": "ON",
-          "postalCode": "K7K 5R5",
+          "postalCode": "K0K 0B2",
           "country": "Canada"
         },
         "website": "https://www.eventbrite.com/o/cfb-kingston-toastmasters-66865171583?aff=ebeseadeeplink",
@@ -389,7 +389,7 @@
         "District": "61",
         "Division": "A",
         "Area": "01",
-        "Club": "00003045",
+        "Club": "00009916",
         "Club Name": "Limestone City Club",
         "New": "3",
         "Late Ren.": "0",
@@ -405,7 +405,7 @@
         "District": "61",
         "Division": "A",
         "Area": "01",
-        "Club": "00009560",
+        "Club": "00009918",
         "Club Name": "CFB Kingston Toastmasters",
         "New": "0",
         "Late Ren.": "0",

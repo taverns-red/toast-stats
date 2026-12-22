@@ -80,9 +80,9 @@ describe('scrubPlaceText: number-like places survive (#2167 guards)', () => {
     '0123456789',
     '012345678901',
     // Street, suite, unit, room, floor, building and box numbers.
-    '23300 58th Ave W',
-    '100-1234 Chemin du Lac',
-    '1234 - 5678 Chemin du Lac',
+    '23300 10th Sample Ave W',
+    '100-1234 Chemin de l’Exemple',
+    '1234 - 5678 Chemin de l’Exemple',
     'Suite 555-100, 9 Main St',
     'Unit 5-12, 1234 Main St',
     'Room 1234, Floor 12, Building 5',

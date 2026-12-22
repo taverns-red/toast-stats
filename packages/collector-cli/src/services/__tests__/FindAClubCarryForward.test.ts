@@ -64,7 +64,7 @@ function stripped(snap: DistrictSnapshot): DistrictSnapshot {
 
 /**
  * The fixture as today's FAC parse would write it. Prod's 2026-10-10 merge
- * kept a trailing space in club 9560's city ("Kingston "); scrubFacText
+ * kept a trailing space in club 9918's city ("Kingston "); scrubFacText
  * (#2157, later) trims it, and coordinates are rounded (#3593). Those are the
  * only differences, so the carried snapshot is checked against this, not against the raw fixture.
  */
@@ -94,9 +94,9 @@ describe('the fixture', () => {
   it('is an enriched snapshot with padded clubPerformance ids', () => {
     expect(isFacEnriched(ENRICHED)).toBe(true)
     expect(rows(ENRICHED, 'clubPerformance')[0]!['Club Number']).toBe(
-      '00003045'
+      '00009916'
     )
-    expect(rows(ENRICHED, 'clubs')[0]!['clubId']).toBe('3045')
+    expect(rows(ENRICHED, 'clubs')[0]!['clubId']).toBe('9916')
     expect(rows(ENRICHED, 'clubs')[0]!['coordinates']).toBeDefined()
   })
 })
@@ -134,7 +134,7 @@ describe('carryForwardFac', () => {
   it('restores every FAC field and prospectiveClubs onto the rebuilt snapshot', () => {
     const result = carryForwardFac(stripped(ENRICHED), ENRICHED)
     expect(result.snapshot).toEqual(freshlyScrubbed(ENRICHED))
-    // 3045 and 9560 in both arrays; 28678196 was never matched.
+    // 9916 and 9918 in both arrays; 28678196 was never matched.
     expect(result.carried).toBe(4)
     expect(isFacEnriched(result.snapshot)).toBe(true)
   })
@@ -163,7 +163,7 @@ describe('carryForwardFac', () => {
     ]
     const out = carryForwardFac(rebuilt, ENRICHED).snapshot
     const ids = rows(out, 'clubs').map(r => r['clubId'])
-    expect(ids).toEqual(['9560', '28678196', '7777777'])
+    expect(ids).toEqual(['9918', '28678196', '7777777'])
     expect(rows(out, 'clubs')[2]).toEqual({
       clubId: '7777777',
       clubName: 'New Club',
@@ -191,7 +191,7 @@ describe('carryForwardFac', () => {
     const fac = {
       Clubs: [
         {
-          Identification: { Id: { Value: '00003045' }, Name: 'Limestone' },
+          Identification: { Id: { Value: '00009916' }, Name: 'Limestone' },
           Address: {
             Street: '1 Main St',
             City: 'Kingston',
@@ -212,8 +212,8 @@ describe('carryForwardFac', () => {
         },
       ],
     }
-    const bareRow = { 'Club Number': '00003045', 'Club Name': 'Limestone' }
-    const bareParsed = { clubId: '3045', clubName: 'Limestone' }
+    const bareRow = { 'Club Number': '00009916', 'Club Name': 'Limestone' }
+    const bareParsed = { clubId: '9916', clubName: 'Limestone' }
     const merged = mergeFacIntoSnapshot(
       {
         districtId: '61',
@@ -243,7 +243,7 @@ describe('carryForwardFac — carried text is scrubbed like fresh FAC (#2157, #2
     const club = rows(prior, 'clubs')[0]!
     club['address'] = {
       ...(club['address'] as Row),
-      street: '790 Edgar Street, call 613-555-0142',
+      street: '999 Example Street, call 613-555-0142',
       city: 'Kingston Passcode: 482913',
     }
     club['meetingTime'] = '7:30 pm https://us02web.zoom.us/j/00000000000'
