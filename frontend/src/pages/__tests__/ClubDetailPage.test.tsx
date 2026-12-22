@@ -1242,6 +1242,15 @@ describe('club page primitives (#1843)', () => {
     ).toHaveAttribute('href', '/district/61/club/00000606/history')
   })
 
+  it('links to "This year and last year" below the panels (#3619)', () => {
+    mockAnalytics([located, neighbour])
+    renderWithRoute()
+    const rows = screen.getByRole('list', { name: 'More about this club' })
+    expect(
+      within(rows).getByRole('link', { name: /This year and last year/ })
+    ).toHaveAttribute('href', '/district/61/club/00000606/last-year')
+  })
+
   it("moves the club's website into the rows (the phone hero keeps Contact only)", () => {
     mockAnalytics([
       { ...located, website: 'https://stlawrence.example.org/' },

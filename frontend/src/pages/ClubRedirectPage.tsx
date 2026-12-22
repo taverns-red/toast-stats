@@ -32,7 +32,7 @@ function programYearLabelOf(raw: string | null): string | null {
   return `${start}-${start + 1}`
 }
 
-const ClubRedirectPage: React.FC = () => {
+const ClubRedirectPage: React.FC<{ subpath?: string }> = () => {
   const { clubId } = useParams<{ clubId: string }>()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
