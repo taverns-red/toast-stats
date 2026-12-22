@@ -66,7 +66,7 @@ interface KpiCardProps {
   base: number
   current: number
   /** Clubs qualifying today but not yet confirmed (#2580): when set, the
-   *  value is drawn as the confirmed headline with "+N qualifying today". */
+   *  value is drawn as the confirmed headline with "+N provisional". */
   provisional?: number | undefined
 }
 
@@ -393,7 +393,7 @@ const RegionPage: React.FC = () => {
   // membership (region history), the awards and the pace decide the KPI
   // strip, the recognition cards and the rows, so the page is not drawn
   // until they have answered (a missing file answers too). The rollups add
-  // "+N qualifying today" to the rows, so they are waited for too
+  // "+N provisional" to the rows, so they are waited for too
   // (RegionPage.rollupsGate.test.tsx).
   if (
     isLoading ||
@@ -508,7 +508,7 @@ const RegionPage: React.FC = () => {
       label: 'Dist. clubs',
       title: 'Distinguished clubs',
       sortField: 'distinguished',
-      // Confirmed count, with "+N qualifying today" on its own line (#2580).
+      // Confirmed count, with "+N provisional" on its own line (#2580).
       render: d => (
         <DistinguishedCount
           confirmed={d.distinguishedClubs ?? 0}

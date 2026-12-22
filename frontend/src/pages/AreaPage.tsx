@@ -7,6 +7,7 @@ import { districtDisplayName } from '@taverns-red/shared-contracts'
    the #974/#976 per-area progress prose) — one source of truth (R6/R8, #1016).
    Then lists every club in that area. */
 
+import { DistinguishedBasisNote } from '../components/DistinguishedCount'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import React from 'react'
 import { AreaNotFound } from '../components/EntityNotFound'
@@ -397,6 +398,9 @@ const AreaPage: React.FC = () => {
             <>
               <h2 className="entity-section-heading">Recognition</h2>
               <AreaPerformanceTable areas={[areaPerformance]} />
+              {(areaPerformance.provisionalDistinguishedClubs ?? 0) > 0 && (
+                <DistinguishedBasisNote className="text-sm" />
+              )}
             </>
           )
         )}

@@ -6,7 +6,7 @@
    them on the snapshot-derived rows for the division and area surfaces only.
 
    On the rows this returns, `distinguishedClubs` is the CONFIRMED count and
-   `provisionalDistinguishedClubs` is the "+N qualifying today" beside it. The
+   `provisionalDistinguishedClubs` is the "+N provisional" beside it. The
    recognition status and `recognitionState` are re-derived from the confirmed
    count, so a surface never shows a "Distinguished" badge beside a pill that
    has not reached its threshold. The shared `extractDivisionPerformance`
@@ -32,14 +32,14 @@ export function provisionalOf(x: DistinguishedSplit): number {
   return x.provisionalDistinguishedClubs ?? 0
 }
 
-/** "3 of 10 distinguished", with " (+2 qualifying today)" when some clubs are
+/** "3 of 10 distinguished", with " (+2 provisional)" when some clubs are
  *  not yet confirmed. The narratives use it for their metrics clause. */
 export function describeDistinguished(
   x: DistinguishedSplit,
   clubBase: number
 ): string {
   const extra =
-    provisionalOf(x) > 0 ? ` (+${provisionalOf(x)} qualifying today)` : ''
+    provisionalOf(x) > 0 ? ` (+${provisionalOf(x)} provisional)` : ''
   return `${x.distinguishedClubs} of ${clubBase} distinguished${extra}`
 }
 

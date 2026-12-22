@@ -1,4 +1,4 @@
-/* #2580: Ron (2026-11-13) wants "+N qualifying today" in the compact phone
+/* #2580: Ron (2026-11-13) wants "+N provisional" in the compact phone
  * table too, on its own line under the confirmed count; nothing for N=0. */
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -64,7 +64,7 @@ afterEach(() => {
 })
 
 describe('RegionPage phone view (#2580)', () => {
-  it('shows +N qualifying today under the confirmed count in the compact table', async () => {
+  it('shows +N provisional under the confirmed count in the compact table', async () => {
     vi.mocked(fetchCdnRankings).mockResolvedValue({
       rankings: [row],
       asOfDate: '2025-11-22',
@@ -97,6 +97,6 @@ describe('RegionPage phone view (#2580)', () => {
     expect(table).toHaveTextContent('50')
     expect(
       table.querySelector('[data-testid="distinguished-provisional"]')
-    ).toHaveTextContent('+7 qualifying today')
+    ).toHaveTextContent('+7 provisional')
   })
 })
