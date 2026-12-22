@@ -159,18 +159,18 @@ function addSteps(
 }
 
 /**
- * How many of these dues-report clubs lack a row in either snapshot sheet. A
- * district with any is only partly read, so it publishes null dues rather than
- * counting those clubs on the report alone. None did on the 10 dates checked
- * (September to December 2026, #3634).
+ * How many of these dues-report clubs lack a district row, where the renewal
+ * counts are. A district with any is only partly read, so it publishes null
+ * dues. A club with no division row is counted, its verified marker unknown:
+ * suspended clubs can be like that (14 in 2 districts, April to June 2026).
  */
 export function clubsWithoutDuesRows(
   records: readonly { club: string }[],
   rows: DistrictDuesRows
 ): number {
-  const { district, division } = indexDuesRows(rows)
+  const { district } = indexDuesRows(rows)
   const clubs = new Set(records.map(r => normalizeClubId(r.club)))
-  return [...clubs].filter(c => !district.has(c) || !division.has(c)).length
+  return [...clubs].filter(c => !district.has(c)).length
 }
 
 /** One district's raw snapshot rows by club. */
