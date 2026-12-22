@@ -155,6 +155,8 @@ describe('.claude/settings.json', () => {
     'repos/o/r/branches/main/protection',
     'repos/o/r/branches/main/protection/required_status_checks',
     'repos/o/r/environments/production/deployment_protection_rules',
+    'repos/o/r/actions/runs/1/deployment_protection_rule',
+    'orgs/o/secret_scanning_push_protection/disable_all',
     'repos/o/r/secret-scanning/push-protection-bypasses',
     'repos/o/r/rulesets',
     'orgs/o/rulesets/1',
