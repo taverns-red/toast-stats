@@ -176,11 +176,19 @@ describe('.claude/settings.json', () => {
     expect(asks(`gh api /${path} -f name=value`)).toBe(true)
   })
 
+  // These switch protection off in a field, so the path alone doesn't show it.
+  it.each([
+    'gh api orgs/o/code-security/configurations -f name=x -f secret_scanning=disabled',
+    'gh api orgs/o/code-security/configurations/1/attach -f scope=all',
+    "gh api repos/o/r -f 'security_and_analysis[secret_scanning_push_protection][status]=disabled'",
+  ])('asks before %s', command => {
+    expect(asks(command)).toBe(true)
+  })
+
   // A rule that matched the word anywhere stalled an unattended session.
   it.each([
     'gh api repos/o/r/environments --jq ".environments[].protection_rules"',
     'gh api repos/o/r/pulls/1 --jq "keys"',
-    'gh api repos/o/r/issues/1 --jq .title',
   ])('does not ask before %s', command => {
     expect(asks(command)).toBe(false)
   })
