@@ -10,6 +10,8 @@ import type { DistrictSnapshot } from '../../types/findAClub.js'
 interface FixtureCase {
   id: string
   fac: {
+    MeetingDay: string | null
+    MeetingTime: string | null
     Location: string | null
     Street: string | null
     AllowsVirtualAttendance: boolean | null
@@ -24,19 +26,87 @@ const cases = JSON.parse(
   )
 ) as FixtureCase[]
 
-describe('namesMeetingPlace against the shared cases (#3458)', () => {
-  // With an unknown format, `mapped` is exactly "the listing names a place".
-  it.each(cases.filter(c => c.expected.format === 'unknown'))(
-    '$id: mapped',
-    ({ fac, expected }) => {
-      expect(namesMeetingPlace(fac.Location, fac.Street)).toBe(expected.mapped)
+const published = ({ fac }: FixtureCase) =>
+  normaliseTiClub({
+    Identification: { Id: { Value: '99999903' } },
+    MeetingDay: fac.MeetingDay,
+    MeetingTime: fac.MeetingTime,
+    Location: fac.Location,
+    Address: { Street: fac.Street },
+    AllowsVirtualAttendance: fac.AllowsVirtualAttendance,
+  })
+
+/** Cases that wait for #3620's parser, with what is published until then. */
+const WAITS_FOR_RULE: Record<string, boolean> = {
+  // A placeholder link, which today's parser does not read as online.
+  'online-bare-meeting-links': true,
+  // Hybrid in the shared cases; today's parser already calls it online.
+  'online-except-third-week-place': false,
+}
+
+const expectedFlag = (testCase: FixtureCase): boolean =>
+  WAITS_FOR_RULE[testCase.id] ?? testCase.expected.mapped
+
+describe('the published flag against the shared cases (#3458)', () => {
+  // With an unknown or online format, `mapped` is "names a place".
+  it.each(cases.filter(c => ['unknown', 'online'].includes(c.expected.format)))(
+    '$id: flag',
+    testCase => {
+      expect(published(testCase)?.namesMeetingPlace === true).toBe(
+        expectedFlag(testCase)
+      )
     }
   )
 
-  it.each(cases)('$id: virtualAttendance', ({ fac, expected }) => {
-    expect(fac.AllowsVirtualAttendance === true).toBe(
-      expected.virtualAttendance
+  // For a known format `mapped` doesn't turn on a named place, so these
+  // check that the online condition takes no flag away from the port's answer.
+  it.each(
+    cases.filter(c => ['in-person', 'hybrid'].includes(c.expected.format))
+  )('$id: the online condition keeps the flag', testCase => {
+    const { Location, Street } = testCase.fac
+    expect(published(testCase)?.namesMeetingPlace === true).toBe(
+      WAITS_FOR_RULE[testCase.id] ?? namesMeetingPlace(Location, Street)
     )
+  })
+
+  it.each(cases)('$id: virtualAttendance', testCase => {
+    expect(published(testCase)?.allowsVirtualAttendance === true).toBe(
+      testCase.expected.virtualAttendance
+    )
+  })
+})
+
+describe('the published flag for online listings (#3458)', () => {
+  const flag = (listing: Record<string, unknown>) =>
+    normaliseTiClub({
+      Identification: { Id: { Value: '99999903' } },
+      ...listing,
+    })?.namesMeetingPlace
+
+  it.each([
+    ['Google Meet', undefined],
+    ['Google Meet room', 'Mondays'],
+  ])('%j with an old Street is false', (Location, MeetingDay) => {
+    expect(
+      flag({ Location, MeetingDay, Address: { Street: '123 Main St' } })
+    ).toBe(false)
+  })
+
+  it('keeps a venue beside Google Meet', () => {
+    expect(flag({ Location: 'Example Library or Google Meet' })).toBe(true)
+  })
+
+  it.each([undefined, 'Tuesdays'])(
+    'is false for a Street that counts online meetings (day %j)',
+    MeetingDay => {
+      expect(
+        flag({ MeetingDay, Address: { Street: '2 online meetings a month' } })
+      ).toBe(false)
+    }
+  )
+
+  it('reads a Street with no Location', () => {
+    expect(flag({ Address: { Street: '123 Main St' } })).toBe(true)
   })
 })
 
@@ -50,6 +120,9 @@ describe('namesMeetingPlace (#3458)', () => {
     [null, '123 Main St', true],
     [null, null, false],
     ['Everyone welcome', null, false],
+    [null, '12 Placeholder', true],
+    ['Example Library c/o someone', null, false],
+    ['Example Library @handle', null, false],
     ['https://example.com/join', null, false],
   ])('%j with street %j is %s', (location, street, named) => {
     expect(namesMeetingPlace(location, street)).toBe(named)
@@ -91,6 +164,13 @@ describe('publishing the boolean (#3458)', () => {
     const rebuilt = { data: { ...snapshot().data } }
     const carried = carryForwardFac(rebuilt, merged.snapshot)
     expect(clubsOf(carried.snapshot)[0]?.['namesMeetingPlace']).toBe(true)
+  })
+
+  it('writes a false flag onto clubs[]', () => {
+    const merged = mergeFacIntoSnapshot(snapshot(), {
+      Clubs: [{ ...tiClub, Location: 'Everyone welcome' }],
+    })
+    expect(clubsOf(merged.snapshot)[0]?.['namesMeetingPlace']).toBe(false)
   })
 
   it('carries nothing from a file written before the field', () => {

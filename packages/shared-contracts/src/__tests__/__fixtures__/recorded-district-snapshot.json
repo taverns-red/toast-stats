@@ -40,6 +40,7 @@
         "phone": "+15550100001",
         "website": "https://limestonetm.com/",
         "meetingDay": "Wed.1st and 3rd in person  (2nd online)",
+        "namesMeetingPlace": true,
         "meetingTime": "7:30 pm",
         "meetingSchedule": [
           {
@@ -96,6 +97,7 @@
         "email": "club-2@example.com",
         "website": "https://www.eventbrite.com/o/cfb-kingston-toastmasters-66865171583?aff=ebeseadeeplink",
         "meetingDay": "Wednesdays",
+        "namesMeetingPlace": true,
         "meetingTime": "08:00 am",
         "allowsVirtualAttendance": false,
         "isProspective": false
@@ -134,6 +136,7 @@
         "website": "http://1849755.toastmastersclubs.org/",
         "facebookLink": "https://www.facebook.com/Toastmasters-at-St-Lawrence-College-388216511193388",
         "meetingDay": "Wednesdays",
+        "namesMeetingPlace": true,
         "meetingTime": "11:45 am - 1pm",
         "allowsVirtualAttendance": true,
         "isProspective": false

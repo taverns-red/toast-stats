@@ -50,6 +50,13 @@ describe('meeting-times: a meeting place, may also meet online (#3458)', () => {
     expect(district.placeMaybeOnline?.counts[0]?.[19]).toBe(1)
   })
 
+  it.each([
+    { namesMeetingPlace: false },
+    { namesMeetingPlace: true, allowsVirtualAttendance: false },
+  ])('counts nothing for %j', extra => {
+    expect(run(extra)).not.toHaveProperty('placeMaybeOnline')
+  })
+
   it('writes what it wrote before for a file without the field', () => {
     expect(run({})).not.toHaveProperty('placeMaybeOnline')
   })

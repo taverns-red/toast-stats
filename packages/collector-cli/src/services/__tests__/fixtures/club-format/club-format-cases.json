@@ -60,7 +60,10 @@
       "entries": [
         {
           "mode": "online",
-          "weeksOfMonth": [2, 4]
+          "weeksOfMonth": [
+            2,
+            4
+          ]
         }
       ],
       "format": "online",
@@ -340,7 +343,10 @@
       "entries": [
         {
           "mode": "online",
-          "weeksOfMonth": [2, 4]
+          "weeksOfMonth": [
+            2,
+            4
+          ]
         }
       ],
       "format": "online",
@@ -364,7 +370,10 @@
       "entries": [
         {
           "mode": "online",
-          "weeksOfMonth": [1, 3]
+          "weeksOfMonth": [
+            1,
+            3
+          ]
         }
       ],
       "format": "online",
@@ -457,7 +466,11 @@
       "entries": [
         {
           "mode": "hybrid",
-          "weeksOfMonth": [1, 3, 5]
+          "weeksOfMonth": [
+            1,
+            3,
+            5
+          ]
         }
       ],
       "format": "hybrid",
@@ -550,7 +563,10 @@
       "entries": [
         {
           "mode": "in-person",
-          "weeksOfMonth": [-2, -1]
+          "weeksOfMonth": [
+            -2,
+            -1
+          ]
         },
         {
           "mode": "online"
@@ -630,8 +646,21 @@
         },
         {
           "mode": "in-person",
-          "weeksOfMonth": [3],
-          "months": [1, 2, 3, 4, 5, 6, 9, 10, 11, 12]
+          "weeksOfMonth": [
+            3
+          ],
+          "months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            9,
+            10,
+            11,
+            12
+          ]
         }
       ],
       "format": "hybrid",
@@ -655,11 +684,17 @@
       "entries": [
         {
           "mode": "in-person",
-          "weeksOfMonth": [1, 3]
+          "weeksOfMonth": [
+            1,
+            3
+          ]
         },
         {
           "mode": "online",
-          "weeksOfMonth": [2, 4]
+          "weeksOfMonth": [
+            2,
+            4
+          ]
         }
       ],
       "format": "hybrid",
@@ -683,11 +718,16 @@
       "entries": [
         {
           "mode": "in-person",
-          "weeksOfMonth": [1, 3]
+          "weeksOfMonth": [
+            1,
+            3
+          ]
         },
         {
           "mode": "online",
-          "weeksOfMonth": [2]
+          "weeksOfMonth": [
+            2
+          ]
         }
       ],
       "format": "hybrid",
@@ -711,11 +751,15 @@
       "entries": [
         {
           "mode": "online",
-          "weeksOfMonth": [2]
+          "weeksOfMonth": [
+            2
+          ]
         },
         {
           "mode": "hybrid",
-          "weeksOfMonth": [4]
+          "weeksOfMonth": [
+            4
+          ]
         }
       ],
       "format": "hybrid",
@@ -789,7 +833,9 @@
         },
         {
           "mode": "in-person",
-          "weeksOfMonth": [-1]
+          "weeksOfMonth": [
+            -1
+          ]
         }
       ],
       "format": "hybrid",
@@ -816,7 +862,9 @@
         },
         {
           "mode": "in-person",
-          "weeksOfMonth": [-1]
+          "weeksOfMonth": [
+            -1
+          ]
         }
       ],
       "format": "hybrid",
@@ -840,7 +888,17 @@
       "entries": [
         {
           "mode": "hybrid",
-          "months": [1, 2, 3, 4, 5, 9, 10, 11, 12]
+          "months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            9,
+            10,
+            11,
+            12
+          ]
         }
       ],
       "format": "hybrid",
@@ -864,7 +922,10 @@
       "entries": [
         {
           "mode": "hybrid",
-          "weeksOfMonth": [1, 3]
+          "weeksOfMonth": [
+            1,
+            3
+          ]
         }
       ],
       "format": "hybrid",
@@ -1076,7 +1137,17 @@
       "entries": [
         {
           "mode": "in-person",
-          "months": [1, 2, 3, 4, 5, 9, 10, 11, 12]
+          "months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            9,
+            10,
+            11,
+            12
+          ]
         }
       ],
       "format": "in-person",
@@ -1215,11 +1286,15 @@
       "entries": [
         {
           "mode": "online",
-          "weeksOfMonth": [1]
+          "weeksOfMonth": [
+            1
+          ]
         },
         {
           "mode": "in-person",
-          "weeksOfMonth": [3]
+          "weeksOfMonth": [
+            3
+          ]
         }
       ],
       "format": "hybrid",
@@ -2066,7 +2141,9 @@
         },
         {
           "mode": "in-person",
-          "weeksOfMonth": [3]
+          "weeksOfMonth": [
+            3
+          ]
         }
       ],
       "format": "hybrid",
@@ -2093,7 +2170,9 @@
         },
         {
           "mode": "in-person",
-          "weeksOfMonth": [3]
+          "weeksOfMonth": [
+            3
+          ]
         }
       ],
       "format": "hybrid",
@@ -2120,7 +2199,9 @@
         },
         {
           "mode": "in-person",
-          "weeksOfMonth": [3]
+          "weeksOfMonth": [
+            3
+          ]
         }
       ],
       "format": "hybrid",

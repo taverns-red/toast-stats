@@ -43,3 +43,7 @@ frontend/src/__tests__/fixtures/region-membership-series-2026-2027.recorded.json
 # Recorded prod captures for the reports rollups (#2012), projected to the
 # sections the builder reads, names blanked; kept compact
 scripts/lib/__tests__/fixtures/reports-rollups/
+
+# Vendored byte for byte from red-district (#3458); the address guard pins
+# the blob SHA
+packages/collector-cli/src/services/__tests__/fixtures/club-format/

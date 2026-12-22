@@ -21,6 +21,8 @@ describe('clubMeetingFormat (#3458)', () => {
     [[{ mode: 'in-person' }, { mode: 'online' }], 'hybrid'],
     [[{ mode: 'online' }, {}], 'unknown'],
     [[], 'unknown'],
+    [[{ mode: 'hybrid' }], 'hybrid'],
+    [[{ mode: 'hybrid' }, {}], 'hybrid'],
   ] as const)('%j is %s', (entries, format) => {
     expect(clubMeetingFormat(entries)).toBe(format)
   })
@@ -68,6 +70,20 @@ describe('countMeetingSlots: a meeting place, may also meet online (#3458)', () 
       ],
     }
     expect(countMeetingSlots([partial], 'all').place).toBeUndefined()
+  })
+
+  it('counts only the unstated entries of a club that is also online', () => {
+    const partial = {
+      ...place,
+      meetingSchedule: [
+        { day: 'Monday' as const, mode: 'online' as const, startTime: '19:00' },
+        { day: 'Friday' as const },
+      ],
+    }
+    const { place: apart } = countMeetingSlots([partial], 'all')
+    expect(apart).toMatchObject({ clubs: 1, modeNotStated: 0 })
+    expect(apart?.counts[0]?.[19]).toBe(0)
+    expect(apart?.noTime[4]).toBe(1)
   })
 
   it('keeps a club out of the cells in its months off', () => {
