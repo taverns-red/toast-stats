@@ -15,8 +15,10 @@ const smoke = readFileSync(
 )
 
 describe('district-overview-hub-mobile smoke wording (#2776)', () => {
-  it('types no "+N provisional" literal', () => {
-    expect(smoke).not.toMatch(/\+\d+ provisional/)
+  // "+N provisional" is now the rendered wording (Ron, 2026-12-21), so the
+  // smoke may assert it; what it must not do is type the markup by hand.
+  it('types no Distinguished count markup', () => {
+    expect(smoke).not.toMatch(/class="distinguished-count/)
   })
 
   it('builds the injected tile markup from the real DistinguishedCount', () => {

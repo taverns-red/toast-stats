@@ -103,7 +103,8 @@ export const DistrictKpiStickyLine: React.FC<DistrictKpiStickyLineProps> = ({
             <strong>{formatCompact(kpis.distinguishedClubs.current)}</strong>
             {/* The strip's own wording (#2554, #2580): the count is confirmed
                 unless it says "qualifying today"; the extra is "+N
-                qualifying today", never a bare "+N". */}
+                provisional", never a bare "+N". The line is aria-hidden, so
+                the word has no tooltip here. */}
             {qualifyingToday ? (
               <span className="district-kpi-stuck__label district-kpi-stuck__basis">
                 {' '}
@@ -113,7 +114,7 @@ export const DistrictKpiStickyLine: React.FC<DistrictKpiStickyLineProps> = ({
               provisional > 0 && (
                 <span className="district-kpi-stuck__label district-kpi-stuck__extra">
                   {' '}
-                  +{formatCompact(provisional)} qualifying today
+                  +{formatCompact(provisional)} provisional
                 </span>
               )
             )}

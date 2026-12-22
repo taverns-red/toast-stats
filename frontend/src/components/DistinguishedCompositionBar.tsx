@@ -11,9 +11,11 @@ interface DistinguishedCompositionBarProps {
   select: number
   distinguished: number
   totalClubs: number
-  /** The Distinguished KPI card's basis, owned by the page (R3). The note
-   *  points to the confirmed count only when the card shows one. */
-  kpiBasis?: 'confirmed' | 'qualifying-today' | undefined
+  /** Confirmed clubs when no per-level confirmed counts exist: one segment,
+   *  and the tier props are ignored. */
+  unsplit?: number | undefined
+  /** No confirmed count exists for the date: say so and draw no bar. */
+  unavailable?: boolean | undefined
 }
 
 interface Segment {
@@ -32,13 +34,22 @@ interface Segment {
 
 const DistinguishedCompositionBar: React.FC<
   DistinguishedCompositionBarProps
-> = ({ smedley, presidents, select, distinguished, totalClubs, kpiBasis }) => {
+> = ({
+  smedley,
+  presidents,
+  select,
+  distinguished,
+  totalClubs,
+  unsplit,
+  unavailable = false,
+}) => {
   if (totalClubs <= 0) return null
 
-  const distinguishedTotal = smedley + presidents + select + distinguished
+  const distinguishedTotal =
+    unsplit ?? smedley + presidents + select + distinguished
   const notYet = Math.max(0, totalClubs - distinguishedTotal)
 
-  const segments: Segment[] = [
+  const tierSegments: Segment[] = [
     {
       key: 'smedley',
       tierClassName: 'tier-fill--smedley',
@@ -71,6 +82,21 @@ const DistinguishedCompositionBar: React.FC<
       bgClassName: 'bg-green-600',
       swatchClassName: 'bg-green-600',
     },
+  ]
+
+  const segments: Segment[] = [
+    ...(unsplit === undefined
+      ? tierSegments
+      : [
+          {
+            key: 'distinguished',
+            tierClassName: 'tier-fill--distinguished',
+            label: 'Distinguished, any level',
+            count: unsplit,
+            bgClassName: 'bg-green-600',
+            swatchClassName: 'bg-green-600',
+          },
+        ]),
     {
       key: 'notYet',
       tierClassName: 'composition-fill--not-yet',
@@ -97,65 +123,69 @@ const DistinguishedCompositionBar: React.FC<
         >
           Distinguished Clubs · Composition
         </h2>
-        {/* #1107 — `totalClubs` is the district's full club roster
-            (`analytics.allClubs.length`), the same denominator every bar
-            segment (incl. "Not yet") divides by — so the caption reads
-            "of N clubs", not "paid". The paid/base-relative distinguished
-            percentage is the recognition-gating metric and lives in the
-            rankings + countdown surfaces (Lesson 60), not this descriptive
-            composition. */}
-        <span className="text-sm text-gray-600 font-tm-body">
-          {distinguishedTotal} of {totalClubs} clubs ({distinguishedPct}%)
-        </span>
+        {/* #1107 — `totalClubs` is the district's full club roster, the same
+            denominator every segment divides by, so the caption reads "of N
+            clubs", not "paid". */}
+        {!unavailable && (
+          <span className="text-sm text-gray-600 font-tm-body">
+            {distinguishedTotal} of {totalClubs} clubs ({distinguishedPct}%)
+          </span>
+        )}
       </div>
 
-      <div
-        className="flex w-full h-7 rounded-md overflow-hidden border border-gray-200"
-        role="img"
-        aria-label={`Distinguished club composition, clubs qualifying today: Smedley ${smedley}, President's ${presidents}, Select ${select}, Distinguished ${distinguished}, Not yet ${notYet}, total ${totalClubs}`}
-      >
-        {segments.map(seg => {
-          if (seg.count === 0) return null
-          const widthPct = (seg.count / totalClubs) * 100
-          return (
-            <div
-              key={seg.key}
-              className={`${seg.bgClassName} ${seg.tierClassName ?? ''} flex items-center justify-center text-xs font-medium text-white`}
-              style={{ width: `${widthPct}%`, minWidth: 0 }}
-              title={`${seg.label}: ${seg.count}`}
-            >
-              {widthPct >= 4 ? seg.count : ''}
-            </div>
-          )
-        })}
-      </div>
+      {unavailable ? (
+        <p className="text-sm font-tm-body text-[var(--ink-2)]">
+          No confirmed count is available for this date.
+        </p>
+      ) : (
+        <>
+          <div
+            className="flex w-full h-7 rounded-md overflow-hidden border border-gray-200"
+            role="img"
+            aria-label={`Confirmed Distinguished club composition: ${segments
+              .map(seg => `${seg.label} ${seg.count}`)
+              .join(', ')}, total ${totalClubs}`}
+          >
+            {segments.map(seg => {
+              if (seg.count === 0) return null
+              const widthPct = (seg.count / totalClubs) * 100
+              return (
+                <div
+                  key={seg.key}
+                  className={`${seg.bgClassName} ${seg.tierClassName ?? ''} flex items-center justify-center text-xs font-medium text-white`}
+                  style={{ width: `${widthPct}%`, minWidth: 0 }}
+                  title={`${seg.label}: ${seg.count}`}
+                >
+                  {widthPct >= 4 ? seg.count : ''}
+                </div>
+              )
+            })}
+          </div>
 
-      {/* #2580: the tier counts are on current membership. The KPI above
-          headlines the confirmed count, so say which basis this is. */}
-      <p
-        data-testid="distinguished-composition-basis"
-        className="mt-2 text-xs font-tm-body text-gray-600"
-      >
-        Clubs qualifying today on current membership.
-        {kpiBasis === 'confirmed' &&
-          ' The confirmed count is in the Distinguished card above.'}
-        {kpiBasis === 'qualifying-today' &&
-          ' No confirmed count is available for this date.'}
-      </p>
+          <p
+            data-testid="distinguished-composition-basis"
+            className="mt-2 text-xs font-tm-body text-gray-600"
+          >
+            Confirmed Distinguished clubs only.
+            {unsplit !== undefined &&
+              ' Counts by level are not available for this date.'}
+          </p>
 
-      <ul className="mt-3 flex flex-wrap gap-3 list-none text-xs font-tm-body text-gray-700">
-        {segments.map(seg => (
-          <li key={seg.key} className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className={`inline-block w-3 h-3 rounded-sm ${seg.swatchClassName} ${seg.tierClassName ?? ''}`}
-            />
-            <span>
-              {seg.label} · {seg.count}
-            </span>
-          </li>
-        ))}
-      </ul>
+          <ul className="mt-3 flex flex-wrap gap-3 list-none text-xs font-tm-body text-gray-700">
+            {segments.map(seg => (
+              <li key={seg.key} className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className={`inline-block w-3 h-3 rounded-sm ${seg.swatchClassName} ${seg.tierClassName ?? ''}`}
+                />
+                <span>
+                  {seg.label} · {seg.count}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   )
 }

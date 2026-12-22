@@ -518,6 +518,13 @@ const DistrictDetailPageInner: React.FC = () => {
       rankingConfirmed: districtRanking?.distinguishedClubs,
       qualifyingToday:
         pt?.distinguishedClubs.current ?? analytics.distinguishedClubs.total,
+      snapshotDate: effectiveEndDate ?? undefined,
+      // Unknown when the file carries no per-club flag at all.
+      flagged: analytics.allClubs.some(
+        c => c.isProvisionallyDistinguished !== undefined
+      )
+        ? analytics.allClubs.filter(c => c.isProvisionallyDistinguished).length
+        : null,
     })
     return {
       paidClubs: {
@@ -532,7 +539,7 @@ const DistrictDetailPageInner: React.FC = () => {
       },
       distinguishedClubs: {
         current: distinguished.confirmed,
-        provisional: distinguished.provisional,
+        provisional: distinguished.provisional ?? 0,
         // Step 3 has no confirmed source: label the figure (#2580).
         basis:
           distinguished.source === 'qualifying-today'
@@ -558,6 +565,7 @@ const DistrictDetailPageInner: React.FC = () => {
     isLoadingPerformanceTargets,
     districtRanking,
     isLoadingRanking,
+    effectiveEndDate,
   ])
 
   // ── Degraded "limited data" view: program-year controls (#1436) ────────────
@@ -891,7 +899,6 @@ const DistrictDetailPageInner: React.FC = () => {
                     /* On the phone hub the hub above IS the overview; this
                        panel is the detail under it (#1842). */
                     heading={isHubLayout ? 'Details' : 'Overview'}
-                    distinguishedBasis={kpiStripData?.distinguishedClubs.basis}
                   />
                 ) : (
                   /* While the date index resolves, hold the Overview's slot

@@ -27,44 +27,10 @@ describe('DistinguishedCompositionBar caption (#1107)', () => {
   })
 })
 
-/* #2580 — the bar counts clubs that qualify on current membership. The KPI
-   above it headlines the confirmed count, so the bar says which basis it
-   shows and never reads as the confirmed figure. */
-describe('DistinguishedCompositionBar basis (#2580)', () => {
-  it('names the qualifying-today basis and points to the confirmed KPI', () => {
-    render(
-      <DistinguishedCompositionBar
-        smedley={0}
-        presidents={0}
-        select={0}
-        distinguished={57}
-        totalClubs={162}
-        kpiBasis="confirmed"
-      />
-    )
-    const note = screen.getByTestId('distinguished-composition-basis')
-    expect(note).toHaveTextContent(/qualifying today/i)
-    expect(note).toHaveTextContent(/confirmed count is in the Distinguished/i)
-  })
-
-  it('does not point to a confirmed count when the KPI card has none', () => {
-    render(
-      <DistinguishedCompositionBar
-        smedley={0}
-        presidents={0}
-        select={0}
-        distinguished={57}
-        totalClubs={162}
-        kpiBasis="qualifying-today"
-      />
-    )
-    const note = screen.getByTestId('distinguished-composition-basis')
-    expect(note).toHaveTextContent(/qualifying today/i)
-    expect(note).not.toHaveTextContent(/confirmed count is in/i)
-    expect(note).toHaveTextContent(/no confirmed count/i)
-  })
-
-  it('makes no claim about the KPI card until its basis is known', () => {
+/* The bar counts confirmed clubs only (Ron, 2026-12-21), so its tiers add up
+   to the Distinguished card above it. */
+describe('DistinguishedCompositionBar basis', () => {
+  it('says it counts confirmed clubs, in the caption and the bar name', () => {
     render(
       <DistinguishedCompositionBar
         smedley={0}
@@ -75,21 +41,8 @@ describe('DistinguishedCompositionBar basis (#2580)', () => {
       />
     )
     const note = screen.getByTestId('distinguished-composition-basis')
-    expect(note).toHaveTextContent(/qualifying today/i)
-    expect(note).not.toHaveTextContent(/confirmed count is in/i)
-  })
-
-  it('puts the basis in the bar description for screen readers', () => {
-    render(
-      <DistinguishedCompositionBar
-        smedley={0}
-        presidents={0}
-        select={0}
-        distinguished={57}
-        totalClubs={162}
-      />
-    )
-    expect(screen.getByRole('img')).toHaveAccessibleName(/qualifying today/i)
+    expect(note).toHaveTextContent('Confirmed Distinguished clubs only.')
+    expect(screen.getByRole('img')).toHaveAccessibleName(/^Confirmed/)
   })
 })
 

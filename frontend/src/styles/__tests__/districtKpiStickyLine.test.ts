@@ -26,7 +26,7 @@ describe('stuck KPI line CSS (#2708)', () => {
   })
 
   /* At 320 the three items left need three 20px rows, and the box holds two
-     (#2717). Below 360 the "+N qualifying today" extra goes; when the count is
+     (#2717). Below 360 the "+N provisional" extra goes; when the count is
      itself "qualifying today", that label must stay, so Paid clubs goes. */
   it('fits two rows below 360 by dropping whole items, never by clipping (#2717)', () => {
     const below360 =

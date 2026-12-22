@@ -1,7 +1,7 @@
 /**
  * Divisions list: confirmed Distinguished headline (#2580, part). The list
  * gets the published `distinguishedCountsByDivision` and shows each division's
- * and area's confirmed count with "+N qualifying today".
+ * and area's confirmed count with "+N provisional".
  */
 import type { ReactElement } from 'react'
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
@@ -120,7 +120,7 @@ describe('DivisionPerformanceCards confirmed Distinguished (#2580)', () => {
     expect(screen.getByText('A1').closest('tr')).toHaveTextContent('4/10 40%')
     const extras = screen.getAllByTestId('distinguished-provisional')
     expect(extras).toHaveLength(2)
-    extras.forEach(e => expect(e).toHaveTextContent('+2 qualifying today'))
+    extras.forEach(e => expect(e).toHaveTextContent('+2 provisional'))
   })
 
   it('phone: the row meta shows confirmed over required, then the extra', () => {
@@ -128,7 +128,7 @@ describe('DivisionPerformanceCards confirmed Distinguished (#2580)', () => {
     renderCards(BY_DIVISION)
     const row = screen.getByTestId('mobile-row')
     expect(row).toHaveTextContent('4/5 distinguished')
-    expect(row).toHaveTextContent('+2 qualifying today')
+    expect(row).toHaveTextContent('+2 provisional')
     expect(row).not.toHaveTextContent('6/5')
   })
 
@@ -137,7 +137,7 @@ describe('DivisionPerformanceCards confirmed Distinguished (#2580)', () => {
     renderCards(undefined)
     const row = screen.getByTestId('mobile-row')
     expect(row).toHaveTextContent('6/5 distinguished')
-    expect(row).not.toHaveTextContent('qualifying today')
+    expect(row).not.toHaveTextContent('provisional')
   })
 
   it('status badges follow the confirmed count: no Distinguished beside 4/5', () => {

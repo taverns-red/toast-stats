@@ -3,7 +3,10 @@ import { Link } from 'react-router-dom'
 import { isCspRequired } from '@taverns-red/analytics-core'
 import { useDistrictAnalytics } from '../hooks/useDistrictAnalytics'
 import { useDistrictRanking } from '../hooks/useDistrictRanking'
-import type { DistrictPerformanceTargets } from '../hooks/useDistrictAnalytics'
+import type {
+  DistrictAnalytics,
+  DistrictPerformanceTargets,
+} from '../hooks/useDistrictAnalytics'
 import { summarizeCspCompletion } from '../utils/cspCompletion'
 import {
   CSP_LOST_ELIGIBILITY,
@@ -16,6 +19,7 @@ import { ErrorDisplay, EmptyState } from './ErrorDisplay'
 import DistinguishedCompositionBar from './DistinguishedCompositionBar'
 import PaymentComposition from './PaymentComposition'
 import type { SnapshotDate } from '../types/snapshotDate'
+import type { DistrictRanking } from '../types/districts'
 
 /**
  * The one-line Club Success Plan summary under the overview header (#1555,
@@ -134,8 +138,6 @@ interface DistrictOverviewProps {
    * the phone hub, where the hub above it already is the overview (#1842).
    */
   heading?: string
-  /** The Distinguished KPI card's basis (#2580), resolved by the page (R3). */
-  distinguishedBasis?: 'confirmed' | 'qualifying-today' | undefined
 }
 
 export const DistrictOverview: React.FC<DistrictOverviewProps> = ({
@@ -144,7 +146,6 @@ export const DistrictOverview: React.FC<DistrictOverviewProps> = ({
   selectedDate,
   programYearStartDate,
   heading = 'Overview',
-  distinguishedBasis,
 }) => {
   const {
     data: analytics,
@@ -156,10 +157,8 @@ export const DistrictOverview: React.FC<DistrictOverviewProps> = ({
   // breakdowns). Scoped to the SAME snapshot the analytics above use — an
   // unscoped read here showed the current year's Payment Composition under a
   // past program year (#1396 / R3).
-  const { ranking: districtRanking } = useDistrictRanking(
-    districtId,
-    selectedDate
-  )
+  const { ranking: districtRanking, isLoading: isLoadingRanking } =
+    useDistrictRanking(districtId, selectedDate)
 
   const clubCount = analytics?.allClubs.length ?? 0
   const avgMembersPerClub =
@@ -254,13 +253,10 @@ export const DistrictOverview: React.FC<DistrictOverviewProps> = ({
       {/* Distinguished Composition stack-bar + Payment Composition donut */}
       {!error && analytics && analytics.allClubs.length > 0 && (
         <div className="mt-4 grid grid-cols-1 min-[980px]:grid-cols-2 gap-4">
-          <DistinguishedCompositionBar
-            smedley={analytics.distinguishedClubs.smedley}
-            presidents={analytics.distinguishedClubs.presidents}
-            select={analytics.distinguishedClubs.select}
-            distinguished={analytics.distinguishedClubs.distinguished}
-            totalClubs={analytics.allClubs.length}
-            kpiBasis={distinguishedBasis}
+          <ConfirmedComposition
+            analytics={analytics}
+            ranking={districtRanking}
+            isLoadingRanking={isLoadingRanking}
           />
           <PaymentComposition
             totalMembership={analytics.totalMembership}
@@ -273,6 +269,58 @@ export const DistrictOverview: React.FC<DistrictOverviewProps> = ({
         </div>
       )}
     </div>
+  )
+}
+
+/** The composition counts confirmed clubs only, so it adds up to the card
+ *  (DistrictOverview.confirmedComposition.test.tsx). Older analytics files have
+ *  no per-level counts; the dated rankings row has TI's levels, and
+ *  Distinguished is what its total leaves over. */
+const ConfirmedComposition: React.FC<{
+  analytics: DistrictAnalytics
+  ranking: DistrictRanking | null
+  isLoadingRanking: boolean
+}> = ({ analytics, ranking, isLoadingRanking }) => {
+  const totalClubs = analytics.allClubs.length
+  const none = { smedley: 0, presidents: 0, select: 0, distinguished: 0 }
+  const byTier = analytics.distinguishedCounts?.byTier
+  if (byTier) {
+    return (
+      <DistinguishedCompositionBar
+        smedley={byTier.smedley.confirmed}
+        presidents={byTier.presidents.confirmed}
+        select={byTier.select.confirmed}
+        distinguished={byTier.distinguished.confirmed}
+        totalClubs={totalClubs}
+      />
+    )
+  }
+  if (!ranking) {
+    const empty = { ...none, totalClubs }
+    return isLoadingRanking ? (
+      <GhostPanel>
+        <DistinguishedCompositionBar {...empty} />
+      </GhostPanel>
+    ) : (
+      <DistinguishedCompositionBar {...empty} unavailable />
+    )
+  }
+  const smedley = ranking.smedleyDistinguished ?? 0
+  const presidents = ranking.presidentsDistinguished ?? 0
+  const select = ranking.selectDistinguished ?? 0
+  const levels = smedley + presidents + select
+  const total = ranking.distinguishedClubs
+  // No levels on the row, or levels that exceed its total: show the total only.
+  const unsplit = total > 0 && (levels === 0 || levels > total)
+  return (
+    <DistinguishedCompositionBar
+      smedley={smedley}
+      presidents={presidents}
+      select={select}
+      distinguished={Math.max(0, total - levels)}
+      totalClubs={totalClubs}
+      {...(unsplit && { unsplit: total })}
+    />
   )
 }
 

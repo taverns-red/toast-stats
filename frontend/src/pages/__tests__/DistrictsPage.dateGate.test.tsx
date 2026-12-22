@@ -1,7 +1,7 @@
 /**
  * #3370: when the reader moves to another date, the landing must not draw the
  * old date's district rows next to the new date's rollups (the Distinguished
- * headline and each row's "+N qualifying today"). Rows and rollups must come
+ * headline and each row's "+N provisional"). Rows and rollups must come
  * from the same snapshot. On first load, the rows must not be drawn and then
  * swapped for the loading shell when the dates index answers (layout shift).
  */
