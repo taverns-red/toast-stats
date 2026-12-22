@@ -85,6 +85,27 @@ describe('education-comparison.yml (#3619)', () => {
     expect(save).toBeGreaterThan(collect)
   })
 
+  it('reads the published rollup and reports before it collects', () => {
+    const read = at(/derived\/education-rollup\/\$\{PROGRAM_YEAR\}\.json/)
+    expect(read).toBeGreaterThanOrEqual(0)
+    expect(read).toBeLessThan(at(/collect-education-comparison/))
+    const run = steps[read]!.run!
+    expect(run).toContain(
+      'gs://${GCS_BUCKET_PRODUCTION}/snapshots/2026-06-30/district_*_reports.json'
+    )
+    expect(run).not.toContain('||')
+    for (const s of steps.filter(x =>
+      /publish-club-education\.sh/.test(x.run ?? '')
+    )) {
+      expect(s.run).toContain('"${PROGRAM_YEAR}" ./reference "${GCS_BUCKET}"')
+    }
+  })
+
+  it('names failed and empty districts in the run summary', () => {
+    expect(runs).toContain('.failedDistricts')
+    expect(runs).toContain('.emptyDistricts')
+  })
+
   it('writes prod in one step, only when publish is ticked, after staging', () => {
     const prod = steps.filter(s => prodWriteReasons(s.run ?? '').length > 0)
     expect(prod).toHaveLength(1)

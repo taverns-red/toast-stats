@@ -16,8 +16,10 @@ export const MIN_AVAILABLE_SHARE = 0.9
 
 export function checkClubEducationDir(
   dir: string,
-  programYear: string
+  programYear: string,
+  referenceDir?: string
 ): { districts: number; available: number } {
+  void referenceDir
   const names = fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []
   if (names.length === 0) throw new Error(`no files in ${dir}`)
   let available = 0

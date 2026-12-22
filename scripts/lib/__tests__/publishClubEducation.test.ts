@@ -4,16 +4,22 @@
  * refusal. And the daily education rollup is unchanged by the new raw folder.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { spawnSync } from 'node:child_process'
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import {
   CLUB_EDUCATION_PREFIX,
-  CLUB_EDUCATION_VERSION,
   EDUCATION_COMPARISON_RAW_PREFIX,
   educationComparisonRawObjectPath,
 } from '@taverns-red/shared-contracts'
+import {
+  DISTRICTS,
+  PY,
+  builtBody,
+  writeBuilt,
+  writeReference,
+} from './fixtures/clubEducation.js'
 
 const REPO = process.cwd()
 const SCRIPT = path.join(REPO, 'scripts/pipeline/publish-club-education.sh')
@@ -25,18 +31,19 @@ const SHIM = path.join(
 const FIX = path.join(REPO, 'scripts/lib/__tests__/fixtures/education-rollup')
 const STAGING = 'test-staging'
 const PROD = 'test-prod'
-const PY = '2025-2026'
 const PREFIX = `${CLUB_EDUCATION_PREFIX}/${PY}`
 
 let tmp: string
 let root: string
 let dir: string
+let ref: string
 let shimLog: string
 
 beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'club-education-'))
   root = path.join(tmp, 'gcs')
   dir = path.join(tmp, 'built')
+  ref = path.join(tmp, 'reference')
   shimLog = path.join(tmp, 'gcloud.log')
   for (const b of [STAGING, PROD]) {
     fs.mkdirSync(path.join(root, b), { recursive: true })
@@ -59,21 +66,9 @@ const env = (extra: Record<string, string> = {}): NodeJS.ProcessEnv => ({
 })
 
 const body = (districtId: string, count = 1, extra: object = {}): string =>
-  JSON.stringify({
-    schemaVersion: CLUB_EDUCATION_VERSION,
-    districtId,
-    programYear: PY,
-    generatedAt: '2026-12-22T15:00:00.000Z',
-    status: 'ok',
-    clubs: { '1234': { '2025-07': count } },
-    ...extra,
-  })
+  builtBody(districtId, count, extra)
 
-function build(ids: string[], count = 1): void {
-  for (const id of ids) {
-    fs.writeFileSync(path.join(dir, `district_${id}.json`), body(id, count))
-  }
-}
+const build = (ids: string[], count = 1): void => writeBuilt(dir, ids, count)
 
 function seed(bucket: string, objectPath: string, content: string): void {
   const dest = path.join(root, bucket, objectPath)
@@ -93,14 +88,26 @@ function objects(bucket: string): Record<string, string> {
   )
 }
 
-const publish = (...buckets: string[]) =>
-  spawnSync('bash', [SCRIPT, dir, PY, ...buckets], {
+const run = (
+  extra: Record<string, string>,
+  ...buckets: string[]
+): SpawnSyncReturns<string> =>
+  spawnSync('bash', [SCRIPT, dir, PY, ref, ...buckets], {
     cwd: REPO,
     encoding: 'utf-8',
-    env: env(),
+    env: env(extra),
   })
 
-const names = (ids: string[]) => ids.map(id => `${PREFIX}/district_${id}.json`)
+/**
+ * The gate wants all 128 districts, too slow to upload through the shim, so
+ * the upload tests stub it; clubEducationGate.test.ts and the gate tests
+ * below run it.
+ */
+const publish = (...buckets: string[]) => run({ TSX: 'true' }, ...buckets)
+const publishGated = (...buckets: string[]) => run({}, ...buckets)
+
+const names = (ids: string[]) =>
+  ids.map(id => `${PREFIX}/district_${id}.json`).sort()
 
 describe('publish-club-education.sh (#3619)', () => {
   it('creates the files in staging only when no prod bucket is given', () => {
@@ -160,7 +167,7 @@ describe('publish-club-education.sh (#3619)', () => {
   )
 
   it('refuses when a published district is missing from the build', () => {
-    seed(PROD, `${PREFIX}/district_99.json`, body('99'))
+    seed(PROD, `${PREFIX}/district_999.json`, body('999'))
     build(['61'])
     const r = publish(STAGING, PROD)
     expect(r.status).not.toBe(0)
@@ -169,11 +176,11 @@ describe('publish-club-education.sh (#3619)', () => {
 
   it('writes nothing when a listing fails', () => {
     build(['61'])
-    const r = spawnSync('bash', [SCRIPT, dir, PY, STAGING, PROD], {
-      cwd: REPO,
-      encoding: 'utf-8',
-      env: env({ SHIM_FAIL_MATCH: `^ls gs://${PROD}` }),
-    })
+    const r = run(
+      { TSX: 'true', SHIM_FAIL_MATCH: `^ls gs://${PROD}` },
+      STAGING,
+      PROD
+    )
     expect(r.status).not.toBe(0)
     expect(objects(STAGING)).toEqual({})
   })
@@ -181,17 +188,26 @@ describe('publish-club-education.sh (#3619)', () => {
   it.each([
     ['a file that breaks the contract', body('61', 1, { members: [] })],
     ['a file under another district’s name', body('62')],
-    ['mostly no-data', body('61', 1, { status: 'no-data', clubs: {} })],
+    ['one no-data district', body('61', 1, { status: 'no-data', clubs: {} })],
   ])('the gate stops %s before any read of a bucket', (_label, content) => {
+    writeBuilt(dir, DISTRICTS, 1)
+    writeReference(ref, DISTRICTS, 1)
     fs.writeFileSync(path.join(dir, 'district_61.json'), content)
-    const r = publish(STAGING, PROD)
+    const r = publishGated(STAGING, PROD)
     expect(r.status).not.toBe(0)
     expect(fs.existsSync(shimLog)).toBe(false)
   })
 
-  it('the gate stops an empty build', () => {
-    expect(publish(STAGING).status).not.toBe(0)
+  it('the gate stops an empty build and names mismatches in the summary', () => {
+    expect(publishGated(STAGING).status).not.toBe(0)
+    writeBuilt(dir, DISTRICTS, 1)
+    writeReference(ref, DISTRICTS, 1)
+    writeBuilt(dir, ['61'], 9)
+    expect(publishGated(STAGING).status).not.toBe(0)
     expect(fs.existsSync(shimLog)).toBe(false)
+    expect(fs.readFileSync(path.join(tmp, 'summary.md'), 'utf-8')).toMatch(
+      /61 \(built 9, reports 1\)/
+    )
   })
 })
 
