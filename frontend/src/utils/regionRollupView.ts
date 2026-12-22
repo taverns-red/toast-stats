@@ -93,11 +93,10 @@ export function rollupSections(
 ): RollupSection[] {
   const n = fig.clubs
   const startYear = Number.parseInt(ctx.programYear.slice(0, 4), 10)
-  // Before the April period opens (1 January of the PY's second year) the
-  // dashboard's on-time flag has nothing to say: "not yet due"
-  // (regionRollupView.test.ts).
+  // Until April 1 the dashboard's on-time flag counts only the few clubs
+  // already marked, so it reads "not yet due" (regionRollupView.test.ts).
   const aprilNotDue =
-    Number.isFinite(startYear) && ctx.snapshotDate < `${startYear + 1}-01-01`
+    Number.isFinite(startYear) && ctx.snapshotDate < `${startYear + 1}-04-01`
 
   const status: RollupRow[] = [
     row('active', 'Active', fig.clubStatus.active, n),

@@ -13,6 +13,7 @@ import { districtSectionHeading } from '../config/districtSections'
 import { useDistrictCachedDates } from '../hooks/useDistrictData'
 import { pickerDatesFrom } from '../utils/publishedDates'
 import { useDistrictAnalytics } from '../hooks/useDistrictAnalytics'
+import { useDistrictStatistics } from '../hooks/useMembershipData'
 import { useUrlProgramYear, USER_PICK } from '../hooks/useUrlProgramYear'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useDarkMode } from '../contexts/DarkModeContext'
@@ -58,6 +59,7 @@ import {
   type LegendChip,
   type MapColorMode,
 } from '../components/map/pinModes'
+import type { DuesRows } from '../components/map/pinReports'
 import '../components/map/districtMap.css'
 
 /* District club map (#1784, epic #1781): where are my clubs and which are
@@ -266,8 +268,35 @@ const DistrictMapPage: React.FC = () => {
     void loadPreview()
     void loadPicker()
   }, [])
+  // The renewal modes also read the date's district snapshot, as the club
+  // page does (#3634); fetched only when one, or its filter, is asked for.
+  const duesMode = mode === 'renew-oct' || mode === 'renew-apr'
+  const duesFilter =
+    searchParams.has('renew-oct') || searchParams.has('renew-apr')
+  const wantsDues = duesMode || duesFilter
+  const snapshot = useDistrictStatistics(
+    wantsDues && effectiveEndDate ? districtId : null,
+    effectiveEndDate ?? undefined
+  )
+  const dues = useMemo(() => {
+    const raw = snapshot.data as unknown as
+      { data?: Partial<DuesRows> } | undefined
+    if (!raw?.data) return null
+    return {
+      districtPerformance: raw.data.districtPerformance ?? [],
+      divisionPerformance: raw.data.divisionPerformance ?? [],
+    }
+  }, [snapshot.data])
+  // Waiting only while a first answer is on its way. A failed or paused query
+  // is not waiting: the pins then read "Not available".
+  const duesPending =
+    wantsDues &&
+    !!effectiveEndDate &&
+    snapshot.isPending &&
+    snapshot.fetchStatus !== 'paused'
   const pending =
-    isLazyMode(mode) && !(isTerritoryMode(mode) ? territory : extended)
+    (isLazyMode(mode) && !(isTerritoryMode(mode) ? territory : extended)) ||
+    (duesMode && duesPending)
   // Club age is measured at the viewed date, passed down (R3).
   const viewedDate = effectiveEndDate ?? ''
   const model = useMemo(() => {
@@ -279,9 +308,10 @@ const DistrictMapPage: React.FC = () => {
           mode as ExtendedMode,
           viewedDate,
           reports,
-          allClubs
+          allClubs,
+          dues
         )
-  }, [mode, allClubs, territory, extended, pending, viewedDate, reports])
+  }, [mode, allClubs, territory, extended, pending, viewedDate, reports, dues])
   // Visit / online / meeting-slot (#1796) filtering lives in the on-demand
   // filter chunk, which hands its filter up once ready (with the visit
   // snapshot when a round is asked for); until then a filtered deep link
@@ -294,21 +324,32 @@ const DistrictMapPage: React.FC = () => {
   // An extended mode's legend key (`?size=`, `?clubStatus=` …) waits for
   // its chunk too.
   const wantsExtended = EXTENDED_FACET_PARAMS.some(p => searchParams.has(p))
-  const filtering = (wantsFilters && !mapFilter) || (wantsExtended && !extended)
+  const filtering =
+    (wantsFilters && !mapFilter) ||
+    (wantsExtended && !extended) ||
+    (duesFilter && duesPending)
   const applyAll = React.useCallback(
     (clubs: typeof allClubs, params: URLSearchParams) => {
       let out = applyFacets(clubs, params)
       if (extended)
-        out = extended.applyExtendedFacets(out, params, viewedDate, reports)
+        out = extended.applyExtendedFacets(
+          out,
+          params,
+          viewedDate,
+          reports,
+          dues
+        )
       return mapFilter ? mapFilter(out, params) : out
     },
-    [mapFilter, extended, viewedDate, reports]
+    [mapFilter, extended, viewedDate, reports, dues]
   )
   const filtered = useMemo(
     () => (filtering ? [] : applyAll(allClubs, searchParams)),
     [allClubs, searchParams, applyAll, filtering]
   )
   const facetParam = model.facet?.param
+  // Counts under a renewals filter wait for its figures too.
+  const countsPending = pending || (duesFilter && duesPending)
   const chips = useMemo(() => {
     // Counts ignore this mode's own facet, so pressing a chip never
     // zeroes the others; they include clubs not on the map (spec §4.3).
@@ -432,7 +473,7 @@ const DistrictMapPage: React.FC = () => {
           } as React.CSSProperties
         }
       >
-        {pending ? null : (
+        {countsPending ? null : (
           <React.Suspense
             fallback={
               <>

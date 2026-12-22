@@ -84,17 +84,18 @@ describe('rollupSections', () => {
     expect(d.rows.find(r => r.key === 'smedley')!.count).toBeNull()
   })
 
-  it('says April dues are not yet due before 1 January of the PY’s second year', () => {
-    const before = section(world, 'compliance', '2026-10-15').rows.find(
-      r => r.key === 'aprilDuesOnTime'
-    )!
-    expect(before.count).toBeNull()
-    expect(before.note).toBe('Not yet due (April 2027)')
-    const after = section(world, 'compliance', '2027-01-02').rows.find(
-      r => r.key === 'aprilDuesOnTime'
-    )!
-    expect(after.count).toBe(69)
-    expect(after.note).toBeNull()
+  it('says April dues are not yet due before 1 April (#3634)', () => {
+    const april = (date: string) =>
+      section(world, 'compliance', date).rows.find(
+        r => r.key === 'aprilDuesOnTime'
+      )!
+    // The on-time flag is near zero until the due date.
+    for (const date of ['2026-10-15', '2027-01-02', '2027-03-31']) {
+      expect(april(date).count).toBeNull()
+      expect(april(date).note).toBe('Not yet due (April 2027)')
+    }
+    expect(april('2027-04-01').count).toBe(69)
+    expect(april('2027-04-01').note).toBeNull()
   })
 
   it('has no share when the block has no clubs', () => {

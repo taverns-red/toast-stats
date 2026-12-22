@@ -1,13 +1,13 @@
 import {
-  classifyDuesRenewal,
   clubIdsMatch,
   DUES_PAID_MINIMUM,
+  isDuesReportCurrent,
   isDuesVerificationInPeriod,
   readClubVisitAward,
-  readDuesFigures,
   usDateToIso,
   type DistrictReportsDataset,
 } from '@taverns-red/shared-contracts'
+import { readClubDues } from './clubDues'
 import {
   cspDueDate,
   getOfficerTrainingRounds,
@@ -103,8 +103,8 @@ function officerListRow(input: ComplianceInput): ComplianceRow {
 }
 
 /**
- * Dues, read with the shared rule (`classifyDuesRenewal`, #2012, #3634) that
- * the pipeline's region/world rollups use. The source line names whichever
+ * Dues, read with `readClubDues` (the shared rule the district map's pins and
+ * the pipeline's region/world rollups use, #2012, #3634). The source line names whichever
  * report gave the answer. A tick or "not yet due" can come from the dashboard
  * alone; anything the dues report decides needs the report.
  */
@@ -118,19 +118,14 @@ function duesRow(
     season === 'october'
       ? input.reports?.sections.octoberDuesRenewal
       : input.reports?.sections.aprilDuesRenewal
-  const rec = section?.records.find(r => clubIdsMatch(r.club, input.clubId))
-  const status = rec?.renewalStatus ?? ''
-  const figures = readDuesFigures(
+  const { state, figures, status } = readClubDues({
     season,
-    input.districtRecord,
-    input.divisionRecord
-  )
-  const state = classifyDuesRenewal({
-    status,
-    season,
+    section,
+    record: section?.records.find(r => clubIdsMatch(r.club, input.clubId)),
+    districtRecord: input.districtRecord,
+    divisionRecord: input.divisionRecord,
     programYear: input.programYear,
     snapshotDate: input.snapshotDate,
-    ...figures,
   })
   const reportSource = source('Dues renewal report', section)
   const dashboard = (name: string) =>
@@ -142,7 +137,10 @@ function duesRow(
   ): ComplianceRow => ({ key, label, state: rowState, value, source: src })
 
   if (state === 'verified') {
-    if (isDuesVerificationInPeriod(status, season, input.programYear)) {
+    if (
+      isDuesReportCurrent(season, input.programYear, input.snapshotDate) &&
+      isDuesVerificationInPeriod(status, season, input.programYear)
+    ) {
       return row(
         'ok',
         `Verified ${formatDisplayDate(usDateToIso(status) as string)}`
@@ -169,11 +167,11 @@ function duesRow(
         countSource
       )
     }
-    if (section) return row('neutral', `Not yet due (${due})`)
+    return row('neutral', `Not yet due (${due})`)
   }
 
-  if (!section) return unavailable(key, label)
-  if (!rec) return row('neutral', 'No record')
+  if (state === 'unavailable') return unavailable(key, label)
+  if (state === 'noRecord') return row('neutral', 'No record')
   switch (state) {
     case 'notReceived':
       return row('warn', 'Not received')

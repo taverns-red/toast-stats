@@ -9,8 +9,17 @@
  * lists, the empty state and the list view.
  */
 import React, { Suspense } from 'react'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
+import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -23,7 +32,11 @@ import {
   useLocation,
   type RouteObject,
 } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  QueryClient,
+  QueryClientProvider,
+  onlineManager,
+} from '@tanstack/react-query'
 import '@testing-library/jest-dom'
 import { ProgramYearProvider } from '../../contexts/ProgramYearContext'
 import { DarkModeProvider } from '../../contexts/DarkModeContext'
@@ -255,8 +268,12 @@ const renderAt = (url: string) => {
     },
   ]
   const router = createMemoryRouter(routes, { initialEntries: [url] })
+  // The snapshot query retries twice; do it at once.
+  const client = new QueryClient({
+    defaultOptions: { queries: { retryDelay: 0 } },
+  })
   return render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <DarkModeProvider>
         <ProgramYearProvider>
           <RouterProvider router={router} />
@@ -282,7 +299,9 @@ afterEach(() => {
   refetchAnalytics.mockClear()
   mockIsMobile = false
   sheetsChunk = null
-  fetchSnapshot.mockClear()
+  // Reset, not clear: an unused `…Once` value must not reach the next test.
+  fetchSnapshot.mockReset()
+  onlineManager.setOnline(true)
   downloadCSV.mockClear()
 })
 
@@ -601,6 +620,29 @@ describe('DistrictMapPage — reports-sidecar colour modes (#1787)', () => {
     ).toBeGreaterThan(0)
   })
 
+  it('?color=renew-apr reads the district snapshot rows, as the club page does (#3634)', async () => {
+    fetchSnapshot.mockResolvedValueOnce({
+      districtId: '61',
+      data: {
+        districtPerformance: [
+          { Club: '00000101', 'Apr. Ren.': '10' },
+          { Club: '00000102', 'Apr. Ren.': '3' },
+        ],
+        divisionPerformance: [],
+      },
+    } as never)
+    renderAt('/district/61/map?color=renew-apr')
+    const legend = await screen.findByRole('group', {
+      name: 'April renewals legend',
+    })
+    expect(
+      await within(legend).findByRole('button', { name: /^Renewed 1/ })
+    ).toBeInTheDocument()
+    expect(
+      within(legend).getByRole('button', { name: /^Not yet due 1/ })
+    ).toBeInTheDocument()
+  })
+
   it('?color=day colours by the parsed schedule; clubs without one are "Not stated"', async () => {
     renderAt('/district/61/map?color=day')
     const legend = await screen.findByRole('group', {
@@ -613,6 +655,163 @@ describe('DistrictMapPage — reports-sidecar colour modes (#1787)', () => {
     fireEvent.click(within(legend).getByRole('button', { name: /Wednesday/ }))
     expect(search()).toContain('day=wed')
     expect(screen.getByRole('status')).toHaveTextContent('Showing 1 of 3 clubs')
+  })
+})
+
+describe('DistrictMapPage — dues figures from the district snapshot (#3634)', () => {
+  const snapshotWith = (
+    districtPerformance: Record<string, string>[],
+    divisionPerformance: Record<string, string>[] = []
+  ) =>
+    ({
+      districtId: '61',
+      data: { districtPerformance, divisionPerformance },
+    }) as never
+  const PAID = snapshotWith([
+    { Club: '00000101', 'Apr. Ren.': '10' },
+    { Club: '00000102', 'Apr. Ren.': '3' },
+  ])
+  // The date has a dues report: without the figures it alone must not decide.
+  beforeEach(() => {
+    mockReports = {
+      districtId: '61',
+      programYear: '2026-2027',
+      generatedAt: '2026-10-14T09:05:16.444Z',
+      sections: {
+        aprilDuesRenewal: {
+          sources: [
+            {
+              reportType: 'dues-renewal',
+              tableId: 't',
+              asOf: 'October 14, 2026',
+            },
+          ],
+          records: [],
+        },
+      },
+    }
+  })
+  const chipNames = async () => {
+    const legend = await screen.findByRole('group', {
+      name: 'April renewals legend',
+    })
+    return within(legend)
+      .getAllByRole('button')
+      .map(b => b.textContent?.replace(/\s+/g, ' ').trim())
+  }
+  const unavailable = async () => {
+    await vi.waitFor(async () =>
+      expect(await chipNames()).toEqual(['Not available for this date 3'])
+    )
+    expect(
+      screen.getAllByText(/April renewals is not available for/).length
+    ).toBeGreaterThan(0)
+  }
+  /** Long enough for the page's on-demand chunks and a settled fetch. */
+  const settle = () => act(() => new Promise<void>(r => setTimeout(r, 100)))
+  const held = () => {
+    let land = () => {}
+    fetchSnapshot.mockReturnValue(
+      new Promise(resolve => {
+        land = () => resolve(PAID)
+      })
+    )
+    return () => act(async () => land())
+  }
+
+  it('a snapshot that fails to load reads Not available, never Not yet due', async () => {
+    fetchSnapshot.mockRejectedValue(new Error('503'))
+    renderAt('/district/61/map?color=renew-apr')
+    await unavailable()
+  })
+
+  it('offline, with the query paused, reads Not available', async () => {
+    onlineManager.setOnline(false)
+    renderAt('/district/61/map?color=renew-apr')
+    await unavailable()
+    expect(fetchSnapshot).not.toHaveBeenCalled()
+  })
+
+  it('a snapshot with no rows reads Not available', async () => {
+    fetchSnapshot.mockResolvedValue(snapshotWith([], []))
+    renderAt('/district/61/map?color=renew-apr')
+    await unavailable()
+  })
+
+  it('the legend waits while the snapshot is still loading', async () => {
+    const land = held()
+    renderAt('/district/61/map?color=renew-apr')
+    await settle()
+    expect(
+      screen.queryByRole('group', { name: 'April renewals legend' })
+    ).toBeNull()
+    await land()
+    await vi.waitFor(async () =>
+      expect(await chipNames()).toContain('Renewed 1')
+    )
+  })
+
+  it('a ?renew-apr= link filters only once the snapshot has landed', async () => {
+    const land = held()
+    // With no figures every club is "na", so an early filter would keep all 3.
+    renderAt('/district/61/map?color=tier&renew-apr=na')
+    await settle()
+    expect(screen.getByRole('status')).toHaveTextContent('Filtering clubs')
+    // Nor may the legend count clubs it cannot filter yet.
+    expect(
+      screen.queryByRole('group', { name: /Distinguished level legend/ })
+    ).toBeNull()
+    await land()
+    // With the figures, no club is "na".
+    await vi.waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Showing 0 of 3 clubs'
+      )
+    )
+  })
+
+  const OCT = snapshotWith([
+    { Club: '00000101', 'Oct. Ren.': '10' },
+    { Club: '00000102', 'Oct. Ren.': '3' },
+  ])
+
+  it('?color=renew-oct reads the same snapshot rows', async () => {
+    fetchSnapshot.mockResolvedValue(OCT)
+    renderAt('/district/61/map?color=renew-oct')
+    const legend = await screen.findByRole('group', {
+      name: 'October renewals legend',
+    })
+    expect(
+      await within(legend).findByRole('button', { name: /^Renewed 1/ })
+    ).toBeInTheDocument()
+  })
+
+  it('a ?renew-oct= link filters only once the snapshot has landed', async () => {
+    let land = () => {}
+    fetchSnapshot.mockReturnValue(
+      new Promise(resolve => {
+        land = () => resolve(OCT)
+      })
+    )
+    renderAt('/district/61/map?color=tier&renew-oct=renewed')
+    await settle()
+    expect(screen.getByRole('status')).toHaveTextContent('Filtering clubs')
+    await act(async () => land())
+    await vi.waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Showing 1 of 3 clubs'
+      )
+    )
+  })
+
+  it('a ?renew-apr= filter in another colour mode reads the snapshot figures', async () => {
+    fetchSnapshot.mockResolvedValue(PAID)
+    renderAt('/district/61/map?color=tier&renew-apr=renewed')
+    await vi.waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Showing 1 of 3 clubs'
+      )
+    )
   })
 })
 

@@ -158,6 +158,21 @@ function addSteps(
   }
 }
 
+/**
+ * How many of these dues-report clubs lack a district row, where the renewal
+ * counts are. A district with any is only partly read, so it publishes null
+ * dues. A club with no division row is counted, its verified marker unknown:
+ * suspended clubs can be like that (14 in 2 districts, April to June 2026).
+ */
+export function clubsWithoutDuesRows(
+  records: readonly { club: string }[],
+  rows: DistrictDuesRows
+): number {
+  const { district } = indexDuesRows(rows)
+  const clubs = new Set(records.map(r => normalizeClubId(r.club)))
+  return [...clubs].filter(c => !district.has(c)).length
+}
+
 /** One district's raw snapshot rows by club. */
 interface DuesRowIndex {
   district: ReadonlyMap<string, Readonly<Record<string, unknown>>>
@@ -445,6 +460,14 @@ export function buildReportsRollups(
   const snapshots = new Map(
     (input.districtSnapshots ?? [])
       .filter(s => hasDuesFigures(s.districtPerformance, s.divisionPerformance))
+      .filter(s => {
+        const c = claimed.get(s.districtId)
+        const listed = [
+          ...(c?.octoberDuesRenewal ?? []),
+          ...(c?.aprilDuesRenewal ?? []),
+        ]
+        return clubsWithoutDuesRows(listed, s) === 0
+      })
       .map(s => [s.districtId, indexDuesRows(s)])
   )
   const districts: Record<string, ReportsRollupDistrict> = {}
