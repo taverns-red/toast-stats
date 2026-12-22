@@ -744,8 +744,8 @@ describe('ClubHealthAnalyticsModule', () => {
       expect(byId.get('28675595')?.meetsOnline).toBe(true)
       // Split rollout: the pin stays until the frontend hides online pins.
       expect(byId.get('28675595')?.coordinates).toEqual({
-        lat: 41.8526,
-        lng: -72.6437,
+        lat: 41.853,
+        lng: -72.644,
       })
       expect(byId.get('315')).not.toHaveProperty('meetsOnline')
     })

@@ -106,7 +106,7 @@ describe('normaliseTiClub', () => {
       clubId: '00001399',
       clubName: 'South Suburban Toastmasters',
       charterDate: '1976-04-01',
-      coordinates: { lat: 39.62285, lng: -105.01863 },
+      coordinates: { lat: 39.623, lng: -105.019 },
       address: {
         city: 'Littleton',
         region: 'CO',

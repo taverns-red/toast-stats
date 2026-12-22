@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { hasCoordinates, parseCoordinates } from '../geo/coordinates.js'
 
 describe('parseCoordinates (#2153)', () => {
-  it('keeps a real location', () => {
+  it('keeps a real location, rounded to 3 decimals (#3593)', () => {
     expect(parseCoordinates({ lat: 21.30694, lng: -157.85833 })).toEqual({
-      lat: 21.30694,
-      lng: -157.85833,
+      lat: 21.307,
+      lng: -157.858,
     })
+  })
+
+  it('judges the (0, 0) sentinel after rounding', () => {
+    expect(parseCoordinates({ lat: 0.0001, lng: -0.0002 })).toBeUndefined()
   })
 
   it('keeps a point on the equator or the prime meridian, just not both', () => {

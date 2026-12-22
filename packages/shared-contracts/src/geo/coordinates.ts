@@ -13,6 +13,11 @@
  * counted as unmapped. Every reader of coordinates — the FAC normaliser, the
  * rollups, analytics and the map layers — goes through this function rather
  * than its own check.
+ *
+ * The pair comes back rounded to {@link COORDINATE_DECIMALS} places, about
+ * 100 m, so a meeting in someone's home doesn't give away the address (Ron,
+ * 2026-12-21). Enforced by coordinates.test.ts and the content gate's
+ * promotionContentGateLocation.test.ts.
  */
 
 export interface LatLng {
@@ -20,11 +25,23 @@ export interface LatLng {
   lng: number
 }
 
-/** The `{lat, lng}` pair when `value` is a real location, else undefined. */
+export const COORDINATE_DECIMALS = 3
+
+/** One latitude or longitude at the published precision. */
+export function roundCoordinate(value: number): number {
+  const scale = 10 ** COORDINATE_DECIMALS
+  return Math.round(value * scale) / scale
+}
+
+/** The rounded `{lat, lng}` pair when `value` is a real location, else undefined. */
 export function parseCoordinates(value: unknown): LatLng | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const { lat, lng } = value as { lat?: unknown; lng?: unknown }
-  if (typeof lat !== 'number' || typeof lng !== 'number') return undefined
+  const raw = value as { lat?: unknown; lng?: unknown }
+  if (typeof raw.lat !== 'number' || typeof raw.lng !== 'number') {
+    return undefined
+  }
+  const lat = roundCoordinate(raw.lat)
+  const lng = roundCoordinate(raw.lng)
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return undefined
   if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return undefined
   if (lat === 0 && lng === 0) return undefined
