@@ -176,7 +176,11 @@ describe('normaliseTiClub', () => {
       Location:
         'Online. Click "Contact Club" above to <br>register and receive a Zoom link. ',
     })
-    expect(result?.meetingSchedule?.[0]?.mode).toBe('hybrid')
+    // #3458: the in-person week is its own entry.
+    expect(result?.meetingSchedule?.map(e => e.mode).sort()).toEqual([
+      'in-person',
+      'online',
+    ])
   })
 
   it('omits location and meetingSchedule when nothing public or parseable is left (#1789)', () => {

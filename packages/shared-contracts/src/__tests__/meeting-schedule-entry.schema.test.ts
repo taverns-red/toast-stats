@@ -108,3 +108,35 @@ describe('MeetingScheduleEntrySchema (#2627) — additive fields', () => {
     ).toBe(false)
   })
 })
+
+/** #3458: the additive fields for the shared club-format rule (ADR 0019). */
+describe('MeetingScheduleEntrySchema (#3458) — additive fields', () => {
+  it('accepts weeksFromEnd and label', () => {
+    expect(
+      MeetingScheduleEntrySchema.safeParse({
+        day: 'Tuesday',
+        lastWeek: true,
+        weeksFromEnd: [-2, -1],
+        label: 'Online in summer',
+      }).success
+    ).toBe(true)
+  })
+
+  it.each([[[1]], [[0]], [[-6]]])('rejects %j as weeksFromEnd', weeks => {
+    expect(
+      MeetingScheduleEntrySchema.safeParse({
+        day: 'Tuesday',
+        weeksFromEnd: weeks,
+      }).success
+    ).toBe(false)
+  })
+
+  it('rejects free text as a label', () => {
+    expect(
+      MeetingScheduleEntrySchema.safeParse({
+        day: 'Tuesday',
+        label: 'Ask Sam for the link',
+      }).success
+    ).toBe(false)
+  })
+})

@@ -10,12 +10,13 @@
  *    ({@link meetsOnlyOnline}) and keeps the point; the frontend hides
  *    online pins once its "Meets online" line and online-clubs chip ship.
  *    "Fully online" is FAC's `AllowsVirtualAttendance === true` AND every
- *    meeting in the parsed schedule (`meetingSchedule[].mode`, #1789) is
- *    `online`. A hybrid club is not flagged. FAC has no structured
+ *    entry of the parsed schedule (`meetingSchedule[].mode`, #1789) says
+ *    `online`. A hybrid club is not flagged, and neither is one with an
+ *    entry that has no mode (#3458). FAC has no structured
  *    meeting-format field: AllowsVirtualAttendance is true for hybrid and
  *    online clubs alike (and for 4,415 clubs whose text says in person), so
- *    it is a necessary condition, never a sufficient one. Only when no
- *    meeting mode is known does the city text decide ("Virtual", "Online").
+ *    it is a necessary condition, never a sufficient one. The city text
+ *    never decides.
  * 2. **A geocode far from its peers is dropped.** FAC geocodes some clubs to
  *    a same-named place elsewhere ("Windsor, CT" → Thane, India; "Doha" →
  *    Miami). Peers are the clubs of the same district with the same address
@@ -62,19 +63,11 @@ export type ClubLocation =
   | { mapped: true; coordinates: LatLng }
   | { mapped: false; reason: UnmappedReason }
 
-/** Place text that says the club meets online rather than naming a place. */
-const ONLINE_PLACE =
-  /^(?:online|on-line|virtual|virtuel|en ligne|zoom|remote)(?:\s+(?:club|meeting|only))?$/i
-
 /** True when the club meets only online (rule 1: a flag, not an unmap). */
 export function meetsOnlyOnline(club: ClubLocationInput): boolean {
   if (club.allowsVirtualAttendance !== true) return false
-  const modes = (club.meetingSchedule ?? [])
-    .map(entry => entry.mode)
-    .filter((mode): mode is MeetingMode => mode !== undefined)
-  if (modes.length > 0) return modes.every(mode => mode === 'online')
-  const city = club.address?.city?.trim()
-  return city !== undefined && ONLINE_PLACE.test(city)
+  const entries = club.meetingSchedule ?? []
+  return entries.length > 0 && entries.every(entry => entry.mode === 'online')
 }
 
 const EARTH_RADIUS_KM = 6371

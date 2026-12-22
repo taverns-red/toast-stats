@@ -277,6 +277,55 @@ describe('mergeFacIntoSnapshot — clubs[] propagation (#503)', () => {
     expect(ScrapedRecordSchema.safeParse(row).success).toBe(true)
   })
 
+  // #3458 — a listing with no weekday has no schedule to carry its format.
+  it('writes meetingFormat onto .clubs[] only (#3458)', () => {
+    const parsedClub = {
+      clubId: '99999901',
+      clubName: 'Example Speakers Club',
+      divisionId: 'A',
+      divisionName: 'Division A',
+      areaId: 'A1',
+      areaName: 'Area A1',
+      membershipCount: 23,
+      membershipBase: 20,
+      paymentsCount: 5,
+      dcpGoals: 5,
+      status: 'Distinguished',
+      octoberRenewals: 3,
+      aprilRenewals: 2,
+      newMembers: 1,
+    }
+    const result = mergeFacIntoSnapshot(
+      {
+        districtId: '61',
+        data: {
+          clubPerformance: [
+            { ...ottawaSnapshotRow, 'Club Number': '99999901' },
+          ],
+          clubs: [parsedClub],
+        },
+      },
+      {
+        Clubs: [
+          {
+            ...ottawaFacClub,
+            Identification: { Id: { Value: '99999901' } },
+            MeetingDay: 'Twice a month',
+            Location: 'Online',
+          },
+        ],
+      }
+    )
+
+    const club = (result.snapshot.data?.['clubs'] as unknown[])[0]
+    const parsed = ClubStatisticsFileSchema.safeParse(club)
+    expect(parsed.success).toBe(true)
+    expect(parsed.data?.meetingFormat).toBe('online')
+    expect(result.snapshot.data?.clubPerformance?.[0]).not.toHaveProperty(
+      'meetingFormat'
+    )
+  })
+
   // #3472 — defence in depth: a stale location already on the target row
   // (an older writer, a hand-edited file) is dropped by the merge.
   it('drops a stale location from a matched row in .clubs[] (#3472)', () => {

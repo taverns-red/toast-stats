@@ -46,17 +46,17 @@ function assertNoContactOrAccess(text: string): void {
 describe('scrubFacLocation (#1789)', () => {
   it.each([
     ['Online', 'Online'],
-    ['Sandy Hill Community Center', 'Sandy Hill Community Center'],
+    ['Maple Grove Community Center', 'Maple Grove Community Center'],
     [
-      'OPG Saunders Hydro Dam Visitor Centre<br>2500 Second St W, Cornwall, ON K6H 5R6',
-      'OPG Saunders Hydro Dam Visitor Centre\n2500 Second St W, Cornwall, ON K6H 5R6',
+      'XYZ Example Hydro Dam Visitor Centre<br>9900 Sample St W, Sampleton, ON A1A 1A1',
+      'XYZ Example Hydro Dam Visitor Centre\n9900 Sample St W, Sampleton, ON A1A 1A1',
     ],
     [
-      'Scotia Bank Building <br>8th Floor (use elevator)',
-      'Scotia Bank Building\n8th Floor (use elevator)',
+      'Example Bank Building <br>8th Floor (use elevator)',
+      'Example Bank Building\n8th Floor (use elevator)',
     ],
-    ['Barley Mow, Westboro<br> ', 'Barley Mow, Westboro'],
-    ["Restaurant L'Ambroisie (TEL: 555-0100)", "Restaurant L'Ambroisie"],
+    ['Example Arms, Sampleton<br> ', 'Example Arms, Sampleton'],
+    ["Restaurant L'Exemple (TEL: 555-0100)", "Restaurant L'Exemple"],
     [
       'Rencontres virtuelles / Virtual meeting<br>https://us02web.zoom.us/j/00000000000?pwd=PLACEHOLDER',
       'Rencontres virtuelles / Virtual meeting',
@@ -66,12 +66,12 @@ describe('scrubFacLocation (#1789)', () => {
       'Exlusivement via Zoom\nOnline meetings',
     ],
     [
-      "St-Mary's Church - Parish Hall (lower)<br>See Directions at: https://example.toastmastersclubs.org/",
-      "St-Mary's Church - Parish Hall (lower)\nSee Directions at",
+      "St-Example's Church - Parish Hall (lower)<br>See Directions at: https://example.toastmastersclubs.org/",
+      "St-Example's Church - Parish Hall (lower)\nSee Directions at",
     ],
     [
-      'Richcraft Recreation Complex<br>Zoom (Please contact club-contact@example.org to RSVP)',
-      'Richcraft Recreation Complex\nZoom',
+      'Example Recreation Complex<br>Zoom (Please contact club-contact@example.org to RSVP)',
+      'Example Recreation Complex\nZoom',
     ],
     // Synthetic shapes the recorded day does not contain.
     ['Room 4, MtgID: 000 0000 000 Passcode: 000000', 'Room 4'],
@@ -86,19 +86,19 @@ describe('scrubFacLocation (#1789)', () => {
     ['Hall B<br>c/o Pat Example', 'Hall B'],
     ['Wechat ID: EXAMPLE<br>Community Room', 'Community Room'],
     [
-      "In-Person Weekly, Monday's @ Parkview Estates: 3rd Floor Theatre Room",
-      "In-Person Weekly, Monday's @ Parkview Estates: 3rd Floor Theatre Room",
+      "In-Person Weekly, Monday's @ Sample Estates: 3rd Floor Theatre Room",
+      "In-Person Weekly, Monday's @ Sample Estates: 3rd Floor Theatre Room",
     ],
     // Street numbers next to an ordinal street are not a phone number.
     [
-      '12345 67th Ave W, Lynnwood, WA 98000',
-      '12345 67th Ave W, Lynnwood, WA 98000',
+      '12345 999th St W, Sampleton, WA 00000',
+      '12345 999th St W, Sampleton, WA 00000',
     ],
     ['Library<br>zoom.us/j/00000000000', 'Library'],
     ['Hall<br>Password = abc123', 'Hall'],
-    // #2069 — a scheme-less shortened Zoom link and its label (club 977,
+    // #2069 — a scheme-less shortened Zoom link and its label (a recorded shape,
     // D201, prod 2026-10-14; link redacted, house number 9s).
-    ['Zoom Link: bit.ly/REDACTED977, 9999 Overland Ave', '9999 Overland Ave'],
+    ['Zoom Link: bit.ly/REDACTED1, 9999 Example Ave', '9999 Example Ave'],
     ['Hall<br>tinyurl.com/abc123', 'Hall'],
     // A passcode typed as prose (D201 street shape, prod 2026-10-14).
     [
@@ -141,18 +141,21 @@ describe('meetingModeFromText (#1789)', () => {
   it.each([
     ['Online', 'online'],
     ['Online via Zoom', 'online'],
-    ['MS Teams Meetings On-Line Only.\nBombardier Administration', 'online'],
-    ['Statistics Canada\nNote: Online meetings', 'online'],
+    ['MS Teams Meetings On-Line Only.\nExample Administration', 'online'],
+    ['Sample Canada\nNote: Online meetings', 'online'],
     ['Réunion en ligne depuis le Covid-19', 'online'],
-    ['EDC Ottawa Toastmasters meets virtually', 'online'],
-    ['South Fallingbrook Community Center\nOnline - Hybrid', 'hybrid'],
-    ['Overbrook Community Centre\nZoom & in-person hybrid meetings', 'hybrid'],
-    ['Café du Mille-Lieux\nHybride (lien sur demande)', 'hybrid'],
+    ['ABC Sampleton Toastmasters meets virtually', 'online'],
+    ['South Examplebrook Community Center\nOnline - Hybrid', 'hybrid'],
+    [
+      'Overexample Community Centre\nZoom & in-person hybrid meetings',
+      'hybrid',
+    ],
+    ['Café des Exemples\nHybride (lien sur demande)', 'hybrid'],
     ['Online over Zoom\nOccasional In person meeting', 'hybrid'],
     ['Reunion en personne et hybride sur Teams', 'hybrid'],
-    ['Sandy Hill Community Center', 'in-person'],
+    ['Maple Grove Community Center', 'in-person'],
     [
-      ' Point de service Emile-Loranger\nPrésentiel : Point de service Émile-Loranger (presbytère)',
+      ' Point de service Jean-Exemple\nPrésentiel : Point de service Jean-Exemple (presbytère)',
       'in-person',
     ],
   ])('location %j → %s', (text, mode) => {
@@ -166,9 +169,9 @@ describe('meetingModeFromText (#1789)', () => {
     }
   )
 
-  // #3083: D61 club 07872266. A negated "in person" is not an in-person word.
+  // #3083: A recorded shape: a negated "in person" is not an in-person word.
   it.each([
-    ['Online only: greenTMvert.ca<br>NOT in person at City Hall!', 'online'],
+    ['Online only: exampleTMvert.ca<br>NOT in person at City Hall!', 'online'],
     ['Online only\nNot in-person', 'online'],
     ['Zoom meetings, no in-person sessions', 'online'],
     ['En ligne seulement, pas en personne', 'online'],
@@ -220,14 +223,58 @@ describe('meetingModeFromText (#1789)', () => {
     }
   )
 
-  it('keeps the day-text mode words: "remote" in the day does not override a venue', () => {
+  // #3458, agreed with Red District: this changed from in-person.
+  it('reads "remote attendance available" at a venue as hybrid', () => {
     const [slot] =
       parseMeetingSchedule({
         meetingDay: 'Tuesday, remote attendance available',
         meetingTime: '7pm',
         location: 'City Hall',
       }) ?? []
-    expect(slot?.mode).toBe('in-person')
+    expect(slot?.mode).toBe('hybrid')
+  })
+
+  // #3458: the shared fixture writes every link as "[link]".
+  it.each([
+    ['https://us02web.zoom.us/j/123456789', undefined, 'online'],
+    ['https://meet.google.com/abc-defg-hij', undefined, 'online'],
+    ['https://bit.ly/abc123<br>Community Centre', false, 'in-person'],
+    ['https://www.example.org/our-club<br>Community Hall', false, 'in-person'],
+  ])('reads the meeting link in %j', (location, flag, mode) => {
+    const [slot] =
+      parseMeetingSchedule({
+        meetingDay: 'Tuesday',
+        location,
+        allowsVirtualAttendance: flag,
+      }) ?? []
+    expect(slot?.mode).toBe(mode)
+  })
+
+  // #3458: only a flag TI set to true makes a bare venue unknown.
+  it.each([
+    [true, undefined],
+    [false, 'in-person'],
+    [null, 'in-person'],
+  ])('reads a bare venue with the flag %j as %j', (flag, mode) => {
+    const [slot] =
+      parseMeetingSchedule({
+        meetingDay: 'Tuesday',
+        location: 'City Hall',
+        allowsVirtualAttendance: flag,
+      }) ?? []
+    expect(slot?.mode).toBe(mode)
+  })
+
+  it('keeps lastWeek for old readers beside weeksFromEnd', () => {
+    const entries =
+      parseMeetingSchedule({
+        meetingDay: 'Tuesday',
+        location:
+          'In person the last two Tuesdays of the month<br>Online meetings',
+      }) ?? []
+    const venue = entries.find(e => e.mode === 'in-person')
+    expect(venue).toMatchObject({ lastWeek: true, weeksFromEnd: [-2, -1] })
+    expect(venue).not.toHaveProperty('weeksOfMonth')
   })
 
   it('takes the venue mode for a week whose day-text mode is negated', () => {
@@ -246,10 +293,10 @@ describe('meetingModeFromText (#1789)', () => {
   // #3086: a venue line beside an online line is hybrid (shapes from the
   // scrubbed D61 Locations, 2026-11-19).
   it.each([
-    ['Lien zoom sur demande\n975 Rue des Lys, Sherbrooke, QC J1E 3N5'],
-    ['Paroisse Saint-Sebastien\nOu en ligne (valider)/Or online'],
-    ['NDG Community Council / PROMODEV\nZoom'],
-    ['Online (every week)\nRichcraft Recreation Complex (3rd week)'],
+    ['Lien zoom sur demande\n999 Rue des Exemples, Exempleville, QC A1A 1A1'],
+    ['Paroisse Saint-Exemple\nOu en ligne (valider)/Or online'],
+    ['ABC Community Council / EXEMPLE\nZoom'],
+    ['Online (every week)\nExample Recreation Complex (3rd week)'],
   ])('venue plus online location %j → hybrid', text => {
     expect(meetingModeFromText(text, { place: true })).toBe('hybrid')
   })
@@ -606,7 +653,7 @@ describe('parseMeetingSchedule (#1789) — recorded D61 vocabulary', () => {
         meetingDay: 'Wed.1st and 3rd in person  (2nd online) ',
         meetingTime: '7:30 pm',
         location:
-          'Trillium Centre\nIn Person for 1st and 3rd Wednesdays - Online 2nd Wednesdays',
+          'Example Centre\nIn Person for 1st and 3rd Wednesdays - Online 2nd Wednesdays',
       })
     ).toEqual([
       {
@@ -657,7 +704,7 @@ describe('parseMeetingSchedule (#1789) — recorded D61 vocabulary', () => {
       parseMeetingSchedule({
         meetingDay: 'Every Friday - online',
         meetingTime: '12:15 pm',
-        location: 'Sandy Hill Community Center',
+        location: 'Maple Grove Community Center',
       })
     ).toEqual([
       { day: 'Friday', cadence: 'weekly', startTime: '12:15', mode: 'online' },
@@ -666,7 +713,7 @@ describe('parseMeetingSchedule (#1789) — recorded D61 vocabulary', () => {
       parseMeetingSchedule({
         meetingDay: 'Wednesdays',
         meetingTime: '7PM-weekly alternating virtual/in-person',
-        location: 'Salle du Monastere\n5th floor',
+        location: 'Salle du Modele\n5th floor',
       })
     ).toEqual([
       {
@@ -697,7 +744,7 @@ describe('parseMeetingSchedule (#1789) — recorded D61 vocabulary', () => {
       parseMeetingSchedule({
         meetingDay: 'Monday',
         meetingTime: '7:00 pm',
-        location: 'College Saint-Charles-Garnier',
+        location: 'College Saint-Jean-Exemple',
       })
     ).toEqual([
       {
@@ -1884,7 +1931,7 @@ describe('parseMeetingSchedule (#2627) — gap 9: a second time on the day', () 
 })
 
 /**
- * #3086 — FAC Location and Street of D61 clubs that allow online
+ * #3086 — FAC Location and Street in the shapes of D61 listings that allow online (names, numbers and addresses are made up)
  * attendance (FAC, 2026-11-19; meeting passwords replaced by a
  * placeholder). Labels are RT District's hand reading
  * (taverns-red/red-district PR #2458).
@@ -1976,13 +2023,6 @@ describe('parseMeetingSchedule (#2627) — gap 10: seasons and exceptions', () =
     ['Thursday', '7 pm, Dec.-Feb. off-season'],
     ['Jeudi', '19h, déc.-fév. hors saison'],
     ['Jeudi (de septembre à mai)', '19h', 'Salle 2<br>toute l’année en ligne'],
-    // Recorded D61 club 07749943: online every week, the venue only from
-    // September to June, so the club meets all year.
-    [
-      'Tuesdays',
-      '18:45',
-      'Online (every week)<br>Richcraft Recreation Complex (3rd week of the month, September to June)',
-    ],
   ])(
     '%j / %j / %j names no season',
     (meetingDay: string, meetingTime: string, location?: string) => {
@@ -1997,6 +2037,20 @@ describe('parseMeetingSchedule (#2627) — gap 10: seasons and exceptions', () =
       }
     }
   )
+
+  // Online every week, the venue only from September to June. #3458: the season is on the venue entry alone.
+  it('puts a venue season on the in-person entry only', () => {
+    const entries = parseMeetingSchedule({
+      meetingDay: 'Tuesdays',
+      meetingTime: '18:45',
+      location:
+        'Online (every week)<br>Example Recreation Complex (3rd week of the month, September to June)',
+    })
+    expect(entries?.map(e => [e.mode, e.months])).toEqual([
+      ['in-person', [1, 2, 3, 4, 5, 6, 9, 10, 11, 12]],
+      ['online', undefined],
+    ])
+  })
 
   it.each([
     ['Monday (except holidays)', '7 pm'],
@@ -2030,96 +2084,107 @@ describe('parseMeetingSchedule (#2627) — gap 10: seasons and exceptions', () =
 })
 
 describe('parseMeetingSchedule (#3086) — a venue named beside an online option', () => {
-  const modeOf = (location: string, street: string | null = null) =>
-    parseMeetingSchedule({ meetingDay: 'Tuesday', location, street })?.[0]?.mode
+  // #3458: a venue week or season is its own entry now, so ask what the
+  // entries add up to.
+  const modeOf = (location: string, street: string | null = null) => {
+    const modes = new Set(
+      parseMeetingSchedule({ meetingDay: 'Tuesday', location, street })?.map(
+        e => e.mode
+      )
+    )
+    return modes.has('online') && modes.has('in-person')
+      ? 'hybrid'
+      : [...modes][0]
+  }
 
   it.each([
     [
-      '00003747',
-      '975 Rue des Lys, Sherbrooke,  QC J1E 3N5<br>Lien zoom sur demande',
-      '975 Rue des Lys, salle 9',
+      '99900001',
+      '999 Rue des Exemples, Exempleville,  QC A1A 1A1<br>Lien zoom sur demande',
+      '999 Rue des Exemples, salle 9',
     ],
     [
-      '00005651',
-      "Online Via Zoom - English Speaking Club<br>Last Friday of month: at Cora Dejeuners, 1020 Rte de l'Eglise, St-Foy, Quebec",
-      'Online Via Zoom, Last Friday of month:Cora Dejeuners',
+      '99900002',
+      "Online Via Zoom - English Speaking Club<br>Last Friday of month: at Chez Exemple Dejeuners, 9990 Rte de l'Exemple, St-Exemple, Quebec",
+      'Online Via Zoom, Last Friday of month:Chez Exemple Dejeuners',
     ],
     [
-      '00006425',
+      '99900003',
       'Online. Click "Contact Club" above to <br>register and receive a Zoom link. ',
-      'In-Person last Thurs. of the month, 350 Legget Dr., room 100',
+      'In-Person last Thurs. of the month, 990 Sample Dr., room 100',
     ],
     [
-      '00007027',
-      'Pratt & Whitney Canada Plant 1, WW2<br>https://us02web.zoom.us/j/00000000000?pwd=PLACEHOLDER',
-      '1000 Marie-Victorin',
+      '99900004',
+      'Smith & Sample Canada Plant 1, WW2<br>https://us02web.zoom.us/j/00000000000?pwd=PLACEHOLDER',
+      '9000 Jean-Exemple',
     ],
     [
-      '00008861',
-      'UQO - Pavillon Alexandre-Taché<br> (ET en alternance avec des runions en ligne viia ZOOM)',
-      '283 boul. Alexandre-Taché',
+      '99900005',
+      'ABC - Pavillon Jean-Exemplé<br> (ET en alternance avec des runions en ligne viia ZOOM)',
+      '999 boul. Jean-Exemple',
     ],
     [
-      '00901116',
-      'Paroisse Saint-Sebastien<br>Ou en ligne (valider)/Or online (please check with the club)',
-      '780 Rue Pierre-Viger',
+      '99900006',
+      'Paroisse Saint-Exemple<br>Ou en ligne (valider)/Or online (please check with the club)',
+      '990 Rue Jean-Exemple',
     ],
     [
-      '05488489',
-      'CAE MTL Campus<br>Online, contact us for the MS Teams private link',
-      '8585 Cote-de-Liesse',
+      '99900007',
+      'XYZ MTL Campus<br>Online, contact us for the MS Teams private link',
+      '9999 Cote-de-Exemple',
     ],
     [
-      '07749943',
-      'Online (every week)<br>Richcraft Recreation Complex (3rd week of the month, September to June)',
-      '4101 Innovation Drive',
+      '99900008',
+      'Online (every week)<br>Example Recreation Complex (3rd week of the month, September to June)',
+      '9901 Sample Drive',
     ],
     [
-      '28678920',
-      'NDG Community Council / PROMODEV<br>Zoom',
-      '5964 Ave Notre Dame de Grace, Suite 206',
+      '99900009',
+      'ABC Community Council / EXEMPLE<br>Zoom',
+      '9964 Ave Exemple de Test, Suite 999',
     ],
   ])('%s is hybrid', (_club, location, street) => {
     expect(modeOf(location, street)).toBe('hybrid')
-    const entry = parseMeetingSchedule({
+    // #3458: months belong to the venue entry, never to the online one.
+    const online = parseMeetingSchedule({
       meetingDay: 'Tuesday',
       location,
       street,
-    })?.[0]
-    expect(entry).not.toHaveProperty('months')
+    })?.find(e => e.mode !== 'in-person')
+    expect(online).not.toHaveProperty('months')
   })
 
   // Online-only by RT District's labels: "only", or wording that says how
   // the meetings run now ("currently", "since", "online meetings").
   it.each([
     [
-      '00004673',
-      'MS Teams Meetings On-Line Only.<br>Bombardier Administration',
-      '400 Cote-Vertu Ouest Road West',
+      '99900010',
+      'MS Teams Meetings On-Line Only.<br>Example Administration',
+      '990 Cote-Exemple Ouest Road West',
     ],
     [
-      '00002587',
+      '99900011',
       "Rencontres virtuelle via TEAMS<br>5th Fl Salon d'accueil",
       null,
     ],
     [
-      '00003279',
-      'Statistics Canada<br>Note: Online meetings',
-      "150 Tunney's Pasture Driveway ",
+      '99900012',
+      'Sample Canada<br>Note: Online meetings',
+      "990 Sample's Pasture Driveway ",
     ],
-    ['00005407', 'Virtual meetings<br>3rd Floor, Room 0-083', null],
-    ['00006728', 'GoC <br>(Online since April 2020)', 'PO Box 9703, Terminal'],
+    ['99900013', 'Virtual meetings<br>3rd Floor, Room 0-999', null],
+    ['99900014', 'XYZ <br>(Online since April 2020)', 'PO Box 9999, Terminal'],
     [
-      '00985878',
-      'Place Vincent Massey<br>currently meeting virtually',
-      '351 Boulevard Saint-Joseph',
+      '99900015',
+      'Place Jean Exemple<br>currently meeting virtually',
+      '999 Boulevard Saint-Exemple',
     ],
-    ['00000180', 'Online', '110 Laurier Ave West'],
-    ['00777940', 'Online only<br>See website for Zoom contact', 'online only'],
+    ['99900016', 'Online', '990 Sample Ave West'],
+    ['99900017', 'Online only<br>See website for Zoom contact', 'online only'],
     [
-      '07872266',
-      'Online only: greenTMvert.ca<br>NOT in person at City Hall!',
-      '110 Laurier Ave W',
+      '99900018',
+      'Online only: exampleTMvert.ca<br>NOT in person at City Hall!',
+      '990 Sample Ave W',
     ],
   ])('%s stays online', (_club, location, street) => {
     expect(modeOf(location, street)).toBe('online')
@@ -2129,7 +2194,7 @@ describe('parseMeetingSchedule (#3086) — a venue named beside an online option
     expect(modeOf('Online', 'In person at 9 Main St')).toBe('hybrid')
     expect(modeOf('Online', '9 Main St')).toBe('online')
     expect(modeOf('Online only', 'In person at 9 Main St')).toBe('online')
-    expect(modeOf('Sandy Hill Community Center', 'Online')).toBe('in-person')
+    expect(modeOf('Maple Grove Community Center', 'Online')).toBe('in-person')
   })
 
   // Review of PR #3087: a line is a venue only with a civic number or a
@@ -2156,10 +2221,10 @@ describe('parseMeetingSchedule (#3086) — a venue named beside an online option
   // Review of PR #3087: "since", "currently" and "meeting" count only
   // when they describe the online meetings themselves.
   it.each([
-    ['City Hall, 110 Laurier<br>Since 2024 also on Zoom'],
+    ['City Hall, 990 Sample<br>Since 2024 also on Zoom'],
     ['123 Main St<br>Zoom meeting link sent to guests'],
     // Re-review: "online meetings" covers every meeting only as a line
-    // of its own ("Virtual meetings", D61 00005407), not when qualified.
+    // of its own ("Virtual meetings"), not when qualified.
     ['123 Main St<br>Online meetings on the 3rd Tuesday'],
     ['Community Centre<br>Online meetings in summer'],
   ])('%j is hybrid', location => {

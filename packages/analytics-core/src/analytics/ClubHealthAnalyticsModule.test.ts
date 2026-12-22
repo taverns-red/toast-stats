@@ -786,6 +786,20 @@ describe('ClubHealthAnalyticsModule', () => {
       expect(out?.meetingSchedule).toEqual(meetingSchedule)
     })
 
+    it('forwards meetingFormat for a club with no schedule (#3458)', () => {
+      const module = new ClubHealthAnalyticsModule()
+      const snapshot = createMockSnapshot('2026-01-15', [
+        {
+          ...createMockClub({ clubId: '1' }),
+          meetingFormat: 'online' as const,
+        },
+      ])
+
+      const out = module.generateClubHealthData([snapshot]).allClubs[0]
+
+      expect(out?.meetingFormat).toBe('online')
+    })
+
     it('omits location and meetingSchedule when the snapshot has none (#1789)', () => {
       const module = new ClubHealthAnalyticsModule()
       const snapshot = createMockSnapshot('2026-01-15', [
