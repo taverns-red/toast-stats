@@ -159,9 +159,9 @@ function aprilStep(input: NextStepInput): NextStep | null {
   if (confirmed.currentLevel !== 'NotDistinguished') return null
   const needed = confirmed.gapToDistinguished.members
   const target = aprilRenewals + needed
-  const ahead = input.comparison.measures.every(
-    m => m.then !== null && m.now !== null && m.now > m.then
-  )
+  const ahead = input.comparison.measures
+    .filter(m => m.id !== 'aprilRenewals')
+    .every(m => m.then !== null && m.now !== null && m.now > m.then)
   return {
     rule: 'april-renewals',
     step:

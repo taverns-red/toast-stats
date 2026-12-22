@@ -339,7 +339,7 @@ describe('April renewals before April 30', () => {
 
   it('“ahead on every measure” does not depend on April', () => {
     const result = step({
-      date: '2027-04-15',
+      date: '2026-12-20',
       now: {
         members: 31,
         newMembers: 8,
@@ -356,6 +356,6 @@ describe('April renewals before April 30', () => {
       },
       base: 30,
     })
-    expect(result.reason).toMatch(/ahead of last April on every measure/)
+    expect(result.reason).toMatch(/ahead of last December on every measure/)
   })
 })

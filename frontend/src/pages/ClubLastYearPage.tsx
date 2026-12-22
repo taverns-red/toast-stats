@@ -18,7 +18,11 @@ import { useClubDistrictHistoryEntry } from '../hooks/useClubDistrictHistoryEntr
 import { useClubLastYear } from '../hooks/useClubLastYear'
 import { useClubMonthSeries } from '../hooks/useClubMonthSeries'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import type { ClubComparison, MeasureId } from '../utils/clubLastYear'
+import {
+  aprilIsFinal,
+  type ClubComparison,
+  type MeasureId,
+} from '../utils/clubLastYear'
 import { parseClubNumber } from '../utils/clubMonthSeries'
 import { sameDistrictId } from '../utils/clubDistrictSpan'
 import { formatLongDate } from '../utils/dateFormatting'
@@ -83,6 +87,13 @@ export default function ClubLastYearPage() {
     { label: TITLE },
   ]
   const year = viewedDate ? Number(viewedDate.slice(0, 4)) : 0
+  const aprilSoFar = !!viewedDate && !aprilIsFinal(viewedDate)
+  const lastApril =
+    result?.finish && aprilIsFinal(result.finish.yearEndDate)
+      ? result.finish.aprilRenewalsReported
+      : null
+  const subOf = (id: MeasureId) =>
+    id === 'aprilRenewals' && aprilSoFar ? 'paid so far' : MEASURES[id].sub
   const comparison = result?.comparison
   const compares = !!comparison && comparison.noComparison === null
   const measure =
@@ -211,7 +222,7 @@ export default function ClubLastYearPage() {
               >
                 <span>
                   {MEASURES[m.id].name}
-                  {MEASURES[m.id].sub && <small>{MEASURES[m.id].sub}</small>}
+                  {subOf(m.id) && <small>{subOf(m.id)}</small>}
                 </span>
                 {compares && (
                   <span className="club-last-year__then">
@@ -287,11 +298,14 @@ export default function ClubLastYearPage() {
           <LastYearShare clubId={clubId} />
 
           <footer className="club-last-year__notes">
-            <p>
-              October renewals can still go up if members pay late. April
-              renewals aren’t compared until the end of April, because before
-              then they mostly show who paid early.
-            </p>
+            <p>October renewals can still go up if members pay late.</p>
+            {aprilSoFar && (
+              <p>
+                April renewals so far mostly show who paid early.
+                {lastApril !== null &&
+                  ` Last year’s final count was ${lastApril}.`}
+              </p>
+            )}
           </footer>
         </>
       )}

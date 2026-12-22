@@ -99,12 +99,8 @@ export function isMonthOpen(date: string): boolean {
   return d < new Date(Date.UTC(y, m, 0)).getUTCDate()
 }
 
-export const aprilIsFinal: (date: string) => boolean = () => {
-  throw new Error('not implemented')
-}
-
 /** Before April 30, April renewals mostly show who paid early. */
-function comparesAprilRenewals(date: string): boolean {
+export function aprilIsFinal(date: string): boolean {
   const monthDay = date.slice(5, 10)
   return monthDay >= '04-30' && monthDay <= '06-30'
 }
@@ -144,8 +140,13 @@ export function compareWithLastYear(input: {
             ? 'suspended'
             : null
 
-  const ids: MeasureId[] = ['members', 'newMembers', 'octoberRenewals', 'goals']
-  if (comparesAprilRenewals(viewedDate)) ids.push('aprilRenewals')
+  const ids: MeasureId[] = [
+    'members',
+    'newMembers',
+    'octoberRenewals',
+    'aprilRenewals',
+    'goals',
+  ]
 
   const measures = ids.map(id => {
     const now = current[id]

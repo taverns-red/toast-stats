@@ -223,6 +223,7 @@
 @media (max-width: 600px) {
   .club-last-year {
     padding-inline: 1rem;
+    --context-bar-bleed: 1rem;
   }
 
   .club-last-year__columns,

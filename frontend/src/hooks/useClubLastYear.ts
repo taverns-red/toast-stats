@@ -62,7 +62,12 @@ export interface ClubLastYear {
   next: NextStep
   /** The district last year's figures come from. */
   previousDistrictId: string | null
-  finish: (ClubHistoryRow & { newMembers: number | null }) | null
+  finish:
+    | (ClubHistoryRow & {
+        newMembers: number | null
+        aprilRenewalsReported: number | null
+      })
+    | null
 }
 
 export function useClubLastYear(urlDistrictId: string, clubId: string) {
@@ -171,6 +176,8 @@ export function useClubLastYear(urlDistrictId: string, clubId: string) {
         ? {
             ...buildClubHistoryRow(programYear.year - 1, finalDate, finalClub),
             newMembers: clubFiguresFrom(finalData, clubId)?.newMembers ?? null,
+            aprilRenewalsReported:
+              clubFiguresFrom(finalData, clubId)?.aprilRenewals ?? null,
           }
         : null
     return { club, figures, comparison, next, previousDistrictId, finish }
