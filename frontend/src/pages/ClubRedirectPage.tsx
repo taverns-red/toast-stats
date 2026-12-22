@@ -2,7 +2,7 @@
  * ClubRedirectPage — district-free club URL (#320)
  *
  * Resolves /club/:clubId[?py=<startYear>] to
- * /district/:districtId/club/:clubId, keeping the query.
+ * /district/:districtId/club/:clubId, keeping the query and any subpage.
  *
  * #1804 — the district is the one the club was in FOR THAT PROGRAM YEAR,
  * from the club's one club-district history shard (#1782, ~12 KB):
@@ -32,7 +32,8 @@ function programYearLabelOf(raw: string | null): string | null {
   return `${start}-${start + 1}`
 }
 
-const ClubRedirectPage: React.FC<{ subpath?: string }> = () => {
+/** `subpath` keeps a subpage through the redirect: "/last-year" (#3619). */
+const ClubRedirectPage: React.FC<{ subpath?: string }> = ({ subpath = '' }) => {
   const { clubId } = useParams<{ clubId: string }>()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -75,10 +76,10 @@ const ClubRedirectPage: React.FC<{ subpath?: string }> = () => {
       (data ? findClubEntry(data.clubs, clubId)?.districtId : undefined)
     if (districtId) {
       const params = searchParams.toString()
-      const url = `/district/${districtId}/club/${clubId}${params ? `?${params}` : ''}`
+      const url = `/district/${districtId}/club/${clubId}${subpath}${params ? `?${params}` : ''}`
       navigate(url, { replace: true })
     }
-  }, [historyDistrict, data, clubId, navigate, searchParams])
+  }, [historyDistrict, data, clubId, subpath, navigate, searchParams])
 
   const isLoading =
     isLoadingHistory || (needsIndex && isLoadingIndex) || !!historyDistrict

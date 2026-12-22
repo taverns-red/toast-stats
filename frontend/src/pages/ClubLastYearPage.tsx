@@ -1,3 +1,314 @@
+/**
+ * "This year and last year" (#3619), at
+ * `/district/:districtId/club/:clubId/last-year`: one next step, then the
+ * club's figures against the end of the same month last year.
+ */
+import { useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { districtDisplayName } from '@taverns-red/shared-contracts'
+import { ContextBar } from '../components/ContextBar'
+import { ContextSheetControls } from '../components/ContextSheetControls'
+import { DataControlsBar } from '../components/DataControlsBar'
+import { ErrorDisplay } from '../components/ErrorDisplay'
+import { LoadingSkeleton } from '../components/LoadingSkeleton'
+import { SubpageBreadcrumb } from '../components/SubpageBreadcrumb'
+import { LastYearChart } from '../components/clubs/LastYearChart'
+import { LastYearShare } from '../components/clubs/LastYearShare'
+import { useClubDistrictHistoryEntry } from '../hooks/useClubDistrictHistoryEntry'
+import { useClubLastYear } from '../hooks/useClubLastYear'
+import { useClubMonthSeries } from '../hooks/useClubMonthSeries'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import type { ClubComparison, MeasureId } from '../utils/clubLastYear'
+import { parseClubNumber } from '../utils/clubMonthSeries'
+import { sameDistrictId } from '../utils/clubDistrictSpan'
+import { formatLongDate } from '../utils/dateFormatting'
+
+const TITLE = 'This year and last year'
+
+const MEASURES: Record<MeasureId, { name: string; sub?: string }> = {
+  members: { name: 'Members' },
+  newMembers: { name: 'New members', sub: 'since July 1' },
+  octoberRenewals: { name: 'October renewals' },
+  goals: { name: 'DCP goals met', sub: 'of 10' },
+  aprilRenewals: { name: 'April renewals' },
+}
+
+function noComparisonText(
+  comparison: ClubComparison,
+  year: number
+): string | null {
+  const month = comparison.monthName
+  const then = `${month} ${year - 1}`
+  const why = {
+    suspended: `Your club was suspended last ${month}`,
+    'chartered-since': `Your club chartered after ${then}`,
+    'no-record': `We have no figures for your club for ${then}`,
+    'no-snapshot': `We have no figures for your club for ${then}`,
+  }
+  return comparison.noComparison
+    ? `${why[comparison.noComparison]}, so this page shows this year only. This year’s figures become the ones to beat next year.`
+    : null
+}
+
+/** "Shared with you by …", named from our data and never from the address. */
+function SharedBy({ clubId }: { clubId: string }) {
+  const { history } = useClubDistrictHistoryEntry(clubId, true)
+  return history?.name ? (
+    <p className="club-last-year__from">Shared with you by {history.name}</p>
+  ) : null
+}
+
 export default function ClubLastYearPage() {
-  return null
+  const { districtId: urlDistrictId = '', clubId = '' } = useParams<{
+    districtId: string
+    clubId: string
+  }>()
+  const [searchParams] = useSearchParams()
+  const sharedBy = parseClubNumber(searchParams.get('from'))
+  const [chosen, setChosen] = useState<MeasureId>('members')
+
+  const page = useClubLastYear(urlDistrictId, clubId)
+  const { result, viewedDate, programYear } = page
+  const name = result?.club.clubName ?? page.history?.name ?? `Club ${clubId}`
+  useDocumentTitle(`${name} — ${TITLE}`)
+
+  const districtId = page.districtId || urlDistrictId
+  const districtName = districtDisplayName(districtId)
+  const query = searchParams.toString()
+  const clubPath = `/district/${urlDistrictId}/club/${clubId}${query ? `?${query}` : ''}`
+  const crumbs = [
+    { label: districtName, to: `/district/${districtId}` },
+    { label: 'Clubs', to: `/district/${districtId}/clubs` },
+    { label: name, to: clubPath },
+    { label: TITLE },
+  ]
+  const year = viewedDate ? Number(viewedDate.slice(0, 4)) : 0
+  const comparison = result?.comparison
+  const compares = !!comparison && comparison.noComparison === null
+  const measure =
+    comparison?.measures.some(m => m.id === chosen) === true
+      ? chosen
+      : 'members'
+  const moved =
+    !!result?.previousDistrictId &&
+    !sameDistrictId(result.previousDistrictId, districtId)
+
+  const series = useClubMonthSeries(
+    clubId,
+    measure,
+    {
+      districtId: result ? districtId : null,
+      startYear: programYear?.year ?? 0,
+      dates: page.availableDates,
+      upTo: viewedDate,
+    },
+    {
+      districtId: compares ? page.previousDistrictId : null,
+      startYear: (programYear?.year ?? 1) - 1,
+      dates: page.previousDates,
+      upTo: page.finalDate,
+    }
+  )
+  const chartLoading = series.thisYear.isLoading || series.lastYear.isLoading
+  const chartError = series.thisYear.error ?? series.lastYear.error
+
+  const controls = {
+    availableProgramYears: page.availableProgramYears,
+    selectedProgramYear: page.effectiveProgramYear ?? page.selectedProgramYear,
+    onProgramYearChange: page.setSelectedProgramYear,
+    availableDates: page.availableDates,
+    selectedDate: page.selectedDate,
+    onDateChange: page.setSelectedDate,
+  }
+
+  return (
+    <div className="club-last-year">
+      <ContextBar
+        title={name}
+        back={{ label: name, to: clubPath }}
+        programYear={page.effectiveProgramYear ?? page.selectedProgramYear}
+        date={viewedDate ?? page.latestSnapshotDate}
+        controls={<ContextSheetControls {...controls} />}
+        about="Your club now against the end of the same month last year, with one next step."
+        trail={[{ label: 'Districts', to: '/' }, ...crumbs]}
+      />
+      <SubpageBreadcrumb crumbs={crumbs} />
+
+      <header className="club-last-year__header">
+        {sharedBy && <SharedBy clubId={sharedBy} />}
+        <p>
+          {districtName}
+          {moved &&
+            ` (${districtDisplayName(result.previousDistrictId!)} last year)`}
+        </p>
+        <h1>{name}</h1>
+        <p>
+          {TITLE}
+          {viewedDate && `, figures to ${formatLongDate(viewedDate)}`}
+        </p>
+        {result && (
+          <div className="club-last-year__step">
+            <span>Next step</span>
+            <strong>{result.next.step}</strong>
+            <p>{result.next.reason}</p>
+          </div>
+        )}
+      </header>
+
+      <div className="club-last-year__controls">
+        <DataControlsBar
+          latestSnapshotDate={viewedDate ?? page.latestSnapshotDate}
+          {...controls}
+        />
+      </div>
+
+      {page.isLoading ? (
+        <div role="status" aria-label="Loading the comparison">
+          <LoadingSkeleton variant="chart" height="400px" />
+        </div>
+      ) : page.error ? (
+        <ErrorDisplay
+          error={page.error}
+          title="Could not load this comparison"
+          subject="this club's figures"
+          onRetry={page.refetch}
+        />
+      ) : !result || !comparison || !programYear ? (
+        <p>
+          We have no figures for this club on this date. Choose another date, or
+          go to <Link to={clubPath}>the club page</Link>.
+        </p>
+      ) : (
+        <>
+          <section aria-labelledby="last-year-measures">
+            <h2 id="last-year-measures">
+              {compares
+                ? `This ${comparison.monthName} and last ${comparison.monthName}`
+                : `This ${comparison.monthName}`}
+            </h2>
+            <p className="club-last-year__sub">
+              {noComparisonText(comparison, year) ??
+                'Choose a measure to see it month by month.'}
+              {compares &&
+                comparison.monthOpen &&
+                ` ${comparison.monthName} isn’t over, so this is this year to date against all of last ${comparison.monthName}.`}
+            </p>
+            {compares && (
+              <div className="club-last-year__columns" aria-hidden="true">
+                <span />
+                <span>Last year</span>
+                <span>This year</span>
+                <span />
+              </div>
+            )}
+            {comparison.measures.map(m => (
+              <button
+                key={m.id}
+                type="button"
+                className={`club-last-year__row${compares ? '' : ' club-last-year__row--solo'}`}
+                aria-pressed={m.id === measure}
+                onClick={() => setChosen(m.id)}
+              >
+                <span>
+                  {MEASURES[m.id].name}
+                  {MEASURES[m.id].sub && <small>{MEASURES[m.id].sub}</small>}
+                </span>
+                {compares && (
+                  <span className="club-last-year__then">
+                    <span className="sr-only">Last year </span>
+                    {m.then ?? <Missing />}
+                  </span>
+                )}
+                <span className="club-last-year__now">
+                  <span className="sr-only">This year </span>
+                  {m.now ?? <Missing />}
+                </span>
+                <span className="club-last-year__verdict">{m.verdict}</span>
+              </button>
+            ))}
+          </section>
+
+          <section aria-labelledby="last-year-months">
+            <h2 id="last-year-months">{MEASURES[measure].name} by month</h2>
+            <p className="club-last-year__sub">
+              {compares
+                ? 'The solid line is this year. The dashed line is last year, through June.'
+                : 'This year so far.'}
+            </p>
+            {chartLoading ? (
+              <div role="status" aria-label="Loading month by month">
+                <LoadingSkeleton variant="chart" height="240px" />
+              </div>
+            ) : (
+              <LastYearChart
+                label={MEASURES[measure].name}
+                thisYear={series.thisYear.values}
+                lastYear={compares ? series.lastYear.values : null}
+              />
+            )}
+            {chartError && (
+              <ErrorDisplay
+                variant="inline"
+                error={chartError}
+                onRetry={() => {
+                  series.thisYear.refetch()
+                  series.lastYear.refetch()
+                }}
+              />
+            )}
+          </section>
+
+          {result.finish ? (
+            <section aria-labelledby="last-year-finish">
+              <h2 id="last-year-finish">How last year finished</h2>
+              <p className="club-last-year__sub">
+                {result.finish.tierCode
+                  ? result.finish.tierLabel
+                  : 'Not Distinguished'}
+                , as of {formatLongDate(result.finish.yearEndDate)}.
+              </p>
+              <dl className="club-last-year__finish">
+                {(
+                  [
+                    ['Members', result.finish.membershipEnd],
+                    ['New members', result.finish.newMembers],
+                    ['DCP goals met', result.finish.dcpGoals],
+                  ] as const
+                ).map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value ?? <Missing />}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ) : null}
+
+          <LastYearShare clubId={clubId} />
+
+          <footer className="club-last-year__notes">
+            <p>
+              October renewals can still go up if members pay late. April
+              renewals aren’t compared until the end of April, because before
+              then they mostly show who paid early.
+            </p>
+          </footer>
+        </>
+      )}
+
+      <p>
+        <Link to={clubPath}>← Back to {name}</Link>
+      </p>
+    </div>
+  )
+}
+
+/** A figure we don't have: never a 0. */
+function Missing() {
+  return (
+    <>
+      <span aria-hidden="true">—</span>
+      <span className="sr-only">no figure</span>
+    </>
+  )
 }
