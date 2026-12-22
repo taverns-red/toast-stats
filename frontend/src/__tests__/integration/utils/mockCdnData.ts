@@ -437,6 +437,25 @@ export function setupCdnFetchMock() {
                   distinguished: 20,
                   total: 50,
                 },
+                // The confirmed / provisional pair per level, as published
+                // (distinguished-counts.schema). Confirmed equals the
+                // rankings row's distinguishedClubs on both dates.
+                distinguishedCounts: {
+                  confirmed: 50,
+                  provisional: 0,
+                  byTier: {
+                    smedley: {
+                      confirmed: isNovember ? 0 : 5,
+                      provisional: 0,
+                    },
+                    presidents: { confirmed: 10, provisional: 0 },
+                    select: { confirmed: 15, provisional: 0 },
+                    distinguished: {
+                      confirmed: isNovember ? 25 : 20,
+                      provisional: 0,
+                    },
+                  },
+                },
                 distinguishedProjection: 0,
                 divisionRankings: [],
                 topPerformingAreas: [],
