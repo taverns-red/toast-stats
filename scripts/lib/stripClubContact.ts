@@ -149,11 +149,14 @@ export const serialize = (value: unknown, format: JsonFormat): string =>
   (format.trailingNewline ? '\n' : '')
 
 /**
- * The canonical format that reproduces `text` exactly, or null. Null means
+ * The canonical format that reproduces `source` byte for byte, or null. Pass
+ * the bytes: decoding first would hide invalid UTF-8. Null means
  * re-serializing would change bytes beyond the removed keys (odd spacing,
  * `1.0`, `\u` escapes, duplicate keys), so the caller must not rewrite.
  */
-export function detectJsonFormat(text: string): JsonFormat | null {
+export function detectJsonFormat(source: Buffer | string): JsonFormat | null {
+  const bytes = Buffer.from(source)
+  const text = bytes.toString('utf-8')
   let value: unknown
   try {
     value = JSON.parse(text)
@@ -163,7 +166,7 @@ export function detectJsonFormat(text: string): JsonFormat | null {
   for (const indent of INDENTS) {
     for (const trailingNewline of [false, true]) {
       const format: JsonFormat = { indent, trailingNewline }
-      if (serialize(value, format) === text) return format
+      if (Buffer.from(serialize(value, format)).equals(bytes)) return format
     }
   }
   return null
@@ -539,7 +542,11 @@ export type StripResult =
       bytes: Buffer
     }
 
-function decode(stored: Buffer): { text: string; layers: number } {
+function decode(stored: Buffer): {
+  text: string
+  data: Buffer
+  layers: number
+} {
   let data: Buffer
   let layers: number
   try {
@@ -550,7 +557,7 @@ function decode(stored: Buffer): { text: string; layers: number } {
     }
     throw err
   }
-  return { text: data.toString('utf-8'), layers }
+  return { text: data.toString('utf-8'), data, layers }
 }
 
 /**
@@ -582,7 +589,7 @@ function parse(text: string): unknown {
  * the object at `name` (#2097), before they are returned.
  */
 export function stripStoredObject(stored: Buffer, name?: string): StripResult {
-  const { text, layers } = decode(stored)
+  const { text, data, layers } = decode(stored)
   const value = parse(text)
   if (
     countContactKeys(value) === 0 &&
@@ -591,7 +598,7 @@ export function stripStoredObject(stored: Buffer, name?: string): StripResult {
   ) {
     return { changed: false, gzipLayers: layers }
   }
-  const format = detectJsonFormat(text)
+  const format = detectJsonFormat(data)
   if (format === null) {
     throw new StripError(
       'JSON format is not reproducible byte for byte; refusing to rewrite'

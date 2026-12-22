@@ -514,6 +514,8 @@ describe('one planner, reused (#2539)', () => {
       // Read-only: fetches the run's prod removal record for the one planner (#2856).
       'scripts/pipeline/read-prod-removals.sh',
       'scripts/plan-data-restore.ts',
+      // Read-only: counts streets on the restored dates (#3593).
+      'scripts/restore-census.ts',
     ])
   })
 
@@ -618,5 +620,53 @@ describe('the skip_promotion guard sees the new prod writers (#1754)', () => {
       workflow as unknown as Parameters<typeof findProdWriteSteps>[0]
     ).filter(s => s.job === 'data-auto-restore-execute')
     expect(found.filter(f => !f.guarded)).toEqual([])
+  })
+})
+
+describe('after a restore writes, the published dates are counted (#3593)', () => {
+  const step = () => byId('restore_census')!
+  const post = () => byId('restore_census_report')!
+
+  it('runs after the issue comment, on a full or partial restore', () => {
+    expect(idx('restore_census')).toBeGreaterThan(idx('report'))
+    const cond = step().if ?? ''
+    expect(cond).toContain("steps.execute.outcome == 'success'")
+    expect(cond).toContain("steps.execute.outcome == 'failure'")
+    expect(topLevelConjuncts(cond)).toContain(
+      "steps.actor.outcome == 'success'"
+    )
+  })
+
+  it('has its own time limit, shorter than the job', () => {
+    expect(
+      Number((step() as { 'timeout-minutes'?: number })['timeout-minutes'])
+    ).toBeLessThanOrEqual(10)
+  })
+
+  it('counts the restored dates from the plan and can fail the run', () => {
+    expect(step().run).toMatch(
+      /scripts\/restore-census\.ts --plan "\$\{W\}\/plan\.json"/
+    )
+    expect(step()['continue-on-error']).toBeUndefined()
+    expect(step().run).not.toMatch(/gh issue/)
+  })
+
+  it('posts a failure from a separate step, so a timeout still reports', () => {
+    expect(idx('restore_census_report')).toBeGreaterThan(idx('restore_census'))
+    expect(topLevelConjuncts(post().if ?? '')).toContain(
+      "steps.restore_census.outcome == 'failure'"
+    )
+    expect(post().env?.['ISSUE_NUMBER']).toContain(
+      'needs.data-auto-restore-decide.outputs.issue_number'
+    )
+    expect(post().run).toMatch(/gh issue comment "\$\{ISSUE_NUMBER\}"/)
+    expect(post().run).toMatch(/could not finish/)
+  })
+
+  it('writes nothing to a bucket', () => {
+    for (const s of [step(), post()]) {
+      expect(prodWriteReasons(s.run ?? '', s.env ?? {})).toEqual([])
+      expect(s.run).not.toMatch(/gcloud|gsutil/)
+    }
   })
 })

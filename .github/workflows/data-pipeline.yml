@@ -4366,6 +4366,51 @@ jobs:
           fi
           gh issue comment "${ISSUE_NUMBER}" --body-file "${BODY_FILE}"
 
+      # A restore can put back a file published before the street rewrite
+      # (#3593), and the planner checks no content. READ-ONLY census of the
+      # restored dates. Its own time limit, and a separate step reports, so a
+      # hang cannot hide the result or skip the last step.
+      - name: Count streets and coordinates on the restored dates
+        id: restore_census
+        if: >-
+          !cancelled()
+          && steps.actor.outcome == 'success'
+          && (steps.execute.outcome == 'success' || steps.execute.outcome == 'failure')
+        timeout-minutes: 10
+        run: |
+          W="${RUNNER_TEMP}/data-restore"
+          set +e
+          npx tsx scripts/restore-census.ts --plan "${W}/plan.json" --out-dir "${W}/census" > /dev/null
+          STATUS=$?
+          set -e
+          if [ -f "${W}/census/restore-census.md" ]; then
+            cat "${W}/census/restore-census.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "${STATUS}"
+
+      - name: Report a failed census of the restored dates
+        id: restore_census_report
+        if: >-
+          !cancelled()
+          && steps.actor.outcome == 'success'
+          && steps.restore_census.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ needs.data-auto-restore-decide.outputs.issue_number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          BODY="${RUNNER_TEMP}/data-restore/census/restore-census.md"
+          if [ ! -f "${BODY}" ]; then
+            BODY="${RUNNER_TEMP}/restore-census-fallback.md"
+            echo "The census of the restored dates could not finish, so the restore is unchecked: ${RUN_URL}" > "${BODY}"
+          fi
+          if [ -z "${ISSUE_NUMBER}" ]; then
+            ISSUE_NUMBER=$(gh issue list --label data-rollback --state open \
+              --json number --jq '.[0].number // empty')
+          fi
+          gh issue comment "${ISSUE_NUMBER}" --body-file "${BODY}"
+          echo "::error title=Restore census::the restored dates failed the check; see the data-rollback issue"
+
       - name: Fail the run when the restore did not complete
         if: ${{ !cancelled() && steps.execute.outcome == 'failure' && steps.actor.outcome == 'success' }}
         run: |

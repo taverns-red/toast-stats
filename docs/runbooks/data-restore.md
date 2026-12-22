@@ -466,6 +466,30 @@ BASE_URL=https://ts.taverns.red CDN_BASE_URL=https://cdn.taverns.red SMOKE_WINDO
 Record: bad promote at → detected at → restore started → entry points
 restored → all restored → CDN purge issued → verified healthy.
 
+### 6b. Census the restored dates (required, read)
+
+A restore is not finished until this passes. It counts the restored snapshot dates and exits 1 if it cannot run or finds no file for one of them and, once the check is on, if it finds a street or a coordinate with more than 3 decimals.
+
+```bash
+npm run build:shared-contracts
+npx tsx scripts/restore-census.ts --plan "$WORK/plan.json" --out-dir "$WORK/census"
+```
+
+If it exits 1, open or update the `data-rollback` issue with `$WORK/census/restore-census.md`, then follow the commands in that file:
+
+```bash
+gh issue list --label data-rollback --state open
+gh issue comment <number> --body-file "$WORK/census/restore-census.md"
+# If none is open:
+gh issue create --title "Restored data failed the privacy census" --label data-rollback --body-file "$WORK/census/restore-census.md"
+```
+
+**A hand-run `gcloud storage restore` has no guard for the 30-day soft-delete window.** It can restore any generation, including one from before a privacy rewrite, and nothing checks it. That includes a bulk `--async` restore. Run the census yourself for every date you restored:
+
+```bash
+npx tsx scripts/restore-census.ts --dates 2026-10-14,2026-10-15 --out-dir "$WORK/census"
+```
+
 ### Staging after a restore (#2540)
 
 A restore touches prod only. If it removed a whole date from prod (the bad
@@ -1119,3 +1143,194 @@ gcloud storage cat gs://toast-stats-raw-csv-offsite/raw-csv-manifests/<date>.jso
   but the execute job makes no backup copy today (soft delete is the backup).
   A backup step would use that grant; it can't overwrite or delete there.
 - Smoke the data after every promote, not only after a Hosting deploy.
+
+## Street rewrite (#3593)
+
+`street-rewrite.yml` removes `address.street` from past published files and rounds their coordinates to 3 decimals. A prod run copies each object to `gs://toast-stats-backups-ca/street-3593-<UTC stamp>/prod/<path>` before it writes. The bucket deletes the copies after 90 days.
+
+### Expected counts
+
+The prod census of December 21, 2026 (run 50918734009) read 301,269 objects with none failed. A dry run of the rewrite prints the same table, so compare row by row.
+
+| Family                            | Files with a street | Files with a coordinate over 3 decimals |
+| --------------------------------- | ------------------- | --------------------------------------- |
+| snapshot:district                 | 10,456              | 10,456                                  |
+| snapshot:analytics                | 10,456              | 10,456                                  |
+| revisions                         | 940                 | 940                                     |
+| snapshot:clubhealth-legacy        | 564                 | 564                                     |
+| snapshot:vulnerable-clubs-legacy  | 564                 | 564                                     |
+| snapshot:club-trends-index-legacy | 564                 | 564                                     |
+| snapshot:clubs-by-region          | 0                   | 1,768                                   |
+| All                               | 23,544              | 25,312                                  |
+
+The streets are on 104 dates. `revisions` is the `revisions:district` and `revisions:analytics` rows added together. The other retired families are clean, and no key was unrecognised. Each daily run before #3615 is live adds more files with long coordinates, so a higher number there is expected. A higher street count is not: find out why before writing.
+
+### Before the first prod write
+
+The job enforces 2, 4 and 5. Check the others yourself.
+
+1. #3584 is live: a daily run since it shipped has published with no street.
+2. The forward rounding change (#3615) is merged, and `FORWARD_ROUNDING_MERGED` is `true` in `scripts/lib/streetRewrite.ts`.
+3. The staging rewrite is done and its census is clean:
+
+```bash
+gh workflow run street-rewrite.yml --ref main -f target=staging -f dry_run=true -f round_coordinates=true
+# Read its counts, then write:
+gh workflow run street-rewrite.yml --ref main -f target=staging -f dry_run=false -f confirm="remove street in staging" -f round_coordinates=true -f confirm_rounding="round coordinates in staging"
+```
+
+Keep the gap between the staging rewrite and the prod one short, and watch the first daily run in between. After a staging-only rewrite, that run's promotion gate reads about 1,768 more files than usual, and one failure holds promotion.
+
+4. `POST_RESTORE_CHECK_SINCE` is set, in `scripts/lib/streetRewriteSwitch.ts`, to the date that change reaches `main`. This turns on the post-restore check.
+5. More than 13 days have passed since that date, unless the repository variable `DATA_AUTO_RESTORE` is `off` or `dry-run`. Re-running the failed jobs of an older run uses the old workflow, which restores with no census. An empty or unknown value counts as `execute`.
+6. The owner has granted the pipeline identity `objectCreator` on the `street-3593-` backup prefix.
+
+Whoever reviews the pull request that sets `POST_RESTORE_CHECK_SINCE` checks that date against the merge date. An earlier date shortens the 13-day wait.
+
+Do not set `DATA_AUTO_RESTORE` to `execute` until more than 13 days after `POST_RESTORE_CHECK_SINCE`. The job checks the variable only when a rewrite starts.
+
+The first prod write is one date. Do the restore test below on it before any wider run.
+
+The job also refuses to start while a data-pipeline run is queued or in progress, because it would share that run's queue. Start it again afterwards. Do not start it close to 05:00 Toronto time, when the daily run is due: the daily would wait behind it.
+
+A dry run over every date reads about 258,000 objects. Its run time has not been measured, and the job stops at 300 minutes. Run it in date ranges if that is not enough.
+
+### After a restore: run the rewrite again
+
+One command per restored date, not one span from the first to the last. The owner starts it. Wait for each run to finish before the next, because a second waiting run cancels the first. Use `-f dry_run=true` to see counts first.
+
+```bash
+gh workflow run street-rewrite.yml --ref main -f target=prod -f from=YYYY-MM-DD -f to=YYYY-MM-DD -f dry_run=false -f confirm="remove street in prod" -f round_coordinates=true -f confirm_rounding="round coordinates in prod"
+```
+
+Each run purges the CDN. To purge again by hand:
+
+```bash
+gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*'
+```
+
+Then run the census in step 6b for the same dates.
+
+### A restore can bring the street back
+
+Every overwritten generation stays in prod soft delete for 30 days (staging: 7). The restore planner has no content check.
+
+Do not re-run any data-pipeline run from before #3584 or #3615: a re-run uses its original code and can publish streets or unrounded coordinates again, and GitHub allows re-runs for 30 days.
+
+- **Automatic restore.** It picks a pre-rewrite generation only when its window spans the rewrite. The one way in is re-running failed jobs, data smoke included, of a run that promoted before the rewrite, within 13 days of it. Start a new run instead of re-running failed jobs. The same goes for the street rewrite workflow: "Re-run failed jobs" can cancel a daily run that is waiting, before the queue check starts.
+- **Manual planner** (step 2). The same happens with `--since` before the rewrite and `--until` after it.
+- **By hand.** A hand-run `gcloud storage restore` can republish any older generation.
+
+`streetRewrite.test.ts` pins the planner cases. The census in step 6b, and the same census after the automatic restore (a step in the execute job), catch what comes back.
+
+The execute job has a 30-minute limit, the census included. If the restore itself uses all of it, the census does not run and nothing reports it. Run step 6b by hand then.
+
+### Restore test, on the one-date run
+
+Use the run's id and the backup stamp from its summary. First copy 3 backups aside and compare them:
+
+```bash
+WORK=$(mktemp -d)
+gh run download <run-id> -n street-rewrite-<run-id> -D "$WORK"
+awk -F, 'NR>1 && $10!="" {print $11, $1, $9}' "$WORK/street-rewrite-objects.csv" | head -3 |
+  while read -r backup object md5; do
+    original="gs://toast-stats-backups-ca/$backup"
+    copy="gs://toast-stats-backups-ca/street-3593-<stamp>/restore-test/$object"
+    gcloud storage cp "$original" "$copy"
+    echo "$object expected md5 $md5"
+    gcloud storage objects describe "$original" --format='value(md5_hash,content_encoding,cache_control)'
+    gcloud storage objects describe "$copy" --format='value(md5_hash,content_encoding,cache_control)'
+  done
+```
+
+For each file the two lines must match, and the md5 must be the expected one. The same md5 means the same bytes as before the rewrite.
+
+Then put one object back for real, over the live one, only if it has not changed since the rewrite:
+
+```bash
+read -r backup object generation < <(awk -F, 'NR>1 && $10!="" {print $11, $1, $10}' "$WORK/street-rewrite-objects.csv" | head -1)
+gcloud storage cp "gs://toast-stats-backups-ca/$backup" "gs://toast-stats-data-ca/$object" --if-generation-match="$generation"
+gcloud storage objects describe "gs://toast-stats-data-ca/$object" --format='value(md5_hash,content_encoding,cache_control)'
+gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*'
+```
+
+The line must match the backup's. That file now holds its street again, so run the rewrite for its date once more.
+
+### Put every backup copy back
+
+This undoes a whole run. It brings the streets back, so use it only if the rewrite damaged files. Check that no data-pipeline run is queued or in progress, then, in the folder holding that run's `street-rewrite-objects.csv`:
+
+```bash
+rm -f restore-failed.txt
+awk -F, 'NR>1 && $10!="" {print $11, $1, $10}' street-rewrite-objects.csv |
+  xargs -n 3 -P 16 sh -c 'gcloud storage cp "gs://toast-stats-backups-ca/$0" "gs://toast-stats-data-ca/$1" --if-generation-match="$2" || echo "$1" >> restore-failed.txt' > restore-all.log 2>&1
+touch restore-failed.txt
+wc -l < restore-failed.txt
+gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*'
+```
+
+A path in `restore-failed.txt` was not put back, usually because it changed after the rewrite. Look at it before you overwrite it. Repeat for each run's CSV.
+
+#### Rows with no new generation
+
+If the response to a write is lost, the row has a backup and no new generation, and the command above skips it, though the file may have changed. Check those rows in the same folder:
+
+```bash
+: > unconfirmed.txt
+awk -F, 'NR>1 && $11!="" && $10=="" {print $11, $1, $9}' street-rewrite-objects.csv |
+  while read -r backup object md5; do
+    gcloud storage objects describe "gs://toast-stats-data-ca/$object" --format='value(generation,md5_hash)' < /dev/null |
+      { read -r generation now; [ "$now" = "$md5" ] || echo "$backup $object $generation" >> unconfirmed.txt; }
+  done
+cat unconfirmed.txt
+```
+
+Each line is a file that no longer matches what the run read. Look at it, then put it back with `gcloud storage cp "gs://toast-stats-backups-ca/<backup>" "gs://toast-stats-data-ca/<path>" --if-generation-match=<generation>` and purge the CDN.
+
+#### A run that left no CSV
+
+A killed run may leave none. Its backup prefix still lists every object it was about to write, so use the restore planner, which checks generations. It works for 13 days after the run. Work one date at a time: listing object by object would take more than a day.
+
+Set `SINCE` to when the run's "Remove streets" step began and `UNTIL` to when it stopped, then plan every date:
+
+```bash
+PROD=gs://toast-stats-data-ca
+WORK=$(mktemp -d)
+SINCE=<ISO time the step began, with Z or offset>
+UNTIL=<ISO time it stopped, with Z or offset>
+export CLOUDSDK_COMPONENT_MANAGER_DISABLE_UPDATE_CHECK=1
+gcloud storage ls "gs://toast-stats-backups-ca/street-3593-<stamp>/prod/**" |
+  sed 's#^gs://toast-stats-backups-ca/street-3593-<stamp>/prod/##' > "$WORK/paths.txt"
+
+list_date() {
+  gcloud storage ls --json "$PROD/snapshots/$1/**" > "$WORK/$1/live.json" 2> "$WORK/$1/live.err" || true
+  gcloud storage ls --soft-deleted --json "$PROD/snapshots/$1/**" > "$WORK/$1/soft.json" 2> "$WORK/$1/soft.err" || true
+}
+
+for D in $(cut -d/ -f2 "$WORK/paths.txt" | sort -u); do
+  mkdir -p "$WORK/$D"
+  grep "^snapshots/$D/" "$WORK/paths.txt" > "$WORK/$D/paths.txt"
+  list_date "$D"
+  npx tsx scripts/plan-data-restore.ts --live "$WORK/$D/live.json" \
+    --soft-deleted "$WORK/$D/soft.json" --live-errors "$WORK/$D/live.err" \
+    --soft-errors "$WORK/$D/soft.err" --since "$SINCE" --until "$UNTIL" \
+    --paths "$WORK/$D/paths.txt" --out "$WORK/$D/plan.json" > /dev/null ||
+    echo "$D" >> "$WORK/refused.txt"
+done
+```
+
+Review each `plan.json`, and resolve every date in `refused.txt` by hand. A file that was backed up and never written comes out as `noop`. Then apply the plans, in the same shell:
+
+```bash
+# WRITE: needs approval.
+for D in $(cut -d/ -f2 "$WORK/paths.txt" | sort -u); do
+  list_date "$D"
+  npx tsx scripts/plan-data-restore.ts --execute --plan "$WORK/$D/plan.json" \
+    --live "$WORK/$D/live.json" --soft-deleted "$WORK/$D/soft.json" \
+    --live-errors "$WORK/$D/live.err" --soft-errors "$WORK/$D/soft.err" ||
+    echo "$D" >> "$WORK/failed.txt"
+done
+gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*'
+```
+
+After 13 days there is no guarded bulk path. The backups stay for 90 days; decide with the owner how to put them back.
