@@ -105,6 +105,7 @@ export const EXPECTED: Record<string, string> = {
   'data-pipeline.yml::education-ledger-history': PIPELINE,
   'data-restore-drill.yml::drill': DATA_READER,
   'deploy.yml::deploy-frontend': HOSTING_DEPLOY,
+  'education-comparison.yml::collect': PIPELINE,
   'education-timeline-backfill.yml::backfill': PIPELINE,
   'gap-district-prune.yml::prune': PIPELINE,
   'gcp-identity-smoke.yml::hosting-deploy': HOSTING_DEPLOY,

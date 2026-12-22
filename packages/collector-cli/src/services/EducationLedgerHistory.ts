@@ -34,6 +34,7 @@ import * as path from 'node:path'
 import {
   EDUCATION_LEDGER_HISTORY_VERSION,
   EducationLedgerHistoryFileSchema,
+  educationComparisonRawObjectPath,
   educationLedgerHistoryObjectPath,
   type EducationLedgerHistoryFile,
   type EducationLedgerMonthRecord,
@@ -66,12 +67,32 @@ export const DISTRICTSUMMARY_USER_AGENT =
 const startYearOf = (programYear: string): number =>
   Number(programYear.slice(0, 4))
 
-/** Validates the format (consecutive years) and the archive's lower bound. */
-function assertLedgerProgramYear(programYear: string): void {
+/**
+ * Which raw folder a collection writes. The daily rollup reads the history
+ * folder and prefers it over the daily reports, so it never takes these years
+ * (EducationComparison.test.ts).
+ */
+export type LedgerStore = 'history' | 'comparison'
+
+const FIRST_COMPARISON_PROGRAM_YEAR = '2025-2026'
+
+/** Validates the format (consecutive years) and the folder's year bounds. */
+function assertLedgerProgramYear(
+  programYear: string,
+  store: LedgerStore = 'history'
+): void {
   programYearEndDate(programYear)
   if (startYearOf(programYear) < startYearOf(EARLIEST_LEDGER_PROGRAM_YEAR)) {
     throw new Error(
       `Program year ${programYear} predates the archive (earliest ${EARLIEST_LEDGER_PROGRAM_YEAR})`
+    )
+  }
+  if (
+    store === 'history' &&
+    startYearOf(programYear) >= startYearOf(FIRST_COMPARISON_PROGRAM_YEAR)
+  ) {
+    throw new Error(
+      `Program year ${programYear} must not enter the ledger history: it would replace the published figures. Use collect-education-comparison`
     )
   }
 }
@@ -80,14 +101,16 @@ function assertLedgerProgramYear(programYear: string): void {
 export function ledgerHistoryFilePath(
   cacheDir: string,
   programYear: string,
-  districtId: string
+  districtId: string,
+  store: LedgerStore = 'history'
 ): string {
   // Active tripwire: validate before the id reaches a path.
   validateDistrictId(districtId)
-  return path.join(
-    cacheDir,
-    educationLedgerHistoryObjectPath(programYear, districtId)
-  )
+  const objectPath =
+    store === 'history'
+      ? educationLedgerHistoryObjectPath
+      : educationComparisonRawObjectPath
+  return path.join(cacheDir, objectPath(programYear, districtId))
 }
 
 interface LedgerStats {
@@ -145,6 +168,8 @@ export interface EducationLedgerHistoryOptions {
   cacheDir: string
   districtId: string
   programYear: string
+  /** Raw folder to write. Defaults to the ledger history. */
+  store?: LedgerStore
   fetcher: DailyReportFetcher
   /** Re-fetch even when a valid file exists. */
   force?: boolean
@@ -175,8 +200,13 @@ export async function backfillEducationLedgerHistory(
   options: EducationLedgerHistoryOptions
 ): Promise<EducationLedgerHistoryResult> {
   const { cacheDir, districtId, programYear, fetcher } = options
-  assertLedgerProgramYear(programYear)
-  const filePath = ledgerHistoryFilePath(cacheDir, programYear, districtId)
+  assertLedgerProgramYear(programYear, options.store)
+  const filePath = ledgerHistoryFilePath(
+    cacheDir,
+    programYear,
+    districtId,
+    options.store
+  )
   const base = { districtId, programYear }
 
   if (!options.force) {
@@ -277,9 +307,10 @@ async function districtsFromSummary(
 /** Resolve which districts to fetch for one program year (see module doc). */
 export async function resolveLedgerDistricts(
   programYear: string,
-  fetchSummaryCsv: (programYear: string) => Promise<string | null>
+  fetchSummaryCsv: (programYear: string) => Promise<string | null>,
+  store: LedgerStore = 'history'
 ): Promise<LedgerDistricts> {
-  assertLedgerProgramYear(programYear)
+  assertLedgerProgramYear(programYear, store)
   if (
     startYearOf(programYear) >=
     startYearOf(EARLIEST_DISTRICTSUMMARY_PROGRAM_YEAR)
@@ -308,6 +339,8 @@ export async function resolveLedgerDistricts(
 export interface RunEducationLedgerHistoryOptions {
   cacheDir: string
   programYears: string[]
+  /** Raw folder to write. Defaults to the ledger history. */
+  store?: LedgerStore
   /** Explicit districts for every PY; omitted → resolved per PY. */
   districts?: string[]
   fetcher: DailyReportFetcher
@@ -402,13 +435,14 @@ export async function runEducationLedgerHistoryBackfill(
     let districts: string[]
     try {
       if (options.districts && options.districts.length > 0) {
-        assertLedgerProgramYear(programYear)
+        assertLedgerProgramYear(programYear, options.store)
         districts = options.districts
         py.districtSource = 'explicit'
       } else {
         const resolved = await resolveLedgerDistricts(
           programYear,
-          fetchSummaryCsv
+          fetchSummaryCsv,
+          options.store
         )
         districts = resolved.districts
         py.districtSource = resolved.source
@@ -431,6 +465,7 @@ export async function runEducationLedgerHistoryBackfill(
           cacheDir: options.cacheDir,
           districtId,
           programYear,
+          store: options.store,
           fetcher: options.fetcher,
           force: options.force,
           dryRun: options.dryRun,

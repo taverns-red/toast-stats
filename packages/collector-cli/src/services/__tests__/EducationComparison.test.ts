@@ -158,7 +158,7 @@ describe('collectEducationComparison (#3619)', () => {
     ['a table with no rows', table([])],
   ])('reads %s as no-data, not as zero awards', async (_label, body) => {
     const r = await collect(d => (d === '61' ? FIXTURE : body), ['61', '99'])
-    expect(r.noData).toBe(1)
+    expect(r.notAvailable).toBe(1)
     expect(await published('99')).toMatchObject({
       status: 'no-data',
       clubs: {},

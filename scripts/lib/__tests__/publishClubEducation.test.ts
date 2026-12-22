@@ -172,7 +172,7 @@ describe('publish-club-education.sh (#3619)', () => {
     const r = spawnSync('bash', [SCRIPT, dir, PY, STAGING, PROD], {
       cwd: REPO,
       encoding: 'utf-8',
-      env: env({ SHIM_FAIL_MATCH: `^storage ls gs://${PROD}` }),
+      env: env({ SHIM_FAIL_MATCH: `^ls gs://${PROD}` }),
     })
     expect(r.status).not.toBe(0)
     expect(objects(STAGING)).toEqual({})

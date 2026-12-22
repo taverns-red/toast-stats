@@ -835,4 +835,5 @@ export {
   ClubEducationFileSchema,
   clubEducationObjectPath,
   educationComparisonRawObjectPath,
+  type ClubEducationFile,
 } from './schemas/club-education.schema.js'

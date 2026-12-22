@@ -205,8 +205,12 @@ Note: the PY-level datasets already exist at `snapshots/2017-06-30`,
 `2018-06-30` and `2019-06-30` (PYs 2016-17 → 2018-19, written 2026-09-01) as
 well as 2020 → 2025, all without `Date`. The ledger history refetches
 2016-17 → 2018-19 to get their months. The same command can later refetch
-2019-20 → 2025-26 to give one uniform dated store: about 7 × 120 more
-requests, not part of #1802.
+2019-20 → 2024-25 to give one uniform dated store: about 6 × 120 more
+requests, not part of #1802. The daily rollup prefers this folder over the
+daily reports, so adding a year switches that year's published figures.
+
+**Do not run `backfill-education-ledger` for 2025-2026 or later.** The command
+refuses those years. Last year's awards go through the section below.
 
 ## URL patterns per program year (probed 2026-10-12)
 
@@ -303,3 +307,86 @@ finishes.
 - **Rollback:**
   `gcloud storage rm -r gs://toast-stats-data-staging/raw-education-ledger/`.
   Staging only; nothing else references the prefix yet.
+
+---
+
+# Last year's awards, per club (#3619)
+
+**Workflow:** `education-comparison.yml` (**Education Comparison Collection**).
+It runs once, for 2025-2026. Only the owner can start it, from `main`.
+
+It reads the archive once per district into a private folder that the daily run
+does not read. Then it creates one file of counts per district:
+
+```
+gs://toast-stats-raw-private/raw-education-comparison/2025-2026/district_<id>.json
+gs://toast-stats-data-staging/derived/club-education/2025-2026/district_<id>.json
+gs://toast-stats-data-ca/derived/club-education/2025-2026/district_<id>.json
+```
+
+A public file holds, per club number, the number of awards in each month
+(`ClubEducationFileSchema`). It has no names and no days. `status: "no-data"`
+means "not available", never zero. In an `ok` district, a club that is not
+listed has no awards. Awards dated outside July to June are kept.
+
+## Size and pacing
+
+About 129 requests: one for the district list, then one per district, at least
+1.1 seconds apart. Expect under 10 minutes. About 320 MB is downloaded, 25 to
+30 MB is stored privately and about 1 MB is published.
+
+## Start it
+
+Start it after the day's daily run has finished, well before 5:00 a.m. ET. It
+shares the `data-pipeline` concurrency group.
+
+1. Staging only. In GitHub: Actions, **Education Comparison Collection**, **Run
+   workflow**, leave the publish box empty. Or:
+
+   ```bash
+   gh workflow run education-comparison.yml --ref main -f publish=false
+   ```
+
+2. Check staging (below).
+3. Publish. Run it again with the box ticked (`-f publish=true`). It reuses the
+   saved raw files, so it asks Toastmasters only for the district list, then
+   copies the staged files to prod.
+
+## Check it
+
+The run summary shows districts, failed, requests, files built and not
+available. `Failed` should be 0 and `files built` should equal `districts`.
+The run stops before publishing if fewer than 90% of districts have awards.
+Look at `not available` before you publish: a published file cannot be updated
+in place.
+
+```bash
+gcloud storage cat gs://toast-stats-data-staging/derived/club-education/2025-2026/district_61.json \
+  | jq '{status, clubs: (.clubs|length), awards: ([.clubs[][]]|add)}'
+```
+
+After publishing, open
+`https://cdn.taverns.red/derived/club-education/2025-2026/district_61.json`.
+
+## If it fails
+
+- **Some districts failed.** Nothing is built. Run it again: it asks only for
+  the missing districts.
+- **"refusing to overwrite".** A published file differs from this build, and
+  nothing was written. Find out why before removing anything.
+- **Too few districts with awards.** Nothing is published. The raw files stay,
+  so a new run would not ask again. Remove
+  `gs://toast-stats-raw-private/raw-education-comparison/2025-2026/` first.
+
+## Undo it
+
+Nothing existing is changed, so removing the new files undoes the run. The
+daily run neither reads nor restores them.
+
+```bash
+gcloud storage rm -r gs://toast-stats-data-ca/derived/club-education/2025-2026/
+gcloud storage rm -r gs://toast-stats-data-staging/derived/club-education/2025-2026/
+```
+
+Keep the private raw files unless the archive itself was wrong. The CDN may
+serve a removed file until its cache expires.
