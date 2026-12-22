@@ -762,6 +762,41 @@ describe('DistrictMapPage — dues figures from the district snapshot (#3634)', 
       screen.queryByRole('group', { name: /Distinguished level legend/ })
     ).toBeNull()
     await land()
+    // With the figures, no club is "na".
+    await vi.waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Showing 0 of 3 clubs'
+      )
+    )
+  })
+
+  const OCT = snapshotWith([
+    { Club: '00000101', 'Oct. Ren.': '10' },
+    { Club: '00000102', 'Oct. Ren.': '3' },
+  ])
+
+  it('?color=renew-oct reads the same snapshot rows', async () => {
+    fetchSnapshot.mockResolvedValue(OCT)
+    renderAt('/district/61/map?color=renew-oct')
+    const legend = await screen.findByRole('group', {
+      name: 'October renewals legend',
+    })
+    expect(
+      await within(legend).findByRole('button', { name: /^Renewed 1/ })
+    ).toBeInTheDocument()
+  })
+
+  it('a ?renew-oct= link filters only once the snapshot has landed', async () => {
+    let land = () => {}
+    fetchSnapshot.mockReturnValue(
+      new Promise(resolve => {
+        land = () => resolve(OCT)
+      })
+    )
+    renderAt('/district/61/map?color=tier&renew-oct=renewed')
+    await settle()
+    expect(screen.getByRole('status')).toHaveTextContent('Filtering clubs')
+    await act(async () => land())
     await vi.waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(
         'Showing 1 of 3 clubs'

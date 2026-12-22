@@ -170,13 +170,25 @@ const RAW = {
 
 const REPORTS: DistrictReportsDataset = DistrictReportsDatasetSchema.parse(RAW)
 
+/** Snapshot rows that decide nothing: every report club has 0 paid. */
+const NONE_PAID = (() => {
+  const clubs = ['1009147', '1269833', '1849755', '28679503', '42']
+  const rows = clubs.map(id => ({
+    Club: id.padStart(8, '0'),
+    'Oct. Ren.': '0',
+    'Apr. Ren.': '0',
+  }))
+  return { districtPerformance: rows, divisionPerformance: [] }
+})()
+
 type Mode = Parameters<typeof extendedModel>[0]
 const label = (
   mode: Mode,
   c: ClubTrend,
   reports: DistrictReportsDataset | null = REPORTS,
   date = DATE
-) => extendedModel(mode, date, reports).categoryOf(c).label
+) =>
+  extendedModel(mode, date, reports, undefined, NONE_PAID).categoryOf(c).label
 
 const NA = 'Not available for this date'
 const members = (n: number) => [{ date: DATE, count: n }]
@@ -256,39 +268,16 @@ describe('April dues renewal (?color=renew-apr, #3634)', () => {
     expect(at('1849755', '2027-04-01')).toBe(NA)
   })
 
-  it('with no report and no figures there is nothing to say', () => {
-    expect(at('7', DATE, null)).toBe(NA)
-    expect(at('1009147', DATE, null, null)).toBe(NA)
-  })
-
-  it('agrees with the club page for every club and date', () => {
-    const page = (id: string, date: string) => {
-      const value = summarizeClubCompliance({
-        reports: REPORTS,
-        clubId: id,
-        districtRecord:
-          ROWS.districtPerformance.find(r => clubIdsMatch(r.Club, id)) ?? null,
-        divisionRecord:
-          ROWS.divisionPerformance.find(r => clubIdsMatch(r.Club, id)) ?? null,
-        clubRecord: null,
-        charterDate: undefined,
-        programYear: '2026-2027',
-        snapshotDate: date,
-      }).find(r => r.key === 'aprilDues')!.value
-      if (value.startsWith('Verified') || value.includes('meets the minimum'))
-        return 'Renewed'
-      if (value.startsWith('Not yet due')) return 'Not yet due'
-      if (value === 'Not received') return 'Not received'
-      if (value === 'Minimum not yet met') return 'Below minimum'
-      if (value.includes('ineligible')) return 'Ineligible'
-      return NA
-    }
-    const ids = ['1009147', '1269833', '1849755', '28679503', '42', '7']
-    for (const date of [DATE, '2027-01-01', '2027-04-01', '2027-05-15']) {
-      for (const id of ids) {
-        expect([date, id, at(id, date)]).toEqual([date, id, page(id, date)])
+  it('without the snapshot figures every club is Not available', () => {
+    const empty = { districtPerformance: [], divisionPerformance: [] }
+    for (const dues of [null, empty]) {
+      for (const date of [DATE, '2027-04-01']) {
+        expect(at('1009147', date, REPORTS, dues)).toBe(NA)
       }
+      const model = extendedModel('renew-apr', DATE, REPORTS, undefined, dues)
+      expect(model.note).toBe(`April renewals is not available for ${DATE}.`)
     }
+    expect(at('7', DATE, null)).toBe(NA)
   })
 
   it('the legend filter and counts read the same figures', () => {
@@ -304,13 +293,85 @@ describe('April dues renewal (?color=renew-apr, #3634)', () => {
     ).toEqual(['1009147'])
   })
 
-  it('the note says when April dues are due, and goes once they are', () => {
+  it('the note explains Renewed, and when April dues are due until they are', () => {
     const note = (date: string) =>
       extendedModel('renew-apr', date, REPORTS, undefined, ROWS).note
+    const renewed = 'Renewed includes clubs with 8 or more renewals paid.'
     expect(note('2027-03-31')).toBe(
-      'Not yet due: April dues are due April 1, 2027.'
+      `${renewed} Not yet due: April dues are due April 1, 2027.`
     )
-    expect(note('2027-04-01')).toBeUndefined()
+    expect(note('2027-04-01')).toBe(renewed)
+  })
+})
+
+describe('October dues renewal from the snapshot (#3634)', () => {
+  const rows = {
+    districtPerformance: [
+      { Club: '01009147', 'Oct. Ren.': '3' },
+      { Club: '01269833', 'Oct. Ren.': '10' },
+      { Club: '01849755', 'Oct. Ren.': '0' },
+      { Club: '28679503', 'Oct. Ren.': '2' },
+      { Club: '00000042', 'Oct. Ren.': '1' },
+    ],
+    divisionPerformance: [{ Club: '28679503', 'October Renewals': '1' }],
+  }
+  const ids = ['1009147', '1269833', '1849755', '28679503', '42', '7']
+  const at = (id: string, date: string) =>
+    extendedModel('renew-oct', date, REPORTS, undefined, rows).categoryOf(
+      club({ clubId: id })
+    ).label
+
+  it('before October 1 nothing under 8 reads as failed', () => {
+    for (const id of ['1849755', '42']) {
+      expect(at(id, '2026-09-28')).toBe('Not yet due')
+    }
+    expect(at('1269833', '2026-09-28')).toBe('Renewed')
+    expect(at('28679503', '2026-09-28')).toBe('Renewed')
+    expect(at('1849755', '2026-10-08')).toBe('Not received')
+  })
+
+  it('agrees with the club page for every club and date', () => {
+    const page = (id: string, date: string) => {
+      const value = summarizeClubCompliance({
+        reports: REPORTS,
+        clubId: id,
+        districtRecord:
+          rows.districtPerformance.find(r => clubIdsMatch(r.Club, id)) ?? null,
+        divisionRecord:
+          rows.divisionPerformance.find(r => clubIdsMatch(r.Club, id)) ?? null,
+        clubRecord: null,
+        charterDate: undefined,
+        programYear: '2026-2027',
+        snapshotDate: date,
+      }).find(r => r.key === 'octoberDues')!.value
+      if (value.startsWith('Verified') || value.includes('meets the minimum'))
+        return 'Renewed'
+      if (value.startsWith('Not yet due')) return 'Not yet due'
+      if (value === 'Not received') return 'Not received'
+      if (value === 'Minimum not yet met') return 'Below minimum'
+      if (value.includes('ineligible')) return 'Ineligible'
+      return NA
+    }
+    for (const date of ['2026-09-28', '2026-10-08', '2026-12-21']) {
+      for (const id of ids) {
+        expect([date, id, at(id, date)]).toEqual([date, id, page(id, date)])
+      }
+    }
+  })
+
+  it('the note says when October dues are due, until they are', () => {
+    const note = (date: string) =>
+      extendedModel('renew-oct', date, REPORTS, undefined, rows).note
+    const renewed = 'Renewed includes clubs with 8 or more renewals paid.'
+    expect(note('2026-09-30')).toBe(
+      `${renewed} Not yet due: October dues are due October 1, 2026.`
+    )
+    expect(note('2026-10-01')).toBe(renewed)
+  })
+
+  it('without the snapshot figures every club is Not available', () => {
+    const model = extendedModel('renew-oct', DATE, REPORTS)
+    expect(model.categoryOf(club({ clubId: '1009147' })).label).toBe(NA)
   })
 })
 
@@ -452,9 +513,13 @@ describe('registry, URL and facets', () => {
       club({ clubId: '42' }),
     ]
     const ids = (q: string) =>
-      applyExtendedFacets(clubs, new URLSearchParams(q), DATE, REPORTS).map(
-        c => c.clubId
-      )
+      applyExtendedFacets(
+        clubs,
+        new URLSearchParams(q),
+        DATE,
+        REPORTS,
+        NONE_PAID
+      ).map(c => c.clubId)
     expect(ids('renew-oct=low,missing')).toEqual(['1269833'])
     expect(ids('csp=no')).toEqual(['1269833'])
     expect(ids('officers=na')).toEqual(['1269833', '42'])
