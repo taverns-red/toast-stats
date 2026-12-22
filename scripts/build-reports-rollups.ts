@@ -10,8 +10,8 @@
  * - <rankings>: the date's all-districts-rankings.json, whose rows name the
  *   date's districts, so a district without a sidecar reads null;
  * - <districts>/district_<id>.json: the date's district snapshots, read for
- *   the raw dues figures (#3634); a district without one is warned about and
- *   classified on its reports alone;
+ *   the raw dues figures (#3634); a district without readable rows is warned
+ *   about and publishes null dues;
  * - <region-history>: config/district-region-history.json; a missing file
  *   means no region blocks (the reason is written into the artifact).
  * Every input is validated against its shared contract (fail closed: a
@@ -32,6 +32,7 @@ import {
   DistrictReportsDatasetSchema,
   ReportsRollupsSchema,
   ScrapedRecordSchema,
+  hasDuesFigures,
 } from '@taverns-red/shared-contracts'
 import { z } from 'zod'
 import { buildReportsRollups } from './lib/reportsRollups.js'
@@ -94,7 +95,7 @@ function readValid<T>(file: string, schema: z.ZodType<T>, what: string): T {
 function main(): void {
   if (process.argv[2] !== 'build') {
     fail(
-      'usage: build-reports-rollups.ts build --date <d> --reports <dir> --rankings <file> --region-history <file> --out <file>'
+      'usage: build-reports-rollups.ts build --date <d> --reports <dir> --rankings <file> --region-history <file> --districts <dir> --out <file>'
     )
   }
   const date = arg('date')
@@ -140,11 +141,15 @@ function main(): void {
       )
       return data ? [{ districtId, ...data }] : []
     })
-  const read = new Set(districtSnapshots.map(s => s.districtId))
+  const read = new Set(
+    districtSnapshots
+      .filter(s => hasDuesFigures(s.districtPerformance, s.divisionPerformance))
+      .map(s => s.districtId)
+  )
   const unread = districtIds.filter(id => !read.has(id))
   if (unread.length > 0) {
     log(
-      `::warning::build-reports-rollups: ${unread.length} of ${districtIds.length} districts have no district snapshot at ${date} (${unread.join(', ')}); their dues are read from the reports alone`
+      `::warning::build-reports-rollups: ${unread.length} of ${districtIds.length} districts have no readable district snapshot at ${date} (${unread.join(', ')}); their dues, and every sum above them, are null`
     )
   }
 

@@ -344,6 +344,7 @@ export {
   sponsorMentorRole,
   classifyDuesRenewal,
   readDuesFigures,
+  hasDuesFigures,
   isDuesVerificationInPeriod,
   DUES_PAID_MINIMUM,
   type DuesFigures,

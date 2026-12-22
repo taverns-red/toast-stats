@@ -365,6 +365,24 @@ export function readDuesFigures(
   }
 }
 
+/**
+ * Whether a district snapshot's rows can answer the dues rule: some club row
+ * has a readable renewal count and some a readable verified marker. An empty
+ * or column-less file is unread, never a district of zeros.
+ */
+export function hasDuesFigures(
+  districtRows: readonly Readonly<Record<string, unknown>>[],
+  divisionRows: readonly Readonly<Record<string, unknown>>[]
+): boolean {
+  const columns = Object.values(DUES_COLUMNS)
+  return (
+    districtRows.some(r =>
+      columns.some(c => cellCount(r[c.renewals]) !== null)
+    ) &&
+    divisionRows.some(r => columns.some(c => cellCount(r[c.marker]) !== null))
+  )
+}
+
 /** Whether a "Verified complete" status is dated in this period's window. */
 export function isDuesVerificationInPeriod(
   status: string,
