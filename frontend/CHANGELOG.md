@@ -1,5 +1,21 @@
 # Changelog
 
+## [3.85.0](https://github.com/taverns-red/toast-stats/compare/frontend-v3.84.0...frontend-v3.85.0) (2026-12-22)
+
+
+### Features
+
+* publish a daily club-standing data file ([#3595](https://github.com/taverns-red/toast-stats/issues/3595)) ([#3597](https://github.com/taverns-red/toast-stats/issues/3597)) ([f56e8d8](https://github.com/taverns-red/toast-stats/commit/f56e8d8e43c7a00837a62301c8104e31f4d39c95))
+
+
+### Bug Fixes
+
+* **deps:** bump vite to 8.3.7 for GHSA-p4f5-76q4-ffq7 ([#3598](https://github.com/taverns-red/toast-stats/issues/3598)) ([#3600](https://github.com/taverns-red/toast-stats/issues/3600)) ([227ecd0](https://github.com/taverns-red/toast-stats/commit/227ecd0531e0c862b3dd0328063f67c8d473d339))
+* **privacy:** stop publishing the club meeting street ([#3593](https://github.com/taverns-red/toast-stats/issues/3593), [#3505](https://github.com/taverns-red/toast-stats/issues/3505)) ([#3584](https://github.com/taverns-red/toast-stats/issues/3584)) ([5745bd3](https://github.com/taverns-red/toast-stats/commit/5745bd367da822035f89da0e253afc11999bcc5c))
+* round published club coordinates to about 100 m ([#3615](https://github.com/taverns-red/toast-stats/issues/3615)) ([c8cbbb3](https://github.com/taverns-red/toast-stats/commit/c8cbbb3166548b5917d318d46cfce6d38ae0d4a5))
+* run related tests on push and smoke the build before release ([#3604](https://github.com/taverns-red/toast-stats/issues/3604)) ([#3613](https://github.com/taverns-red/toast-stats/issues/3613)) ([aa174eb](https://github.com/taverns-red/toast-stats/commit/aa174eb4339b6510dd29a54235f422851a123a22))
+* show a missing member count as Not available, not 0 ([#3590](https://github.com/taverns-red/toast-stats/issues/3590)) ([#3611](https://github.com/taverns-red/toast-stats/issues/3611)) ([1428bdd](https://github.com/taverns-red/toast-stats/commit/1428bddc50882a15b6629e08988e3e9f05cbdaab))
+
 ## [3.84.0](https://github.com/taverns-red/toast-stats/compare/frontend-v3.83.0...frontend-v3.84.0) (2026-12-15)
 
 
