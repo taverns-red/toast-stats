@@ -312,4 +312,37 @@ describe('the restore runbook (#3593)', () => {
     )
     expect(text).toContain('--if-generation-match="$2"')
   })
+
+  const street = () =>
+    text.split('## Street rewrite (#3593)')[1]!.replace(/\s+/g, ' ')
+
+  it.each([
+    'Do not set `DATA_AUTO_RESTORE` to `execute` until more than 13 days after `POST_RESTORE_CHECK_SINCE`',
+    'checks that date against the merge date',
+    'Start a new run instead of re-running failed jobs',
+    '05:00 Toronto time',
+    '258,000 objects',
+    '30-minute limit',
+    'value(md5_hash,content_encoding,cache_control)',
+    '--if-generation-match="$generation"',
+  ])('says: %s', sentence => {
+    expect(street()).toContain(sentence)
+  })
+
+  it('has no bulk copy that ignores generations', () => {
+    expect(text).not.toContain('gcloud storage cp -r')
+  })
+
+  it('undoes a killed run through the planner, then purges', () => {
+    const killed = street().split('#### A run that left no CSV')[1] ?? ''
+    for (const needed of [
+      '/prod/**',
+      'scripts/plan-data-restore.ts',
+      '--since',
+      '--until',
+      'invalidate-cdn-cache',
+    ]) {
+      expect(killed).toContain(needed)
+    }
+  })
 })

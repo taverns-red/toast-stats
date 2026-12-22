@@ -39,7 +39,7 @@ export interface Deps {
   since: string | null
 }
 
-const DEPS: Deps = {
+export const DEPS: Deps = {
   objects: () => censusObjects(new Storage(), PROD_BUCKET),
   since: POST_RESTORE_CHECK_SINCE,
 }

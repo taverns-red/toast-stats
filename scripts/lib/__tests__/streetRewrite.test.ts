@@ -575,8 +575,9 @@ describe('parseStreetArgs (#3593)', () => {
     expect(ok([...base, '--bucket', 'staging', '--no-backup'])).toBe(true)
   })
 
-  it('refuses rounding while the forward rounding change is unmerged', () => {
-    expect(FORWARD_ROUNDING_MERGED).toBe(false)
+  it('takes rounding now that the forward rounding change is merged', () => {
+    expect(FORWARD_ROUNDING_MERGED).toBe(true)
+    expect(parseStreetArgs([...base, '--round-coordinates']).ok).toBe(true)
     expect(ok([...base, '--round-coordinates'])).toBe(false)
   })
 

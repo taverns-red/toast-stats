@@ -8,13 +8,18 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { createHash } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
 import type { StoredObjectMeta, WriteMetadata } from '../stripClubContact.js'
 import {
   PROD_BUCKET,
   STAGING_BUCKET,
   type RewriteIo,
 } from '../locationRewrite.js'
-import { rewriteStreetObject, runStreetRewrite } from '../streetRewrite.js'
+import {
+  currentGate,
+  rewriteStreetObject,
+  runStreetRewrite,
+} from '../streetRewrite.js'
 import { main as rewriteMain } from '../../street-rewrite.js'
 import { main as censusMain } from '../../restore-census.js'
 
@@ -250,6 +255,38 @@ describe('scripts/street-rewrite.ts exit code and backup (#3593)', () => {
     expect(await exit(b, WRITE)).toBe(1)
   })
 
+  it('backs prod up through the CLI', async () => {
+    const b = bucket()
+    const code = await exitOf(() =>
+      rewriteMain(
+        [
+          '--execute',
+          '--confirm',
+          'remove street in prod',
+          '--backup-stamp',
+          STAMP,
+          '--round-coordinates',
+          '--confirm-rounding',
+          'round coordinates in prod',
+          '--out-dir',
+          tmp(),
+        ],
+        {
+          io: () => b.io,
+          fetchObject: noFetch,
+          gate: {
+            forwardRoundingMerged: true,
+            checkSince: '2026-12-01',
+            autoRestore: 'off',
+            today: '2026-12-21',
+          },
+        }
+      )
+    )
+    expect(code).toBe(0)
+    expect(b.calls).toEqual(['backup', 'write'])
+  })
+
   it('fails the after-check when the census could not read a file', async () => {
     const dir = tmp()
     const census = path.join(dir, 'census.json')
@@ -287,4 +324,29 @@ describe('scripts/restore-census.ts exit code and switch (#3593)', () => {
   it('refuses a date that does not exist', async () => {
     expect(await exit(null, '2026-13-45')).toBe(2)
   })
+})
+
+describe('the gate reads this run (#3593)', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it.each(['execute', 'off'])('reads DATA_AUTO_RESTORE=%s', mode => {
+    vi.stubEnv('DATA_AUTO_RESTORE', mode)
+    expect(currentGate().autoRestore).toBe(mode)
+  })
+})
+
+describe('each script runs when started through a symlink (#3593)', () => {
+  it.each(['street-rewrite.ts', 'restore-census.ts'])(
+    '%s exits with its usage error, not 0',
+    script => {
+      const link = path.join(tmp(), 'scripts')
+      fs.symlinkSync(path.join(process.cwd(), 'scripts'), link)
+      const run = spawnSync(
+        process.execPath,
+        ['--import', 'tsx', path.join(link, script)],
+        { encoding: 'utf-8' }
+      )
+      expect(run.status).toBe(2)
+    }
+  )
 })

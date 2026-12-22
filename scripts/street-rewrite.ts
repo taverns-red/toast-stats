@@ -33,6 +33,7 @@ import {
   streetCensusRemaining,
   type CdnFetch,
   type StreetArgs,
+  type StreetGate,
 } from './lib/streetRewrite.js'
 
 async function checkCensus(args: StreetArgs, file: string): Promise<void> {
@@ -79,6 +80,8 @@ const fetchObject: CdnFetch = async url => {
 export interface Deps {
   io: (bucket: string) => RewriteIo
   fetchObject: CdnFetch
+  /** Tests only; a real run reads the current gate. */
+  gate?: StreetGate
 }
 
 const DEPS: Deps = {
@@ -90,7 +93,7 @@ export async function main(
   argv: readonly string[],
   deps: Deps = DEPS
 ): Promise<void> {
-  const parsed = parseStreetArgs(argv)
+  const parsed = parseStreetArgs(argv, deps.gate)
   if (!parsed.ok) {
     console.error(`::error::[street-rewrite] ${parsed.usage}`)
     process.exitCode = 2
