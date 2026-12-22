@@ -108,6 +108,46 @@ describe('the published flag for online listings (#3458)', () => {
   it('reads a Street with no Location', () => {
     expect(flag({ Address: { Street: '123 Main St' } })).toBe(true)
   })
+
+  it.each([
+    'Hybrid, Google Meet',
+    'Google Meet or in person',
+    'In person, not on Google Meet',
+  ])('%j with a Street is true', Location => {
+    expect(flag({ Location, Address: { Street: '123 Main St' } })).toBe(true)
+  })
+
+  it.each(['GoogleMeet', 'Discord', 'Visioconférence', 'Réunion à distance'])(
+    '%j with an old Street is false',
+    Location => {
+      expect(flag({ Location, Address: { Street: '123 Main St' } })).toBe(false)
+    }
+  )
+
+  it.each(['Example Library or Discord', 'Example Library ou visioconférence'])(
+    'keeps the venue in %j',
+    Location => {
+      expect(flag({ Location })).toBe(true)
+    }
+  )
+
+  it('is false when only the schedule says online', () => {
+    expect(
+      flag({
+        MeetingDay: '1st and 3rd Tuesday online',
+        Address: { Street: '123 Main St' },
+      })
+    ).toBe(false)
+  })
+
+  it.each([{ MeetingDay: 'Google Meet' }, { MeetingTime: '7 pm Google Meet' }])(
+    'reads Google Meet from %j',
+    listing => {
+      expect(flag({ ...listing, Address: { Street: '123 Main St' } })).toBe(
+        false
+      )
+    }
+  )
 })
 
 describe('namesMeetingPlace (#3458)', () => {
@@ -124,6 +164,9 @@ describe('namesMeetingPlace (#3458)', () => {
     ['Example Library c/o someone', null, false],
     ['Example Library @handle', null, false],
     ['https://example.com/join', null, false],
+    ['12 Placeholder', null, true],
+    ['Example Library someone@example.com', null, false],
+    ['https://example.com/library', null, false],
   ])('%j with street %j is %s', (location, street, named) => {
     expect(namesMeetingPlace(location, street)).toBe(named)
   })
