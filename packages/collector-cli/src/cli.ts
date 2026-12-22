@@ -2429,6 +2429,70 @@ export function createCLI(): Command {
       }
     )
 
+  // Last year's awards for the club comparison page, into their own raw
+  // folder (never the ledger history) and counts per club per month (#3619).
+  program
+    .command('collect-education-comparison')
+    .description(
+      'Collect one finished program year of education awards, one request per ' +
+        'district, and build the per-district counts files (#3619)'
+    )
+    .requiredOption('--program-year <YYYY-YYYY>', 'e.g. 2025-2026')
+    .option(
+      '--districts <list>',
+      'Comma-separated district IDs (default: that year’s own list)',
+      parseDistrictList
+    )
+    .option(
+      '--rate-ms <ms>',
+      'Min ms between requests (default 1100, as the daily reports fetch)',
+      (value: string) => parseInt(value, 10),
+      1100
+    )
+    .option('-v, --verbose', 'Log progress to stderr', false)
+    .option('-c, --config <path>', 'Alternative configuration file path')
+    .action(
+      async (options: {
+        programYear: string
+        districts?: string[]
+        rateMs: number
+        verbose: boolean
+        config?: string
+      }) => {
+        const { collectEducationComparison } =
+          await import('./services/index.js')
+
+        if (!Number.isFinite(options.rateMs) || options.rateMs < 1100) {
+          console.error(
+            'Error: --rate-ms must be at least 1100 (the endpoint is rate-sensitive)'
+          )
+          process.exit(ExitCode.COMPLETE_FAILURE)
+        }
+        const { cacheDir } = resolveConfiguration({
+          configPath: options.config,
+        })
+        const summary = await collectEducationComparison({
+          cacheDir,
+          programYear: options.programYear,
+          districts: options.districts,
+          rateMs: options.rateMs,
+          sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
+          log: options.verbose
+            ? (line: string) => console.error(line)
+            : undefined,
+        })
+        // Structured JSON to stdout (R4), exit after it drains (#1182).
+        emitJsonAndExit(
+          summary,
+          summary.failed === 0
+            ? ExitCode.SUCCESS
+            : summary.succeeded === 0
+              ? ExitCode.COMPLETE_FAILURE
+              : ExitCode.PARTIAL_FAILURE
+        )
+      }
+    )
+
   // One-off import of a prior PY's distinct members per club from a TI
   // Education Achievements CSV export (#1603). Operator-run, local cache only;
   // see docs/runbooks/education-members-import.md.

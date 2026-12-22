@@ -113,6 +113,7 @@ describe('prod workflow actor guard', () => {
       'videos-publish.yml',
       'basemap-build.yml',
       'education-timeline-backfill.yml',
+      'education-comparison.yml',
       'gcp-identity-smoke.yml',
       'raw-csv-restore-drill.yml',
     ]) {

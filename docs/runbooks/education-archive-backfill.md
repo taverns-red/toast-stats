@@ -205,8 +205,12 @@ Note: the PY-level datasets already exist at `snapshots/2017-06-30`,
 `2018-06-30` and `2019-06-30` (PYs 2016-17 → 2018-19, written 2026-09-01) as
 well as 2020 → 2025, all without `Date`. The ledger history refetches
 2016-17 → 2018-19 to get their months. The same command can later refetch
-2019-20 → 2025-26 to give one uniform dated store: about 7 × 120 more
-requests, not part of #1802.
+2019-20 → 2024-25 to give one uniform dated store: about 6 × 120 more
+requests, not part of #1802. The daily rollup prefers this folder over the
+daily reports, so adding a year switches that year's published figures.
+
+**Do not run `backfill-education-ledger` for 2025-2026 or later.** The command
+refuses those years. Last year's awards go through the section below.
 
 ## URL patterns per program year (probed 2026-10-12)
 
@@ -303,3 +307,138 @@ finishes.
 - **Rollback:**
   `gcloud storage rm -r gs://toast-stats-data-staging/raw-education-ledger/`.
   Staging only; nothing else references the prefix yet.
+
+---
+
+# Last year's awards, per club (#3619)
+
+**Workflow:** `education-comparison.yml` (**Education Comparison Collection**).
+It runs once, for 2025-2026. Only the owner can start it, from `main`.
+
+It reads the archive once per district into a private folder that the daily run
+does not read. Then it creates one file of counts per district:
+
+```
+gs://toast-stats-raw-private/raw-education-comparison/2025-2026/district_<id>.json
+gs://toast-stats-data-staging/derived/club-education/2025-2026/district_<id>.json
+gs://toast-stats-data-ca/derived/club-education/2025-2026/district_<id>.json
+```
+
+A public file holds, per club number, the number of awards in each month
+(`ClubEducationFileSchema`). It has no names and no days. `status: "no-data"`
+means "not available", never zero. In an `ok` district, a club that is not
+listed has no awards. Awards dated outside July to June are kept.
+
+## Size and pacing
+
+About 129 requests: one for the district list, then one per district, at least
+1.1 seconds apart. Expect under 10 minutes. About 320 MB is downloaded, 25 to
+30 MB is stored privately and about 1 MB is published.
+
+## Start it
+
+Do not start it while a daily run is queued or running. Both share the
+`data-pipeline` concurrency group, and GitHub keeps only one waiting run in a
+group: a newer one can replace it, so a queued daily run could be dropped.
+Check the Actions page first. Start after the day's daily run has finished,
+well before 5:00 a.m. ET.
+
+1. Staging only. In GitHub: Actions, **Education Comparison Collection**, **Run
+   workflow**, leave the publish box empty. Or:
+
+   ```bash
+   gh workflow run education-comparison.yml --ref main -f publish=false
+   ```
+
+2. Check staging (below).
+3. Publish. Run it again with the box ticked (`-f publish=true`). It reuses the
+   saved raw files, so it asks Toastmasters only for the district list, then
+   copies the staged files to prod.
+
+## Check it
+
+Expect **128 districts** (F and U included): districts 128, failed 0, files
+built 128, not available 0. The run makes 129 requests, more if it had to
+retry.
+
+Before anything is uploaded, the run compares its files with what is already
+published for 2025-2026. It stops, and uploads nothing, unless:
+
+- it has exactly the districts in the published rollup
+  (`derived/education-rollup/2025-2026.json`, at least 128);
+- no district is "not available";
+- each district's award total is within 0.5% (at least 2 awards) of its
+  published `snapshots/2026-06-30/district_<id>_reports.json`. Both count rows
+  of the same Toastmasters report, so only late corrections should differ.
+
+The run summary names the failed districts, the empty replies, and under
+**Not published** the districts that stopped the upload and why.
+
+```bash
+gcloud storage cat gs://toast-stats-data-staging/derived/club-education/2025-2026/district_61.json \
+  | jq '{status, clubs: (.clubs|length), awards: ([.clubs[][]]|add)}'
+```
+
+After publishing, open
+`https://cdn.taverns.red/derived/club-education/2025-2026/district_61.json`.
+
+## If it fails
+
+- **Failed districts or empty replies.** Nothing is built. Run it again: it
+  asks only for those districts. An empty reply is tried three times and never
+  saved.
+- **Stopped early.** Three districts in a row sent empty replies, so
+  Toastmasters is probably unavailable. Districts already saved are kept. Run it
+  again later.
+- **Not published: "districts with no awards" or "totals differ".** Repair each
+  district named (below), then run it again. If most districts are named, stop
+  and find out why first. If the same total comes back after a repair, stop and
+  ask for a reviewed change: repairing again won't help.
+- **Not published: any other message** (missing districts, districts not in the
+  rollup, no readable reports file, or anything else). Stop and ask for a
+  reviewed change: repairing won't help.
+- **"refusing to overwrite".** A published file differs from this build, and
+  nothing was written. Find out why before removing anything.
+
+## Repair one district
+
+Only for "districts with no awards" or "totals differ". This makes the next run ask Toastmasters for that district again. In the
+commands, replace `<id>` with the district number as it appears in the summary,
+for example `07`, `61` or `F`. You can run them in Cloud Shell, or delete the
+same files in the Google Cloud console under Cloud Storage.
+
+1. Remove the saved reply:
+
+   ```bash
+   gcloud storage rm gs://toast-stats-raw-private/raw-education-comparison/2025-2026/district_<id>.json
+   ```
+
+2. Remove the staging file:
+
+   ```bash
+   gcloud storage rm gs://toast-stats-data-staging/derived/club-education/2025-2026/district_<id>.json
+   ```
+
+3. Only if you had already published, remove the public file:
+
+   ```bash
+   gcloud storage rm gs://toast-stats-data-ca/derived/club-education/2025-2026/district_<id>.json
+   ```
+
+4. Start the workflow again as above. The other districts are unchanged.
+
+"Matched no objects" means that file was not there, which is fine. Remove only
+these files.
+
+## Undo it
+
+Nothing existing is changed, so removing the new files undoes the run. The
+daily run neither reads nor restores them.
+
+```bash
+gcloud storage rm -r gs://toast-stats-data-ca/derived/club-education/2025-2026/
+gcloud storage rm -r gs://toast-stats-data-staging/derived/club-education/2025-2026/
+```
+
+Keep the private raw files unless the archive itself was wrong. The CDN may
+serve a removed file until its cache expires.

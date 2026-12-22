@@ -1,0 +1,195 @@
+# Last year's education awards for the club comparison page (#3619): manual
+# dispatch only, run once. Runbook: docs/runbooks/education-archive-backfill.md.
+#
+# It reads Toastmasters' archive once per district into
+# gs://<raw-private>/raw-education-comparison/ (a folder the daily run does not
+# read), builds one counts file per district, and creates them in staging
+# under derived/club-education/. Only with `publish` ticked are the staged
+# files then copied to prod. Nothing is ever overwritten or removed
+# (scripts/pipeline/publish-club-education.sh).
+
+name: Education Comparison Collection
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Also publish to PRODUCTION (default: staging only)'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-pipeline
+  cancel-in-progress: false
+
+env:
+  # Fixed, not an input: one finished program year.
+  PROGRAM_YEAR: '2025-2026'
+  GCS_BUCKET: 'toast-stats-data-staging'
+  GCS_BUCKET_PRODUCTION: 'toast-stats-data-ca'
+  # Matches scripts/pipeline/raw-source-config.sh.
+  RAW_SOURCE_BUCKET: 'toast-stats-raw-private'
+  RUN_MANIFEST_FILE: '/tmp/run-manifest/written.jsonl'
+
+jobs:
+  collect:
+    name: 'collect last year’s education awards'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      id-token: write # Workload Identity Federation
+    # 129 requests at >= 1.1 s spacing: under 10 minutes, plus retries.
+    timeout-minutes: 60
+
+    steps:
+      # Dispatches and re-runs must come from an allowed actor; first-attempt
+      # automatic runs pass. Pinned by prodWorkflowActorGuard.test.ts.
+      - name: Guard manual and re-run starts by actor
+        id: actor
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [ "${EVENT_NAME}" != "workflow_dispatch" ] && [ "${RUN_ATTEMPT}" = "1" ]; then
+            exit 0
+          fi
+          case "${TRIGGERING_ACTOR}" in
+            rservant) exit 0 ;;
+          esac
+          echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
+          exit 1
+
+      - name: Refuse any ref but main
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "${REF}" != "refs/heads/main" ]; then
+            echo "::error::this workflow runs from main only, not ${REF}"
+            exit 1
+          fi
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build packages
+        run: |
+          npm run build --workspace=@taverns-red/shared-contracts
+          npm run build --workspace=@taverns-red/analytics-core
+          npm run build --workspace=@taverns-red/collector-cli
+
+      # An empty pipeline variable must fail here, before auth: the auth action
+      # given no service account would fall back to direct workload identity.
+      - name: Require the pipeline identity variable
+        env:
+          PIPELINE_SA: ${{ vars.GCP_PIPELINE_SA }}
+        run: |
+          if [ -z "${PIPELINE_SA}" ]; then
+            echo "::error title=Missing variable::the repository variable GCP_PIPELINE_SA is empty"
+            exit 1
+          fi
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_PIPELINE_SA }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        with:
+          # Exact pin (#1720): same as the data pipeline.
+          version: '588.0.0'
+
+      - name: Log Cloud SDK version
+        run: gcloud version
+
+      # What the completeness gate compares against, read before any request to
+      # Toastmasters. A missing object fails the run.
+      - name: '[comparison] Read what is already published for the year'
+        run: |
+          mkdir -p ./reference/reports
+          gcloud storage cp \
+            "gs://${GCS_BUCKET_PRODUCTION}/derived/education-rollup/${PROGRAM_YEAR}.json" \
+            ./reference/rollup.json
+          gcloud storage cp \
+            "gs://${GCS_BUCKET_PRODUCTION}/snapshots/2026-06-30/district_*_reports.json" \
+            ./reference/reports/
+
+      # A second run must reuse the first run's raw files (same bytes, no new
+      # requests), so only "nothing there yet" may start fresh.
+      - name: '[comparison] Resume from the private bucket'
+        run: |
+          mkdir -p ./cache/raw-education-comparison
+          if gcloud storage ls "gs://${RAW_SOURCE_BUCKET}/raw-education-comparison/" > /dev/null 2> /tmp/resume.err; then
+            gcloud storage rsync -r "gs://${RAW_SOURCE_BUCKET}/raw-education-comparison/" ./cache/raw-education-comparison/
+          elif ! grep -q 'matched no objects' /tmp/resume.err; then
+            cat /tmp/resume.err >&2
+            exit 1
+          fi
+
+      - name: '[comparison] Collect and build'
+        id: collect
+        env:
+          # CACHE_DIR steers resolveConfiguration().
+          CACHE_DIR: ./cache
+        run: |
+          set +e
+          npx collector-cli collect-education-comparison --program-year "${PROGRAM_YEAR}" --verbose > /tmp/comparison.json
+          STATUS=$?
+          set -e
+          {
+            echo "## Education comparison collection (#3619), ${PROGRAM_YEAR}"
+            jq -r '"- districts: \(.totalPairs), failed: \(.failed), requests: \(.requests), files built: \(.built), not available: \(.notAvailable)",
+              "- failed districts: \(.failedDistricts | join(", "))",
+              "- empty replies: \(.emptyDistricts | join(", "))",
+              "- stopped early: \(.stopped // "no")"' /tmp/comparison.json
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "${STATUS}"
+
+      # Partial included, so a re-run asks only for the missing districts.
+      - name: '[comparison] Save the raw files'
+        if: >-
+          !cancelled()
+          && steps.collect.outcome != 'skipped'
+          && steps.actor.outcome == 'success'
+        run: |
+          if [ -d "./cache/raw-education-comparison/${PROGRAM_YEAR}" ]; then
+            bash scripts/pipeline/gcs-upload.sh education-comparison rsync -r \
+              "./cache/raw-education-comparison/${PROGRAM_YEAR}/" "gs://${RAW_SOURCE_BUCKET}/raw-education-comparison/${PROGRAM_YEAR}/"
+          fi
+
+      - name: '[comparison] Create the files in staging'
+        run: |
+          bash scripts/pipeline/publish-club-education.sh "./cache/derived/club-education/${PROGRAM_YEAR}" "${PROGRAM_YEAR}" ./reference "${GCS_BUCKET}"
+
+      - name: '[comparison] Publish to production'
+        if: inputs.publish == true
+        run: |
+          bash scripts/pipeline/publish-club-education.sh "./cache/derived/club-education/${PROGRAM_YEAR}" "${PROGRAM_YEAR}" ./reference "${GCS_BUCKET}" "${GCS_BUCKET_PRODUCTION}"
+
+      - name: '[comparison] Publish run manifest'
+        if: ${{ !cancelled() && steps.actor.outcome == 'success' }}
+        run: |
+          if [ ! -s "${RUN_MANIFEST_FILE}" ]; then
+            echo "No uploads recorded; nothing to publish"
+            exit 0
+          fi
+          gcloud storage cp --content-type="application/x-ndjson" \
+            "${RUN_MANIFEST_FILE}" "gs://${GCS_BUCKET}/runs/${GITHUB_RUN_ID}/written.jsonl"
+          echo "- Run manifest: runs/${GITHUB_RUN_ID}/written.jsonl" >> "$GITHUB_STEP_SUMMARY"

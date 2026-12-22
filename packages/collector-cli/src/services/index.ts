@@ -93,6 +93,12 @@ export {
   runEducationLedgerHistoryBackfill,
   type RunEducationLedgerHistorySummary,
 } from './EducationLedgerHistory.js'
+
+// Last year's awards for the club comparison page (#3619)
+export {
+  collectEducationComparison,
+  type CollectEducationComparisonSummary,
+} from './ClubEducationBuilder.js'
 export {
   formatReportAsOf,
   importEducationMembers,

@@ -34,6 +34,7 @@ import * as path from 'node:path'
 import {
   EDUCATION_LEDGER_HISTORY_VERSION,
   EducationLedgerHistoryFileSchema,
+  educationComparisonRawObjectPath,
   educationLedgerHistoryObjectPath,
   type EducationLedgerHistoryFile,
   type EducationLedgerMonthRecord,
@@ -45,7 +46,10 @@ import {
 } from '../utils/programYearResolver.js'
 import { validateDistrictId } from '../utils/validateDistrictId.js'
 import type { DailyReportFetcher } from './DailyReportFetcher.js'
-import { parseEducationLedgerByMonth } from './DailyReportParser.js'
+import {
+  parseEducationLedgerByMonth,
+  type ParsedEducationLedger,
+} from './DailyReportParser.js'
 import {
   EDUCATION_ARCHIVE_GUID,
   programYearEndDate,
@@ -66,12 +70,43 @@ export const DISTRICTSUMMARY_USER_AGENT =
 const startYearOf = (programYear: string): number =>
   Number(programYear.slice(0, 4))
 
-/** Validates the format (consecutive years) and the archive's lower bound. */
-function assertLedgerProgramYear(programYear: string): void {
+/**
+ * Which raw folder a collection writes. The daily rollup reads the history
+ * folder and prefers it over the daily reports, so it never takes these years
+ * (EducationComparison.test.ts).
+ */
+export type LedgerStore = 'history' | 'comparison'
+
+const FIRST_COMPARISON_PROGRAM_YEAR = '2025-2026'
+
+/**
+ * Every district of a finished year has awards, so for the comparison folder
+ * an empty reply is a fault: ask again, and never save it.
+ */
+const EMPTY_REPLY_ATTEMPTS = 3
+
+/** This many such districts in a row is a site outage: stop asking. */
+const EMPTY_DISTRICTS_STOP = 3
+
+class EmptyReplyError extends Error {}
+
+/** Validates the format (consecutive years) and the folder's year bounds. */
+function assertLedgerProgramYear(
+  programYear: string,
+  store: LedgerStore = 'history'
+): void {
   programYearEndDate(programYear)
   if (startYearOf(programYear) < startYearOf(EARLIEST_LEDGER_PROGRAM_YEAR)) {
     throw new Error(
       `Program year ${programYear} predates the archive (earliest ${EARLIEST_LEDGER_PROGRAM_YEAR})`
+    )
+  }
+  if (
+    store === 'history' &&
+    startYearOf(programYear) >= startYearOf(FIRST_COMPARISON_PROGRAM_YEAR)
+  ) {
+    throw new Error(
+      `Program year ${programYear} must not enter the ledger history: it would replace the published figures. Use collect-education-comparison`
     )
   }
 }
@@ -80,14 +115,16 @@ function assertLedgerProgramYear(programYear: string): void {
 export function ledgerHistoryFilePath(
   cacheDir: string,
   programYear: string,
-  districtId: string
+  districtId: string,
+  store: LedgerStore = 'history'
 ): string {
   // Active tripwire: validate before the id reaches a path.
   validateDistrictId(districtId)
-  return path.join(
-    cacheDir,
-    educationLedgerHistoryObjectPath(programYear, districtId)
-  )
+  const objectPath =
+    store === 'history'
+      ? educationLedgerHistoryObjectPath
+      : educationComparisonRawObjectPath
+  return path.join(cacheDir, objectPath(programYear, districtId))
 }
 
 interface LedgerStats {
@@ -145,6 +182,8 @@ export interface EducationLedgerHistoryOptions {
   cacheDir: string
   districtId: string
   programYear: string
+  /** Raw folder to write. Defaults to the ledger history. */
+  store?: LedgerStore
   fetcher: DailyReportFetcher
   /** Re-fetch even when a valid file exists. */
   force?: boolean
@@ -175,13 +214,19 @@ export async function backfillEducationLedgerHistory(
   options: EducationLedgerHistoryOptions
 ): Promise<EducationLedgerHistoryResult> {
   const { cacheDir, districtId, programYear, fetcher } = options
-  assertLedgerProgramYear(programYear)
-  const filePath = ledgerHistoryFilePath(cacheDir, programYear, districtId)
+  assertLedgerProgramYear(programYear, options.store)
+  const filePath = ledgerHistoryFilePath(
+    cacheDir,
+    programYear,
+    districtId,
+    options.store
+  )
   const base = { districtId, programYear }
 
+  const rejectsEmpty = options.store === 'comparison'
   if (!options.force) {
     const existing = await readExisting(filePath)
-    if (existing) {
+    if (existing && !(rejectsEmpty && existing.records.length === 0)) {
       return {
         ...base,
         ...ledgerStats(existing.records, programYear),
@@ -191,18 +236,31 @@ export async function backfillEducationLedgerHistory(
     }
   }
 
-  await options.beforeFetch?.()
-  const raw = await fetcher.fetchReport(
-    EDUCATION_ARCHIVE_GUID,
-    districtId,
-    programYear
-  )
-  if (raw === null) {
-    throw new Error(
-      `Archive fetch failed for district ${districtId} PY ${programYear} after retries`
+  const request = async (): Promise<ParsedEducationLedger> => {
+    await options.beforeFetch?.()
+    const raw = await fetcher.fetchReport(
+      EDUCATION_ARCHIVE_GUID,
+      districtId,
+      programYear
     )
+    if (raw === null) {
+      throw new Error(
+        `Archive fetch failed for district ${districtId} PY ${programYear} after retries`
+      )
+    }
+    return parseEducationLedgerByMonth(raw.html)
   }
-  const parsed = parseEducationLedgerByMonth(raw.html)
+  let parsed = await request()
+  if (rejectsEmpty) {
+    for (let i = 1; i < EMPTY_REPLY_ATTEMPTS && !parsed.records.length; i++) {
+      parsed = await request()
+    }
+    if (!parsed.records.length) {
+      throw new EmptyReplyError(
+        `Empty reply for district ${districtId} PY ${programYear} after ${EMPTY_REPLY_ATTEMPTS} attempts`
+      )
+    }
+  }
   const stats = ledgerStats(parsed.records, programYear)
 
   if (options.dryRun) {
@@ -277,9 +335,10 @@ async function districtsFromSummary(
 /** Resolve which districts to fetch for one program year (see module doc). */
 export async function resolveLedgerDistricts(
   programYear: string,
-  fetchSummaryCsv: (programYear: string) => Promise<string | null>
+  fetchSummaryCsv: (programYear: string) => Promise<string | null>,
+  store: LedgerStore = 'history'
 ): Promise<LedgerDistricts> {
-  assertLedgerProgramYear(programYear)
+  assertLedgerProgramYear(programYear, store)
   if (
     startYearOf(programYear) >=
     startYearOf(EARLIEST_DISTRICTSUMMARY_PROGRAM_YEAR)
@@ -308,6 +367,8 @@ export async function resolveLedgerDistricts(
 export interface RunEducationLedgerHistoryOptions {
   cacheDir: string
   programYears: string[]
+  /** Raw folder to write. Defaults to the ledger history. */
+  store?: LedgerStore
   /** Explicit districts for every PY; omitted → resolved per PY. */
   districts?: string[]
   fetcher: DailyReportFetcher
@@ -346,6 +407,8 @@ export interface PairResult {
   records?: number
   achievements?: number
   error?: string
+  /** Failed on empty replies (comparison folder only). */
+  empty?: boolean
 }
 
 export interface RunEducationLedgerHistorySummary {
@@ -359,6 +422,8 @@ export interface RunEducationLedgerHistorySummary {
   requests: number
   programYears: ProgramYearSummary[]
   results: PairResult[]
+  /** Why the run ended early (comparison folder only). */
+  stopped?: string
 }
 
 export async function runEducationLedgerHistoryBackfill(
@@ -383,6 +448,8 @@ export async function runEducationLedgerHistoryBackfill(
   const programYears: ProgramYearSummary[] = []
   const results: PairResult[] = []
   let pyFailures = 0
+  let emptyInARow = 0
+  let stopped: string | undefined
 
   for (const programYear of options.programYears) {
     const py: ProgramYearSummary = {
@@ -402,13 +469,14 @@ export async function runEducationLedgerHistoryBackfill(
     let districts: string[]
     try {
       if (options.districts && options.districts.length > 0) {
-        assertLedgerProgramYear(programYear)
+        assertLedgerProgramYear(programYear, options.store)
         districts = options.districts
         py.districtSource = 'explicit'
       } else {
         const resolved = await resolveLedgerDistricts(
           programYear,
-          fetchSummaryCsv
+          fetchSummaryCsv,
+          options.store
         )
         districts = resolved.districts
         py.districtSource = resolved.source
@@ -425,18 +493,21 @@ export async function runEducationLedgerHistoryBackfill(
     )
 
     const other = new Set<string>()
-    for (const districtId of districts) {
+    for (const [index, districtId] of districts.entries()) {
       try {
         const r = await backfillEducationLedgerHistory({
           cacheDir: options.cacheDir,
           districtId,
           programYear,
+          store: options.store,
           fetcher: options.fetcher,
           force: options.force,
           dryRun: options.dryRun,
           fetchedAt: options.fetchedAt,
           beforeFetch: beforeRequest,
         })
+        // A skipped file made no request, so it says nothing about the site.
+        if (r.fetched) emptyInARow = 0
         if (r.action === 'written') py.written += 1
         else if (r.action === 'no-data') py.noData += 1
         else if (r.action === 'skipped-existing') py.skippedExisting += 1
@@ -459,8 +530,20 @@ export async function runEducationLedgerHistoryBackfill(
         // One failed pair never aborts the run; the summary and exit code carry it.
         const message = err instanceof Error ? err.message : String(err)
         py.failed += 1
-        results.push({ programYear, districtId, ok: false, error: message })
+        results.push({
+          programYear,
+          districtId,
+          ok: false,
+          error: message,
+          ...(err instanceof EmptyReplyError && { empty: true }),
+        })
         log(`[ERROR] D${districtId} ${programYear}: ${message}`)
+        emptyInARow = err instanceof EmptyReplyError ? emptyInARow + 1 : 0
+        if (emptyInARow >= EMPTY_DISTRICTS_STOP) {
+          stopped = `empty replies for ${emptyInARow} districts in a row, so Toastmasters looks unavailable; ${districts.length - index - 1} districts not requested. Saved districts are kept: run again later`
+          log(`[ERROR] stopped: ${stopped}`)
+          break
+        }
       }
     }
     py.otherAwardCodes = [...other].sort()
@@ -476,6 +559,7 @@ export async function runEducationLedgerHistoryBackfill(
     requests,
     programYears,
     results,
+    ...(stopped && { stopped }),
   }
 }
 
