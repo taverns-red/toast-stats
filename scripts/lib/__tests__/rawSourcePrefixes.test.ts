@@ -62,7 +62,8 @@ function gcloudCalls(): string[] {
 
 const touchesStagingRaw = (l: string) =>
   l.includes(`gs://${STAGING}/raw-fac`) ||
-  l.includes(`gs://${STAGING}/raw-education-ledger`)
+  l.includes(`gs://${STAGING}/raw-education-ledger`) ||
+  l.includes(`gs://${STAGING}/raw-education-comparison`)
 
 beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'raw-source-prefixes-'))
@@ -121,6 +122,15 @@ describe('daily-fac-merge.sh: the fallback read (#2695)', () => {
 })
 
 describe('no pipeline script addresses a raw prefix in the staging bucket', () => {
+  it('nor does the education-comparison workflow (#3619)', () => {
+    const wf = fs.readFileSync(
+      path.join(REPO, '.github/workflows/education-comparison.yml'),
+      'utf-8'
+    )
+    expect(wf).toContain('gs://${RAW_SOURCE_BUCKET}/raw-education-comparison/')
+    expect(wf).not.toMatch(/\$\{GCS_BUCKET[A-Z_]*\}\/raw-/)
+  })
+
   const dir = path.join(REPO, 'scripts/pipeline')
   const code = (f: string) =>
     fs
@@ -131,7 +141,7 @@ describe('no pipeline script addresses a raw prefix in the staging bucket', () =
 
   it.each(fs.readdirSync(dir).filter(f => f.endsWith('.sh')))('%s', f => {
     expect(code(f)).not.toMatch(
-      /\$\{(GCS_)?BUCKET\}\/raw-(fac|education-ledger)/
+      /\$\{(GCS_)?BUCKET\}\/raw-(fac|education-(ledger|comparison))/
     )
   })
 

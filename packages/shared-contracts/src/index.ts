@@ -825,3 +825,14 @@ export {
   POST_CLOSE_GRACE_DAYS,
   resolvePostCloseDate,
 } from './clubGrowth/postCloseWindow.js'
+
+// Last year's education awards per club — derived/club-education/<PY>/
+// district_<id>.json (#3619), counts only.
+export {
+  CLUB_EDUCATION_VERSION,
+  CLUB_EDUCATION_PREFIX,
+  EDUCATION_COMPARISON_RAW_PREFIX,
+  ClubEducationFileSchema,
+  clubEducationObjectPath,
+  educationComparisonRawObjectPath,
+} from './schemas/club-education.schema.js'
