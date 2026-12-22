@@ -92,11 +92,21 @@ const jobsOf = ({ file, text }: SourceFile): Job[] => {
   const doc = parseDocument(text)
   if (doc.errors.length > 0) throw new Error(`${file}: ${doc.errors[0]}`)
   const root = doc.contents
-  const stepRefs = (node: unknown) =>
-    items(doc, child(doc, node, 'steps')).flatMap(s => refOf(doc, s))
+  // A `parallel:` group holds more steps, and groups nest.
+  const stepRefs = (list: unknown): Job['refs'] =>
+    items(doc, list).flatMap(s => [
+      ...refOf(doc, s),
+      ...stepRefs(child(doc, s, 'parallel')),
+    ])
 
   if (file.startsWith(`${ACTIONS_DIR}/`)) {
-    const refs = stepRefs(child(doc, root, 'runs'))
+    const runs = child(doc, root, 'runs')
+    const image = String(child(doc, runs, 'image') ?? '')
+    const refs = [
+      ...stepRefs(child(doc, runs, 'steps')),
+      // A Docker action's image runs like a `uses: docker://` step.
+      ...(image.startsWith('docker://') ? [{ uses: image, comment: '' }] : []),
+    ]
     return [{ file, job: 'runs', oidc: true, refs }]
   }
   const top = child(doc, root, 'permissions')
@@ -107,7 +117,7 @@ const jobsOf = ({ file, text }: SourceFile): Job[] => {
       job,
       oidc:
         permissions === undefined ? undefined : grantsIdToken(doc, permissions),
-      refs: [...refOf(doc, node), ...stepRefs(node)],
+      refs: [...refOf(doc, node), ...stepRefs(child(doc, node, 'steps'))],
     }
   })
 }
@@ -161,6 +171,7 @@ export const findPinViolations = (files: SourceFile[]): string[] => {
       if (!found) out.push(`${where}: local action outside the scanned folders`)
       continue
     }
+    if (/^docker:\/\/.+@sha256:[0-9a-f]{64}$/.test(u.uses)) continue
     const [name = '', ref = ''] = u.uses.split('@')
     if (!SHA.test(ref)) {
       if (u.oidc) out.push(`${where}: not SHA-pinned in an id-token job`)
