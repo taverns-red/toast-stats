@@ -4,6 +4,7 @@
  * so a failure gives only the file and a count, never the text it found.
  */
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -128,10 +129,33 @@ function countAddresses(file: string, text: string): number {
   return out.size
 }
 
+/**
+ * Files accepted whole, each only at one exact Git blob hash.
+ * club-format-cases.json: made-up shared cases, read in full; if this changes,
+ * read the new version before updating the hash.
+ */
+const PINNED: Record<string, string> = {
+  'packages/collector-cli/src/services/__tests__/fixtures/club-format/club-format-cases.json':
+    '6ef63841878e65c68b6982cc20ab9133abc2814d',
+}
+
+const blobHash = (text: string) =>
+  createHash('sha1')
+    .update(`blob ${Buffer.byteLength(text)}\0`)
+    .update(text)
+    .digest('hex')
+
 /** The failure line for a file: its name and a count, nothing else. */
-function report(file: string, text: string): string[] {
+function report(file: string, text: string, pinned = PINNED): string[] {
+  const pin = pinned[file]
+  if (pin === blobHash(text)) return []
   const count = countAddresses(file, text)
-  return count ? [`${file}: ${count}`] : []
+  if (!count) return []
+  const why =
+    pin === undefined
+      ? ''
+      : ' (changed since it was read in full, so it is scanned; read the new version before updating the hash)'
+  return [`${file}: ${count}${why}`]
 }
 
 describe('test data and documents use made-up addresses (#3593)', () => {
@@ -171,6 +195,24 @@ describe('test data and documents use made-up addresses (#3593)', () => {
     ['f.csv', `1,"${french}",Ottawa`],
   ])('reports %s by file and count only', (file, text) => {
     expect(report(file, text)).toEqual([`${file}: 1`])
+  })
+
+  it('accepts a pinned file only while its bytes are the ones read', () => {
+    const file = 'fixtures/pinned.json'
+    const text = JSON.stringify({ Street: bare })
+    const pinned = { [file]: blobHash(text) }
+    expect(report(file, text, pinned)).toEqual([])
+    expect(report(file, `${text}\n`, pinned)).toEqual([
+      expect.stringMatching(/^fixtures\/pinned\.json: 1 \(changed since/),
+    ])
+  })
+
+  it('hashes the way Git does', () => {
+    const git = execFileSync('git', ['hash-object', '--stdin'], {
+      input: 'café\n',
+      encoding: 'utf8',
+    }).trim()
+    expect(blobHash('café\n')).toBe(git)
   })
 
   it.each([
