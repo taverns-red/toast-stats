@@ -28,6 +28,8 @@ describe('resolveBasisDate', () => {
 
 describe('districtOnDate', () => {
   const history = {
+    name: 'Maple Test Speakers',
+    firstSeen: '2016-07-31',
     spans: [
       { districtId: '38', from: '2016-07-31', to: '2026-06-30' },
       { districtId: '221', from: '2026-07-26', to: null },
