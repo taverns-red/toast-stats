@@ -111,7 +111,9 @@ export function namesMeetingPlace(
   return namesVenue(folded) || isAddress(folded) || isAddress(street)
 }
 
-const GOOGLE_MEET = /google\s+meet(?:\s+(?:meeting\s+)?room)?/gi
+/** Online services the schedule parser doesn't read as online. */
+const ONLINE_SERVICE =
+  /google\s*meet(?:\s+(?:meeting\s+)?room)?|\bdiscord\b|\bvisio[\s-]?conf[ée]rence\w*|\br[ée]unions?\s+[àa]\s+distance/gi
 
 /** A street word after a civic number, or a building noun. */
 const namesStreetOrBuilding = (text: string): boolean =>
@@ -128,10 +130,13 @@ export function saysOnlineOnly(
   const mode = schedule ? clubMeetingFormat(schedule) : listingMode(listing)
   if (mode === 'online') return true
   const location = listing.location?.trim() ?? ''
-  // The parser doesn't read "Google Meet" as online.
   const words = [listing.meetingDay, listing.meetingTime, location]
-  if (words.some(text => text?.match(GOOGLE_MEET))) {
-    return !namesMeetingPlace(location.replace(GOOGLE_MEET, ' '), null)
+  const saysInPerson = words.some(text => {
+    const said = meetingModeFromText(text)
+    return said === 'hybrid' || said === 'in-person'
+  })
+  if (!saysInPerson && words.some(text => text?.match(ONLINE_SERVICE))) {
+    return !namesMeetingPlace(location.replace(ONLINE_SERVICE, ' '), null)
   }
   // With no Location the Street may hold only words: "2 online meetings".
   const street = listing.street ?? ''
