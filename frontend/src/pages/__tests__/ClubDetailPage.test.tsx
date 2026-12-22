@@ -1251,7 +1251,10 @@ describe('club page primitives (#1843)', () => {
     const rows = screen.getByRole('list', { name: 'More about this club' })
     expect(
       within(rows).getByRole('link', { name: /This year and last year/ })
-    ).toHaveAttribute('href', '/district/61/club/00000606/last-year')
+    ).toHaveAttribute(
+      'href',
+      `/district/61/club/${baseMockClub.clubId}/last-year`
+    )
   })
 
   it("moves the club's website into the rows (the phone hero keeps Contact only)", () => {
