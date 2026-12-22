@@ -156,7 +156,7 @@ export function scrubFacLocation(
 /* ── Meeting mode ──────────────────────────────────────────────────── */
 
 const ONLINE_WORD =
-  /\b(?:online|on-line|on line|virtual\w*|virtuel\w*|en ligne|zoom|teams|webex|google meet|visioconf\w*|a distance(?!\s+de\b)|remote)\b/
+  /\b(?:online|on-line|on line|virtual\w*|virtuel\w*|en ligne|zoom|teams|webex|google meet|visioconf\w*|a distance(?!\s+(?:de|of|from)\b)|remote)\b/
 const HYBRID_WORD = /\bhybri\w*/
 const IN_PERSON_WORD =
   /\bin[\s-]?person\b|\ben personne\b|\bpresentiel\w*|\ben presence\b|\ben salle\b/
@@ -329,7 +329,7 @@ const STREET_MODE_WORD = String.raw`(?:online|virtual\w*|virtuel\w*|zoom|teams|h
 /** A building's name ("Teams Tower", "Virtual Way Community Centre"):
  *  tested by "a mode word in a building name is part of the place". */
 const BUILDING_MODE_WORD = new RegExp(
-  String.raw`\b${STREET_MODE_WORD}(?=\s+(?:(?:way|road|rd|street|st)\s+)?(?:community\s+)?(?:tower|building|centre|center|hall|house|plaza)\b)`,
+  String.raw`\b(?:online|virtual\w*|virtuel\w*|zoom|teams|remote)(?=[ \t]+(?:(?:way|road|rd|street|st)[ \t]+)?(?:community[ \t]+)?(?:tower|building|centre|center|hall|house|plaza)\b)`,
   'giu'
 )
 /** A mode word that names a street: before the street word ("12 Virtual
@@ -351,6 +351,10 @@ const EXCEPTION_LINE = new RegExp(String.raw`^\W*${EXCEPTION_WORDS}`, 'iu')
 const CONNECTOR = /\s*(?:[,;()]|\s[-–—]\s|\s(?:and|et|&|\+)\s)\s*/
 /** A room of an online call, not a room in a building. */
 const CALL_ROOM = /\b(?:waiting|meeting|breakout|chat) room\b/
+/** Words that say who may come, not where: "open to university students".
+ *  Tested by "an audience after an online word is not a venue". */
+const AUDIENCE =
+  /\b(?:open to|welcomes?|anyone|everyone|members?|students?|ouverte? a(?:ux)?|bienvenue|membres|etudiants)\b/
 
 /** "City Hall and Zoom" is two ways of meeting, so two lines. Words from an
  *  exception on stay with their clause. Tested by "a venue and an online
@@ -362,7 +366,11 @@ function splitVenueFromOnline(line: string): string {
   const folded = parts.map(fold)
   const online = folded.map(part => ONLINE_WORD.test(part))
   const venue = folded.some(
-    (part, i) => !online[i] && !CALL_ROOM.test(part) && namesVenue(part)
+    (part, i) =>
+      !online[i] &&
+      !CALL_ROOM.test(part) &&
+      (CIVIC_NUMBER.test(part) || !AUDIENCE.test(part)) &&
+      namesVenue(part)
   )
   if (!venue || !online.includes(true)) return line
   return parts.join('<br>') + (at < 0 ? '' : ` ${line.slice(at)}`)
@@ -426,7 +434,13 @@ function locationMode(
   const scrubbed = scrubFacLocation(location)
   const placed = meetingModeFromText(scrubbed, { place: true })
   if (raw !== 'online') {
-    return raw ?? (bareVenueIsUnknown ? undefined : placed)
+    if (raw) return raw
+    if (!bareVenueIsUnknown) return placed
+    // A bare venue with the flag: in-person or hybrid words in Street still
+    // say how it meets.
+    return combineModes(
+      modesIn(fold(street ?? '')).filter(mode => mode !== 'online')
+    )
   }
   const folded = fold(location ?? '')
   if (saysAllOnline(folded)) return 'online'
@@ -1338,7 +1352,7 @@ const SEASON_NAMED =
   /\b(?:in|during)\s+(?:the\s+)?(summer|winter|spring|fall|autumn)\b|\ben\s+(ete|hiver)\b/
 /** Lines, and the sentence that gives "all other meetings" their own mode. */
 const LINE_BREAK =
-  /<br\s*\/?>|\n|(?<=\.)\s+(?=(?:all other|the rest|les autres)\b)/
+  /<br\s*\/?>|\n| \/ (?=(?:(?:the )?(?:\d(?:st|nd|rd|th|er|e) )?(?:mon|tues|wednes|thurs|fri|satur|sun)day))|(?<=\.)\s+(?=(?:all other|the rest|les autres)\b)/
 
 interface Way {
   mode: 'in-person' | 'online'
@@ -1346,6 +1360,8 @@ interface Way {
   months?: number[]
   season?: string
   weekly: boolean
+  /** Weekdays the line names; none means it holds for every meeting day. */
+  days: MeetingWeekday[]
 }
 
 function weeksInLine(line: string): number[] {
@@ -1421,20 +1437,28 @@ function waysByLine(texts: string[]): {
         other => other.stated.length === 1 && other.stated[0] !== stated[0]
       )
     const weekly = EVERY_WEEK.test(line)
+    const days = weekdaysIn(line)
     const [mode] = plain
     if (
       mode &&
       modes.length === 1 &&
       (weeks.length > 0 || months || season || monthlyOnce)
     ) {
-      own.push({ mode, weeks, months, season, weekly })
+      own.push({ mode, weeks, months, season, weekly, days })
     } else {
-      rest.push(...plain.map(m => ({ mode: m, weeks: [], weekly })))
+      rest.push(...plain.map(m => ({ mode: m, weeks: [], weekly, days })))
     }
   }
   const ways = [...own]
   for (const way of rest) {
-    if (!ways.some(w => w.mode === way.mode)) ways.push(way)
+    // Another day's way of the same mode does not cover this one.
+    const covered = ways.some(
+      w =>
+        w.mode === way.mode &&
+        (w.days.length === 0 ||
+          (way.days.length > 0 && way.days.every(d => w.days.includes(d))))
+    )
+    if (!covered) ways.push(way)
   }
   const split = own.length > 0 && new Set(ways.map(w => w.mode)).size > 1
   return { ways: split ? ways : undefined, clubLines }
@@ -1628,7 +1652,28 @@ export function parseMeetingSchedule(
   days.forEach((day, index) => {
     const { startTime, endTime } = slotFor(day, index)
     if (ways) {
-      for (const way of ways) {
+      // A line's weekdays limit it only when they are meeting days.
+      const onDay = ways.filter(way => {
+        const named = way.days.filter(d => days.includes(d))
+        return named.length === 0 || named.includes(day)
+      })
+      if (onDay.length === 0) {
+        entries.push(
+          compact({
+            day,
+            cadence,
+            startTime,
+            endTime,
+            timeZone,
+            mode: defaultMode,
+            restricted,
+            uncertain,
+            months: dayMonths,
+            exceptHolidays,
+          })
+        )
+      }
+      for (const way of onDay) {
         const own = wayEntry(way)
         // What the day text says still holds for a way with no weeks.
         const fromDay = way.weeks.length === 0
