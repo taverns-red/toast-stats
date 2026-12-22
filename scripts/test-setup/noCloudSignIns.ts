@@ -11,6 +11,9 @@
  * A test that builds a child's env from scratch gets the same folders unless
  * it names them itself; without HOME, bash and gcloud look up the real one.
  *
+ * The limit: a child that wipes its own env and starts another process is not
+ * covered, and nothing in the repo does that today.
+ *
  * Guarded by scripts/lib/__tests__/scriptTestSignIns.test.ts.
  */
 import childProcess from 'node:child_process'
@@ -52,6 +55,13 @@ for (const name of [
   'ZDOTDIR',
   'VERCEL_TOKEN',
   'SUPABASE_ACCESS_TOKEN',
+  'CLOUDSDK_AUTH_ACCESS_TOKEN_FILE',
+  'google_application_credentials',
+  'GH_ENTERPRISE_TOKEN',
+  'GITHUB_ENTERPRISE_TOKEN',
+  'BOTO_PATH',
+  // The agent's keys would still push over SSH from an empty HOME.
+  'SSH_AUTH_SOCK',
 ]) {
   delete process.env[name]
 }

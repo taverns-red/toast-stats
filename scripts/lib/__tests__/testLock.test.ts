@@ -17,10 +17,7 @@ import { writeStubExecutable } from './stubExecutable.js'
 const root = path.resolve(__dirname, '../../..')
 const LOCK = path.join(root, 'scripts/test-lock.sh')
 
-const REAL = path.join(
-  process.env.HOME ?? '',
-  'code/ops/tools/test-slot/run.sh'
-)
+const REAL = path.join(userInfo().homedir, 'code/ops/tools/test-slot/run.sh')
 
 describe('scripts/test-lock.sh (#3166)', () => {
   // HOME is a temporary folder in script tests (#3593), so a path built from
