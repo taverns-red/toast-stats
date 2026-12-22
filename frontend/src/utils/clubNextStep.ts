@@ -179,7 +179,9 @@ function aprilStep(input: NextStepInput): NextStep | null {
       ahead &&
         `You’re ahead of last ${input.comparison.monthName} on every measure.`,
       `With ${plural(goals, 'goal')} met, April renewals are what is left.`,
-      aprilRenewals === 0 ? 'None are in yet.' : `You have ${aprilRenewals}.`
+      aprilRenewals === 0
+        ? 'None are in yet. They’re due by April 1.'
+        : `You have ${aprilRenewals}. The rest are due by April 1.`
     ),
   }
 }
