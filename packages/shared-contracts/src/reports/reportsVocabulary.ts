@@ -383,17 +383,18 @@ export function isDuesVerificationInPeriod(
  * One club's dues state for a period, for the club page and the rollups
  * (#3634), in this order:
  *
- * 1. Toastmasters' verified marker, or a "Verified complete" record dated in
- *    this period's window (October: from 1 June of the PY's first year;
- *    April: from 1 December) — the report keeps last period's verification
- *    until the new one arrives (D61, October 2026).
- * 2. `DUES_PAID_MINIMUM` renewals or more.
- * 3. Before the due date (1 October, 1 April): not yet due.
- * 4. From then on, the dues report's status.
+ * 1. Toastmasters' verified marker.
+ * 2. Before 1 April, April stops here: `DUES_PAID_MINIMUM` renewals or more,
+ *    else not yet due. The April report still describes last year until late
+ *    January, so its date and status are not read.
+ * 3. A "Verified complete" record dated in this period's window (October:
+ *    from 1 June of the PY's first year; April: from 1 December).
+ * 4. `DUES_PAID_MINIMUM` renewals or more.
+ * 5. October before 1 October, with a renewal count: not yet due.
+ * 6. The dues report's status.
  *
- * Without a renewal count, steps 2 and 3 are skipped and April is not yet due
- * only before 1 January of the PY's second year. A "New Club" record skips
- * step 3. Enforced by `reportsVocabulary.test.ts`.
+ * A missing renewal count is never read as 0. Enforced by
+ * `reportsVocabulary.test.ts`.
  */
 export function classifyDuesRenewal(input: {
   /** The dues report's status; '' when the club has no record. */
@@ -408,22 +409,22 @@ export function classifyDuesRenewal(input: {
 }): DuesRenewalState {
   const { status, season, programYear, snapshotDate } = input
   const renewals = input.renewals ?? null
+  const paid = renewals !== null && renewals >= DUES_PAID_MINIMUM
   const startYear = Number.parseInt(programYear.slice(0, 4), 10)
-  const aprilNotOpen =
-    season === 'april' && snapshotDate < `${startYear + 1}-01-01`
 
   if (input.markedVerified) return 'verified'
-  if (renewals === null && aprilNotOpen) return 'notYetDue'
-  if (isDuesVerificationInPeriod(status, season, programYear)) return 'verified'
-  if (renewals !== null) {
-    if (renewals >= DUES_PAID_MINIMUM) return 'minimumPaid'
-    const dueDate =
-      season === 'october' ? `${startYear}-10-01` : `${startYear + 1}-04-01`
-    if (snapshotDate < dueDate && !/^new club/i.test(status)) {
-      return 'notYetDue'
-    }
+  if (season === 'april' && snapshotDate < `${startYear + 1}-04-01`) {
+    return paid ? 'minimumPaid' : 'notYetDue'
   }
-  if (aprilNotOpen) return 'notYetDue'
+  if (isDuesVerificationInPeriod(status, season, programYear)) return 'verified'
+  if (paid) return 'minimumPaid'
+  if (
+    season === 'october' &&
+    renewals !== null &&
+    snapshotDate < `${startYear}-10-01`
+  ) {
+    return 'notYetDue'
+  }
   if (/^verified complete/i.test(status)) return 'notReceived'
   if (/^ineligible/i.test(status)) return 'ineligible'
   if (/^low/i.test(status)) return 'low'
