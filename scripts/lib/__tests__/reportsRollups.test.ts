@@ -550,20 +550,34 @@ describe('buildReportsRollups: dues from the district snapshot (#3634)', () => {
     expect(ReportsRollupsSchema.safeParse(two).success).toBe(true)
   })
 
-  it.each(['districtPerformance', 'divisionPerformance'] as const)(
-    'a club on the dues report with no %s row leaves the district unread',
-    sheet => {
-      const full = snapshot('61')
-      const out = buildReportsRollups(
-        input({
-          districtSnapshots: [{ ...full, [sheet]: full[sheet].slice(1) }],
-        })
-      )
-      expect(out.districts['61']?.octoberDues).toBeNull()
-      expect(out.world.aprilDues).toBeNull()
-      expect(out.districts['61']?.officerList).not.toBeNull()
-    }
-  )
+  it('a club on the dues report with no district row leaves it unread', () => {
+    const full = snapshot('61')
+    const out = buildReportsRollups(
+      input({
+        districtSnapshots: [
+          { ...full, districtPerformance: full.districtPerformance.slice(1) },
+        ],
+      })
+    )
+    expect(out.districts['61']?.octoberDues).toBeNull()
+    expect(out.world.aprilDues).toBeNull()
+    expect(out.districts['61']?.officerList).not.toBeNull()
+  })
+
+  // Suspended clubs can have a district row only (14 clubs, April to June
+  // 2026); the renewal count is there, the marker is unknown.
+  it('a club with a district row and no division row is still counted', () => {
+    const full = snapshot('61')
+    const out = buildReportsRollups(
+      input({
+        districtSnapshots: [
+          { ...full, divisionPerformance: full.divisionPerformance.slice(1) },
+        ],
+      })
+    )
+    expect(out.districts['61']?.aprilDues?.clubs).toBe(161)
+    expect(out.world.aprilDues?.minimumPaid).toBeGreaterThan(0)
+  })
 
   it('reads dues as null without any district snapshot', () => {
     const none = buildReportsRollups(input({ districtSnapshots: undefined }))
