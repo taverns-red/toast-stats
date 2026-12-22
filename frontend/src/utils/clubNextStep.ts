@@ -15,6 +15,7 @@ import type { ClubComparison, ClubFigures, MeasureId } from './clubLastYear'
 import { extractDcpGoalProgress } from './dcpGoals'
 import { calculateClubProjection } from './dcpProjections'
 import { trainingRoundContext } from './officerTraining'
+import { getProgramYearForDate } from './programYear'
 
 export type NextStepRule =
   | 'suspended'
@@ -36,6 +37,8 @@ export interface NextStep {
 
 export interface NextStepInput {
   viewedDate: string
+  /** The site's newest snapshot, which says whether that year is over. */
+  newestDate: string
   /** "YYYY-YYYY", the page's own (R3). */
   programYear: string
   comparison: ClubComparison
@@ -335,15 +338,18 @@ function behindOnEveryMeasure(comparison: ClubComparison): boolean {
     .every(m => m.then !== null && m.now !== null && m.now < m.then)
 }
 
-/** What a missing Club Success Plan means on the viewed date. */
-function successPlanSentence(input: NextStepInput): string {
-  const due = cspDueDate(
+/** Null for a club that chartered after April 1: the credit is automatic. */
+const successPlanDue = (input: NextStepInput): string | null =>
+  cspDueDate(
     { charterDate: input.charterDate?.slice(0, 10) },
     input.programYear
   )
-  return due && !isCspOverdue(due, input.viewedDate)
-    ? `Send your Club Success Plan by ${MONTH_DAY.format(new Date(`${due}T00:00:00Z`))} to be eligible for Distinguished.`
-    : 'Without a Club Success Plan the club can’t be Distinguished this year.'
+
+/** What a missing Club Success Plan means on the viewed date. */
+function successPlanSentence(input: NextStepInput, due: string): string {
+  return isCspOverdue(due, input.viewedDate)
+    ? 'Without a Club Success Plan the club can’t be Distinguished this year.'
+    : `Send your Club Success Plan by ${MONTH_DAY.format(new Date(`${due}T00:00:00Z`))} to be eligible for Distinguished.`
 }
 
 /** The step and what it takes, naming a second award that is as close. */
@@ -387,15 +393,15 @@ function closestGoal(
     const reaches = first.gainsNow && after === DISTINGUISHED_GOALS
     const projection = project(input, members, after)
     const short = projection.gapToDistinguished.members
-    const noPlan = input.cspSubmitted === false
+    const planDue = input.cspSubmitted === false ? successPlanDue(input) : null
     if (reaches) {
       step = `1 more DCP goal would make ${DISTINGUISHED_GOALS}.`
       lead = `${what}${comma} would do it.`
     }
     if (behindOnEveryMeasure(input.comparison)) {
       distinguished = null
-    } else if (noPlan && after >= DISTINGUISHED_GOALS) {
-      distinguished = successPlanSentence(input)
+    } else if (planDue && after >= DISTINGUISHED_GOALS) {
+      distinguished = successPlanSentence(input, planDue)
     } else if (short > 0 && after >= DISTINGUISHED_GOALS) {
       distinguished = `Distinguished ${reaches ? 'also ' : ''}needs ${more(short, 'member')}.`
     } else if (reaches && usesRenewals(input.viewedDate)) {
@@ -464,7 +470,7 @@ function goalBehindStep(input: NextStepInput): NextStep | null {
   const last = `last ${input.comparison.monthName}`
   return closestGoal(input, 'goal-behind', option => {
     if (goals.then === 0) {
-      return `Last ${input.comparison.monthName} you had none.`
+      return `Last ${input.comparison.monthName} you had no DCP goals.`
     }
     const after = goals.now + (option.gainsNow ? 1 : 0)
     const theirs = plural(goals.then, 'goal')
@@ -532,7 +538,12 @@ function renewalsStep(input: NextStepInput): NextStep {
 
 /** Null once the program year has finished: there is nothing left to do. */
 export function chooseNextStep(input: NextStepInput): NextStep | null {
-  if (input.viewedDate.slice(5, 10) === '06-30') return null
+  // June 30 can still be the newest snapshot well into July.
+  const finished =
+    input.viewedDate.slice(5, 10) === '06-30' ||
+    getProgramYearForDate(input.viewedDate).year <
+      getProgramYearForDate(input.newestDate).year
+  if (finished) return null
   return (
     standingStep(input) ??
     aprilStep(input) ??

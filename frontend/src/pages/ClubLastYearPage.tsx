@@ -133,6 +133,7 @@ export default function ClubLastYearPage() {
   )
   const chartLoading = series.thisYear.isLoading || series.lastYear.isLoading
   const chartError = series.thisYear.error ?? series.lastYear.error
+  const chartOffline = series.thisYear.isPaused || series.lastYear.isPaused
 
   const controls = {
     availableProgramYears: page.availableProgramYears,
@@ -175,6 +176,7 @@ export default function ClubLastYearPage() {
         )}
         {ready &&
           result &&
+          result.next !== undefined &&
           (result.next ? (
             <div className="club-last-year__step">
               <span>Next step</span>
@@ -270,7 +272,11 @@ export default function ClubLastYearPage() {
                 ? 'The solid line is this year. The dashed line is last year, through June.'
                 : 'This year so far.'}
             </p>
-            {chartLoading ? (
+            {chartOffline ? (
+              <p role="status">
+                You’re offline. This chart loads when you’re back online.
+              </p>
+            ) : chartLoading ? (
               <div role="status" aria-label="Loading month by month">
                 <LoadingSkeleton variant="chart" height="240px" />
               </div>

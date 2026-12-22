@@ -24,6 +24,8 @@ export interface YearSource {
 export interface MonthSeries {
   values: (number | null)[]
   isLoading: boolean
+  /** A read waits for a connection, so a gap is not a missing figure. */
+  isPaused: boolean
   error: Error | null
   refetch: () => void
 }
@@ -77,6 +79,9 @@ function useYearSeries(
   return {
     values: monthlyValues(points, startYear, upTo ?? undefined),
     isLoading: fromTrend ? analytics.isLoading : files.some(f => f.isLoading),
+    isPaused: (fromTrend ? [analytics] : files).some(
+      f => f.isPaused && f.data === undefined
+    ),
     error: fromTrend
       ? analytics.error
       : (files.find(f => f.error)?.error ?? null),

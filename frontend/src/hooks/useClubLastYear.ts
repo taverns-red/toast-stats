@@ -14,6 +14,7 @@ import { useDistrictCachedDates } from './useDistrictData'
 import { useDistrictProgramYearControls } from './useDistrictProgramYearControls'
 import { useDistrictStatistics } from './useMembershipData'
 import { useUrlProgramYear } from './useUrlProgramYear'
+import { usePublishedThrough } from './usePublishedThrough'
 import { districtForProgramYear } from '../utils/clubDistrictSpan'
 import { getProgramYearForDate } from '../utils/programYear'
 import { buildClubHistoryRow, type ClubHistoryRow } from '../utils/clubHistory'
@@ -59,8 +60,11 @@ export interface ClubLastYear {
   club: SnapshotClub
   figures: ClubFigures
   comparison: ClubComparison
-  /** Null once the program year has finished. */
-  next: NextStep | null
+  /**
+   * Null once the program year has finished; undefined while the site's
+   * newest date is unknown.
+   */
+  next: NextStep | null | undefined
   /** The district last year's figures come from. */
   previousDistrictId: string | null
   finish:
@@ -84,6 +88,8 @@ export function useClubLastYear(urlDistrictId: string, clubId: string) {
     ? ''
     : (districtForProgramYear(history, urlProgramYear.label) ?? urlDistrictId)
   const controls = useDistrictProgramYearControls(districtId)
+  // The site's date, not the district's: a district can stop reporting.
+  const { publishedThrough } = usePublishedThrough()
   const viewedDate = controls.effectiveEndDate
   const programYear = viewedDate ? getProgramYearForDate(viewedDate) : null
 
@@ -170,16 +176,19 @@ export function useClubLastYear(urlDistrictId: string, clubId: string) {
       previous: previousData && clubFiguresFrom(previousData, clubId),
       charterDate: club.charterDate,
     })
-    const next = chooseNextStep({
-      viewedDate,
-      programYear: programYear.label,
-      comparison,
-      current: figures,
-      membershipBase: membershipBaseFrom(data, clubId),
-      cspSubmitted: club.cspSubmitted,
-      charterDate: club.charterDate,
-      goalRow: findRawRow(data.clubPerformance, clubId),
-    })
+    const next =
+      publishedThrough &&
+      chooseNextStep({
+        viewedDate,
+        newestDate: publishedThrough,
+        programYear: programYear.label,
+        comparison,
+        current: figures,
+        membershipBase: membershipBaseFrom(data, clubId),
+        cspSubmitted: club.cspSubmitted,
+        charterDate: club.charterDate,
+        goalRow: findRawRow(data.clubPerformance, clubId),
+      })
     const finalData = finalDate ? snapshotData(final.data) : null
     const finalClub = findClub(finalData, clubId)
     const finish =
@@ -202,6 +211,7 @@ export function useClubLastYear(urlDistrictId: string, clubId: string) {
     finalDate,
     clubId,
     previousDistrictId,
+    publishedThrough,
   ])
 
   return {
