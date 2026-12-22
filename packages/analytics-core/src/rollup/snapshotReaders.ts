@@ -356,8 +356,8 @@ const isEntry = (e: unknown): e is MeetingScheduleEntry =>
 
 /**
  * Read a snapshot directory: the date's rankings and, from every district
- * file's merged club records (`data.clubs`), only `clubId` and the parsed
- * `meetingSchedule[]`. A stray district file is returned too; the builder
+ * file's merged club records (`data.clubs`), only `clubId`, the parsed
+ * `meetingSchedule[]` and the flags the count reads. A stray district file is returned too; the builder
  * excludes it by the rankings scope.
  */
 export function readMeetingTimesInput(snapshotDir: string): {
@@ -384,6 +384,10 @@ export function readMeetingTimesInput(snapshotDir: string): {
       clubs.push({
         clubId,
         ...(entries.length > 0 && { meetingSchedule: entries }),
+        ...(club['allowsVirtualAttendance'] === true && {
+          allowsVirtualAttendance: true,
+        }),
+        ...(club['namesMeetingPlace'] === true && { namesMeetingPlace: true }),
       })
     }
     districts.push({ districtId, clubs })

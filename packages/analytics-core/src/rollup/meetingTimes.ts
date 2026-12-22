@@ -19,7 +19,8 @@
  *    the district page (#3377). The month is the logical date's, so a June
  *    close collected in July counts June's clubs.
  * 5. **Counts only.** No club id, name, free text, link or place is
- *    written; only `meetingSchedule[]` (#1789) is read.
+ *    written; only `meetingSchedule[]` (#1789) and two
+ *    yes-or-no flags (#3458) are read.
  * 6. **Deterministic bytes**: districts are keyed in sorted order.
  *
  * Pure. Its filesystem door, `readMeetingTimesInput`, lives in `snapshotReaders.ts`
@@ -109,8 +110,10 @@ export function buildMeetingTimes(
 
     const modes = {} as Record<MeetingTimesMode, MeetingTimesGrid>
     let row: Omit<MeetingTimesDistrict, 'modes' | 'region'> | null = null
+    let place: MeetingTimesDistrict['placeMaybeOnline']
     for (const mode of MEETING_TIMES_MODES) {
       const c = countMeetingSlots(own, mode, seasonMonth)
+      place = c.place
       modes[mode] = {
         counts: c.counts,
         noTime: c.noTime,
@@ -126,6 +129,7 @@ export function buildMeetingTimes(
     districts[district.districtId] = {
       region: regionOf ? regionOf(district.districtId) : null,
       ...row!,
+      ...(place && { placeMaybeOnline: place }),
       modes,
     }
     clubs += row!.clubs

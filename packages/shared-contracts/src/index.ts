@@ -464,6 +464,13 @@ export {
   type MeetingSlotCounts,
 } from './meeting/meetingSlots.js'
 
+// How a club meets (#3458)
+export {
+  clubMeetingFormat,
+  isPlaceMaybeOnline,
+  type ClubMeetingFormat,
+} from './meeting/clubFormat.js'
+
 // Month-end reconciliation revisions —
 // snapshots/{monthEnd}/revisions/index.json (#2475)
 export {

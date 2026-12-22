@@ -246,6 +246,10 @@ export interface ClubStatisticsFile {
    * names no weekday.
    */
   meetingSchedule?: MeetingScheduleEntry[]
+  /** How the club meets, set only when there is no schedule (#3458). */
+  meetingFormat?: 'in-person' | 'online' | 'hybrid'
+  /** True when the listing names a meeting place (#3458). */
+  namesMeetingPlace?: boolean
 }
 
 /** English weekday name of a {@link MeetingScheduleEntry}. */
@@ -271,6 +275,10 @@ export interface MeetingScheduleEntry {
   /** True for "last Thursday": the last week of the month, alone or after
    *  `weeksOfMonth`. Never a value inside `weeksOfMonth`. */
   lastWeek?: boolean
+  /** Weeks from the end of the month (-1 last). */
+  weeksFromEnd?: number[]
+  /** The season this way of meeting belongs to ("Online in summer"). */
+  label?: string
   /** Local 24-hour "HH:MM". */
   startTime?: string
   /** Local 24-hour "HH:MM". */
