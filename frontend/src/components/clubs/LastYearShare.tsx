@@ -15,8 +15,7 @@ export function LastYearShare({ clubId }: { clubId: string }) {
     <section aria-labelledby="last-year-share">
       <h2 id="last-year-share">Share this page</h2>
       <p className="club-last-year__sub">
-        Bring it to your next club meeting, or invite another club to look at
-        its own numbers.
+        Bring it to your next club meeting, or share it with your members.
       </p>
       <div className="club-last-year__share">
         <output className="club-last-year__url">{url}</output>

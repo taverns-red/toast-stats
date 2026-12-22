@@ -42,7 +42,9 @@
   font-weight: 600;
 }
 
+/* The height is held while the figures load, so nothing jumps. */
 .club-last-year__step {
+  min-height: 7.5rem;
   margin-top: 1rem;
   padding: 1rem 1.25rem;
   border: 1px solid var(--line);
@@ -214,6 +216,16 @@
   cursor: pointer;
 }
 
+.club-last-year__back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--link);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .club-last-year__notes {
   margin-top: 2rem;
   padding: 1rem;
@@ -230,7 +242,11 @@
   .club-last-year__row {
     grid-template-columns: minmax(0, 1fr) 3.5rem 3.5rem;
     gap: 0.25rem 0.5rem;
-    padding-inline: 0.25rem;
+    padding-inline: 0.625rem;
+  }
+
+  .club-last-year__step {
+    min-height: 12rem;
   }
 
   .club-last-year__columns span:last-child {

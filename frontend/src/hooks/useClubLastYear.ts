@@ -59,7 +59,8 @@ export interface ClubLastYear {
   club: SnapshotClub
   figures: ClubFigures
   comparison: ClubComparison
-  next: NextStep
+  /** Null once the program year has finished. */
+  next: NextStep | null
   /** The district last year's figures come from. */
   previousDistrictId: string | null
   finish:
@@ -72,10 +73,12 @@ export interface ClubLastYear {
 
 export function useClubLastYear(urlDistrictId: string, clubId: string) {
   const { selectedProgramYear: urlProgramYear } = useUrlProgramYear()
-  const { history, isLoading: isLoadingHistory } = useClubDistrictHistoryEntry(
-    clubId,
-    true
-  )
+  const {
+    history,
+    isLoading: isLoadingHistory,
+    isShardAvailable,
+    refetch: refetchHistory,
+  } = useClubDistrictHistoryEntry(clubId, true)
   // Held until the history says which district has the selected year.
   const districtId = isLoadingHistory
     ? ''
@@ -132,13 +135,20 @@ export function useClubLastYear(urlDistrictId: string, clubId: string) {
     (!!basisDate && previous.isPending) ||
     (!!finalDate && final.isPending)
   // A failed read is an error, never "no figures for last year".
+  // Without the history a moved club would look like one with no figures.
+  const historyError =
+    !isLoadingHistory && !isShardAvailable
+      ? new Error('Club history is unavailable')
+      : null
   const error =
+    historyError ??
     controls.datesError ??
     previousDates.error ??
     current.error ??
     previous.error ??
     final.error
   const refetch = () => {
+    refetchHistory()
     controls.refetchDates()
     void previousDates.refetch()
     void current.refetch()
@@ -167,6 +177,7 @@ export function useClubLastYear(urlDistrictId: string, clubId: string) {
       current: figures,
       membershipBase: membershipBaseFrom(data, clubId),
       cspSubmitted: club.cspSubmitted,
+      charterDate: club.charterDate,
       goalRow: findRawRow(data.clubPerformance, clubId),
     })
     const finalData = finalDate ? snapshotData(final.data) : null

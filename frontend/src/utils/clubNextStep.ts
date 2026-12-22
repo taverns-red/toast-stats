@@ -2,7 +2,10 @@
  * The one next step for a club (#3619): the rules in order, first match wins.
  */
 import {
+  cspDueDate,
+  DCP_GOAL_DEFINITIONS,
   distinguishedMembershipBasis,
+  isCspOverdue,
   officersTrainedInRound,
   OFFICER_TRAINING_DCP_THRESHOLD,
 } from '@taverns-red/analytics-core'
@@ -39,6 +42,7 @@ export interface NextStepInput {
   current: ClubFigures
   membershipBase: number | null
   cspSubmitted: boolean | undefined
+  charterDate?: string | undefined
   /** The club's raw club-performance row at the viewed date. */
   goalRow: ScrapedRecord | null
 }
@@ -158,22 +162,21 @@ function aprilStep(input: NextStepInput): NextStep | null {
   const confirmed = project(input, aprilRenewals, goals)
   if (confirmed.currentLevel !== 'NotDistinguished') return null
   const needed = confirmed.gapToDistinguished.members
-  const target = aprilRenewals + needed
   const ahead = input.comparison.measures
     .filter(m => m.id !== 'aprilRenewals')
     .every(m => m.then !== null && m.now !== null && m.now > m.then)
+  const renewals =
+    aprilRenewals === 0
+      ? plural(needed, 'April renewal')
+      : more(needed, 'April renewal')
   return {
     rule: 'april-renewals',
-    step:
-      aprilRenewals === 0
-        ? `${plural(needed, 'April renewal')} would complete Distinguished.`
-        : `${more(needed, 'April renewal')} would reach ${target}.`,
+    step: `${renewals} would complete Distinguished.`,
     reason: sentences(
       ahead &&
         `You’re ahead of last ${input.comparison.monthName} on every measure.`,
-      aprilRenewals === 0
-        ? `With ${plural(goals, 'goal')} met, April renewals are what is left. None are in yet.`
-        : `With ${plural(goals, 'goal')} met, ${plural(target, 'April renewal')} would complete Distinguished. You have ${aprilRenewals}.`
+      `With ${plural(goals, 'goal')} met, April renewals are what is left.`,
+      aprilRenewals === 0 ? 'None are in yet.' : `You have ${aprilRenewals}.`
     ),
   }
 }
@@ -208,13 +211,18 @@ interface GoalOption {
   detail?: string
 }
 
+/* Goals 2 and 3 share goal 2's label on the site's goal panel. */
+const LEVEL_2 = DCP_GOAL_DEFINITIONS.find(
+  d => d.goal === 2
+)!.requirements[0]!.anyOf[0]!.label.replace(/ awards$/, '')
+
 const AWARD_GOALS: Record<
   number,
   { award: string; cost: number; after?: number }
 > = {
   1: { award: 'Level 1', cost: 1 },
-  2: { award: 'Level 2', cost: 1.5 },
-  3: { award: 'Level 2', cost: 1.5, after: 2 },
+  2: { award: LEVEL_2, cost: 1.5 },
+  3: { award: LEVEL_2, cost: 1.5, after: 2 },
   4: { award: 'Level 3', cost: 1.5 },
   5: { award: 'Level 4, Path Completion or DTM', cost: 4 },
   6: { award: 'Level 4, Path Completion or DTM', cost: 4, after: 5 },
@@ -327,6 +335,17 @@ function behindOnEveryMeasure(comparison: ClubComparison): boolean {
     .every(m => m.then !== null && m.now !== null && m.now < m.then)
 }
 
+/** What a missing Club Success Plan means on the viewed date. */
+function successPlanSentence(input: NextStepInput): string {
+  const due = cspDueDate(
+    { charterDate: input.charterDate?.slice(0, 10) },
+    input.programYear
+  )
+  return due && !isCspOverdue(due, input.viewedDate)
+    ? `Send your Club Success Plan by ${MONTH_DAY.format(new Date(`${due}T00:00:00Z`))} to be eligible for Distinguished.`
+    : 'Without a Club Success Plan the club can’t be Distinguished this year.'
+}
+
 /** The step and what it takes, naming a second award that is as close. */
 function closestGoal(
   input: NextStepInput,
@@ -339,6 +358,8 @@ function closestGoal(
 
   let step = first.step
   let what = first.what
+  // Closes a list of alternatives before the verb that follows it.
+  let comma = ''
   if (
     first.award &&
     second?.award &&
@@ -346,8 +367,17 @@ function closestGoal(
     second.cost === first.cost &&
     second.needed === first.needed
   ) {
-    what = more(first.needed, `${first.award} or ${second.award} award`)
-    step = gains(what)
+    if (first.needed === 1) {
+      // A name holding its own "or" goes last, so the list reads as one.
+      const [a, b] = [first.award, second.award].sort(
+        (x, y) => Number(x.includes(' or ')) - Number(y.includes(' or '))
+      )
+      what = `1 more ${a}${b!.includes(' or ') ? ', ' : ' or '}${b} award`
+    } else {
+      comma = ','
+      what = `${more(first.needed, `${first.award} award`)}, or ${more(first.needed, `${second.award} award`)}`
+    }
+    step = `${what}${comma} would gain a DCP goal.`
   }
 
   let lead: string | null = null
@@ -360,13 +390,12 @@ function closestGoal(
     const noPlan = input.cspSubmitted === false
     if (reaches) {
       step = `1 more DCP goal would make ${DISTINGUISHED_GOALS}.`
-      lead = `${what} would do it.`
+      lead = `${what}${comma} would do it.`
     }
     if (behindOnEveryMeasure(input.comparison)) {
       distinguished = null
     } else if (noPlan && after >= DISTINGUISHED_GOALS) {
-      distinguished =
-        'Without a Club Success Plan the club can’t be Distinguished this year.'
+      distinguished = successPlanSentence(input)
     } else if (short > 0 && after >= DISTINGUISHED_GOALS) {
       distinguished = `Distinguished ${reaches ? 'also ' : ''}needs ${more(short, 'member')}.`
     } else if (reaches && usesRenewals(input.viewedDate)) {
@@ -401,15 +430,22 @@ function membersStep(input: NextStepInput): NextStep | null {
     !!fresh &&
     fresh.then > fresh.now &&
     fresh.now + n >= fresh.then
+  const passesNew = matchesNew && fresh.now + n > fresh.then
   const goal = goalOptions(input).find(o => o.goal === 7 || o.goal === 8)
   const meets = !!goal && goal.needed <= n
   const nearGoal = !!goal && goal.needed <= n + GOAL_STRETCH
-  const back = matchesNew
-    ? 'That would bring you level on both members and new members'
-    : `You’d be back to ${plural(members.then, 'member')}`
+  const backTo = `You’d be back to ${plural(members.then, 'member')}`
+  const back = passesNew
+    ? `${backTo} and ahead on new members`
+    : matchesNew
+      ? 'That would bring you level on both members and new members'
+      : backTo
   const target = goal?.goal === 8 ? 8 : 4
+  const meeting = `${target} new members since July would meet a DCP goal.`
   const reason = meets
-    ? `${back}, and ${target} new members since July would meet a DCP goal.`
+    ? passesNew
+      ? `${back}. ${meeting}`
+      : `${back}, and ${meeting}`
     : sentences(
         `${back}.`,
         nearGoal &&
@@ -427,6 +463,9 @@ function goalBehindStep(input: NextStepInput): NextStep | null {
   if (!goals || goals.now > goals.then || goals.now >= TOTAL_GOALS) return null
   const last = `last ${input.comparison.monthName}`
   return closestGoal(input, 'goal-behind', option => {
+    if (goals.then === 0) {
+      return `Last ${input.comparison.monthName} you had none.`
+    }
     const after = goals.now + (option.gainsNow ? 1 : 0)
     const theirs = plural(goals.then, 'goal')
     if (option.gainsNow && after === goals.then) {
@@ -459,8 +498,10 @@ function goalAheadStep(input: NextStepInput): NextStep | null {
   const { comparison, viewedDate } = input
   const goals = figure(comparison, 'goals')
   const october = figure(comparison, 'octoberRenewals')
-  const month = Number(viewedDate.slice(5, 7))
-  const afterOctober = month >= 10 || month <= 3
+  // October renewals are still coming in until the month ends.
+  const start = Number(input.programYear.slice(0, 4))
+  const afterOctober =
+    viewedDate >= `${start}-10-31` && viewedDate <= `${start + 1}-03-31`
   return closestGoal(input, 'goal-ahead', () =>
     sentences(
       !!goals &&
@@ -489,7 +530,9 @@ function renewalsStep(input: NextStepInput): NextStep {
   }
 }
 
-export function chooseNextStep(input: NextStepInput): NextStep {
+/** Null once the program year has finished: there is nothing left to do. */
+export function chooseNextStep(input: NextStepInput): NextStep | null {
+  if (input.viewedDate.slice(5, 10) === '06-30') return null
   return (
     standingStep(input) ??
     aprilStep(input) ??

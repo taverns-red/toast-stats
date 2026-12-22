@@ -129,8 +129,10 @@ export function compareWithLastYear(input: {
 }): ClubComparison {
   const { viewedDate, basisDate, current, previous, charterDate } = input
   const monthName = MONTH_NAMES[Number(viewedDate.slice(5, 7)) - 1]!
+  // A club is new when it chartered after last year's month, snapshot or not.
+  const lastMonthEnd = `${Number(viewedDate.slice(0, 4)) - 1}${viewedDate.slice(4, 7)}-31`
   const noComparison: NoComparisonReason | null =
-    charterDate && basisDate && charterDate.slice(0, 10) > basisDate
+    charterDate && charterDate.slice(0, 10) > lastMonthEnd
       ? 'chartered-since'
       : basisDate === null
         ? 'no-snapshot'

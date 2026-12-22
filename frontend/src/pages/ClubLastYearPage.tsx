@@ -3,9 +3,10 @@
  * `/district/:districtId/club/:clubId/last-year`: one next step, then the
  * club's figures against the end of the same month last year.
  */
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { districtDisplayName } from '@taverns-red/shared-contracts'
+import { onlineManager } from '@tanstack/react-query'
 import { ContextBar } from '../components/ContextBar'
 import { ContextSheetControls } from '../components/ContextSheetControls'
 import { DataControlsBar } from '../components/DataControlsBar'
@@ -62,6 +63,9 @@ function SharedBy({ clubId }: { clubId: string }) {
   ) : null
 }
 
+const subscribeOnline = (changed: () => void) =>
+  onlineManager.subscribe(changed)
+
 export default function ClubLastYearPage() {
   const { districtId: urlDistrictId = '', clubId = '' } = useParams<{
     districtId: string
@@ -75,6 +79,13 @@ export default function ClubLastYearPage() {
   const { result, viewedDate, programYear } = page
   const name = result?.club.clubName ?? page.history?.name ?? `Club ${clubId}`
   useDocumentTitle(`${name} — ${TITLE}`)
+
+  const online = useSyncExternalStore(subscribeOnline, () =>
+    onlineManager.isOnline()
+  )
+  // Until every read is in, last year looks absent: say nothing about it.
+  const ready = !page.isLoading && !page.error
+  const offline = !online && (!ready || !result)
 
   const districtId = page.districtId || urlDistrictId
   const districtName = districtDisplayName(districtId)
@@ -157,13 +168,22 @@ export default function ClubLastYearPage() {
           {TITLE}
           {viewedDate && `, figures to ${formatLongDate(viewedDate)}`}
         </p>
-        {result && (
-          <div className="club-last-year__step">
-            <span>Next step</span>
-            <strong>{result.next.step}</strong>
-            <p>{result.next.reason}</p>
+        {!offline && page.isLoading && (
+          <div className="club-last-year__step" aria-hidden="true">
+            <LoadingSkeleton variant="text" />
           </div>
         )}
+        {ready &&
+          result &&
+          (result.next ? (
+            <div className="club-last-year__step">
+              <span>Next step</span>
+              <strong>{result.next.step}</strong>
+              <p>{result.next.reason}</p>
+            </div>
+          ) : (
+            <p>This program year has finished.</p>
+          ))}
       </header>
 
       <div className="club-last-year__controls">
@@ -173,7 +193,11 @@ export default function ClubLastYearPage() {
         />
       </div>
 
-      {page.isLoading ? (
+      {offline ? (
+        <p role="status">
+          You’re offline. This comparison loads when you’re back online.
+        </p>
+      ) : page.isLoading ? (
         <div role="status" aria-label="Loading the comparison">
           <LoadingSkeleton variant="chart" height="400px" />
         </div>
@@ -311,7 +335,9 @@ export default function ClubLastYearPage() {
       )}
 
       <p>
-        <Link to={clubPath}>← Back to {name}</Link>
+        <Link to={clubPath} className="club-last-year__back">
+          ← Back to {name}
+        </Link>
       </p>
     </div>
   )
