@@ -166,7 +166,7 @@ describe('ScrapedRecordSchema validation', () => {
 
     it('should accept ScrapedRecord with FAC enrichment values (booleans, coordinates, address) (#1123)', () => {
       const record = {
-        'Club Number': '00003045',
+        'Club Number': '00009916',
         'Club Name': 'Limestone City Club',
         allowsVirtualAttendance: true,
         isProspective: false,

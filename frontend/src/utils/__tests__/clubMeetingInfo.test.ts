@@ -18,7 +18,7 @@ import {
  * meeting day/time, online/hybrid, website and a "Contact on toastmasters.org"
  * link — NEVER email or phone.
  *
- * Fixture values mirror the live CDN record for club 3045 in
+ * Fixture values mirror the live CDN record for club 9916 in
  * snapshots/2026-10-10/analytics/district_61_analytics.json (read 2026-10-11),
  * including the trailing space TI leaves on `street` and a free-text
  * meetingDay.
@@ -43,7 +43,7 @@ const LIVE_SHAPE = {
 
 describe('toastmastersClubPageUrl', () => {
   it('links to the club page on toastmasters.org with the 8-digit padded id', () => {
-    // Verified live 2026-10-11: /Find-a-Club/00003045 resolves to the club,
+    // Verified live 2026-10-11: /Find-a-Club/00009916 resolves to the club,
     // an unknown id renders "Club not found".
     expect(toastmastersClubPageUrl('9916')).toBe(
       'https://www.toastmasters.org/Find-a-Club/00009916'
@@ -324,10 +324,10 @@ describe('buildClubMeetingInfo — never a meeting link (#1879)', () => {
  * number 9s. Already-published files carry it, so the builder must drop it
  * even after the collector stops writing it.
  */
-const CLUB_977 = {
+const CLUB_913 = {
   clubId: '913',
   address: {
-    street: 'Zoom Link: bit.ly/REDACTED977, 9999 Example Ave',
+    street: 'Zoom Link: bit.ly/REDACTED913, 9999 Example Ave',
     city: 'Culver City',
     region: 'CA',
     postalCode: '99999',
@@ -355,8 +355,8 @@ describe('buildClubMeetingInfo — no meeting credential in the place (#2157)', 
   // D02 club 7893475 typed its passcode into its city (value redacted).
   it('keeps the city and drops the passcode typed into it', () => {
     const info = buildClubMeetingInfo({
-      ...CLUB_977,
-      address: { ...CLUB_977.address, city: 'Culver City Passcode: 000000' },
+      ...CLUB_913,
+      address: { ...CLUB_913.address, city: 'Culver City Passcode: 000000' },
     })
     expect(info?.place).toBe('Culver City, CA, United States')
     expect(JSON.stringify(info)).not.toMatch(/passcode|000000/i)
@@ -364,8 +364,8 @@ describe('buildClubMeetingInfo — no meeting credential in the place (#2157)', 
 
   it('keeps a real city that starts with "Pin"', () => {
     const info = buildClubMeetingInfo({
-      ...CLUB_977,
-      address: { ...CLUB_977.address, city: 'Pine Bluff' },
+      ...CLUB_913,
+      address: { ...CLUB_913.address, city: 'Pine Bluff' },
     })
     expect(info?.place).toBe('Pine Bluff, CA, United States')
   })
@@ -373,13 +373,13 @@ describe('buildClubMeetingInfo — no meeting credential in the place (#2157)', 
 
 describe('buildClubMeetingInfo — no link of any kind in the place (#2069)', () => {
   it("drops club 913's label, link and street", () => {
-    const info = buildClubMeetingInfo(CLUB_977)
+    const info = buildClubMeetingInfo(CLUB_913)
     expect(info?.place).toBe('Culver City, CA, United States')
     expect(JSON.stringify(info)).not.toMatch(/bit\.ly|zoom link|Overland/i)
   })
 
   it('keeps the attendance mode when a street is left after the link', () => {
-    expect(buildClubMeetingInfo(CLUB_977)?.mode).toBe('Online or hybrid')
+    expect(buildClubMeetingInfo(CLUB_913)?.mode).toBe('Online or hybrid')
   })
 
   it('drops the street after a Zoom link too (D201 28675725 shape)', () => {
@@ -415,8 +415,8 @@ describe('buildClubMeetingInfo — no link of any kind in the place (#2069)', ()
 
   it('says the club meets online when its street is only a shortened link', () => {
     const info = buildClubMeetingInfo({
-      ...CLUB_977,
-      address: { ...CLUB_977.address, street: 'bit.ly/REDACTED00' },
+      ...CLUB_913,
+      address: { ...CLUB_913.address, street: 'bit.ly/REDACTED00' },
     })
     expect(info?.place).toBe('Culver City, CA, United States')
     expect(info?.mode).toBe('Meets online')
@@ -599,9 +599,9 @@ describe('buildClubMeetingInfo — unreadable meeting text (#2247)', () => {
     )
   })
 
-  it('hides an unreadable time next to a "??" day (D128 05789778)', () => {
+  it('hides an unreadable time next to a "??" day (D128 05789138)', () => {
     const info = buildClubMeetingInfo({
-      clubId: '05789778',
+      clubId: '05789138',
       meetingDay: '??',
       meetingTime: '??6?',
     })

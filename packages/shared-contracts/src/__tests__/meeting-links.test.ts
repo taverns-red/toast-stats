@@ -9,12 +9,12 @@
 import { describe, it, expect } from 'vitest'
 import { containsLink, isShortenedLink, stripLinks } from '../index.js'
 
-/** Club 977 (D201): a shortened Zoom link, then the street address. */
-const CLUB_977_STREET = 'Zoom Link: bit.ly/REDACTED977, 9999 Example Ave'
+/** Club 913 (D201): a shortened Zoom link, then the street address. */
+const CLUB_913_STREET = 'Zoom Link: bit.ly/REDACTED913, 9999 Example Ave'
 
 describe('stripLinks (#2069)', () => {
-  it('drops the scheme-less bit.ly Zoom link and its label from club 977, keeping the street', () => {
-    expect(stripLinks(CLUB_977_STREET)).toBe('9999 Example Ave')
+  it('drops the scheme-less bit.ly Zoom link and its label from club 913, keeping the street', () => {
+    expect(stripLinks(CLUB_913_STREET)).toBe('9999 Example Ave')
   })
 
   it.each([
@@ -115,8 +115,8 @@ describe('stripLinks (#2069)', () => {
 })
 
 describe('containsLink (#2069)', () => {
-  it('finds the scheme-less link in club 977', () => {
-    expect(containsLink(CLUB_977_STREET)).toBe(true)
+  it('finds the scheme-less link in club 913', () => {
+    expect(containsLink(CLUB_913_STREET)).toBe(true)
   })
 })
 

@@ -3,7 +3,7 @@
  * (#2069, extending #2026).
  *
  * Prod files written before #2074 carry FAC `address.street` verbatim, and
- * some clubs typed their meeting link there. Club 977 (D201, prod
+ * some clubs typed their meeting link there. Club 913 (D201, prod
  * snapshots/2026-10-14, read 2026-10-15): "Zoom Link: <bit.ly link>,
  * <street>". The shapes below are recorded ones with the link, ids and
  * house numbers replaced by placeholders. No real link is fixtured.
@@ -27,7 +27,7 @@ import {
   type WriteMetadata,
 } from '../stripClubContact.js'
 
-const LINKED_STREET = 'Zoom Link: bit.ly/REDACTED977, 9999 Example Ave'
+const LINKED_STREET = 'Zoom Link: bit.ly/REDACTED913, 9999 Example Ave'
 const ONLY_LINK = 'https://us99web.zoom.us/j/99999999999'
 
 /** A FAC-enriched club as written after #2030 (no email/phone). */
@@ -50,7 +50,7 @@ function club(id: string, street: string, day = 'Tuesday') {
 }
 
 const cleanClub = () => club('100', '9 Main St, Room 2')
-const linkedClub = () => club('977', LINKED_STREET, 'Tuesday bit.ly/REDACTED00')
+const linkedClub = () => club('913', LINKED_STREET, 'Tuesday bit.ly/REDACTED00')
 const onlyLinkClub = () => club('141', ONLY_LINK)
 /**
  * A credential with no link. Until #2157 this tool left it alone; a meeting
@@ -74,7 +74,7 @@ function districtFile() {
       snapshotDate: '2026-10-14',
       clubs: [cleanClub(), linkedClub(), onlyLinkClub(), credentialClub()],
       clubPerformance: [
-        { 'Club Number': '977', address: linkedClub().address },
+        { 'Club Number': '913', address: linkedClub().address },
       ],
     },
   }
@@ -94,7 +94,7 @@ function analyticsFile() {
 function clubTrendsIndex() {
   return {
     metadata: { snapshotDate: '2026-10-14' },
-    data: { clubs: { '977': linkedClub(), '100': cleanClub() } },
+    data: { clubs: { '913': linkedClub(), '100': cleanClub() } },
   }
 }
 
@@ -128,7 +128,7 @@ const oracle = (original: string): string =>
 
 describe('scrubPlaceLinks (#2069)', () => {
   // #3593: no street is published, so a dirty one goes whole.
-  it("removes club 977's street along with its label and link", () => {
+  it("removes club 913's street along with its label and link", () => {
     const { value, scrubbed } = scrubPlaceLinks(linkedClub())
     expect(value).toMatchObject({
       address: { city: 'Culver City' },

@@ -523,7 +523,7 @@ describe('ClubDetailPage (#208)', () => {
     // The eyebrow text concatenates the club id + chartered date.
     // CSS uppercases it; the JSX source uses mixed case.
     expect(
-      screen.getByText(/club #00000606 · chartered february 1987/i)
+      screen.getByText(/club #00000912 · chartered february 1987/i)
     ).toBeInTheDocument()
   })
 

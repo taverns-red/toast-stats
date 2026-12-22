@@ -69,8 +69,8 @@ Key constraints:
   "CharterDate": "/Date(197190000000)/", // .NET ms-since-epoch — parse to ISO
   "Email": "club-100@example.com",
   "Phone": "+15550190000",
-  "Website": "http://1399.toastmastersclubs.org/",
-  "FacebookLink": "https://www.facebook.com/SouthSuburbanTM1399",
+  "Website": "http://9914.toastmastersclubs.org/",
+  "FacebookLink": "https://www.facebook.com/SouthSuburbanTM9914",
   "TwitterLink": null,
   "MeetingDay": "Thursday",
   "MeetingTime": "7:00 am ",
