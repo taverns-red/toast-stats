@@ -96,7 +96,7 @@ jobs:
           echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
           exit 1
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Outside the checkout (code-scanning #148, #2488): artifact files can
       # never shadow repo files that npm ci or tsx later run. Set in a step:
@@ -132,7 +132,7 @@ jobs:
           ls -la "$DIR"
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'

@@ -118,7 +118,7 @@ export const Metric: React.FC<{
   rank: number
   pct: number
   /** Replaces the plain number (the Distinguished column's confirmed count
-   *  with "+N qualifying today", #2580). */
+   *  with "+N provisional", #2580). */
   valueNode?: React.ReactNode
 }> = ({ value, rank, pct, valueNode }) => {
   const growth = formatPercentage(pct)

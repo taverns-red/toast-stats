@@ -1,4 +1,4 @@
-/* #2580: Ron (2026-11-13) wants "+N qualifying today" in the compact phone
+/* #2580: Ron (2026-11-13) wants "+N provisional" in the compact phone
  * table, on its own line under the confirmed count; nothing for N=0. */
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -38,7 +38,7 @@ const rollup = {
 } as RegionRollup
 
 describe('RegionsLeaderboard phone view (#2580)', () => {
-  it('shows +N qualifying today under the confirmed count, and nothing for 0', () => {
+  it('shows +N provisional under the confirmed count, and nothing for 0', () => {
     render(
       <MemoryRouter>
         <RegionsLeaderboard
@@ -53,7 +53,7 @@ describe('RegionsLeaderboard phone view (#2580)', () => {
     expect(table).toHaveTextContent('40%')
     expect(
       table.querySelector('[data-testid="distinguished-provisional"]')
-    ).toHaveTextContent('+12 qualifying today')
+    ).toHaveTextContent('+12 provisional')
   })
 
   it('shows nothing extra when N is 0 or unknown', () => {

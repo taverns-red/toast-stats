@@ -110,4 +110,11 @@
     bottom: 0;
     translate: -50% 0;
   }
+
+  /* The note holding the tappable word "provisional" keeps the word's 44px hit
+     area off the content around it. */
+  .distinguished-basis-note {
+    position: relative;
+    padding-block: 0.875rem;
+  }
 }

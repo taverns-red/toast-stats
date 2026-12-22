@@ -1,6 +1,6 @@
 /**
  * #2580 group 1: the landing KPI and the rankings table show the confirmed
- * Distinguished count as the headline, with "+N qualifying today" beside it
+ * Distinguished count as the headline, with "+N provisional" beside it
  * from the pipeline's region-rollups `distinguishedCounts` (#2553), and a
  * visible (touch-safe) note saying what the two mean.
  */
@@ -108,7 +108,7 @@ describe('DistrictsPage — confirmed headline + qualifying today (#2580)', () =
     )
   })
 
-  it('KPI: confirmed headline with +N qualifying today beside it, never summed', async () => {
+  it('KPI: confirmed headline with +N provisional beside it, never summed', async () => {
     renderWithProviders(<DistrictsPage />)
     await screen.findByText('District 57')
     const kpi = await screen.findByTestId('kpi-distinguished-clubs')
@@ -118,7 +118,7 @@ describe('DistrictsPage — confirmed headline + qualifying today (#2580)', () =
     ).toHaveTextContent(/^75$/)
     expect(
       within(kpi).getByTestId('distinguished-provisional')
-    ).toHaveTextContent('+757 qualifying today')
+    ).toHaveTextContent('+757 provisional')
   })
 
   it('KPI without a published pair keeps the rankings sum and no extra', async () => {
@@ -132,7 +132,7 @@ describe('DistrictsPage — confirmed headline + qualifying today (#2580)', () =
     expect(within(kpi).queryByTestId('distinguished-provisional')).toBeNull()
   })
 
-  it('table row: +N qualifying today under the confirmed count, not for 0 or unknown', async () => {
+  it('table row: +N provisional under the confirmed count, not for 0 or unknown', async () => {
     renderWithProviders(<DistrictsPage />)
     const table = await screen.findByRole('table', {
       name: /district rankings/i,
@@ -142,7 +142,7 @@ describe('DistrictsPage — confirmed headline + qualifying today (#2580)', () =
     const tr = within(table).getByTestId('district-row-57')
     expect(
       await within(tr).findByTestId('distinguished-provisional')
-    ).toHaveTextContent('+11 qualifying today')
+    ).toHaveTextContent('+11 provisional')
     const tr61 = within(table).getByTestId('district-row-61')
     expect(within(tr61).queryByTestId('distinguished-provisional')).toBeNull()
     const tr83 = within(table).getByTestId('district-row-83')
@@ -168,10 +168,10 @@ describe('DistrictsPage — confirmed headline + qualifying today (#2580)', () =
     expect(d83[6]).toBe('')
   })
 
-  // Ron, 2026-11-13: the compact phone table carries "+N qualifying today" too,
+  // Ron, 2026-11-13: the compact phone table carries "+N provisional" too,
   // on its own line under the confirmed count (14px, set in CSS); nothing
   // extra for 0 or unknown.
-  it('phone priority table shows +N qualifying today for N>0 only', async () => {
+  it('phone priority table shows +N provisional for N>0 only', async () => {
     // jsdom has no media queries; useIsMobile reads a stubbed matchMedia.
     vi.stubGlobal(
       'matchMedia',
@@ -202,7 +202,7 @@ describe('DistrictsPage — confirmed headline + qualifying today (#2580)', () =
       '[data-testid="distinguished-provisional"]'
     )
     expect(extras).toHaveLength(1)
-    expect(extras[0]).toHaveTextContent('+11 qualifying today')
+    expect(extras[0]).toHaveTextContent('+11 provisional')
     vi.unstubAllGlobals()
   })
 

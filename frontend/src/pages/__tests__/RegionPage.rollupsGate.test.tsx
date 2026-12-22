@@ -1,5 +1,5 @@
 /**
- * #3308: the region table's Distinguished cells grow a "+N qualifying today"
+ * #3308: the region table's Distinguished cells grow a "+N provisional"
  * line from the region rollups. The page must not draw rows until the rollups
  * have answered, or the rows get taller under the reader and the table jumps.
  */
@@ -123,6 +123,6 @@ describe('RegionPage waits for the rollups before drawing rows (#3308)', () => {
       .find(r => /D86/.test(r.textContent ?? ''))!
     expect(
       within(r86).getByTestId('distinguished-provisional')
-    ).toHaveTextContent('+7 qualifying today')
+    ).toHaveTextContent('+7 provisional')
   })
 })

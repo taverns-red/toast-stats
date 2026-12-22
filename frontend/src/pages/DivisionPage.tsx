@@ -6,6 +6,7 @@ import { districtDisplayName } from '@taverns-red/shared-contracts'
    every club in the division by area with health status. Reuses the shared
    district analytics + snapshot React-Query caches. */
 
+import { DistinguishedBasisNote } from '../components/DistinguishedCount'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import React from 'react'
 import { DivisionNotFound } from '../components/EntityNotFound'
@@ -325,7 +326,12 @@ const DivisionPage: React.FC = () => {
           <LoadingSkeleton variant="table" count={3} />
         ) : (
           divisionPerformance && (
-            <DivisionPerformanceCard division={divisionPerformance} />
+            <>
+              <DivisionPerformanceCard division={divisionPerformance} />
+              {(divisionPerformance.provisionalDistinguishedClubs ?? 0) > 0 && (
+                <DistinguishedBasisNote className="text-sm" />
+              )}
+            </>
           )
         )}
       </div>

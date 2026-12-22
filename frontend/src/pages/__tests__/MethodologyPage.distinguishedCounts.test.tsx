@@ -1,6 +1,6 @@
 /* /methodology — the two Distinguished-club counts on the Overview (#2390).
  *
- * The KPI card counts clubs qualifying today; the trophy case's gap counts
+ * The KPI card counts confirmed clubs; the trophy case's gap counts
  * confirmed clubs. Ron kept both (2026-10-28), so this section says what
  * each one counts, why they differ, and cites the TI source. The trophy
  * case's "How we count" link lands here. */
@@ -44,7 +44,8 @@ describe('MethodologyPage — Distinguished club counts (#2390)', () => {
     renderPage()
     const txt = sectionText()
     expect(txt).toMatch(/KPI card/i)
-    expect(txt).toMatch(/\+N qualifying today/)
+    expect(txt).toMatch(/\+N provisional/)
+    expect(txt).toMatch(/meet every requirement except the April renewals/)
     expect(txt).not.toMatch(/KPI card counts the clubs/i)
     expect(txt).not.toMatch(/KPI card counts paid clubs only/i)
     expect(txt).not.toMatch(/gap can be larger than the KPI card/i)
@@ -91,7 +92,7 @@ describe('MethodologyPage — Distinguished club counts (#2390)', () => {
     const txt = sectionText()
     expect(txt).toMatch(/On the district Overview/i)
     expect(txt).toMatch(/What Changed/)
-    expect(txt).toMatch(/Qualifying today not recorded/)
+    expect(txt).toMatch(/Provisional not recorded/)
   })
 
   it('cites the TI Distinguished Club Program source', () => {

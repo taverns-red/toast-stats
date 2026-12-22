@@ -109,7 +109,7 @@ describe('regions leaderboard layout', () => {
   // A wider column would overrun the tablet and laptop budgets above, so a
   // three-digit count wraps instead (#3264).
   it.each(TIERS)(
-    'holds a two-digit "+N qualifying today" on one line at %s',
+    'holds a two-digit "+N provisional" on one line at %s',
     tier => {
       expect(
         (leaderboardSizes(tier)['distinguished'] ?? 0) - CELL_PADDING_PX

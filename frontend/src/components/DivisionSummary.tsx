@@ -26,7 +26,7 @@ import { Link } from 'react-router-dom'
 import { signedDelta } from '../utils/displayFormat'
 import type { DistinguishedStatus } from '../utils/divisionStatus'
 import type { DivisionGapAnalysis } from '../utils/divisionGapAnalysis'
-import { CountPending, QualifyingTodayExtra } from './DistinguishedCount'
+import { CountPending, ProvisionalExtra } from './DistinguishedCount'
 
 export interface DivisionSummaryProps {
   /** Division identifier (e.g., "A", "B", "C") */
@@ -42,7 +42,7 @@ export interface DivisionSummaryProps {
   /** Current number of clubs that have achieved Distinguished status */
   distinguishedClubs: number
   /** Clubs that qualify today but are not yet confirmed (#2580), shown beside
-   *  the pill as "+N qualifying today". `distinguishedClubs` is the confirmed
+   *  the pill as "+N provisional". `distinguishedClubs` is the confirmed
    *  count, and the status and gaps are derived from it. */
   provisionalDistinguishedClubs?: number | undefined
   /** The published counts are still loading: show fixed-size placeholders for
@@ -337,7 +337,7 @@ const DivisionSummary: React.FC<DivisionSummaryProps> = ({
       </div>
 
       {/* Single Line Metrics */}
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="relative flex flex-wrap items-center gap-4">
         {/* Paid Clubs Progress */}
         <div className="flex items-center gap-2">
           <span className="tm-body-small tm-text-cool-gray">Paid:</span>
@@ -373,7 +373,8 @@ const DivisionSummary: React.FC<DivisionSummaryProps> = ({
                   </span>
                 )}
               </div>
-              <QualifyingTodayExtra
+              <ProvisionalExtra
+                tip
                 provisional={provisionalDistinguishedClubs}
               />
             </>
