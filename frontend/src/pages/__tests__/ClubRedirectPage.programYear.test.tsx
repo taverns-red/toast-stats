@@ -121,3 +121,27 @@ describe('ClubRedirectPage — the district for the requested PY (#1804)', () =>
     ).toBeInTheDocument()
   })
 })
+
+describe('ClubRedirectPage — a subpage survives the redirect (#3619)', () => {
+  it('sends /club/:id/last-year to the district page of the same name', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/club/977/last-year?from=977']}>
+          <Routes>
+            <Route
+              path="/club/:clubId/last-year"
+              element={<ClubRedirectPage subpath="/last-year" />}
+            />
+            <Route
+              path="/district/:districtId/club/:clubId/last-year"
+              element={<Landed />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    expect(await screen.findByTestId('landed')).toHaveTextContent(
+      '/district/201/club/977/last-year?from=977'
+    )
+  })
+})

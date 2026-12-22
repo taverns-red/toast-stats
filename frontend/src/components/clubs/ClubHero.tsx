@@ -1,6 +1,6 @@
 import { districtDisplayName } from '@taverns-red/shared-contracts'
 import React from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { formatCharterDate } from '../../utils/formatCharterDate'
 import { getClubAnniversary } from '../../utils/clubAnniversary'
 import { ClubAnniversaryBadge } from '../ClubAnniversaryBadge'
@@ -76,6 +76,7 @@ export const ClubHero: React.FC<ClubHeroProps> = ({
   lineage,
   closedNotice,
 }) => {
+  const { search } = useLocation()
   const charterLabel = formatCharterDate(club.charterDate)
   const anniversary =
     club.charterDate && !closedNotice
@@ -160,6 +161,12 @@ export const ClubHero: React.FC<ClubHeroProps> = ({
           className="club-hero__history-link"
         >
           View multi-year history →
+        </Link>{' '}
+        <Link
+          to={`/district/${districtId}/club/${clubId}/last-year${search}`}
+          className="club-hero__history-link"
+        >
+          This year and last year →
         </Link>
         <div className="club-hero__controls">{controls}</div>
       </div>

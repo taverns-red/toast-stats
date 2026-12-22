@@ -29,6 +29,9 @@ const ClubDetailPage = React.lazy(() => import('./pages/ClubDetailPage'))
 // Code-split: ClubHistoryPage — per-club multi-year history subpage (#1229)
 const ClubHistoryPage = React.lazy(() => import('./pages/ClubHistoryPage'))
 
+// Code-split: ClubLastYearPage — this year and last year (#3619)
+const ClubLastYearPage = React.lazy(() => import('./pages/ClubLastYearPage'))
+
 // Code-split: DistrictClubsPage — district clubs subroute (#570, epic #568 Phase 2)
 const DistrictClubsPage = React.lazy(() => import('./pages/DistrictClubsPage'))
 
@@ -404,10 +407,26 @@ const router = createBrowserRouter(
           ),
         },
         {
+          path: 'district/:districtId/club/:clubId/last-year',
+          element: (
+            <Suspense fallback={<DistrictRouteFallback />}>
+              <ClubLastYearPage />
+            </Suspense>
+          ),
+        },
+        {
           path: 'club/:clubId',
           element: (
             <Suspense fallback={<PageLoadingFallback />}>
               <ClubRedirectPage />
+            </Suspense>
+          ),
+        },
+        {
+          path: 'club/:clubId/last-year',
+          element: (
+            <Suspense fallback={<PageLoadingFallback />}>
+              <ClubRedirectPage subpath="/last-year" />
             </Suspense>
           ),
         },

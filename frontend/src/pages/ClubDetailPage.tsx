@@ -1375,6 +1375,12 @@ const ClubDetailPage: React.FC = () => {
                   title: 'Multi-year history',
                   meta: 'Every program year for this club',
                 },
+                {
+                  id: 'last-year',
+                  to: `/district/${districtId}/club/${clubId}/last-year${location.search}`,
+                  title: 'This year and last year',
+                  meta: 'Your next step, against the same month last year',
+                },
                 // The phone hero keeps "Contact on toastmasters.org" only;
                 // the club's own site is a row here. Same filtered URL as
                 // the hero (never a meeting link, #1879).

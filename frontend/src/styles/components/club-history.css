@@ -291,3 +291,7 @@
     min-height: 3em;
   }
 }
+
+.club-hero__history-link + .club-hero__history-link {
+  margin-inline-start: 1.25rem;
+}
