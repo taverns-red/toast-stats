@@ -85,7 +85,7 @@ function clean(value: string | undefined): string | null {
  * carry a passcode; the "Contact on toastmasters.org" link is the way in.
  *
  * TI's Find-A-Club puts the link wherever the club typed it — on prod it is
- * `address.street` (D61 1009147: `https://us02web.zoom.us/j/…`; 7396993 adds
+ * `address.street` (`https://us02web.zoom.us/j/…`, sometimes with
  * `MtgID: … Passcode:…`), not `website`. So every free-text field passes
  * through this check, not just the website. Matches with or without a scheme.
  */
@@ -133,7 +133,7 @@ export function formatMeetingTime(time: string): string {
 
 /**
  * #2069 — `clean` with every link removed: any URL or URL-like token, with
- * or without a scheme (club 977's street is "Zoom Link: bit.ly/…, <street>";
+ * or without a scheme (one shape is "Zoom Link: bit.ly/…, <street>";
  * a shortener hides where it goes), and the "Zoom Link:" label before one.
  * The same `scrubPlaceText` the collector applies (#2157: meeting
  * credentials too), so files published before the collector change show

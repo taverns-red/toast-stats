@@ -30,7 +30,7 @@
           "lng": -76.501
         },
         "address": {
-          "street": "790 Example Street, Sample Building ",
+          "street": "999 Example Street, Sample Building ",
           "city": "Kingston",
           "region": "ON",
           "postalCode": "K0K 0A1",
@@ -67,7 +67,7 @@
           "lng": -76.502
         },
         "address": {
-          "street": "2 Sample Ave",
+          "street": "9 Sample Ave",
           "city": "Kingston ",
           "region": "ON",
           "postalCode": "K0K 0B2",
@@ -103,7 +103,7 @@
           "lng": -76.504
         },
         "address": {
-          "street": "100 Placeholder Ave",
+          "street": "99 Placeholder Ave",
           "city": "Kingston",
           "region": "ON",
           "postalCode": "K0K 0C3",
@@ -354,7 +354,7 @@
           "lng": -76.501
         },
         "address": {
-          "street": "790 Example Street, Sample Building ",
+          "street": "999 Example Street, Sample Building ",
           "city": "Kingston",
           "region": "ON",
           "postalCode": "K0K 0A1",
@@ -400,7 +400,7 @@
           "lng": -76.502
         },
         "address": {
-          "street": "2 Sample Ave",
+          "street": "9 Sample Ave",
           "city": "Kingston ",
           "region": "ON",
           "postalCode": "K0K 0B2",
@@ -445,7 +445,7 @@
           "lng": -76.504
         },
         "address": {
-          "street": "100 Placeholder Ave",
+          "street": "99 Placeholder Ave",
           "city": "Kingston",
           "region": "ON",
           "postalCode": "K0K 0C3",

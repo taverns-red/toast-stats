@@ -30,7 +30,7 @@
           "lng": -118.501
         },
         "address": {
-          "street": "4095 Example Ave",
+          "street": "9999 Example Ave",
           "city": "Culver City",
           "region": "CA",
           "postalCode": "00000",
@@ -67,7 +67,7 @@
           "lng": -118.502
         },
         "address": {
-          "street": "6666 Sample Valley Circle",
+          "street": "9999 Sample Valley Circle",
           "city": "Culver City",
           "region": "CA",
           "postalCode": "00000-0000",

@@ -77,7 +77,7 @@ describe('stripLinks (#2069)', () => {
   })
 
   it.each([
-    '790 Example Street, Sample Building',
+    '999 Example Street, Sample Building',
     '23300 10th Sample Ave W',
     'Suite 5/6, 100 Example St. W.',
     'St. Louis Hall, Room 2B',

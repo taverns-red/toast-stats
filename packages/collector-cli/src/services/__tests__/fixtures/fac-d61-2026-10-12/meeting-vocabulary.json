@@ -110,13 +110,13 @@
   {
     "MeetingDay": "Tuesdays",
     "MeetingTime": "6:30pm",
-    "Location": "Scotia Bank Building <br>8th Floor (use elevator)",
+    "Location": "Sample Bank Building <br>8th Floor (use elevator)",
     "AllowsVirtualAttendance": true
   },
   {
     "MeetingDay": "Thursday",
     "MeetingTime": "12:00 pm",
-    "Location": "99 Example Street, Room 509-B<br>Phase 1, Place du Portage",
+    "Location": "99 Example Street, Room 509-B<br>Phase 1, Place de l'Exemple",
     "AllowsVirtualAttendance": true
   },
   {
@@ -266,7 +266,7 @@
   {
     "MeetingDay": "Monday",
     "MeetingTime": "6:30 pm",
-    "Location": "Room MB4.206<br>John Molson Building, Concordia University",
+    "Location": "Room MB4.206<br>John Example Building, Sample University",
     "AllowsVirtualAttendance": false
   },
   {
@@ -308,7 +308,7 @@
   {
     "MeetingDay": "Thursday",
     "MeetingTime": "12:05 p.m.",
-    "Location": "Chalk River Laboratories<br>Building 350",
+    "Location": "Sample River Laboratories<br>Building 350",
     "AllowsVirtualAttendance": true
   },
   {
@@ -350,7 +350,7 @@
   {
     "MeetingDay": "Tuesday",
     "MeetingTime": "7:00 pm",
-    "Location": "Victoria Hall, 2nd floor",
+    "Location": "Example Hall, 2nd floor",
     "AllowsVirtualAttendance": false
   },
   {
@@ -392,7 +392,7 @@
   {
     "MeetingDay": "1st & 3rd Thursday",
     "MeetingTime": "7:00 pm",
-    "Location": "Raina Mall, Sanders Street Entrance <br>Next to Sigma Computers",
+    "Location": "Sample Mall, Example Street Entrance <br>Next to Sample Computers",
     "AllowsVirtualAttendance": true
   },
   {
@@ -452,7 +452,7 @@
   {
     "MeetingDay": "Tues.",
     "MeetingTime": "12:00 p.m.",
-    "Location": "Public service building<br>local 3.385",
+    "Location": "Sample service building<br>local 3.385",
     "AllowsVirtualAttendance": true
   },
   {
@@ -500,7 +500,7 @@
   {
     "MeetingDay": "Wednesdays",
     "MeetingTime": "7PM-weekly alternating virtual/in-person",
-    "Location": "Salle du Monastere<br>5th floor",
+    "Location": "Salle de l'Exemple<br>5th floor",
     "AllowsVirtualAttendance": true
   },
   {
@@ -614,7 +614,7 @@
   {
     "MeetingDay": "1st & 3rd Tuesdays of the month",
     "MeetingTime": "6:00 PM (EST)",
-    "Location": "https://example.toastmastersclubs.org/<br>4th floor, Blue Section, Esdras-Minville Meeting Room",
+    "Location": "https://example.toastmastersclubs.org/<br>4th floor, Blue Section, Jean-Exemple Meeting Room",
     "AllowsVirtualAttendance": false
   },
   {
@@ -626,7 +626,7 @@
   {
     "MeetingDay": "Mardi",
     "MeetingTime": "19 h",
-    "Location": "Maison des associations<br> Local 102,rez-de-chaussee",
+    "Location": "Maison des exemples<br> Local 102,rez-de-chaussee",
     "AllowsVirtualAttendance": false
   },
   {
@@ -650,7 +650,7 @@
   {
     "MeetingDay": "Wed.",
     "MeetingTime": "7:00 p.m",
-    "Location": "Pavillion Palasis-Prince - Rm. 1609<br>Pavillon Alphonse-Desjardins",
+    "Location": "Pavillion Exemple-Prince - Rm. 1609<br>Pavillon Alphonse-Exemple",
     "AllowsVirtualAttendance": true
   },
   {
@@ -668,7 +668,7 @@
   {
     "MeetingDay": "Monday",
     "MeetingTime": "7:00 pm",
-    "Location": "Cégep Trois-Rivières, local SA-3110",
+    "Location": "Cégep Trois-Exemples, local SA-3110",
     "AllowsVirtualAttendance": false
   },
   {
@@ -692,7 +692,7 @@
   {
     "MeetingDay": "Thursday",
     "MeetingTime": "6:55 am - 8:00 am",
-    "Location": "Cafe Church Kingston<br>Suite 200 (entry by Queen Street)",
+    "Location": "Cafe Church Sample<br>Suite 200 (entry by Example Street)",
     "AllowsVirtualAttendance": true
   },
   {
@@ -704,7 +704,7 @@
   {
     "MeetingDay": "Wednesdays",
     "MeetingTime": "11:45 am - 1pm",
-    "Location": "St. Lawrence College - Room 13040<br>Contact club for Zoom meeting information",
+    "Location": "St. Sample College - Room 13040<br>Contact club for Zoom meeting information",
     "AllowsVirtualAttendance": true
   },
   {
@@ -716,7 +716,7 @@
   {
     "MeetingDay": "Tuesday",
     "MeetingTime": "7:00 PM",
-    "Location": "Centre communautaire Jean-Paul Campeau<br>Room 101",
+    "Location": "Centre communautaire Jean-Paul Exemple<br>Room 101",
     "AllowsVirtualAttendance": false
   },
   {
@@ -752,7 +752,7 @@
   {
     "MeetingDay": "Wednesdays",
     "MeetingTime": "12:00pm",
-    "Location": "CAE Sim Cafe, 1G22<br>Online, contact us for the MS Teams private link",
+    "Location": "Sample Sim Cafe, 1G22<br>Online, contact us for the MS Teams private link",
     "AllowsVirtualAttendance": true
   },
   {
@@ -896,7 +896,7 @@
   {
     "MeetingDay": "1st & 3rd Wednesday",
     "MeetingTime": "9:30 am - 10:30 am",
-    "Location": "Montreal General Hospital<br>L7-140",
+    "Location": "Sample General Hospital<br>L7-140",
     "AllowsVirtualAttendance": false
   },
   {
@@ -932,7 +932,7 @@
   {
     "MeetingDay": "Wednesdays",
     "MeetingTime": "7:30 AM",
-    "Location": "Espace Ax.c<br>3rd floor / 3e etage",
+    "Location": "Espace Ex.c<br>3rd floor / 3e etage",
     "AllowsVirtualAttendance": false
   },
   {

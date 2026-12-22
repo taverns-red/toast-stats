@@ -2,9 +2,9 @@
 
 `meeting-vocabulary.json` holds `MeetingDay`, `MeetingTime`, `Location` and
 `AllowsVirtualAttendance` rows in the shape of a Find-A-Club response. Club ids,
-names and every other field are omitted. The building numbers and street names
-in the free text are made up, venue names are kept, and contact and access data
-use placeholders:
+names and every other field are omitted. In the free text, building numbers,
+street names, and venue names beside a room, floor, suite or street are made up.
+Other venue names are kept. Contact and access data use placeholders:
 
 - emails → `club-contact@example.org`
 - phone numbers → `555-0100`

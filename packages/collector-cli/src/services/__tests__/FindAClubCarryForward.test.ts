@@ -243,7 +243,7 @@ describe('carryForwardFac — carried text is scrubbed like fresh FAC (#2157, #2
     const club = rows(prior, 'clubs')[0]!
     club['address'] = {
       ...(club['address'] as Row),
-      street: '790 Example Street, call 613-555-0142',
+      street: '999 Example Street, call 613-555-0142',
       city: 'Kingston Passcode: 482913',
     }
     club['meetingTime'] = '7:30 pm https://us02web.zoom.us/j/00000000000'

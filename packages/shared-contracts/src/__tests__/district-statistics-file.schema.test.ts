@@ -172,7 +172,7 @@ describe('ScrapedRecordSchema validation', () => {
         isProspective: false,
         coordinates: { lat: 44.23, lng: -76.48 },
         address: {
-          street: '120 Example St E',
+          street: '999 Example St E',
           city: 'Kingston',
           region: 'ON',
           postalCode: 'K0K 0E5',

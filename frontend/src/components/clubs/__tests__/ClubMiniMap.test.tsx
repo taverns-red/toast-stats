@@ -58,7 +58,7 @@ const renderMap = (props: Partial<Parameters<typeof ClubMiniMap>[0]> = {}) =>
         clubId="9999920"
         clubName="90 Elgin Toastmasters"
         clubs={CLUBS}
-        place="90 Example Street, Ottawa, ON"
+        place="99 Example Street, Ottawa, ON"
         heroPainted
         {...props}
       />
@@ -90,7 +90,7 @@ describe('ClubMiniMap', () => {
   it('shows where the club meets as text, never colour or position alone', () => {
     renderMap()
     expect(
-      screen.getByText('90 Example Street, Ottawa, ON')
+      screen.getByText('99 Example Street, Ottawa, ON')
     ).toBeInTheDocument()
   })
 

@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { gitEnv } from './gitEnv'
 
 const ROOT = resolve(__dirname, '../../..')
 
@@ -259,6 +260,7 @@ function report(file: string, text: string, pinned = PINNED): string[] {
 describe('test data and documents use made-up addresses (#3593)', () => {
   const tracked = execFileSync('git', ['ls-files', '-z'], {
     cwd: ROOT,
+    env: gitEnv(),
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
   })
@@ -381,6 +383,7 @@ describe('test data and documents use made-up addresses (#3593)', () => {
   it('hashes the way Git does', () => {
     const git = execFileSync('git', ['hash-object', '--stdin'], {
       input: 'café\n',
+      env: gitEnv(),
       encoding: 'utf8',
     }).trim()
     expect(blobHash('café\n')).toBe(git)

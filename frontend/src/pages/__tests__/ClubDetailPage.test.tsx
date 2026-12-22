@@ -72,7 +72,7 @@ vi.mock('../../hooks/useDistrictData', () => ({
 }))
 
 /** Shared by the input and the check that it is never rendered. */
-const MADE_UP_STREET = '790 Example Street'
+const MADE_UP_STREET = '999 Example Street'
 
 const baseMockClub = {
   clubId: '00000912',
@@ -647,7 +647,7 @@ describe('ClubDetailPage (#208)', () => {
         allClubs: [
           {
             ...baseMockClub,
-            address: { street: '790 Example Street', city: 'Kingston' },
+            address: { street: '999 Example Street', city: 'Kingston' },
             meetingDay: 'Tuesday',
             meetingTime: '7:30 pm',
             allowsVirtualAttendance: true,
@@ -1219,7 +1219,7 @@ describe('club page primitives (#1843)', () => {
   const located = {
     ...baseMockClub,
     coordinates: { lat: 45.501, lng: -75.502 },
-    address: { street: '90 Example Street', city: 'Ottawa', region: 'ON' },
+    address: { street: '99 Example Street', city: 'Ottawa', region: 'ON' },
   }
   const neighbour = {
     ...baseMockClub,

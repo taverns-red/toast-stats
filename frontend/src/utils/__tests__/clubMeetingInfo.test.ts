@@ -25,7 +25,7 @@ import {
 const LIVE_SHAPE = {
   clubId: '9916',
   address: {
-    street: '790 Example Street, Sample Building ',
+    street: '999 Example Street, Sample Building ',
     city: 'Kingston',
     region: 'ON',
     postalCode: 'K0K 0A1',
@@ -42,8 +42,8 @@ const LIVE_SHAPE = {
 
 describe('toastmastersClubPageUrl', () => {
   it('links to the club page on toastmasters.org with the 8-digit padded id', () => {
-    // Format verified live 2026-10-11: /Find-a-Club/00009916 resolves to the club,
-    // an unknown id renders "Club not found".
+    // The URL format was verified live 2026-10-11 (an unknown id renders
+    // "Club not found"). The number here is made up.
     expect(toastmastersClubPageUrl('9916')).toBe(
       'https://www.toastmasters.org/Find-a-Club/00009916'
     )
@@ -403,7 +403,7 @@ describe('buildClubMeetingInfo — no link of any kind in the place (#2069)', ()
         ...LIVE_SHAPE,
         address: {
           ...LIVE_SHAPE.address,
-          street: `Zoom Link: ${link}, 790 Example Street`,
+          street: `Zoom Link: ${link}, 999 Example Street`,
         },
         meetingDay: `Tuesday ${link}`,
         meetingTime: `7:30 pm (${link})`,

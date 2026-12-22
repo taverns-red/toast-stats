@@ -52,7 +52,7 @@ Key constraints:
     "Name": "South Suburban Toastmasters ",
   },
   "Address": {
-    "Street": "2630 W Example Ave, Ste 100",
+    "Street": "9999 W Example Ave, Ste 999",
     "City": "Littleton",
     "PrimaryRegion": { "Value": "CO" }, // state / province code
     "PrimaryRegionDescription": "Colorado",
@@ -77,7 +77,7 @@ Key constraints:
   "AllowsVirtualAttendance": false,
   "IsProspective": false, // club-in-formation flag
   "HasUpcomingEvent": false,
-  "Location": "TOAST Fine Food and Coffee<br>...",
+  "Location": "Sample Fine Food and Coffee<br>...",
   "Note": "",
   "Restriction": [], // gendered / age / language restrictions
 }

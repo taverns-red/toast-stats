@@ -19,7 +19,7 @@ const realClub = {
     Name: 'South Suburban Toastmasters ',
   },
   Address: {
-    Street: '2630 W Example Ave, Ste 100',
+    Street: '9999 W Example Ave, Ste 999',
     City: 'Littleton',
     PrimaryRegion: { Value: 'CO' },
     PrimaryRegionDescription: 'Colorado',
@@ -39,7 +39,7 @@ const realClub = {
   FacebookLink: 'https://www.facebook.com/SouthSuburbanTM9914',
   TwitterLink: null,
   IsProspective: false,
-  Location: 'TOAST Fine Food and Coffee',
+  Location: 'Sample Fine Food and Coffee',
   MeetingDay: 'Thursday',
   MeetingTime: '7:00 am ',
   HasUpcomingEvent: false,
@@ -171,7 +171,7 @@ describe('normaliseTiClub', () => {
       ...realClub,
       Address: {
         ...realClub.Address,
-        Street: 'In-Person last Thurs. of the month, 350 Example Dr., room 100',
+        Street: 'In-Person last Thurs. of the month, 999 Example Dr., room 999',
       },
       Location:
         'Online. Click "Contact Club" above to <br>register and receive a Zoom link. ',
@@ -200,8 +200,8 @@ describe('normaliseTiClub', () => {
     expect(result?.meetingTime).toBe('7:00 pm')
   })
 
-  // #2157 — club 7893475 (D02) typed its meeting passcode into its CITY.
-  // Value redacted; the shape is "<city> Passcode: <digits>".
+  // #2157 — a meeting passcode typed into a CITY.
+  // Value made up; the shape is "<city> Passcode: <digits>".
   it('scrubs a meeting credential out of the city at ingest (#2157)', () => {
     const result = normaliseTiClub({
       ...realClub,

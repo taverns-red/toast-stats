@@ -30,7 +30,7 @@
           "lng": -122.501
         },
         "address": {
-          "street": "140 New Example St",
+          "street": "999 New Example St",
           "city": "San Francisco",
           "region": "CA",
           "postalCode": "00000",
@@ -67,7 +67,7 @@
           "lng": -122.502
         },
         "address": {
-          "street": "3391 Sample Rd",
+          "street": "9999 Sample Rd",
           "city": "Palo Alto",
           "region": "CA",
           "postalCode": "00000",

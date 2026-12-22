@@ -113,7 +113,7 @@ const snapshotClub = {
   areaName: 'Area 23',
   charterDate: '2019-04-30',
   address: {
-    street: '90 Example Street',
+    street: '99 Example Street',
     city: 'Ottawa',
     region: 'ON',
     postalCode: 'K0K 0D4',
