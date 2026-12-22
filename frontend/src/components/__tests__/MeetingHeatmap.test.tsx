@@ -227,3 +227,46 @@ describe('MeetingHeatmap', () => {
       expect(el.getAttribute('style')).not.toMatch(/#|rgb|hsl|color/i)
   })
 })
+
+describe('MeetingHeatmap: a meeting place, may also meet online (#3458)', () => {
+  const place: MeetingClub = {
+    clubId: '1',
+    clubName: 'Place',
+    allowsVirtualAttendance: true,
+    namesMeetingPlace: true,
+    meetingSchedule: [{ day: 'Monday', startTime: '19:00' }],
+  }
+  const show = (mode: MeetingMode, selection: MeetingSelection | null) =>
+    render(
+      <MemoryRouter>
+        <MeetingHeatmap
+          clubs={[place]}
+          districtId="61"
+          mode={mode}
+          selection={selection}
+          mapContext={{}}
+        />
+      </MemoryRouter>
+    )
+
+  it('words the count truthfully and labels the club', () => {
+    show('in-person', { day: 'Monday', hour: 19 })
+    expect(
+      screen.getByText('In person, or has a meeting place')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Has a meeting place, may also meet online')
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('meeting-evening-gaps')).toHaveTextContent(
+      'The in-person count includes 1 club that has a meeting place and may also meet online.'
+    )
+    expect(screen.queryByText(/don.t say how they meet/)).toBeNull()
+  })
+
+  it('says why the Online view leaves it out', () => {
+    show('online', null)
+    expect(screen.getByTestId('meeting-evening-gaps')).toHaveTextContent(
+      '1 club has a meeting place and may also meet online. Its listing doesn’t say how, so it is left out of this view.'
+    )
+  })
+})

@@ -195,3 +195,33 @@ describe('RollupMeetingHeatmap', () => {
       expect(el.getAttribute('style')).not.toMatch(/#|rgb|hsl|color/i)
   })
 })
+
+describe('RollupMeetingHeatmap: a meeting place, may also meet online (#3458)', () => {
+  const raw = structuredClone(recorded) as unknown as {
+    districts: Record<string, Record<string, unknown>>
+  }
+  for (const district of Object.values(raw.districts)) {
+    district['placeMaybeOnline'] = {
+      clubs: 1,
+      modeNotStated: 1,
+      counts: Array.from({ length: 7 }, () => Array<number>(24).fill(0)),
+      noTime: [0, 0, 0, 0, 0, 0, 0],
+    }
+  }
+  const added = parseMeetingTimes(raw)!
+
+  it('words the in-person count truthfully', () => {
+    renderBody({ v: added, mode: 'in-person' })
+    expect(
+      screen.getAllByText('In person, or has a meeting place').length
+    ).toBeGreaterThan(1)
+    expect(screen.getByTestId('meeting-evening-gaps')).toHaveTextContent(
+      /The in-person count includes \d+ clubs? that (has|have) a meeting place/
+    )
+  })
+
+  it('keeps the old wording for a recorded file', () => {
+    renderBody({ mode: 'in-person' })
+    expect(screen.queryByText(/has a meeting place/i)).toBeNull()
+  })
+})
