@@ -11,9 +11,9 @@
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import * as path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { Storage } from '@google-cloud/storage'
 import { parseSavedPlan } from './lib/dataRestorePlan.js'
+import { isMain } from './lib/isMain.js'
 import { censusObjects } from './lib/gcsMedia.js'
 import { restoreCensus, restoredDates } from './lib/restoreCensus.js'
 import type { CensusObject } from './lib/locationCensus.js'
@@ -76,7 +76,7 @@ export async function main(
   if (!result.ok) process.exitCode = 1
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   main(process.argv.slice(2)).catch((err: unknown) => {
     // Name only: a message can quote object text, which must not reach CI logs.
     console.error(

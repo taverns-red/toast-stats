@@ -25,6 +25,7 @@ import {
   ClubsByRegionWorldPointsSchema,
   ClubsByRegionWorldSchema,
   PerDistrictDataSchema,
+  roundCoordinate,
 } from '@taverns-red/shared-contracts'
 import {
   countKeys,
@@ -61,19 +62,16 @@ import {
 export const STREET_BACKUP_PREFIX = 'street-3593-'
 
 /**
- * A rebuild reads full-precision coordinates, so rounding past files before
- * the writer rounds would be undone. The forward rounding change flips this,
- * and replaces {@link round3} with its shared helper.
+ * A rebuild reads full-precision coordinates, so rounding past files is only
+ * safe while the writer rounds too (#3615).
  */
-export const FORWARD_ROUNDING_MERGED: boolean = false
+export const FORWARD_ROUNDING_MERGED: boolean = true
 
 /**
  * The date (YYYY-MM-DD, UTC) the post-restore census (./restoreCensus.ts)
  * started failing on a street or a long coordinate; null is off.
  */
 export const POST_RESTORE_CHECK_SINCE: string | null = null
-
-const round3 = (n: number): number => Math.round(n * 1000) / 1000
 
 export const STREET_FAMILIES = [
   'district',
@@ -180,7 +178,7 @@ const allowed = (c: LeafChange, opts: DiffOptions): boolean => {
     opts.roundCoordinates &&
     isCoordinatePath(c.path) &&
     typeof c.before === 'number' &&
-    c.after === round3(c.before)
+    c.after === roundCoordinate(c.before)
   )
 }
 
@@ -199,7 +197,9 @@ function transform(value: unknown, round: boolean): unknown {
         const tuple = round && parent === 'points' && Array.isArray(x)
         return tuple
           ? x.map((y, i) =>
-              (i === 1 || i === 2) && typeof y === 'number' ? round3(y) : y
+              (i === 1 || i === 2) && typeof y === 'number'
+                ? roundCoordinate(y)
+                : y
             )
           : walk(x, parent)
       })
@@ -209,7 +209,7 @@ function transform(value: unknown, round: boolean): unknown {
     for (const [k, child] of Object.entries(v)) {
       if (parent === 'address' && k === 'street') continue
       if (round && (k === 'lat' || k === 'lng') && typeof child === 'number') {
-        entries.push([k, round3(child)])
+        entries.push([k, roundCoordinate(child)])
         continue
       }
       const next = walk(child, k)

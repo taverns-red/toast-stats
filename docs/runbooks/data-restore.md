@@ -1181,9 +1181,15 @@ gh workflow run street-rewrite.yml --ref main -f target=staging -f dry_run=false
 5. More than 13 days have passed since that date, unless the repository variable `DATA_AUTO_RESTORE` is `off` or `dry-run`. Re-running the failed jobs of an older run uses the old workflow, which restores with no census. An empty or unknown value counts as `execute`.
 6. The owner has granted the pipeline identity `objectCreator` on the `street-3593-` backup prefix.
 
+Whoever reviews the pull request that sets `POST_RESTORE_CHECK_SINCE` checks that date against the merge date. An earlier date shortens the 13-day wait.
+
+Do not set `DATA_AUTO_RESTORE` to `execute` until more than 13 days after `POST_RESTORE_CHECK_SINCE`. The job checks the variable only when a rewrite starts.
+
 The first prod write is one date. Do the restore test below on it before any wider run.
 
-The job also refuses to start while a data-pipeline run is queued or in progress, because it would share that run's queue. Start it again afterwards.
+The job also refuses to start while a data-pipeline run is queued or in progress, because it would share that run's queue. Start it again afterwards. Do not start it close to 05:00 Toronto time, when the daily run is due: the daily would wait behind it.
+
+A dry run over every date reads about 258,000 objects. Its run time has not been measured, and the job stops at 300 minutes. Run it in date ranges if that is not enough.
 
 ### After a restore: run the rewrite again
 
@@ -1205,28 +1211,44 @@ Then run the census in step 6b for the same dates.
 
 Every overwritten generation stays in prod soft delete for 30 days (staging: 7). The restore planner has no content check.
 
-- **Automatic restore.** It picks a pre-rewrite generation only when its window spans the rewrite. The one way in is re-running failed jobs, data smoke included, of a run that promoted before the rewrite, within 13 days of it. Start a new run instead.
+- **Automatic restore.** It picks a pre-rewrite generation only when its window spans the rewrite. The one way in is re-running failed jobs, data smoke included, of a run that promoted before the rewrite, within 13 days of it. Start a new run instead of re-running failed jobs.
 - **Manual planner** (step 2). The same happens with `--since` before the rewrite and `--until` after it.
 - **By hand.** A hand-run `gcloud storage restore` can republish any older generation.
 
 `streetRewrite.test.ts` pins the planner cases. The census in step 6b, and the same census after the automatic restore (a step in the execute job), catch what comes back.
 
+The execute job has a 30-minute limit, the census included. If the restore itself uses all of it, the census does not run and nothing reports it. Run step 6b by hand then.
+
 ### Restore test, on the one-date run
 
-Use the run's id and the backup stamp from its summary.
+Use the run's id and the backup stamp from its summary. First copy 3 backups aside and compare them:
 
 ```bash
 WORK=$(mktemp -d)
 gh run download <run-id> -n street-rewrite-<run-id> -D "$WORK"
 awk -F, 'NR>1 && $10!="" {print $11, $1, $9}' "$WORK/street-rewrite-objects.csv" | head -3 |
   while read -r backup path md5; do
+    original="gs://toast-stats-backups-ca/$backup"
     copy="gs://toast-stats-backups-ca/street-3593-<stamp>/restore-test/$path"
-    gcloud storage cp "gs://toast-stats-backups-ca/$backup" "$copy"
-    echo "$path expected $md5 got $(gcloud storage objects describe "$copy" --format='value(md5_hash)')"
+    gcloud storage cp "$original" "$copy"
+    echo "$path expected md5 $md5"
+    gcloud storage objects describe "$original" --format='value(md5_hash,content_encoding,cache_control)'
+    gcloud storage objects describe "$copy" --format='value(md5_hash,content_encoding,cache_control)'
   done
 ```
 
-All three must match. The same md5 means the same bytes as the file before the rewrite.
+For each file the two lines must match, and the md5 must be the expected one. The same md5 means the same bytes as before the rewrite.
+
+Then put one object back for real, over the live one, only if it has not changed since the rewrite:
+
+```bash
+read -r backup path generation < <(awk -F, 'NR>1 && $10!="" {print $11, $1, $10}' "$WORK/street-rewrite-objects.csv" | head -1)
+gcloud storage cp "gs://toast-stats-backups-ca/$backup" "gs://toast-stats-data-ca/$path" --if-generation-match="$generation"
+gcloud storage objects describe "gs://toast-stats-data-ca/$path" --format='value(md5_hash,content_encoding,cache_control)'
+gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*'
+```
+
+The line must match the backup's. That file now holds its street again, so run the rewrite for its date once more.
 
 ### Put every backup copy back
 
@@ -1241,8 +1263,21 @@ gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*'
 
 A `FAILED` object changed after the rewrite; look at it before you overwrite it. Repeat for each run's CSV.
 
-If a run was killed and left no CSV, copy its whole prefix back. This overwrites whatever is live, including anything published since:
+#### A run that left no CSV
+
+A killed run may leave none. Its backup prefix still lists every object it was about to write, so use the restore planner, which checks generations. It works for 13 days after the run.
 
 ```bash
-gcloud storage cp -r "gs://toast-stats-backups-ca/street-3593-<stamp>/prod/*" gs://toast-stats-data-ca/
+PROD=gs://toast-stats-data-ca
+WORK=$(mktemp -d)
+gcloud storage ls "gs://toast-stats-backups-ca/street-3593-<stamp>/prod/**" |
+  sed 's#^gs://toast-stats-backups-ca/street-3593-<stamp>/prod/##' > "$WORK/paths.txt"
 ```
+
+Then follow step 2 with `--since` set to when the run's "Remove streets" step began and `--until` to when it stopped, review the plan, and apply it as in step 4 (`scripts/plan-data-restore.ts --execute`). A file that was backed up and never written comes out as `noop`. Purge the CDN afterwards:
+
+```bash
+gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*'
+```
+
+After 13 days there is no guarded bulk path. The backups stay for 90 days; decide with the owner how to put them back.

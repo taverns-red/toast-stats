@@ -20,9 +20,9 @@
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import * as path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { Storage } from '@google-cloud/storage'
 import { locationRewriteBucket } from './lib/gcsMedia.js'
+import { isMain } from './lib/isMain.js'
 import type { CensusSummary } from './lib/locationCensus.js'
 import { BACKUP_BUCKET, type RewriteIo } from './lib/locationRewrite.js'
 import {
@@ -157,7 +157,7 @@ export async function main(
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   main(process.argv.slice(2)).catch((err: unknown) => {
     // Name only: a message can quote object text, which must not reach CI logs.
     console.error(
