@@ -66,20 +66,23 @@ describe('meetsOnlyOnline (#2160)', () => {
     ).toBe(false)
   })
 
-  it('falls back to a city of "Virtual" / "Online" only when no meeting mode is known', () => {
+  it('does not read the city when no meeting mode is known (#3458)', () => {
     const noMode = (city: string): ClubLocationInput => ({
       clubId: '1633651',
       coordinates: { lat: 30.2, lng: -97.7 },
       address: { city, country: 'United States' },
       allowsVirtualAttendance: true,
     })
-    expect(meetsOnlyOnline(noMode('Virtual'))).toBe(true)
-    expect(meetsOnlyOnline(noMode('Online'))).toBe(true)
-    expect(meetsOnlyOnline(noMode('Austin'))).toBe(false)
-    // A known in-person schedule wins over the place text.
-    expect(
-      meetsOnlyOnline(club('5829986', 'Virtual', 37.24, -121.79, ['in-person']))
-    ).toBe(false)
+    expect(meetsOnlyOnline(noMode('Virtual'))).toBe(false)
+    expect(meetsOnlyOnline(noMode('Online'))).toBe(false)
+  })
+
+  it('is false when any entry has no mode (#3458)', () => {
+    const mixed: ClubLocationInput = {
+      ...club('1', 'Goshen', 41.4, -74.3, ['online']),
+      meetingSchedule: [{ mode: 'online' }, {}],
+    }
+    expect(meetsOnlyOnline(mixed)).toBe(false)
   })
 })
 

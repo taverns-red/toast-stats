@@ -4,6 +4,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import { clubMeetingFormat } from '@taverns-red/shared-contracts'
+import { carryForwardFac } from '../FindAClubCarryForward.js'
+import { mergeFacIntoSnapshot } from '../FindAClubMerger.js'
 import { normaliseTiClub } from '../FindAClubService.js'
 import {
   parseMeetingFormat,
@@ -346,4 +348,145 @@ describe('a Location with nothing in it is blank', () => {
       )
     }
   )
+})
+
+describe('the online-only flag needs every entry to say online', () => {
+  const merged = (listing: Record<string, unknown>) => {
+    const result = mergeFacIntoSnapshot(
+      {
+        districtId: '99',
+        data: {
+          clubPerformance: [{ 'Club Number': '99999903' }],
+          clubs: [{ clubId: '99999903' }],
+        },
+      },
+      {
+        Clubs: [
+          {
+            Identification: { Id: { Value: '99999903' } },
+            Address: {
+              City: 'Sampleton',
+              Coordinates: { Latitude: 45.4, Longitude: -75.7 },
+            },
+            AllowsVirtualAttendance: true,
+            ...listing,
+          },
+        ],
+      }
+    )
+    return (result.snapshot.data?.['clubs'] as Record<string, unknown>[])[0]!
+  }
+
+  it('is set when every entry is online', () => {
+    expect(merged({ MeetingDay: 'Tuesday', Location: 'Online' })).toMatchObject(
+      {
+        meetsOnline: true,
+      }
+    )
+  })
+
+  it('is not set when one entry has no mode', () => {
+    const club = merged({
+      MeetingDay: '1st Tuesday online, 3rd Tuesday',
+      Location: 'City Hall',
+    })
+    expect(club).not.toHaveProperty('meetsOnline')
+    expect(club).toHaveProperty('coordinates')
+  })
+
+  it('does not come from a city of "Online"', () => {
+    const club = merged({
+      MeetingDay: 'Tuesday',
+      Location: 'City Hall',
+      Address: { City: 'Online' },
+    })
+    expect(club).not.toHaveProperty('meetsOnline')
+  })
+
+  it('reads online beside an entry with no mode as unknown', () => {
+    expect(clubMeetingFormat([{ mode: 'online' }, {}])).toBe('unknown')
+  })
+})
+
+describe('an audience after an online word is not a venue', () => {
+  it.each([
+    'Online, open to the whole community',
+    'Online - open to university students',
+    'En ligne, ouvert aux étudiants de l’université',
+  ])('%j is online', location => {
+    expect(formatOf({ location, allowsVirtualAttendance: true })).toBe('online')
+  })
+})
+
+describe('"Hybrid" before a building word still says hybrid', () => {
+  it.each([
+    'Hybrid Community Centre',
+    'Hybrid<br>Community Centre',
+    'Hybrid\nCommunity Centre',
+    'Zoom\nCommunity Hall',
+  ])('%j', location => {
+    expect(formatOf({ location, allowsVirtualAttendance: true })).toBe('hybrid')
+  })
+})
+
+describe('Street words count for a bare venue with the flag on', () => {
+  it.each([
+    ['In person at 123 Main St', 'in-person'],
+    ['Hybrid, 123 Main St', 'hybrid'],
+    ['123 Main St', 'unknown'],
+  ])('%j → %s', (street, format) => {
+    expect(
+      formatOf({
+        location: 'City Hall',
+        street,
+        allowsVirtualAttendance: true,
+      })
+    ).toBe(format)
+  })
+})
+
+describe('"a distance of" and "a distance from" are not online', () => {
+  it.each(['of two blocks', 'from the station'])('a distance %s', rest => {
+    expect(
+      formatOf({
+        location: `City Hall<br>a distance ${rest}`,
+        allowsVirtualAttendance: false,
+      })
+    ).toBe('in-person')
+  })
+})
+
+describe('a line that names a weekday applies to that day only', () => {
+  it.each([
+    '1st Monday in person<br>Wednesday online',
+    '1st Monday in person / Wednesday online',
+  ])('%j', location => {
+    const entries = parse({ meetingDay: 'Monday and Wednesday', location })
+    expect(entries.map(e => [e.day, e.mode, e.weeksOfMonth])).toEqual([
+      ['Monday', 'in-person', [1]],
+      ['Wednesday', 'online', undefined],
+    ])
+  })
+})
+
+describe('meetingFormat is carried forward over a rebuild', () => {
+  it('keeps it on the rebuilt club', () => {
+    const club = { clubId: '99999904' }
+    const prior = {
+      districtId: '99',
+      data: {
+        clubs: [{ ...club, meetingFormat: 'online' }],
+        clubPerformance: [],
+        prospectiveClubs: [],
+      },
+    }
+    const rebuilt = {
+      districtId: '99',
+      data: { clubs: [{ ...club }], clubPerformance: [] },
+    }
+    const out = carryForwardFac(rebuilt as never, prior as never).snapshot
+    expect((out.data as { clubs: unknown[] }).clubs[0]).toMatchObject({
+      meetingFormat: 'online',
+    })
+  })
 })
