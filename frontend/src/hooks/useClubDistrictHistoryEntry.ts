@@ -35,20 +35,27 @@ export function useClubDistrictHistoryEntry(
   history: ClubDistrictHistoryClub | null
   isLoading: boolean
   isShardAvailable: boolean
+  refetch: () => void
 } {
   const shardKey = clubId ? clubDistrictHistoryShardKey(clubId) : null
-  const { data, isPending } = useQuery({
+  const {
+    data,
+    isPending,
+    refetch: refetchShard,
+  } = useQuery({
     ...clubDistrictHistoryShardQuery(shardKey ?? 'none'),
     enabled: enabled && shardKey !== null,
   })
   // TanStack's `isPending` is "no data and no error yet" — true for a
   // disabled query too, unlike `isLoading` (pending AND fetching).
   const isLoading = shardKey !== null && isPending
+  const refetch = () => void refetchShard()
   if (!data || !clubId)
-    return { history: null, isLoading, isShardAvailable: false }
+    return { history: null, isLoading, isShardAvailable: false, refetch }
   return {
     history: findClubEntry(data.clubs, clubId) ?? null,
     isLoading,
     isShardAvailable: true,
+    refetch,
   }
 }

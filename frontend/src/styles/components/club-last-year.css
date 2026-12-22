@@ -1,0 +1,273 @@
+/* #3619 — "This year and last year". Legacy tokens only: --link is loyal blue
+   and remaps in dark mode; behind is never coloured. */
+
+.club-last-year {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1rem 1.5rem 2.5rem;
+  color: var(--ink);
+  font-family: var(--sans);
+  overflow-wrap: anywhere;
+}
+
+.club-last-year h1,
+.club-last-year h2,
+.club-last-year__step strong {
+  font-family: var(--serif);
+  line-height: 1.2;
+}
+
+.club-last-year h1 {
+  margin: 0.25rem 0;
+  font-size: var(--heading-page-size);
+  font-weight: var(--heading-page-weight);
+}
+
+.club-last-year h2 {
+  margin: 2rem 0 0.25rem;
+  font-size: var(--heading-section-size);
+  font-weight: var(--heading-section-weight);
+}
+
+.club-last-year__sub,
+.club-last-year__notes {
+  margin: 0 0 0.75rem;
+  color: var(--ink-3);
+}
+
+.club-last-year__from {
+  padding-bottom: 0.75rem;
+  margin: 0 0 0.75rem;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+}
+
+/* The height is held while the figures load, so nothing jumps. */
+.club-last-year__step {
+  min-height: 7.5rem;
+  margin-top: 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--tm-loyal-blue);
+  border-radius: var(--rds-radius-sm);
+  background: var(--surface);
+}
+
+.club-last-year__step strong {
+  display: block;
+  margin: 0.25rem 0 0.375rem;
+  font-size: clamp(1.25rem, 4.4vw, 1.7rem);
+}
+
+.club-last-year__step p {
+  margin: 0;
+}
+
+.club-last-year__controls {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.75rem;
+}
+
+.club-last-year__columns,
+.club-last-year__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) 4.5rem 4.5rem minmax(0, 1.6fr);
+  gap: 0.625rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.25rem 0.625rem;
+}
+
+.club-last-year__columns {
+  color: var(--ink-3);
+  font-size: 14px;
+  text-align: end;
+}
+
+.club-last-year__row {
+  min-height: 48px;
+  padding-block: 0.75rem;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.club-last-year__row--solo {
+  grid-template-columns: minmax(0, 1fr) 4.5rem 0;
+}
+
+.club-last-year__row[aria-pressed='true'] {
+  background: var(--surface-2);
+  box-shadow: inset 3px 0 0 var(--tm-loyal-blue);
+}
+
+.club-last-year__row:focus-visible,
+.club-last-year__copy:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.club-last-year__row small {
+  display: block;
+  color: var(--ink-3);
+  font-size: 14px;
+}
+
+.club-last-year__then,
+.club-last-year__now {
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  font-weight: 700;
+  text-align: end;
+}
+
+.club-last-year__then {
+  color: var(--ink-3);
+}
+
+.club-last-year__now {
+  color: var(--link);
+}
+
+.club-last-year__verdict {
+  padding-inline-start: 0.625rem;
+  font-weight: 600;
+}
+
+.club-last-year__chart svg {
+  display: block;
+  max-width: 100%;
+}
+
+.club-last-year__chart text {
+  fill: var(--ink-3);
+  font-size: 14px;
+}
+
+.club-last-year__grid {
+  stroke: var(--line);
+}
+
+.club-last-year__line--this {
+  fill: none;
+  stroke: var(--link);
+  stroke-width: 3.5;
+}
+
+.club-last-year__line--last {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 2.5;
+  stroke-dasharray: 6 5;
+}
+
+.club-last-year__dot--this {
+  fill: var(--link);
+}
+
+.club-last-year__dot--last {
+  fill: var(--ink-3);
+}
+
+.club-last-year__finish {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 1rem 0.75rem;
+  margin: 0.75rem 0 0;
+}
+
+.club-last-year__finish dd {
+  margin: 0;
+  color: var(--link);
+  font-family: var(--serif);
+  font-size: 1.85rem;
+  font-weight: 700;
+}
+
+.club-last-year__share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  align-items: center;
+}
+
+.club-last-year__url {
+  flex: 1 1 15rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: var(--rds-radius-sm);
+  background: var(--surface-2);
+  user-select: all;
+}
+
+.club-last-year__copy {
+  min-height: 44px;
+  padding: 0.6rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--rds-radius-sm);
+  background: var(--surface);
+  color: var(--link);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.club-last-year__back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--link);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.club-last-year__notes {
+  margin-top: 2rem;
+  padding: 1rem;
+  background: var(--surface-2);
+}
+
+@media (max-width: 600px) {
+  .club-last-year {
+    padding-inline: 1rem;
+    --context-bar-bleed: 1rem;
+  }
+
+  .club-last-year__columns,
+  .club-last-year__row {
+    grid-template-columns: minmax(0, 1fr) 3.5rem 3.5rem;
+    gap: 0.25rem 0.5rem;
+    padding-inline: 0.625rem;
+  }
+
+  .club-last-year__step {
+    min-height: 12rem;
+  }
+
+  .club-last-year__columns span:last-child {
+    display: none;
+  }
+
+  .club-last-year__verdict {
+    grid-column: 1 / -1;
+    padding: 0;
+    text-align: start;
+  }
+}
+
+/* Below 768 the context bar replaces the breadcrumb and the date controls.
+   Here, not in context-bar.css, because this sheet is unlayered. */
+@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) {
+  .club-last-year:has(> .context-bar) {
+    padding-top: 0;
+  }
+
+  .club-last-year__controls {
+    display: none;
+  }
+}

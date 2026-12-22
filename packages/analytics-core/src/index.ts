@@ -420,3 +420,5 @@ export {
   type RegionSeriesDistrictInput,
   type RegionMembershipSeriesInput,
 } from './rollup/regionMembershipSeries.js'
+
+export { reportedCount } from './transformation/reportedNumber.js'
