@@ -579,9 +579,39 @@ describe('summarizeClubCompliance: dues from the dashboard figures', () => {
     ).toMatchObject({ state: 'unknown', source: '' })
   })
 
-  it('without the columns behaves as before', () => {
+  it('a report dated in the window does not tick April before April 1', () => {
+    const late = figures('6', '0', {
+      reports: dataset({
+        aprilDuesRenewal: {
+          sources: src('dues-renewal'),
+          records: [
+            {
+              club: '1009147',
+              division: 'D',
+              area: '33',
+              renewalStatus: 'Verified complete - 12/02/2026',
+              name: '',
+              location: '',
+            },
+          ],
+        },
+      }),
+    })
+    expect(row(late, 'aprilDues')).toMatchObject({
+      state: 'neutral',
+      value: 'Not yet due (April 2027) · 6 paid so far',
+    })
+  })
+
+  it('without the columns April warns only from April 1', () => {
+    for (const snapshotDate of ['2027-01-01', '2027-03-31']) {
+      expect(row({ ...base, snapshotDate }, 'aprilDues')).toMatchObject({
+        state: 'neutral',
+        value: 'Not yet due (April 2027)',
+      })
+    }
     expect(
-      row({ ...base, snapshotDate: '2027-01-01' }, 'aprilDues')
+      row({ ...base, snapshotDate: '2027-04-01' }, 'aprilDues')
     ).toMatchObject({ state: 'warn', value: 'Not received' })
     expect(row(base, 'aprilDues')).toMatchObject({
       value: 'Not yet due (April 2027)',

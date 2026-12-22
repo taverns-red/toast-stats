@@ -180,13 +180,16 @@ describe('classifyDuesRenewal', () => {
     )
   })
 
-  it('April is not yet due before 1 January of the PY second year', () => {
+  it('April is not yet due before 1 April of the PY second year', () => {
     expect(at('Verified complete - 01/20/2026', 'april')).toBe('notYetDue')
     expect(at('**Renewals not here**', 'april')).toBe('notYetDue')
     expect(at('Verified complete - 02/01/2027', 'april', '2027-02-10')).toBe(
+      'notYetDue'
+    )
+    expect(at('Verified complete - 02/01/2027', 'april', '2027-04-10')).toBe(
       'verified'
     )
-    expect(at('Verified complete - 01/20/2026', 'april', '2027-02-10')).toBe(
+    expect(at('Verified complete - 01/20/2026', 'april', '2027-04-10')).toBe(
       'notReceived'
     )
   })
@@ -261,34 +264,63 @@ describe('classifyDuesRenewal with the dashboard figures', () => {
     expect(at(season, date, { markedVerified: false, renewals: 0 })).toBe(state)
   })
 
-  it('keeps a verification inside the window that has no marker', () => {
+  it('before April 1 the report date never ticks April', () => {
+    // A late verification of April 2026 is dated inside the 2027 window.
+    const late = 'Verified complete - 12/02/2026'
+    for (const markedVerified of [false, undefined]) {
+      for (const date of ['2026-12-21', '2027-03-31']) {
+        const under = { markedVerified, renewals: 6 }
+        expect(at('april', date, under, late)).toBe('notYetDue')
+        expect(at('april', date, { markedVerified }, late)).toBe('notYetDue')
+      }
+    }
+    expect(at('april', '2026-12-21', { renewals: 8 }, late)).toBe('minimumPaid')
+  })
+
+  it('from April 1 an in-window verification counts without the marker', () => {
+    const status = 'Verified complete - 03/15/2027'
+    const under = { markedVerified: false, renewals: 3 }
+    expect(at('april', '2027-04-01', under, status)).toBe('verified')
+    expect(at('april', '2027-04-01', {}, status)).toBe('verified')
+  })
+
+  it('keeps an October verification inside the window that has no marker', () => {
     const figures = { markedVerified: false, renewals: 3 }
     expect(
       at('october', '2026-09-15', figures, 'Verified complete - 08/03/2026')
     ).toBe('verified')
-    expect(
-      at('april', '2027-02-10', figures, 'Verified complete - 02/01/2027')
-    ).toBe('verified')
-    expect(
-      at('april', '2026-12-31', figures, 'Verified complete - 12/15/2026')
-    ).toBe('verified')
   })
 
-  it('without a count keeps the old behaviour, never reading it as 0', () => {
+  it('without a count, October keeps the old behaviour', () => {
     for (const renewals of [null, undefined]) {
       expect(at('october', '2026-09-15', { renewals })).toBe('notReceived')
-      expect(at('april', '2026-12-31', { renewals })).toBe('notYetDue')
-      expect(at('april', '2027-01-01', { renewals })).toBe('notReceived')
-      expect(at('april', '2027-03-31', { renewals })).toBe('notReceived')
     }
   })
 
-  it('keeps a New Club record as today unless the marker or count applies', () => {
+  it('without a count April is not yet due until April 1', () => {
+    const stale = [
+      '**Renewals not here**',
+      'Low - Minimum requirement not yet met',
+      'Ineligible - Minimum requirement not yet met',
+    ]
+    for (const renewals of [null, undefined]) {
+      for (const status of stale) {
+        for (const date of ['2026-12-31', '2027-01-01', '2027-03-31']) {
+          expect(at('april', date, { renewals }, status)).toBe('notYetDue')
+        }
+      }
+      expect(at('april', '2027-04-01', { renewals })).toBe('notReceived')
+    }
+  })
+
+  it('treats a New Club record like any other before the due date', () => {
     const status = 'New Club'
     const under = { markedVerified: false, renewals: 2 }
-    expect(at('october', '2026-09-15', under, status)).toBe('other')
-    expect(at('april', '2027-02-10', under, status)).toBe('other')
-    expect(at('april', '2026-12-21', under, status)).toBe('notYetDue')
+    expect(at('october', '2026-09-15', under, status)).toBe('notYetDue')
+    for (const date of ['2026-12-31', '2027-01-01', '2027-03-31']) {
+      expect(at('april', date, under, status)).toBe('notYetDue')
+    }
+    expect(at('april', '2027-04-01', under, status)).toBe('other')
     expect(at('april', '2027-02-10', { renewals: 9 }, status)).toBe(
       'minimumPaid'
     )
