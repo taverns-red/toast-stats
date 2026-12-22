@@ -220,8 +220,8 @@ export default function ClubLastYearPage() {
           <section aria-labelledby="last-year-measures">
             <h2 id="last-year-measures">
               {compares
-                ? `This ${comparison.monthName} and last ${comparison.monthName}`
-                : `This ${comparison.monthName}`}
+                ? `${comparison.monthName} ${year} vs ${comparison.monthName} ${year - 1}`
+                : `${comparison.monthName} ${year}`}
             </h2>
             <p className="club-last-year__sub">
               {noComparisonText(comparison, year) ??
