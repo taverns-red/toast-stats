@@ -223,14 +223,58 @@ describe('meetingModeFromText (#1789)', () => {
     }
   )
 
-  it('keeps the day-text mode words: "remote" in the day does not override a venue', () => {
+  // #3458, agreed with Red District: this changed from in-person.
+  it('reads "remote attendance available" at a venue as hybrid', () => {
     const [slot] =
       parseMeetingSchedule({
         meetingDay: 'Tuesday, remote attendance available',
         meetingTime: '7pm',
         location: 'City Hall',
       }) ?? []
-    expect(slot?.mode).toBe('in-person')
+    expect(slot?.mode).toBe('hybrid')
+  })
+
+  // #3458: the shared fixture writes every link as "[link]".
+  it.each([
+    ['https://us02web.zoom.us/j/123456789', undefined, 'online'],
+    ['https://meet.google.com/abc-defg-hij', undefined, 'online'],
+    ['https://bit.ly/abc123<br>Community Centre', false, 'in-person'],
+    ['https://www.example.org/our-club<br>Community Hall', false, 'in-person'],
+  ])('reads the meeting link in %j', (location, flag, mode) => {
+    const [slot] =
+      parseMeetingSchedule({
+        meetingDay: 'Tuesday',
+        location,
+        allowsVirtualAttendance: flag,
+      }) ?? []
+    expect(slot?.mode).toBe(mode)
+  })
+
+  // #3458: only a flag TI set to true makes a bare venue unknown.
+  it.each([
+    [true, undefined],
+    [false, 'in-person'],
+    [null, 'in-person'],
+  ])('reads a bare venue with the flag %j as %j', (flag, mode) => {
+    const [slot] =
+      parseMeetingSchedule({
+        meetingDay: 'Tuesday',
+        location: 'City Hall',
+        allowsVirtualAttendance: flag,
+      }) ?? []
+    expect(slot?.mode).toBe(mode)
+  })
+
+  it('keeps lastWeek for old readers beside weeksFromEnd', () => {
+    const entries =
+      parseMeetingSchedule({
+        meetingDay: 'Tuesday',
+        location:
+          'In person the last two Tuesdays of the month<br>Online meetings',
+      }) ?? []
+    const venue = entries.find(e => e.mode === 'in-person')
+    expect(venue).toMatchObject({ lastWeek: true, weeksFromEnd: [-2, -1] })
+    expect(venue).not.toHaveProperty('weeksOfMonth')
   })
 
   it('takes the venue mode for a week whose day-text mode is negated', () => {
@@ -1979,13 +2023,6 @@ describe('parseMeetingSchedule (#2627) — gap 10: seasons and exceptions', () =
     ['Thursday', '7 pm, Dec.-Feb. off-season'],
     ['Jeudi', '19h, déc.-fév. hors saison'],
     ['Jeudi (de septembre à mai)', '19h', 'Salle 2<br>toute l’année en ligne'],
-    // A recorded shape: online every week, the venue only from
-    // September to June, so the club meets all year.
-    [
-      'Tuesdays',
-      '18:45',
-      'Online (every week)<br>Example Recreation Complex (3rd week of the month, September to June)',
-    ],
   ])(
     '%j / %j / %j names no season',
     (meetingDay: string, meetingTime: string, location?: string) => {
@@ -2000,6 +2037,20 @@ describe('parseMeetingSchedule (#2627) — gap 10: seasons and exceptions', () =
       }
     }
   )
+
+  // Online every week, the venue only from September to June. #3458: the season is on the venue entry alone.
+  it('puts a venue season on the in-person entry only', () => {
+    const entries = parseMeetingSchedule({
+      meetingDay: 'Tuesdays',
+      meetingTime: '18:45',
+      location:
+        'Online (every week)<br>Example Recreation Complex (3rd week of the month, September to June)',
+    })
+    expect(entries?.map(e => [e.mode, e.months])).toEqual([
+      ['in-person', [1, 2, 3, 4, 5, 6, 9, 10, 11, 12]],
+      ['online', undefined],
+    ])
+  })
 
   it.each([
     ['Monday (except holidays)', '7 pm'],
@@ -2033,8 +2084,18 @@ describe('parseMeetingSchedule (#2627) — gap 10: seasons and exceptions', () =
 })
 
 describe('parseMeetingSchedule (#3086) — a venue named beside an online option', () => {
-  const modeOf = (location: string, street: string | null = null) =>
-    parseMeetingSchedule({ meetingDay: 'Tuesday', location, street })?.[0]?.mode
+  // #3458: a venue week or season is its own entry now, so ask what the
+  // entries add up to.
+  const modeOf = (location: string, street: string | null = null) => {
+    const modes = new Set(
+      parseMeetingSchedule({ meetingDay: 'Tuesday', location, street })?.map(
+        e => e.mode
+      )
+    )
+    return modes.has('online') && modes.has('in-person')
+      ? 'hybrid'
+      : [...modes][0]
+  }
 
   it.each([
     [
@@ -2084,12 +2145,13 @@ describe('parseMeetingSchedule (#3086) — a venue named beside an online option
     ],
   ])('%s is hybrid', (_club, location, street) => {
     expect(modeOf(location, street)).toBe('hybrid')
-    const entry = parseMeetingSchedule({
+    // #3458: months belong to the venue entry, never to the online one.
+    const online = parseMeetingSchedule({
       meetingDay: 'Tuesday',
       location,
       street,
-    })?.[0]
-    expect(entry).not.toHaveProperty('months')
+    })?.find(e => e.mode !== 'in-person')
+    expect(online).not.toHaveProperty('months')
   })
 
   // Online-only by RT District's labels: "only", or wording that says how
