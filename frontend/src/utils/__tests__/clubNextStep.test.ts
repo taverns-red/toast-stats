@@ -226,6 +226,84 @@ describe('chooseNextStep', () => {
     expect(result.reason).toBe('You have 2 of 10 DCP goals so far.')
   })
 
+  it.each(['Suspended', 'Ineligible'])(
+    '1: a %s club with no members is pointed to the district',
+    status => {
+      const result = step({ now: { status, members: 0 } })
+      expect(result.step).toBe(
+        'Ask your district whether this club can be restarted.'
+      )
+      expect(result.reason).not.toContain('dues')
+      expect(result.reason).toContain('shows no members.')
+    }
+  )
+
+  it('1: does not name Toastmasters twice for an Ineligible club', () => {
+    expect(step({ now: { status: 'Ineligible' } }).reason).toBe(
+      'Your club is listed as Ineligible. A club is paid when dues are in for at least 8 members, 3 of whom belonged in the previous period.'
+    )
+  })
+
+  it('2: with no April renewals in, the reason does not repeat the step', () => {
+    const result = step({
+      now: { members: 31, goals: 5, aprilRenewals: 0 },
+      base: 30,
+    })
+    expect(result.step).toBe('20 April renewals would complete Distinguished.')
+    expect(result.reason).toContain(
+      'With 5 goals met, April renewals are what is left. None are in yet.'
+    )
+  })
+
+  it('3: drops a new-member goal that needs 3 more than the step', () => {
+    const result = step({
+      now: { members: 13 },
+      then: { members: 14 },
+    })
+    expect(result.reason).toBe('You’d be back to 14 members.')
+  })
+
+  it('3: names one gap when behind on every measure', () => {
+    const result = step({
+      now: { members: 12, newMembers: 0, octoberRenewals: 9, goals: 1 },
+      then: { members: 14, newMembers: 2, octoberRenewals: 12, goals: 3 },
+      row: { newMembers: 2 },
+    })
+    expect(result.reason).toBe(
+      'You’d be back to 14 members, and 4 new members since July would meet a DCP goal.'
+    )
+  })
+
+  it('4: keeps to the goal gap when behind on every measure', () => {
+    const result = step({
+      now: { members: 9, newMembers: 0, octoberRenewals: 9, goals: 1 },
+      then: { members: 14, newMembers: 2, octoberRenewals: 12, goals: 3 },
+      row: { level1: 3, round1: 0 },
+    })
+    expect(result.reason).toBe('You have 1 goal; last December you had 3.')
+  })
+
+  it('4: says what else Distinguished needs straight after what would do it', () => {
+    const result = step({
+      now: { goals: 4, members: 13 },
+      then: { goals: 4, members: 12 },
+      row: { level1: 3, round1: 0 },
+      base: 12,
+    })
+    expect(result.reason).toBe(
+      '1 more Level 1 award would do it. Distinguished also needs 2 more members. That would put you ahead of last December’s 4 goals.'
+    )
+  })
+
+  it('5: a gap of 4 or more new members goes to the closest goal', () => {
+    const result = step({
+      now: { goals: 4, newMembers: 1 },
+      then: { goals: 3, newMembers: 5 },
+      row: { newMembers: 1, level1: 3 },
+    })
+    expect(result.rule).toBe('goal-ahead')
+  })
+
   it('7: all 10 goals met keeps renewals on track', () => {
     const result = step({
       now: { goals: 10, members: 25, aprilRenewals: 25 },
