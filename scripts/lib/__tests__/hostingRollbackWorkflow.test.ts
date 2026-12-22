@@ -15,7 +15,10 @@
 import { describe, it, expect } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import * as os from 'node:os'
+import { spawnSync } from 'node:child_process'
 import { parse } from 'yaml'
+import { writeStubExecutable } from './stubExecutable.js'
 
 const ROOT = process.cwd()
 const FILE = path.resolve(ROOT, '.github/workflows/deploy.yml')
@@ -53,9 +56,13 @@ const idx = (name: string) => {
   return i
 }
 const step = (name: string) => steps[idx(name)] as Step
+/** A step's script with backslash-continued lines joined. */
+const joined = (s: Step) => (s.run ?? '').replace(/\s*\\\n\s*/g, ' ')
 
 const RECORD = 'Record the live Hosting version'
-const DEPLOY = 'Build and deploy production'
+const BUILD = 'Build production'
+const PRE_SMOKE = 'Smoke the build before release'
+const DEPLOY = 'Deploy production'
 const SMOKE = 'Smoke the new release'
 const ROLLBACK = 'Roll back to the recorded version'
 const RESTORED = 'Smoke the restored release'
@@ -70,12 +77,121 @@ describe('deploy.yml auto-rollback (#2492)', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b))
   })
 
+  it('smokes the built site with Playwright before anything is released (#3604)', () => {
+    const order = [BUILD, PRE_SMOKE, RECORD, DEPLOY].map(idx)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    const s = step(PRE_SMOKE)
+    expect(s.run).toContain('emulators:start --only hosting:production')
+    expect(s.run).toContain(
+      'npx playwright test --config frontend/playwright.config.ts'
+    )
+    expect(s.run).toContain('e2e/staging.smoke.ts')
+    // localhost:5173 is an origin the prod CDN's CORS allows.
+    expect(s.env?.['BASE_URL']).toBe('http://localhost:5173')
+    expect(s.env?.['CDN_BASE_URL']).toBe('https://cdn.taverns.red')
+    // A failed smoke must stop the job: only the dispatch skip conditions it,
+    // and nothing swallows its exit.
+    expect(s.if).toBe("env.SKIP_PRE_SMOKE != 'true'")
+    expect(step(DEPLOY).if).toBeUndefined()
+    expect(joined(s)).toContain('set -euo pipefail')
+    expect(joined(s)).not.toMatch(/set \+e/)
+    // The smoke is the last command, alone: its exit code is the step's.
+    expect(joined(s).trim().split('\n').at(-1)?.trim()).toBe(
+      'npx playwright test --config frontend/playwright.config.ts --project=smoke e2e/staging.smoke.ts'
+    )
+  })
+
+  /** The smoke step's script, against a stubbed server, curl and Playwright. */
+  function runSmokeStep(stubs: { curl: number; npx: number }) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-step-3604-'))
+    const bodies = {
+      nohup: 'exit 0',
+      sleep: 'exit 0',
+      curl: `exit ${stubs.curl}`,
+      npx: `echo "npx $*"\nexit ${stubs.npx}`,
+    }
+    for (const [name, body] of Object.entries(bodies)) {
+      writeStubExecutable(path.join(dir, name), `${body}\n`)
+    }
+    const r = spawnSync(
+      'bash',
+      ['-e', '-c', step(PRE_SMOKE).run ?? 'exit 99'],
+      {
+        cwd: dir,
+        encoding: 'utf-8',
+        env: {
+          PATH: `${dir}:/usr/bin:/bin`,
+          RUNNER_TEMP: dir,
+          BASE_URL: 'http://localhost:5173',
+        },
+      }
+    )
+    fs.rmSync(dir, { recursive: true, force: true })
+    return { status: r.status, smoked: r.stdout.includes('npx playwright') }
+  }
+
+  it('passes only when the server answers and the smoke passes (#3604)', () => {
+    expect(runSmokeStep({ curl: 0, npx: 0 })).toEqual({
+      status: 0,
+      smoked: true,
+    })
+    expect(runSmokeStep({ curl: 0, npx: 1 }).status).not.toBe(0)
+    const notReady = runSmokeStep({ curl: 1, npx: 0 })
+    expect(notReady.status).not.toBe(0)
+    expect(notReady.smoked).toBe(false)
+  })
+
+  it('lets no step carry on past a failure (#3604)', () => {
+    expect(job).not.toHaveProperty('continue-on-error')
+    expect(
+      steps.filter(s => 'continue-on-error' in s).map(s => s.name)
+    ).toEqual([])
+  })
+
+  it('does not rebuild between the smoke and the release (#3604)', () => {
+    const build =
+      /\b(npm|pnpm|yarn)\b[^\n;&|]*\bbuild\b|\bvite\b[^\n;&|]*\bbuild\b/
+    const rebuilds = steps
+      .slice(idx(PRE_SMOKE), idx(DEPLOY) + 1)
+      .filter(s => build.test(joined(s)))
+      .map(s => s.name)
+    expect(rebuilds).toEqual([])
+    expect(joined(step(BUILD))).toMatch(build)
+  })
+
+  it('never conditions the release or what follows on the pre-release smoke (#3604)', () => {
+    const conditioned = steps
+      .slice(idx(DEPLOY))
+      .filter(s => /pre_smoke|SKIP_PRE_SMOKE/.test(s.if ?? ''))
+      .map(s => s.name)
+    expect(conditioned).toEqual([])
+  })
+
+  it('keeps the Playwright results when the pre-release smoke fails (#3604)', () => {
+    const smoke = step(PRE_SMOKE)
+    const upload = step('Upload the pre-release smoke results on failure')
+    expect(idx('Upload the pre-release smoke results on failure')).toBe(
+      idx(PRE_SMOKE) + 1
+    )
+    expect(smoke.id).toBe('pre_smoke')
+    expect(upload.if).toBe(
+      "${{ failure() && steps.actor.outcome == 'success' && steps.pre_smoke.outcome == 'failure' }}"
+    )
+    expect(upload.uses).toBe('actions/upload-artifact@v7')
+    expect(upload.with?.['path']).toBe('frontend/test-results/')
+  })
+
+  it('releases the build that was smoked, without rebuilding it (#3604)', () => {
+    expect(step(BUILD).run).toContain('npm run build:frontend')
+    expect(step(DEPLOY).run).not.toContain('build:frontend')
+  })
+
   it('installs the smoke browser before deploying, so its failure cannot strand an unsmoked release', () => {
     const install = steps.findIndex(s =>
       /npx playwright install --with-deps chromium/.test(s.run ?? '')
     )
     expect(install).toBeGreaterThan(-1)
-    expect(install).toBeLessThan(idx(DEPLOY))
+    expect(install).toBeLessThan(idx(PRE_SMOKE))
   })
 
   it('records the live version with the tested runner, after auth and before deploy', () => {
@@ -255,5 +371,115 @@ describe('deploy.yml auto-rollback (#2492)', () => {
   it('bounds the job so a hung smoke cannot hold the deploy lock forever', () => {
     expect(job['timeout-minutes']).toBeGreaterThanOrEqual(30)
     expect(job['timeout-minutes']).toBeLessThanOrEqual(60)
+  })
+})
+
+/**
+ * The dispatch-only skip of the pre-release smoke (#3604), for when the live
+ * CDN or the smoke's fixed test club is what failed, not the build.
+ */
+describe('deploy.yml pre-release smoke skip (#3604)', () => {
+  const INPUT = 'skip_pre_release_smoke'
+  const REASON = 'pre_release_smoke_skip_reason'
+  const REQUIRE = 'Require a reason to skip the pre-release smoke'
+
+  it('is a dispatch input, off by default, with a reason input', () => {
+    const inputs = wf.on['workflow_dispatch']?.inputs
+    expect(inputs?.[INPUT]?.['type']).toBe('boolean')
+    expect(inputs?.[INPUT]?.['default']).toBe(false)
+    expect(inputs?.[REASON]?.['type']).toBe('string')
+    expect(inputs?.[REASON]?.['default']).toBe('')
+  })
+
+  it('cannot be set by a release: not a workflow_call input, dispatch only', () => {
+    expect(wf.on['workflow_call']?.inputs).not.toHaveProperty(INPUT)
+    expect(wf.on['workflow_call']?.inputs).not.toHaveProperty(REASON)
+    expect(job.env?.['SKIP_PRE_SMOKE']).toBe(
+      "${{ github.event_name == 'workflow_dispatch' && inputs.skip_pre_release_smoke == true }}"
+    )
+    const caller = fs.readFileSync(
+      path.resolve(ROOT, '.github/workflows/release-please.yml'),
+      'utf-8'
+    )
+    expect(caller).not.toContain(INPUT)
+  })
+
+  it('skips the pre-release smoke and nothing else', () => {
+    const conditioned = steps
+      .filter(s => (s.if ?? '').includes('SKIP_PRE_SMOKE'))
+      .map(s => [s.name, s.if])
+    expect(conditioned).toEqual([
+      [REQUIRE, "env.SKIP_PRE_SMOKE == 'true'"],
+      [PRE_SMOKE, "env.SKIP_PRE_SMOKE != 'true'"],
+    ])
+    expect(steps[0]?.id).toBe('actor')
+    expect(step(SMOKE).if).toBeUndefined()
+    expect(step(ROLLBACK).if).not.toContain('SKIP_PRE_SMOKE')
+  })
+
+  it('asks for the reason before anything is built or released', () => {
+    expect(idx(REQUIRE)).toBeGreaterThan(0)
+    expect(idx(REQUIRE)).toBeLessThan(idx(BUILD))
+    const s = step(REQUIRE)
+    expect(s.env?.['SKIP_REASON']).toBe(
+      '${{ inputs.pre_release_smoke_skip_reason }}'
+    )
+    // Env only: an expression inside the script could inject commands.
+    expect(s.run).not.toContain('${{')
+  })
+
+  function runRequire(reason: string) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skip-reason-3604-'))
+    const summary = path.join(dir, 'summary.md')
+    fs.writeFileSync(summary, '')
+    const r = spawnSync('bash', ['-e', '-c', step(REQUIRE).run ?? 'exit 99'], {
+      cwd: dir,
+      encoding: 'utf-8',
+      env: {
+        PATH: '/usr/bin:/bin',
+        SKIP_REASON: reason,
+        GITHUB_STEP_SUMMARY: summary,
+      },
+    })
+    const out = {
+      status: r.status,
+      stdout: r.stdout,
+      summary: fs.readFileSync(summary, 'utf-8'),
+      files: fs.readdirSync(dir),
+    }
+    fs.rmSync(dir, { recursive: true, force: true })
+    return out
+  }
+
+  it('keeps a multi-line reason on one summary line', () => {
+    const r = runRequire('down\n## Not a heading\r\nstill down')
+    expect(r.status).toBe(0)
+    expect(r.summary.split('\n').filter(Boolean)).toEqual([
+      '## Pre-release smoke skipped',
+      'Reason: down ## Not a heading  still down',
+    ])
+  })
+
+  it('warns in the input description that the reason is public', () => {
+    const input = wf.on['workflow_dispatch']?.inputs?.[REASON]
+    expect(input?.['description']).toMatch(/nothing private/i)
+  })
+
+  it.each(['', '   ', ' \t\n '])('fails on an empty reason (%j)', reason => {
+    const r = runRequire(reason)
+    expect(r.status).toBe(1)
+    expect(r.stdout).toContain('::error')
+    expect(r.summary).toBe('')
+  })
+
+  it('writes the reason to the run summary as text, never running it', () => {
+    const reason = 'CDN is down $(touch pwned) `id`; "x"'
+    const r = runRequire(reason)
+    expect(r.status).toBe(0)
+    expect(r.summary).toContain('Pre-release smoke skipped')
+    expect(r.summary).toContain(reason)
+    expect(r.stdout).toContain('::warning')
+    expect(r.stdout).not.toContain(reason)
+    expect(r.files).toEqual(['summary.md'])
   })
 })

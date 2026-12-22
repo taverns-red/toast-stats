@@ -166,7 +166,7 @@ The binding rules (issue first, separate red/green/refactor commits, no bypassed
 1. **Red** — Write/run a test that fails for the right reason → commit
 2. **Green** — Write the minimal code to pass the test → commit
 3. **Refactor** — Clean the code while tests stay green → commit
-4. **Verify** — Run the full test suite to confirm zero regressions
+4. **Verify** — Run the tests for the modules you changed. CI runs the full suite (ADR 0028 in `taverns-red/ops`)
 5. Repeat. Never skip or combine steps.
 
 Commit every 15–30 minutes of active work; never batch unrelated changes.

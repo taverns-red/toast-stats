@@ -4,6 +4,7 @@ import {
   ScrapedRecordSchema,
 } from '@taverns-red/shared-contracts'
 import { mergeFacIntoSnapshot } from '../FindAClubMerger.js'
+import type { DistrictSnapshot } from '../../types/findAClub.js'
 
 /*
  * #2160 — the merger applies the shared club-location rule per district.
@@ -126,7 +127,7 @@ describe('mergeFacIntoSnapshot — club location rule (#2160)', () => {
     for (const rows of [data.clubs, data.clubPerformance]) {
       const voya = find(rows, '28675595')
       expect(voya['meetsOnline']).toBe(true)
-      expect(voya['coordinates']).toEqual({ lat: 41.8526, lng: -72.6437 })
+      expect(voya['coordinates']).toEqual({ lat: 41.853, lng: -72.644 })
     }
   })
 
@@ -144,13 +145,40 @@ describe('mergeFacIntoSnapshot — club location rule (#2160)', () => {
       tiClub('28675595', 'Windsor', 'CT', 19.18947, 72.95207, 'Online')
     )
     expect(find(data.clubs, '00004507')['coordinates']).toEqual({
-      lat: 41.40425,
-      lng: -74.32391,
+      lat: 41.404,
+      lng: -74.324,
     })
     expect(find(data.clubs, '00004507')).not.toHaveProperty('meetsOnline')
     expect(find(data.clubPerformance, '00000315')['coordinates']).toEqual({
-      lat: 41.65899,
-      lng: -73.93067,
+      lat: 41.659,
+      lng: -73.931,
     })
+  })
+})
+
+describe('mergeFacIntoSnapshot — a row with no FAC match (#3593)', () => {
+  it('rounds the point an earlier merge left, and drops a (0, 0) one', () => {
+    const rows = (idKey: string) => [
+      { [idKey]: '9001', coordinates: { lat: 10.12345, lng: -20.54321 } },
+      { [idKey]: '9002', coordinates: { lat: 0, lng: 0 } },
+    ]
+    const result = mergeFacIntoSnapshot(
+      {
+        districtId: '53',
+        data: { clubPerformance: rows('Club Number'), clubs: rows('clubId') },
+      } as unknown as DistrictSnapshot,
+      { Clubs: [] }
+    )
+    const data = result.snapshot.data as unknown as Record<
+      string,
+      Array<Record<string, unknown>>
+    >
+    for (const key of ['clubPerformance', 'clubs']) {
+      expect(data[key]![0]!['coordinates']).toEqual({
+        lat: 10.123,
+        lng: -20.543,
+      })
+      expect(data[key]![1]).not.toHaveProperty('coordinates')
+    }
   })
 })

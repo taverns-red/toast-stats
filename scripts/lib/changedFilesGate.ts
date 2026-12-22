@@ -1,7 +1,7 @@
 /**
  * Changed-files gate — pure classification logic (#720).
  *
- * The husky pre-commit / pre-push hooks use this to decide whether a set of
+ * The husky pre-commit hook uses this to decide whether a set of
  * changed files is "docs/lessons-only". When it is, the expensive
  * typecheck/lint/test gate can be skipped locally — CI remains the gate of
  * record. This is NOT a `--no-verify` bypass: the hook is correctly
