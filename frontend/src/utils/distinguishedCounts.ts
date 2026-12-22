@@ -8,13 +8,13 @@
    Source order (ADR 0019, expand only):
    1. `distinguishedCounts` on `district_{id}_analytics.json` (#2553), the
       pipeline's one source. Published from the daily run after #2553.
-   2. Until then, two existing fields:
-      - the rankings row's `distinguishedClubs` is the confirmed count (TI's
-        count, the one the landing page shows and the rank is computed from);
-      - the performance-targets `currentProgress.distinguished` is the
-        qualifying-today count (confirmed + provisional).
-      Provisional is then their difference, floored at 0 because the two
-      files count slightly different club bases (paid-only vs all clubs).
+   2. Older files have no pair:
+      - confirmed is the rankings row's `distinguishedClubs` (TI's count,
+        the one the landing page shows and the rank is computed from);
+      - provisional is 0 for an April to June snapshot, otherwise the count
+        of clubs the file flags `isProvisionallyDistinguished`, or unknown
+        (null) when it flags none either way. It is never qualifying-today
+        minus confirmed: the two count different things.
    3. With no confirmed source at all, the qualifying-today figure is all
       there is, with no provisional part. `source: 'qualifying-today'` tells
       the caller it is NOT a confirmed number: label it, never show it
@@ -55,12 +55,19 @@ interface ResolveInput {
 export function resolveDistinguishedCounts<
   Q extends number | null | undefined = undefined,
 >(
-  input: ResolveInput & { qualifyingToday?: Q }
+  input: ResolveInput & {
+    qualifyingToday?: Q
+    /** Clubs the file flags `isProvisionallyDistinguished`; null when it
+     *  flags none either way. */
+    flagged?: number | null | undefined
+    /** The snapshot's logical date (YYYY-MM-DD). */
+    snapshotDate?: string | undefined
+  }
 ): Q extends number ? ResolvedDistinguishedCounts : PartialDistinguishedCounts {
   type Out = Q extends number
     ? ResolvedDistinguishedCounts
     : PartialDistinguishedCounts
-  const { counts, rankingConfirmed, qualifyingToday } = input
+  const { counts, rankingConfirmed, qualifyingToday, flagged } = input
   if (counts) {
     return {
       confirmed: counts.confirmed,
@@ -72,9 +79,11 @@ export function resolveDistinguishedCounts<
   if (rankingConfirmed !== null && rankingConfirmed !== undefined) {
     return {
       confirmed: rankingConfirmed,
-      provisional: hasToday
-        ? Math.max(0, qualifyingToday - rankingConfirmed)
-        : null,
+      // Qualifying minus confirmed is not this count. Nothing is provisional
+      // from April to June; otherwise only the flagged clubs are.
+      provisional: /^\d{4}-0[456]/.test(input.snapshotDate ?? '')
+        ? 0
+        : (flagged ?? null),
       source: 'rankings',
     } as Out
   }

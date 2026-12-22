@@ -9,10 +9,8 @@
  *   `security-events: write`; `actions: read` and `contents: read` are listed
  *   by GitHub's docs ("Uploading a SARIF file to GitHub", workflow
  *   permissions) for private repositories only.
- * - Every third-party action (anything outside actions/*, github/* and local
- *   `./` paths) is pinned to a full 40-char commit SHA. First-party actions
- *   keep the repo's major-tag convention, which Dependabot (github-actions)
- *   keeps current.
+ * - Action pins, in this and every other workflow, are policed by
+ *   credentialActionPins.test.ts.
  */
 
 import { describe, it, expect } from 'vitest'
@@ -57,9 +55,6 @@ const EXPECTED: Record<string, Record<string, string>> = {
   },
 }
 
-const FIRST_PARTY = /^(actions|github)\//
-const SHA_PIN = /^[^@]+@[0-9a-f]{40}$/
-
 describe('ci.yml permissions (#2861)', () => {
   it('workflow level grants exactly contents: read', () => {
     expect(workflow.permissions).toEqual({ contents: 'read' })
@@ -91,47 +86,28 @@ describe('ci.yml permissions (#2861)', () => {
   })
 })
 
-describe('ci.yml action pins (#2861)', () => {
-  const uses = Object.entries(workflow.jobs).flatMap(([name, j]) =>
-    (j.steps ?? [])
-      .map(s => s.uses)
-      .filter((u): u is string => typeof u === 'string')
-      .map(u => ({ name, u }))
-  )
-
-  it('finds the actions it is meant to police', () => {
-    expect(uses.some(x => x.u.startsWith('aquasecurity/trivy-action@'))).toBe(
-      true
-    )
-  })
-
-  it('pins every third-party action to a full commit SHA', () => {
-    for (const { name, u } of uses) {
-      if (u.startsWith('./') || FIRST_PARTY.test(u)) continue
-      expect(u, `${name}: ${u} is not SHA-pinned`).toMatch(SHA_PIN)
-    }
-  })
-
-  it('records the version of each SHA pin in a comment', () => {
-    const pinned = source
-      .split('\n')
-      .filter(l => /uses:\s+[^@\s]+@[0-9a-f]{40}/.test(l))
-    expect(pinned.length).toBeGreaterThan(0)
-    for (const l of pinned) expect(l, l).toMatch(/#\s*v\d+\.\d+\.\d+/)
-  })
-
-  it('Dependabot keeps github-actions current', () => {
-    const dependabot = fs.readFileSync(
+describe('Dependabot keeps the action pins current (#2861, #2877)', () => {
+  const cfg = parse(
+    fs.readFileSync(
       path.resolve(process.cwd(), '.github/dependabot.yml'),
       'utf-8'
     )
-    const cfg = parse(dependabot) as {
-      updates: { 'package-ecosystem': string; directory: string }[]
-    }
-    expect(
-      cfg.updates.some(
-        u => u['package-ecosystem'] === 'github-actions' && u.directory === '/'
-      )
-    ).toBe(true)
+  ) as {
+    updates: {
+      'package-ecosystem': string
+      directory: string
+      cooldown?: { 'default-days'?: number }
+    }[]
+  }
+  const actions = cfg.updates.find(
+    u => u['package-ecosystem'] === 'github-actions' && u.directory === '/'
+  )
+
+  it('covers github-actions', () => {
+    expect(actions).toBeDefined()
+  })
+
+  it('waits 14 days before proposing a new action release', () => {
+    expect(actions?.cooldown).toEqual({ 'default-days': 14 })
   })
 })

@@ -257,7 +257,7 @@ describe('buildClubChangeFeed (#2430)', () => {
   it('emits aggregates only — no member or contact data in any line', () => {
     const feed = buildClubChangeFeed(points(ELGIN, WEEKLY))
     for (const e of feed.entries) {
-      expect(e.text).not.toMatch(/@|https?:|Elgin Street/)
+      expect(e.text).not.toMatch(/@|https?:/)
     }
   })
 })

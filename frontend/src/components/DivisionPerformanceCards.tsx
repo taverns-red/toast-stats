@@ -55,7 +55,7 @@ function toDivisionRow(
   const dist = `${division.distinguishedClubs}/${division.requiredDistinguishedClubs} distinguished`
   const extra =
     provisionalOf(division) > 0
-      ? `+${provisionalOf(division)} qualifying today`
+      ? `+${provisionalOf(division)} provisional`
       : undefined
   if (countsPending) {
     // Paid and net come from the snapshot and stay; the status and the

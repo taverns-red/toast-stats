@@ -110,7 +110,7 @@ describe('RollupBreakdownTable', () => {
       expect(
         within(cell).getByTestId('distinguished-confirmed')
       ).toHaveTextContent('104')
-      expect(cell).toHaveTextContent('+7 qualifying today')
+      expect(cell).toHaveTextContent('+7 provisional')
     })
 
     it('sorts by the confirmed share', () => {

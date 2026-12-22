@@ -12,7 +12,7 @@ import { mergeFacIntoSnapshot } from '../FindAClubMerger.js'
 const ottawaFacClub = {
   Identification: { Id: { Value: '00000180' } },
   Address: {
-    Street: '300 Ottawa Ave',
+    Street: '300 Example Ave',
     City: 'Ottawa',
     PrimaryRegion: { Value: 'ON' },
     PostalCode: 'K1A 0A0',

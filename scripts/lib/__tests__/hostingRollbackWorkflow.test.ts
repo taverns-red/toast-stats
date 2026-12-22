@@ -177,7 +177,7 @@ describe('deploy.yml auto-rollback (#2492)', () => {
     expect(upload.if).toBe(
       "${{ failure() && steps.actor.outcome == 'success' && steps.pre_smoke.outcome == 'failure' }}"
     )
-    expect(upload.uses).toBe('actions/upload-artifact@v7')
+    expect(upload.uses).toMatch(/^actions\/upload-artifact@[0-9a-f]{40}$/)
     expect(upload.with?.['path']).toBe('frontend/test-results/')
   })
 
@@ -306,7 +306,7 @@ describe('deploy.yml auto-rollback (#2492)', () => {
       expect(record.run, field).toContain(`"${field}"`)
     expect(record.run).toContain('GITHUB_STEP_SUMMARY')
     const upload = step('Upload the DORA deploy record')
-    expect(upload.uses).toMatch(/^actions\/upload-artifact@v7$/)
+    expect(upload.uses).toMatch(/^actions\/upload-artifact@[0-9a-f]{40}$/)
     expect(upload.if).toBe('success()')
     expect(upload.with?.['name']).toBe('dora-deploy-${{ github.run_id }}')
     expect(upload.with?.['retention-days']).toBe(90)

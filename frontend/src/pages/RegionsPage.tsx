@@ -73,7 +73,7 @@ const RegionsPage: React.FC = () => {
     staleTime: 15 * 60 * 1000,
     // Keep the last rows only until the dates index answers. Rows from another
     // date would be drawn next to this date's rollups, which give the
-    // "+N qualifying today" counts and the training figures
+    // "+N provisional" counts and the training figures
     // (RegionsPage.dateGate.test.tsx).
     placeholderData: prev => (effectiveDate === undefined ? prev : undefined),
   })

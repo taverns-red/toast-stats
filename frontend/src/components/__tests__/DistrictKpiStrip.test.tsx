@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach } from 'vitest'
+import { PROVISIONAL_NOTE } from '../DistinguishedCount'
 import {
   cleanup,
   render,
@@ -10,7 +11,7 @@ import {
 import { MemoryRouter } from 'react-router-dom'
 
 import { DistrictKpiStrip } from '../DistrictKpiStrip'
-import { PROVISIONAL_NOTE } from '../DistinguishedCount'
+import { HUB_BULLET_TILES } from '../districtHubTileMeta'
 import type { MetricRankings, RecognitionTargets } from '../../types/districts'
 
 /* #572 — sticky KPI strip extracted from DistrictOverview. Presentational
@@ -75,6 +76,26 @@ describe('DistrictKpiStrip (#572)', () => {
     ).toHaveTextContent(pattern)
   })
 
+  // The info texts use the same word, and the same meaning, as the count.
+  it('explains "+N provisional", not "qualifying today"', () => {
+    renderStrip(<DistrictKpiStrip kpis={sampleKpis} />)
+    const card = screen
+      .getAllByTestId('kpi-bullet-card')
+      .find(c => within(c).queryByText('Distinguished Clubs')) as HTMLElement
+    const info = within(card).getByRole('button', { name: 'More info' })
+    fireEvent.mouseEnter(info)
+    fireEvent.focus(info)
+    const tip = screen.getByRole('tooltip')
+    expect(tip).toHaveTextContent(
+      '+N provisional: clubs that meet every requirement except the April renewals'
+    )
+    expect(tip).not.toHaveTextContent(/qualifying today/)
+    const sheet = HUB_BULLET_TILES.find(m => m.key === 'distinguishedClubs')
+    expect(sheet?.about).toContain(
+      '+N provisional: clubs that meet every requirement except the April renewals'
+    )
+  })
+
   it('applies the sticky-positioning hook class', () => {
     const { container } = renderStrip(<DistrictKpiStrip kpis={sampleKpis} />)
     expect(container.querySelector('.district-kpi-strip')).toBeInTheDocument()
@@ -99,7 +120,7 @@ describe('DistrictKpiStrip (#572)', () => {
     ).toBeInTheDocument()
   })
 
-  it('collapsed summary shows confirmed with +N qualifying today when provisional > 0 (#2554)', () => {
+  it('collapsed summary shows confirmed with +N provisional when provisional > 0 (#2554)', () => {
     window.sessionStorage.setItem('district-kpi-strip-collapsed', 'true')
     renderStrip(
       <DistrictKpiStrip
@@ -113,11 +134,11 @@ describe('DistrictKpiStrip (#572)', () => {
       />
     )
     expect(screen.getByTestId('district-kpi-strip-summary')).toHaveTextContent(
-      '84 dist. +3 qualifying today'
+      '84 dist. +3 provisional'
     )
   })
 
-  it('explains "qualifying today" to screen readers in the collapsed summary (#2776)', () => {
+  it('explains "provisional" to screen readers in the collapsed summary (#2776)', () => {
     window.sessionStorage.setItem('district-kpi-strip-collapsed', 'true')
     renderStrip(
       <DistrictKpiStrip
@@ -140,7 +161,7 @@ describe('DistrictKpiStrip (#572)', () => {
     renderStrip(<DistrictKpiStrip kpis={sampleKpis} />)
     expect(
       screen.getByTestId('district-kpi-strip-summary')
-    ).not.toHaveTextContent(/prov\.|qualifying today/)
+    ).not.toHaveTextContent(/prov|qualifying today/)
   })
 
   it('persists the collapsed state in sessionStorage', () => {

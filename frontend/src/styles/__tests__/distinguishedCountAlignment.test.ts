@@ -44,7 +44,7 @@ describe('.distinguished-count__confirmed alignment (#2580)', () => {
   })
 
   // The regions leaderboard column is narrower than the extra (#3264).
-  it('puts "+N qualifying today" on its own, wrapping line in the regions leaderboard', () => {
+  it('puts "+N provisional" on its own, wrapping line in the regions leaderboard', () => {
     const rule = standaloneRule(
       '.regions-leaderboard__distinguished .distinguished-count__provisional'
     )

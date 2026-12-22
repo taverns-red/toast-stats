@@ -127,7 +127,7 @@ for (const theme of THEMES) {
       expect(m.clipped, ctx).toEqual([])
 
       // No Distinguished cell's text runs past its own content box into Score
-      // (#3264). "+N qualifying today" is the long part.
+      // (#3264). "+N provisional" is the long part.
       const spills = await table.evaluate(t => {
         const heads = [...t.querySelectorAll('thead th')]
         const col = heads.findIndex(th =>

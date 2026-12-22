@@ -13,7 +13,7 @@ import { fixtureFetch } from './helpers/cdnFixtures'
 
 const CLUB_ID = '7238597'
 const CLUB = `/district/61/club/${CLUB_ID}`
-const STREET = '1234 Lakeshore Boulevard West, Suite 1200'
+const STREET = '1234 Sampletown Boulevard West, Suite 1200'
 const CITY = 'Mississauga'
 const REGION = 'Ontario'
 

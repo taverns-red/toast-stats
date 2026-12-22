@@ -9,10 +9,7 @@ export interface KpiDeltaCardProps {
   tooltipContent?: string
   secondaryLabel?: string
   /** Optional breakdown lines under the secondary label (#2425). */
-  subLines?: readonly string[]
-  /** Screen-reader-only explanation of a sub-line term, kept out of the list
-   *  so it neither shows nor counts as a line (#2580). */
-  subLinesNote?: string
+  subLines?: readonly React.ReactNode[]
 }
 
 /**
@@ -31,7 +28,6 @@ export const KpiDeltaCard: React.FC<KpiDeltaCardProps> = ({
   tooltipContent,
   secondaryLabel,
   subLines,
-  subLinesNote,
 }) => {
   const unavailable = current === null
   const isUp = (current ?? 0) > 0
@@ -108,15 +104,10 @@ export const KpiDeltaCard: React.FC<KpiDeltaCardProps> = ({
           data-testid="kpi-delta-sublines"
           className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-gray-600"
         >
-          {subLines.map(line => (
-            <li key={line}>{line}</li>
+          {subLines.map((line, i) => (
+            <li key={i}>{line}</li>
           ))}
         </ul>
-      )}
-      {subLinesNote && (
-        <p data-testid="kpi-delta-subnote" className="sr-only">
-          {subLinesNote}
-        </p>
       )}
     </div>
   )

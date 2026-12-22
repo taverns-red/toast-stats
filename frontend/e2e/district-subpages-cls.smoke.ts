@@ -660,7 +660,7 @@ test.describe('region and world What Changed CLS (#2476)', () => {
 /* Count placeholders on the Divisions page take the same box as the counts
  * (#2793). District 86 has longer labels than District 61: "○ Not
  * distinguished" chips, a "Distinguished (Provisional)" badge with its info
- * button, and "+N qualifying today" in the area table. Placeholders sized to
+ * button, and "+N provisional" in the area table. Placeholders sized to
  * D61's labels re-flowed those columns when the counts landed. The analytics
  * read is held so the placeholders paint for certain; then every area-table
  * column and every division chip must keep its width, and CLS stays in budget.
