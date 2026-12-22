@@ -35,7 +35,10 @@ import {
   hasDuesFigures,
 } from '@taverns-red/shared-contracts'
 import { z } from 'zod'
-import { buildReportsRollups } from './lib/reportsRollups.js'
+import {
+  buildReportsRollups,
+  clubsWithoutDuesRows,
+} from './lib/reportsRollups.js'
 import { summarizeZodIssues } from './lib/zodIssueSummary.js'
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -150,6 +153,27 @@ function main(): void {
   if (unread.length > 0) {
     log(
       `::warning::build-reports-rollups: ${unread.length} of ${districtIds.length} districts have no readable district snapshot at ${date} (${unread.join(', ')}); their dues, and every sum above them, are null`
+    )
+  }
+
+  const partly = districtSnapshots
+    .filter(s => read.has(s.districtId))
+    .flatMap(s => {
+      const sections = reports.find(
+        r => r.districtId === s.districtId
+      )?.sections
+      const missing = clubsWithoutDuesRows(
+        [
+          ...(sections?.octoberDuesRenewal?.records ?? []),
+          ...(sections?.aprilDuesRenewal?.records ?? []),
+        ],
+        s
+      )
+      return missing > 0 ? [`${s.districtId}: ${missing}`] : []
+    })
+  if (partly.length > 0) {
+    log(
+      `::warning::build-reports-rollups: clubs on a dues report have no district snapshot row at ${date} (${partly.join(', ')}); those districts' dues, and every sum above them, are null`
     )
   }
 

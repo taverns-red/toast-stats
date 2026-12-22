@@ -158,6 +158,21 @@ function addSteps(
   }
 }
 
+/**
+ * How many of these dues-report clubs lack a row in either snapshot sheet. A
+ * district with any is only partly read, so it publishes null dues rather than
+ * counting those clubs on the report alone. None did on the 11 dates checked
+ * (August to December 2026, #3634).
+ */
+export function clubsWithoutDuesRows(
+  records: readonly { club: string }[],
+  rows: DistrictDuesRows
+): number {
+  const { district, division } = indexDuesRows(rows)
+  const clubs = new Set(records.map(r => normalizeClubId(r.club)))
+  return [...clubs].filter(c => !district.has(c) || !division.has(c)).length
+}
+
 /** One district's raw snapshot rows by club. */
 interface DuesRowIndex {
   district: ReadonlyMap<string, Readonly<Record<string, unknown>>>
@@ -445,6 +460,14 @@ export function buildReportsRollups(
   const snapshots = new Map(
     (input.districtSnapshots ?? [])
       .filter(s => hasDuesFigures(s.districtPerformance, s.divisionPerformance))
+      .filter(s => {
+        const c = claimed.get(s.districtId)
+        const listed = [
+          ...(c?.octoberDuesRenewal ?? []),
+          ...(c?.aprilDuesRenewal ?? []),
+        ]
+        return clubsWithoutDuesRows(listed, s) === 0
+      })
       .map(s => [s.districtId, indexDuesRows(s)])
   )
   const districts: Record<string, ReportsRollupDistrict> = {}
