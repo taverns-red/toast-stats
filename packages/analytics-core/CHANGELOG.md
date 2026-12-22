@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.34.0](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.33.0...analytics-core-v1.34.0) (2026-12-22)
+
+
+### Features
+
+* club page comparing this year with last year ([#3619](https://github.com/taverns-red/toast-stats/issues/3619)) ([#3627](https://github.com/taverns-red/toast-stats/issues/3627)) ([5d7b809](https://github.com/taverns-red/toast-stats/commit/5d7b8095ec7ec33d6184afef679ed54313982c6d))
+* publish whether a club listing names a meeting place ([#3458](https://github.com/taverns-red/toast-stats/issues/3458)) ([#3622](https://github.com/taverns-red/toast-stats/issues/3622)) ([4c77a52](https://github.com/taverns-red/toast-stats/commit/4c77a525e442a718bd35fc1f622e6c391fb76ddf))
+
+
+### Tests
+
+* use made-up addresses in test data ([#3593](https://github.com/taverns-red/toast-stats/issues/3593)) ([#3623](https://github.com/taverns-red/toast-stats/issues/3623)) ([73a61f1](https://github.com/taverns-red/toast-stats/commit/73a61f13f52bd9aeb96f6d7e94fec59e8bf7ac44))
+
 ## [1.33.0](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.32.0...analytics-core-v1.33.0) (2026-12-22)
 
 
