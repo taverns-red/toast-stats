@@ -34,6 +34,7 @@ interface Row {
   members: number
   newMembers: number
   oct: number
+  april?: number
   goals: number
   status?: string
 }
@@ -46,7 +47,7 @@ function districtFile(row: Row | null) {
     membershipBase: 15,
     newMembers: row.newMembers,
     octoberRenewals: row.oct,
-    aprilRenewals: 0,
+    aprilRenewals: row.april ?? 0,
     dcpGoals: row.goals,
     clubStatus: row.status ?? 'Active',
     cspSubmitted: true,
@@ -74,7 +75,7 @@ function districtFile(row: Row | null) {
               Club: CLUB,
               New: String(row.newMembers),
               'Oct. Ren.': String(row.oct),
-              'Apr. Ren.': '0',
+              'Apr. Ren.': String(row.april ?? 0),
             },
           ]
         : [],
@@ -107,8 +108,20 @@ const shard = (key: string, id: string, name: string) => ({
 
 let files: Record<string, unknown>
 
-const thisDecember = { members: 12, newMembers: 0, oct: 12, goals: 2 }
-const lastDecember = { members: 14, newMembers: 2, oct: 13, goals: 2 }
+const thisDecember = {
+  members: 12,
+  newMembers: 0,
+  oct: 12,
+  april: 10,
+  goals: 2,
+}
+const lastDecember = {
+  members: 14,
+  newMembers: 2,
+  oct: 13,
+  april: 3,
+  goals: 2,
+}
 
 beforeEach(() => {
   files = {
@@ -135,6 +148,7 @@ beforeEach(() => {
       members: 17,
       newMembers: 5,
       oct: 13,
+      april: 23,
       goals: 5,
     }),
     'snapshots/2024-12-31/district_38.json': districtFile({
@@ -205,6 +219,23 @@ describe('ClubLastYearPage (#3619)', () => {
       'Last year 14This year 122 to match last December'
     )
     expect(screen.getByText('How last year finished')).toBeInTheDocument()
+  })
+
+  it('shows April renewals as paid so far, with last year’s final', async () => {
+    renderAt()
+    const april = await measure(/^April renewals/)
+    expect(april).toHaveTextContent('paid so far')
+    expect(april).toHaveTextContent('7 ahead of last December')
+    expect(screen.getByText(/mostly show who paid early/)).toHaveTextContent(
+      'Last year’s final count was 23.'
+    )
+  })
+
+  it('drops “paid so far” once April is in', async () => {
+    renderAt(`/district/221/club/${CLUB}/last-year?py=2025&date=2026-06-30`)
+    const april = await measure(/^April renewals/)
+    expect(april).not.toHaveTextContent('paid so far')
+    expect(screen.queryByText(/mostly show who paid early/)).toBeNull()
   })
 
   it('shows another measure month by month', async () => {

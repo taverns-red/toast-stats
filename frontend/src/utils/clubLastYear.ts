@@ -99,6 +99,10 @@ export function isMonthOpen(date: string): boolean {
   return d < new Date(Date.UTC(y, m, 0)).getUTCDate()
 }
 
+export const aprilIsFinal: (date: string) => boolean = () => {
+  throw new Error('not implemented')
+}
+
 /** Before April 30, April renewals mostly show who paid early. */
 function comparesAprilRenewals(date: string): boolean {
   const monthDay = date.slice(5, 10)

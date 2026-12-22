@@ -326,3 +326,36 @@ describe('chooseNextStep', () => {
     expect(result.step).toBe('Keep renewals on track.')
   })
 })
+
+describe('April renewals before April 30', () => {
+  const now = { members: 14, goals: 2 }
+  const then = { members: 16, goals: 2 }
+
+  it('a large April gap in December does not change the next step', () => {
+    const level = step({ now, then })
+    const gap = step({ now, then: { ...then, aprilRenewals: 40 } })
+    expect(gap).toEqual(level)
+  })
+
+  it('“ahead on every measure” does not depend on April', () => {
+    const result = step({
+      date: '2027-04-15',
+      now: {
+        members: 31,
+        newMembers: 8,
+        octoberRenewals: 22,
+        goals: 5,
+        aprilRenewals: 10,
+      },
+      then: {
+        members: 20,
+        newMembers: 2,
+        octoberRenewals: 15,
+        goals: 2,
+        aprilRenewals: 12,
+      },
+      base: 30,
+    })
+    expect(result.reason).toMatch(/ahead of last April on every measure/)
+  })
+})

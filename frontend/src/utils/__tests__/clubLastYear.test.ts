@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   clubFiguresFrom,
+  aprilIsFinal,
   compareWithLastYear,
   districtOnDate,
   isMonthOpen,
@@ -84,17 +85,50 @@ describe('compareWithLastYear', () => {
       ['members', 14, 12, '2 to match last December'],
       ['newMembers', 0, 0, 'Level with last December'],
       ['octoberRenewals', 13, 10, '3 fewer than last December'],
+      ['aprilRenewals', 0, 0, 'Level with last December'],
       ['goals', 1, 2, '1 ahead of last December'],
     ])
   })
 
-  it('compares April renewals only from April 30', () => {
-    const ids = (viewedDate: string) =>
-      compare({ viewedDate }).measures.map(m => m.id)
-    expect(ids('2027-04-29')).not.toContain('aprilRenewals')
-    expect(ids('2027-04-30')).toContain('aprilRenewals')
-    expect(ids('2027-06-30')).toContain('aprilRenewals')
-    expect(ids('2027-07-31')).not.toContain('aprilRenewals')
+  it('shows April renewals all year, after October’s', () => {
+    const result = compare({
+      current: figures({ aprilRenewals: 10 }),
+      previous: figures({ aprilRenewals: 3 }),
+    })
+    expect(result.measures.map(m => m.id)).toEqual([
+      'members',
+      'newMembers',
+      'octoberRenewals',
+      'aprilRenewals',
+      'goals',
+    ])
+    expect(result.measures[3]).toMatchObject({
+      then: 3,
+      now: 10,
+      verdict: '7 ahead of last December',
+    })
+  })
+
+  it('says how many fewer April renewals there are', () => {
+    const april = compare({
+      current: figures({ aprilRenewals: 0 }),
+      previous: figures({ aprilRenewals: 3 }),
+    }).measures.find(m => m.id === 'aprilRenewals')
+    expect(april?.verdict).toBe('3 fewer than last December')
+  })
+
+  it('calls April renewals final from April 30 to June 30', () => {
+    expect(aprilIsFinal('2027-04-29')).toBe(false)
+    expect(aprilIsFinal('2027-04-30')).toBe(true)
+    expect(aprilIsFinal('2027-06-30')).toBe(true)
+    expect(aprilIsFinal('2027-07-31')).toBe(false)
+  })
+
+  it('has no April comparison without last year’s figure', () => {
+    const april = compare({
+      previous: figures({ aprilRenewals: null }),
+    }).measures.find(m => m.id === 'aprilRenewals')
+    expect(april).toMatchObject({ then: null, verdict: null })
   })
 
   it('never shows a missing figure as 0', () => {
