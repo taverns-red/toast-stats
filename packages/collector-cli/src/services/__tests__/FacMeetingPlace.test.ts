@@ -100,7 +100,10 @@ describe('the published flag for online listings (#3458)', () => {
     'is false for a Street that counts online meetings (day %j)',
     MeetingDay => {
       expect(
-        flag({ MeetingDay, Address: { Street: '2 online meetings a month' } })
+        flag({
+          MeetingDay,
+          Address: { Street: '2 online meetings a month for example' },
+        })
       ).toBe(false)
     }
   )
