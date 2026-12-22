@@ -387,14 +387,22 @@ After publishing, open
 - **Failed districts or empty replies.** Nothing is built. Run it again: it
   asks only for those districts. An empty reply is tried three times and never
   saved.
-- **Not published.** Repair each district named (below), then run it again. If
-  most districts are named, stop and find out why first.
+- **Stopped early.** Three districts in a row sent empty replies, so
+  Toastmasters is probably unavailable. Districts already saved are kept. Run it
+  again later.
+- **Not published: "districts with no awards" or "totals differ".** Repair each
+  district named (below), then run it again. If most districts are named, stop
+  and find out why first. If the same total comes back after a repair, stop and
+  ask for a reviewed change: repairing again won't help.
+- **Not published: any other message** (missing districts, districts not in the
+  rollup, no readable reports file, or anything else). Stop and ask for a
+  reviewed change: repairing won't help.
 - **"refusing to overwrite".** A published file differs from this build, and
   nothing was written. Find out why before removing anything.
 
 ## Repair one district
 
-This makes the next run ask Toastmasters for that district again. In the
+Only for "districts with no awards" or "totals differ". This makes the next run ask Toastmasters for that district again. In the
 commands, replace `<id>` with the district number as it appears in the summary,
 for example `07`, `61` or `F`. You can run them in Cloud Shell, or delete the
 same files in the Google Cloud console under Cloud Storage.

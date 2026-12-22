@@ -157,7 +157,8 @@ jobs:
             echo "## Education comparison collection (#3619), ${PROGRAM_YEAR}"
             jq -r '"- districts: \(.totalPairs), failed: \(.failed), requests: \(.requests), files built: \(.built), not available: \(.notAvailable)",
               "- failed districts: \(.failedDistricts | join(", "))",
-              "- empty replies: \(.emptyDistricts | join(", "))"' /tmp/comparison.json
+              "- empty replies: \(.emptyDistricts | join(", "))",
+              "- stopped early: \(.stopped // "no")"' /tmp/comparison.json
           } >> "$GITHUB_STEP_SUMMARY"
           exit "${STATUS}"
 

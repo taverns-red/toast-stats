@@ -85,6 +85,9 @@ const FIRST_COMPARISON_PROGRAM_YEAR = '2025-2026'
  */
 const EMPTY_REPLY_ATTEMPTS = 3
 
+/** This many such districts in a row is a site outage: stop asking. */
+const EMPTY_DISTRICTS_STOP = 3
+
 class EmptyReplyError extends Error {}
 
 /** Validates the format (consecutive years) and the folder's year bounds. */
@@ -419,6 +422,8 @@ export interface RunEducationLedgerHistorySummary {
   requests: number
   programYears: ProgramYearSummary[]
   results: PairResult[]
+  /** Why the run ended early (comparison folder only). */
+  stopped?: string
 }
 
 export async function runEducationLedgerHistoryBackfill(
@@ -443,6 +448,8 @@ export async function runEducationLedgerHistoryBackfill(
   const programYears: ProgramYearSummary[] = []
   const results: PairResult[] = []
   let pyFailures = 0
+  let emptyInARow = 0
+  let stopped: string | undefined
 
   for (const programYear of options.programYears) {
     const py: ProgramYearSummary = {
@@ -486,7 +493,7 @@ export async function runEducationLedgerHistoryBackfill(
     )
 
     const other = new Set<string>()
-    for (const districtId of districts) {
+    for (const [index, districtId] of districts.entries()) {
       try {
         const r = await backfillEducationLedgerHistory({
           cacheDir: options.cacheDir,
@@ -499,6 +506,8 @@ export async function runEducationLedgerHistoryBackfill(
           fetchedAt: options.fetchedAt,
           beforeFetch: beforeRequest,
         })
+        // A skipped file made no request, so it says nothing about the site.
+        if (r.fetched) emptyInARow = 0
         if (r.action === 'written') py.written += 1
         else if (r.action === 'no-data') py.noData += 1
         else if (r.action === 'skipped-existing') py.skippedExisting += 1
@@ -529,6 +538,12 @@ export async function runEducationLedgerHistoryBackfill(
           ...(err instanceof EmptyReplyError && { empty: true }),
         })
         log(`[ERROR] D${districtId} ${programYear}: ${message}`)
+        emptyInARow = err instanceof EmptyReplyError ? emptyInARow + 1 : 0
+        if (emptyInARow >= EMPTY_DISTRICTS_STOP) {
+          stopped = `empty replies for ${emptyInARow} districts in a row, so Toastmasters looks unavailable; ${districts.length - index - 1} districts not requested. Saved districts are kept: run again later`
+          log(`[ERROR] stopped: ${stopped}`)
+          break
+        }
       }
     }
     py.otherAwardCodes = [...other].sort()
@@ -544,6 +559,7 @@ export async function runEducationLedgerHistoryBackfill(
     requests,
     programYears,
     results,
+    ...(stopped && { stopped }),
   }
 }
 

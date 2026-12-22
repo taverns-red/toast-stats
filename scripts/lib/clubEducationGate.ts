@@ -20,9 +20,10 @@ import { summarizeZodIssues } from './zodIssueSummary.js'
 export const MIN_ROLLUP_DISTRICTS = 128
 
 /**
- * Both totals count rows of the same archive report for a finished year, read
- * days apart, so only late corrections can separate them: half a percent, or 2
- * awards in a small district. A cut-off table loses far more.
+ * Both totals count rows of the same archive report for a finished year. The
+ * published files were built months earlier, so late corrections can separate
+ * them: allow half a percent, or 2 awards in a small district. A cut-off table
+ * loses far more.
  */
 export const TOTAL_TOLERANCE_SHARE = 0.005
 export const TOTAL_TOLERANCE_MIN = 2
