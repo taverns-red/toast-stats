@@ -8,7 +8,7 @@
     "snapshotDate": "2026-06-08",
     "clubs": [
       {
-        "clubId": "00003045",
+        "clubId": "00009916",
         "clubName": "Limestone City Club",
         "divisionId": "A",
         "areaId": "01",
@@ -26,14 +26,14 @@
         "cspSubmitted": true,
         "charterDate": "1960-01-01",
         "coordinates": {
-          "lat": 44.25068,
-          "lng": -76.551
+          "lat": 44.501,
+          "lng": -76.501
         },
         "address": {
-          "street": "790 Edgar Street, Court Building ",
+          "street": "999 Example Street, Sample Building ",
           "city": "Kingston",
           "region": "ON",
-          "postalCode": "K7M 9G5",
+          "postalCode": "K0K 0A1",
           "country": "Canada"
         },
         "email": "club-1@example.com",
@@ -65,7 +65,7 @@
         "isProspective": false
       },
       {
-        "clubId": "00009560",
+        "clubId": "00009918",
         "clubName": "CFB Kingston Toastmasters",
         "divisionId": "A",
         "areaId": "01",
@@ -83,14 +83,14 @@
         "cspSubmitted": true,
         "charterDate": "1993-08-01",
         "coordinates": {
-          "lat": 44.24505,
-          "lng": -76.4587
+          "lat": 44.502,
+          "lng": -76.502
         },
         "address": {
-          "street": "2 Sadie Ave",
+          "street": "9 Sample Ave",
           "city": "Kingston ",
           "region": "ON",
-          "postalCode": "K7K 5R5",
+          "postalCode": "K0K 0B2",
           "country": "Canada"
         },
         "email": "club-2@example.com",
@@ -101,7 +101,7 @@
         "isProspective": false
       },
       {
-        "clubId": "01849755",
+        "clubId": "09999919",
         "clubName": "Toastmasters At St. Lawrence College",
         "divisionId": "A",
         "areaId": "01",
@@ -119,14 +119,14 @@
         "cspSubmitted": true,
         "charterDate": "2012-02-16",
         "coordinates": {
-          "lat": 44.22289,
-          "lng": -76.52841
+          "lat": 44.504,
+          "lng": -76.504
         },
         "address": {
-          "street": "100 Portsmouth Ave",
+          "street": "99 Placeholder Ave",
           "city": "Kingston",
           "region": "ON",
-          "postalCode": "K7L 5A6",
+          "postalCode": "K0K 0C3",
           "country": "Canada"
         },
         "email": "club-3@example.com",
@@ -204,7 +204,7 @@
         "District": "61",
         "Division": "A",
         "Area": "01",
-        "Club": "00003045",
+        "Club": "00009916",
         "Club Name": "Limestone City Club",
         "October Renewals": "1",
         "April Renewals": "1",
@@ -239,7 +239,7 @@
         "District": "61",
         "Division": "A",
         "Area": "01",
-        "Club": "00009560",
+        "Club": "00009918",
         "Club Name": "CFB Kingston Toastmasters",
         "October Renewals": "1",
         "April Renewals": "1",
@@ -274,7 +274,7 @@
         "District": "61",
         "Division": "A",
         "Area": "01",
-        "Club": "01849755",
+        "Club": "09999919",
         "Club Name": "Toastmasters At St. Lawrence College",
         "October Renewals": "1",
         "April Renewals": "0",
@@ -346,7 +346,7 @@
         "District": "61",
         "Division": "A",
         "Area": "01",
-        "Club Number": "00003045",
+        "Club Number": "00009916",
         "Club Name": "Limestone City Club",
         "Club Status": "Active",
         "CSP": "Y",
@@ -370,14 +370,14 @@
         "Club Distinguished Status": "",
         "charterDate": "1960-01-01",
         "coordinates": {
-          "lat": 44.25068,
-          "lng": -76.551
+          "lat": 44.501,
+          "lng": -76.501
         },
         "address": {
-          "street": "790 Edgar Street, Court Building ",
+          "street": "999 Example Street, Sample Building ",
           "city": "Kingston",
           "region": "ON",
-          "postalCode": "K7M 9G5",
+          "postalCode": "K0K 0A1",
           "country": "Canada"
         },
         "email": "club-4@example.com",
@@ -392,7 +392,7 @@
         "District": "61",
         "Division": "A",
         "Area": "01",
-        "Club Number": "00009560",
+        "Club Number": "00009918",
         "Club Name": "CFB Kingston Toastmasters",
         "Club Status": "Active",
         "CSP": "Y",
@@ -416,14 +416,14 @@
         "Club Distinguished Status": "",
         "charterDate": "1993-08-01",
         "coordinates": {
-          "lat": 44.24505,
-          "lng": -76.4587
+          "lat": 44.502,
+          "lng": -76.502
         },
         "address": {
-          "street": "2 Sadie Ave",
+          "street": "9 Sample Ave",
           "city": "Kingston ",
           "region": "ON",
-          "postalCode": "K7K 5R5",
+          "postalCode": "K0K 0B2",
           "country": "Canada"
         },
         "email": "club-5@example.com",
@@ -437,7 +437,7 @@
         "District": "61",
         "Division": "A",
         "Area": "01",
-        "Club Number": "01849755",
+        "Club Number": "09999919",
         "Club Name": "Toastmasters At St. Lawrence College",
         "Club Status": "Ineligible",
         "CSP": "Y",
@@ -461,14 +461,14 @@
         "Club Distinguished Status": "",
         "charterDate": "2012-02-16",
         "coordinates": {
-          "lat": 44.22289,
-          "lng": -76.52841
+          "lat": 44.504,
+          "lng": -76.504
         },
         "address": {
-          "street": "100 Portsmouth Ave",
+          "street": "99 Placeholder Ave",
           "city": "Kingston",
           "region": "ON",
-          "postalCode": "K7L 5A6",
+          "postalCode": "K0K 0C3",
           "country": "Canada"
         },
         "email": "club-6@example.com",
@@ -513,7 +513,7 @@
         "District": "61",
         "Division": "A",
         "Area": "01",
-        "Club": "00003045",
+        "Club": "00009916",
         "Club Name": "Limestone City Club",
         "New": "5",
         "Late Ren.": "0",
@@ -529,7 +529,7 @@
         "District": "61",
         "Division": "A",
         "Area": "01",
-        "Club": "00009560",
+        "Club": "00009918",
         "Club Name": "CFB Kingston Toastmasters",
         "New": "5",
         "Late Ren.": "0",
@@ -545,7 +545,7 @@
         "District": "61",
         "Division": "A",
         "Area": "01",
-        "Club": "01849755",
+        "Club": "09999919",
         "Club Name": "Toastmasters At St. Lawrence College",
         "New": "7",
         "Late Ren.": "0",

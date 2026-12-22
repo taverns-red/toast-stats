@@ -311,6 +311,9 @@ describe('checkObject — no coordinates finer than 3 decimals (#3593)', () => {
     expect(
       gate(points, { points: [['9', 10.12345, 1, '61', 'thriving']] }, true)
     ).toContain('#3593')
+    expect(
+      gate(points, { points: [['9', 10, 1.23456, '61', 'thriving']] }, true)
+    ).toContain('#3593')
   })
 })
 

@@ -687,7 +687,7 @@ describe('ClubHealthAnalyticsModule', () => {
         charterDate: '1987-02-15',
         coordinates: { lat: 45.42, lng: -75.69 },
         address: {
-          street: '300 Ottawa Ave',
+          street: '300 Example Ave',
           city: 'Ottawa',
           region: 'ON',
           postalCode: 'K1A 0A0',
@@ -731,7 +731,7 @@ describe('ClubHealthAnalyticsModule', () => {
         address: { city: 'Windsor', region: 'CT', country: 'United States' },
         meetingDay: 'Tuesday',
         meetingTime: '7:00 pm',
-        coordinates: { lat: 41.8526, lng: -72.6437 },
+        coordinates: { lat: 41.853, lng: -72.644 },
         allowsVirtualAttendance: true,
         meetsOnline: true as const,
       }

@@ -10,7 +10,8 @@ divisionId, areaId, membershipCount, membershipBase, paymentsCount,
 aprilRenewals, dcpGoals, status, clubStatus, cspSubmitted, coordinates`
   and `address.{city,country}`. Contact, link and meeting fields (website,
   social links, `location`, meeting day/time/schedule) and the street address
-  are dropped. Values are not edited. Four districts from four buckets: 17
+  are dropped. Coordinates are rounded to 3 decimals, and a few clubs have
+  made-up points (#3593); other values are not edited. Four districts from four buckets: 17
   (Region 12), 49 (Region 01), 61 (Region 05, two clubs without coordinates)
   and the undistricted `U` (no region, two clubs without coordinates).
 - `snapshots/2026-10-16/all-districts-rankings.json` — the real file with the
@@ -39,4 +40,4 @@ computed from these bytes.
     Region 05's health counts as above.
 - #3593 (2026-12-21): the builder publishes coordinates to 3 decimals, so the
   `lat`/`lng` values in `recorded-clubs-by-region.json` (shard rows, top lists
-  and world points) were rounded. The input district files are unchanged.
+  and world points) were rounded, and so were the input district files.

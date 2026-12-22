@@ -36,13 +36,13 @@ const tiClub = (
 })
 
 const d53Peers = [
-  tiClub('00000315', 'Poughkeepsie', 'NY', 41.65899, -73.93067, 'Library'),
-  tiClub('00004396', 'Poughkeepsie', 'NY', 41.6615, -73.8898, 'Library'),
-  tiClub('00790849', 'Poughkeepsie', 'NY', 41.69412, -73.8904, 'Town Hall'),
-  tiClub('00002623', 'Kingston', 'NY', 41.93258, -74.01765, 'Library', false),
-  tiClub('00009542', 'Loch Sheldrake', 'NY', 41.76389, -74.6664, 'College'),
-  tiClub('01436813', 'Wappingers Falls', 'NY', 41.60679, -73.86324, 'Hall'),
-  tiClub('00004507', 'Goshen', 'NY', 41.40425, -74.32391, 'Hybrid, Library'),
+  tiClub('00000315', 'Poughkeepsie', 'NY', 41.659, -73.931, 'Library'),
+  tiClub('00004396', 'Poughkeepsie', 'NY', 41.662, -73.89, 'Library'),
+  tiClub('00790849', 'Poughkeepsie', 'NY', 41.694, -73.89, 'Town Hall'),
+  tiClub('00002623', 'Kingston', 'NY', 41.933, -74.018, 'Library', false),
+  tiClub('00009542', 'Loch Sheldrake', 'NY', 41.764, -74.666, 'College'),
+  tiClub('01436813', 'Wappingers Falls', 'NY', 41.607, -73.863, 'Hall'),
+  tiClub('00004507', 'Goshen', 'NY', 41.404, -74.324, 'Hybrid, Library'),
 ]
 
 const row = (clubId: string) => ({
@@ -77,7 +77,7 @@ function merge(voya: ReturnType<typeof tiClub>) {
           dcpGoals: 3,
           status: 'Active',
           // A stale point from an earlier merge must not survive.
-          coordinates: { lat: 19.18947, lng: 72.95207 },
+          coordinates: { lat: 19.189, lng: 72.952 },
         })),
       },
     },
@@ -94,7 +94,7 @@ const find = (rows: Record<string, unknown>[], id: string) =>
 describe('mergeFacIntoSnapshot — club location rule (#2160)', () => {
   it('an online club with a bad geocode gets meetsOnline and no coordinates (28675595)', () => {
     const data = merge(
-      tiClub('28675595', 'Windsor', 'CT', 19.18947, 72.95207, 'Online')
+      tiClub('28675595', 'Windsor', 'CT', 19.189, 72.952, 'Online')
     )
     for (const rows of [data.clubs, data.clubPerformance]) {
       const voya = find(rows, '28675595')
@@ -122,7 +122,7 @@ describe('mergeFacIntoSnapshot — club location rule (#2160)', () => {
   // the frontend's "Meets online" line and online-clubs chip land.
   it('an online club with a sound point gets meetsOnline and keeps it', () => {
     const data = merge(
-      tiClub('28675595', 'Windsor', 'CT', 41.8526, -72.6437, 'Online')
+      tiClub('28675595', 'Windsor', 'CT', 41.853, -72.644, 'Online')
     )
     for (const rows of [data.clubs, data.clubPerformance]) {
       const voya = find(rows, '28675595')
@@ -133,7 +133,7 @@ describe('mergeFacIntoSnapshot — club location rule (#2160)', () => {
 
   it('an in-person club geocoded across the world gets no coordinates', () => {
     const data = merge(
-      tiClub('28675595', 'Windsor', 'CT', 19.18947, 72.95207, 'Library')
+      tiClub('28675595', 'Windsor', 'CT', 19.189, 72.952, 'Library')
     )
     const voya = find(data.clubs, '28675595')
     expect(voya).not.toHaveProperty('coordinates')
@@ -142,7 +142,7 @@ describe('mergeFacIntoSnapshot — club location rule (#2160)', () => {
 
   it('peers and hybrid clubs keep their coordinates', () => {
     const data = merge(
-      tiClub('28675595', 'Windsor', 'CT', 19.18947, 72.95207, 'Online')
+      tiClub('28675595', 'Windsor', 'CT', 19.189, 72.952, 'Online')
     )
     expect(find(data.clubs, '00004507')['coordinates']).toEqual({
       lat: 41.404,
@@ -159,7 +159,7 @@ describe('mergeFacIntoSnapshot — club location rule (#2160)', () => {
 describe('mergeFacIntoSnapshot — a row with no FAC match (#3593)', () => {
   it('rounds the point an earlier merge left, and drops a (0, 0) one', () => {
     const rows = (idKey: string) => [
-      { [idKey]: '9001', coordinates: { lat: 10.12345, lng: -20.54321 } },
+      { [idKey]: '9001', coordinates: { lat: 10.123, lng: -20.543 } },
       { [idKey]: '9002', coordinates: { lat: 0, lng: 0 } },
     ]
     const result = mergeFacIntoSnapshot(

@@ -13,11 +13,11 @@ import MapPreview from '../MapPreview'
 
 afterEach(() => cleanup())
 
-// Real D61 coordinates (snapshot 2026-10-11).
+// Made-up and rounded points around Ottawa.
 const CLUBS = [
-  { clubId: '7238597', coordinates: { lat: 45.42197, lng: -75.69486 } },
-  { clubId: '1001', coordinates: { lat: 45.3088, lng: -75.8987 } },
-  { clubId: '1002', coordinates: { lat: 45.4805, lng: -75.5095 } },
+  { clubId: '9999920', coordinates: { lat: 45.501, lng: -75.502 } },
+  { clubId: '1001', coordinates: { lat: 45.309, lng: -75.899 } },
+  { clubId: '1002', coordinates: { lat: 45.481, lng: -75.509 } },
   { clubId: '1003' },
 ]
 

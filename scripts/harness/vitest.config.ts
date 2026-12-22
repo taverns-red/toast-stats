@@ -13,6 +13,8 @@ export default defineConfig({
     passWithNoTests: false,
     globals: true,
     environment: 'node',
+    // No cloud sign-in in reach of a test or its child processes (#3593).
+    setupFiles: ['scripts/test-setup/noCloudSignIns.ts'],
     include: ['scripts/harness/__tests__/**/*.e2e.test.ts'],
     testTimeout: 10000,
     hookTimeout: 60000,

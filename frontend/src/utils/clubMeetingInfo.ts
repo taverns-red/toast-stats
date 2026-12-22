@@ -85,7 +85,7 @@ function clean(value: string | undefined): string | null {
  * carry a passcode; the "Contact on toastmasters.org" link is the way in.
  *
  * TI's Find-A-Club puts the link wherever the club typed it — on prod it is
- * `address.street` (D61 1009147: `https://us02web.zoom.us/j/…`; 7396993 adds
+ * `address.street` (`https://us02web.zoom.us/j/…`, sometimes with
  * `MtgID: … Passcode:…`), not `website`. So every free-text field passes
  * through this check, not just the website. Matches with or without a scheme.
  */
@@ -133,7 +133,7 @@ export function formatMeetingTime(time: string): string {
 
 /**
  * #2069 — `clean` with every link removed: any URL or URL-like token, with
- * or without a scheme (club 977's street is "Zoom Link: bit.ly/…, <street>";
+ * or without a scheme (one shape is "Zoom Link: bit.ly/…, <street>";
  * a shortener hides where it goes), and the "Zoom Link:" label before one.
  * The same `scrubPlaceText` the collector applies (#2157: meeting
  * credentials too), so files published before the collector change show
@@ -168,7 +168,7 @@ function safeHttpUrl(value: string | undefined): string | null {
 
 /**
  * #2247 — TI's Find-a-Club API sends literal "?" bytes (0x3F) where a club
- * typed CJK text: D88 06513503 is `"MeetingDay":"???"`,
+ * typed CJK text: one D88 club is `"MeetingDay":"???"`,
  * `"MeetingTime":"??2:30-??4:30"` on the wire (上午/下午 → "??",
  * 星期X → "???"). The words are gone upstream, so the text is never shown
  * or parsed (Ron, 2026-10-24); the note sends the reader to TI's page.
@@ -202,7 +202,7 @@ export const UNREADABLE_PARTIAL_ADDRESS_NOTE =
  * One comma-separated address part with its "?" text removed, or null when
  * nothing readable is left. A part the #2247 rule calls unreadable ("??")
  * goes whole; inside a readable part, a word that is a "?" run among
- * digits ("1????31" in "1????31 Xishiku") goes too. A lone "?" word
+ * digits ("1????31" in "1????31 Example") goes too. A lone "?" word
  * ("(Room ?)") is left alone, as in a day or time.
  */
 function readableAddressPart(part: string): string | null {
@@ -215,8 +215,8 @@ function readableAddressPart(part: string): string | null {
 
 /**
  * #2268 — the public place line, dropping address parts TI sent as "?"
- * text (D88 06513503: street "1????31 Xishiku,Xic", city "??", region
- * "BJ" → "Xishiku, Xic, BJ"). A fully readable address is returned exactly
+ * text (one D88 club: street "1????31 Example,Xic", city "??", region
+ * "BJ" → "Example, Xic, BJ"). A fully readable address is returned exactly
  * as before; the note says whether some or all of it was lost.
  */
 function placeParts(fields: Array<string | null>): {
