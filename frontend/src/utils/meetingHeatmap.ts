@@ -7,8 +7,10 @@
  *  - A cell is (weekday, start hour). Its value is the number of DISTINCT
  *    clubs with a meeting that starts in that hour, so a club meeting in
  *    person on the 1st and online on the 2nd Wednesday at 19:30 counts once.
- *  - Mode: "in-person" is an in-person or hybrid meeting, "online" is an
- *    online or hybrid meeting; "all" is any meeting, mode stated or not.
+ *  - Mode: "in-person" is an in-person or hybrid meeting, or an unstated one
+ *    of a club isPlaceClub accepts; "online" is an online or hybrid
+ *    meeting; "all" is any meeting, mode stated or not
+ *    (meetingPlace.test.ts).
  *  - Nothing is dropped. A club with no parsed schedule is `unknown`; a
  *    meeting with a weekday but no time is "time not stated" on that day;
  *    in a mode view, a club whose schedule never states a mode is

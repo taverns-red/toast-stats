@@ -1,11 +1,11 @@
 import type { ClubMeetingInfo } from '../../utils/clubMeetingInfo'
 
-/* #3409 — the longest schedule kept whole on phones. A whole item longer
+/* #3409 — the longest schedule or mode kept whole on phones. A whole item longer
  * than the line wraps inside its own full-width box and pushes the next fact
  * to a new line, a line the hero can't spare (club 977: "1st Thu (online) |
  * 3rd Thu (in-person) · 7:00 to 8:30 PM"). 32 characters fit the 256 px
  * line of a 320 px phone; "Wednesday · 12:00 to 1:00 PM" is 28. */
-const SHORT_SCHEDULE_MAX = 32
+const SHORT_ITEM_MAX = 32
 
 /**
  * #1783 — the club hero's "where it meets" line: schedule · mode · place ·
@@ -52,7 +52,7 @@ export function ClubWhereItMeets({ info }: { info: ClubMeetingInfo | null }) {
           {info.schedule && (
             <li
               className={
-                info.schedule.length <= SHORT_SCHEDULE_MAX
+                info.schedule.length <= SHORT_ITEM_MAX
                   ? 'club-meets__item club-meets__item--short'
                   : 'club-meets__item'
               }
@@ -84,7 +84,13 @@ export function ClubWhereItMeets({ info }: { info: ClubMeetingInfo | null }) {
             </li>
           )}
           {info.mode && (
-            <li className="club-meets__item club-meets__item--short">
+            <li
+              className={
+                info.mode.length <= SHORT_ITEM_MAX
+                  ? 'club-meets__item club-meets__item--short'
+                  : 'club-meets__item'
+              }
+            >
               <span>{info.mode}</span>
             </li>
           )}

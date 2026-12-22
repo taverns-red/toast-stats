@@ -59,7 +59,9 @@ export const MeetingKpis: React.FC<{
     />
     <StatTile
       family="meetings-kpi"
-      label={withPlace ? IN_PERSON_OR_PLACE : 'Meet in person'}
+      label={
+        withPlace ? 'Meet in person, or have a meeting place' : 'Meet in person'
+      }
       value={inPerson.toLocaleString()}
       hint="incl. hybrid"
     />

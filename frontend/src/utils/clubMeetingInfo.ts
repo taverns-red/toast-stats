@@ -1,5 +1,5 @@
-import { isPlaceMaybeOnline } from '@taverns-red/shared-contracts'
 import {
+  isPlaceMaybeOnline,
   isShortenedLink,
   scrubPlaceText,
   type MeetingScheduleEntry,
@@ -37,8 +37,9 @@ export interface ClubMeetingInfo {
   /** #3377 — "Not on holidays" when the club says it skips them. */
   holidayNote?: string
   /**
-   * "Meets online" when TI's street is a meeting link; else "Online or
-   * hybrid" / "In person" from allowsVirtualAttendance.
+   * "Meets online" when TI's street is a meeting link; else the
+   * meeting-place sentence for a club isPlaceMaybeOnline accepts; else
+   * "Online or hybrid" / "In person" from allowsVirtualAttendance.
    */
   mode: string | null
   /** City, region, country — never the street (#3593). */
