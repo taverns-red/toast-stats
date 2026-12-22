@@ -366,10 +366,30 @@ describe('the restore runbook (#3593)', () => {
         '',
       ].join('\n')
     )
-    spawnSync('bash', ['-c', script], {
-      cwd: dir,
-      env: { PATH: `${dir}:${process.env['PATH']}` },
-    })
+    // Nothing here may reach a real gcloud. A HOME and a gcloud config of its
+    // own leave no credentials, and the block does not start unless `gcloud`
+    // is the stand-in. Node's pipes are sockets, so without --norc bash reads
+    // ~/.bashrc, which can put the real gcloud first on PATH.
+    const stub = path.join(dir, 'gcloud')
+    const run = spawnSync(
+      '/bin/bash',
+      [
+        '--norc',
+        '--noprofile',
+        '-c',
+        `[ "$(command -v gcloud)" = "$STUB" ] || exit 98\n${script}`,
+      ],
+      {
+        cwd: dir,
+        env: {
+          PATH: `${dir}:/usr/bin:/bin`,
+          HOME: dir,
+          CLOUDSDK_CONFIG: dir,
+          STUB: stub,
+        },
+      }
+    )
+    expect(run.status).not.toBe(98)
     return (file: string): string[] =>
       fs.existsSync(path.join(dir, file))
         ? fs

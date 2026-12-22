@@ -1174,10 +1174,14 @@ The job enforces 2, 4 and 5. Check the others yourself.
 3. The staging rewrite is done and its census is clean:
 
 ```bash
+gh workflow run street-rewrite.yml --ref main -f target=staging -f dry_run=true -f round_coordinates=true
+# Read its counts, then write:
 gh workflow run street-rewrite.yml --ref main -f target=staging -f dry_run=false -f confirm="remove street in staging" -f round_coordinates=true -f confirm_rounding="round coordinates in staging"
 ```
 
-4. `POST_RESTORE_CHECK_SINCE` is set, in the same file, to the date that change reaches `main`. This turns on the post-restore check.
+Keep the gap between the staging rewrite and the prod one short, and watch the first daily run in between. After a staging-only rewrite, that run's promotion gate reads about 1,768 more files than usual, and one failure holds promotion.
+
+4. `POST_RESTORE_CHECK_SINCE` is set, in `scripts/lib/streetRewriteSwitch.ts`, to the date that change reaches `main`. This turns on the post-restore check.
 5. More than 13 days have passed since that date, unless the repository variable `DATA_AUTO_RESTORE` is `off` or `dry-run`. Re-running the failed jobs of an older run uses the old workflow, which restores with no census. An empty or unknown value counts as `execute`.
 6. The owner has granted the pipeline identity `objectCreator` on the `street-3593-` backup prefix.
 
@@ -1255,28 +1259,75 @@ The line must match the backup's. That file now holds its street again, so run t
 This undoes a whole run. It brings the streets back, so use it only if the rewrite damaged files. Check that no data-pipeline run is queued or in progress, then, in the folder holding that run's `street-rewrite-objects.csv`:
 
 ```bash
+rm -f restore-failed.txt
 awk -F, 'NR>1 && $10!="" {print $11, $1, $10}' street-rewrite-objects.csv |
-  xargs -n 3 -P 16 sh -c 'gcloud storage cp "gs://toast-stats-backups-ca/$0" "gs://toast-stats-data-ca/$1" --if-generation-match="$2" || echo "FAILED $1"' > restore-all.log 2>&1
-grep -c '^FAILED' restore-all.log
+  xargs -n 3 -P 16 sh -c 'gcloud storage cp "gs://toast-stats-backups-ca/$0" "gs://toast-stats-data-ca/$1" --if-generation-match="$2" || echo "$1" >> restore-failed.txt' > restore-all.log 2>&1
+touch restore-failed.txt
+wc -l < restore-failed.txt
 gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*'
 ```
 
-A `FAILED` object changed after the rewrite; look at it before you overwrite it. Repeat for each run's CSV.
+A path in `restore-failed.txt` was not put back, usually because it changed after the rewrite. Look at it before you overwrite it. Repeat for each run's CSV.
+
+#### Rows with no new generation
+
+If the response to a write is lost, the row has a backup and no new generation, and the command above skips it, though the file may have changed. Check those rows in the same folder:
+
+```bash
+: > unconfirmed.txt
+awk -F, 'NR>1 && $11!="" && $10=="" {print $11, $1, $9}' street-rewrite-objects.csv |
+  while read -r backup path md5; do
+    gcloud storage objects describe "gs://toast-stats-data-ca/$path" --format='value(generation,md5_hash)' < /dev/null |
+      { read -r generation now; [ "$now" = "$md5" ] || echo "$backup $path $generation" >> unconfirmed.txt; }
+  done
+cat unconfirmed.txt
+```
+
+Each line is a file that no longer matches what the run read. Look at it, then put it back with `gcloud storage cp "gs://toast-stats-backups-ca/<backup>" "gs://toast-stats-data-ca/<path>" --if-generation-match=<generation>` and purge the CDN.
 
 #### A run that left no CSV
 
-A killed run may leave none. Its backup prefix still lists every object it was about to write, so use the restore planner, which checks generations. It works for 13 days after the run.
+A killed run may leave none. Its backup prefix still lists every object it was about to write, so use the restore planner, which checks generations. It works for 13 days after the run. Work one date at a time: listing object by object would take more than a day.
+
+Set `SINCE` to when the run's "Remove streets" step began and `UNTIL` to when it stopped, then plan every date:
 
 ```bash
 PROD=gs://toast-stats-data-ca
 WORK=$(mktemp -d)
+SINCE=<ISO time the step began, with Z or offset>
+UNTIL=<ISO time it stopped, with Z or offset>
+export CLOUDSDK_COMPONENT_MANAGER_DISABLE_UPDATE_CHECK=1
 gcloud storage ls "gs://toast-stats-backups-ca/street-3593-<stamp>/prod/**" |
   sed 's#^gs://toast-stats-backups-ca/street-3593-<stamp>/prod/##' > "$WORK/paths.txt"
+
+list_date() {
+  gcloud storage ls --json "$PROD/snapshots/$1/**" > "$WORK/$1/live.json" 2> "$WORK/$1/live.err" || true
+  gcloud storage ls --soft-deleted --json "$PROD/snapshots/$1/**" > "$WORK/$1/soft.json" 2> "$WORK/$1/soft.err" || true
+}
+
+for D in $(cut -d/ -f2 "$WORK/paths.txt" | sort -u); do
+  mkdir -p "$WORK/$D"
+  grep "^snapshots/$D/" "$WORK/paths.txt" > "$WORK/$D/paths.txt"
+  list_date "$D"
+  npx tsx scripts/plan-data-restore.ts --live "$WORK/$D/live.json" \
+    --soft-deleted "$WORK/$D/soft.json" --live-errors "$WORK/$D/live.err" \
+    --soft-errors "$WORK/$D/soft.err" --since "$SINCE" --until "$UNTIL" \
+    --paths "$WORK/$D/paths.txt" --out "$WORK/$D/plan.json" > /dev/null ||
+    echo "$D" >> "$WORK/refused.txt"
+done
 ```
 
-Then follow step 2 with `--since` set to when the run's "Remove streets" step began and `--until` to when it stopped, review the plan, and apply it as in step 4 (`scripts/plan-data-restore.ts --execute`). A file that was backed up and never written comes out as `noop`. Purge the CDN afterwards:
+Review each `plan.json`, and resolve every date in `refused.txt` by hand. A file that was backed up and never written comes out as `noop`. Then apply the plans, in the same shell:
 
 ```bash
+# WRITE: needs approval.
+for D in $(cut -d/ -f2 "$WORK/paths.txt" | sort -u); do
+  list_date "$D"
+  npx tsx scripts/plan-data-restore.ts --execute --plan "$WORK/$D/plan.json" \
+    --live "$WORK/$D/live.json" --soft-deleted "$WORK/$D/soft.json" \
+    --live-errors "$WORK/$D/live.err" --soft-errors "$WORK/$D/soft.err" ||
+    echo "$D" >> "$WORK/failed.txt"
+done
 gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*'
 ```
 

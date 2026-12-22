@@ -50,6 +50,7 @@ import {
   sameMetadata,
   type RewriteIo,
 } from './locationRewrite.js'
+import { POST_RESTORE_CHECK_SINCE } from './streetRewriteSwitch.js'
 import {
   detectJsonFormat,
   gzipLevel,
@@ -67,11 +68,7 @@ export const STREET_BACKUP_PREFIX = 'street-3593-'
  */
 export const FORWARD_ROUNDING_MERGED: boolean = true
 
-/**
- * The date (YYYY-MM-DD, UTC) the post-restore census (./restoreCensus.ts)
- * started failing on a street or a long coordinate; null is off.
- */
-export const POST_RESTORE_CHECK_SINCE: string | null = null
+export { POST_RESTORE_CHECK_SINCE }
 
 export const STREET_FAMILIES = [
   'district',
