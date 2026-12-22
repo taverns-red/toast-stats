@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { tmpdir } from 'node:os'
+import { tmpdir, userInfo } from 'node:os'
 import * as path from 'node:path'
 import { writeStubExecutable } from './stubExecutable.js'
 
@@ -23,6 +23,12 @@ const REAL = path.join(
 )
 
 describe('scripts/test-lock.sh (#3166)', () => {
+  // HOME is a temporary folder in script tests (#3593), so a path built from
+  // it never exists and the real-lock cases below would always be skipped.
+  it('looks for the ops wrapper under the real home', () => {
+    expect(REAL.startsWith(userInfo().homedir)).toBe(true)
+  })
+
   let dir: string
   let log: string
   let repoLock: string

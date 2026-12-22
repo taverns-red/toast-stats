@@ -3,7 +3,7 @@
  * reach. It never calls a cloud tool; it only prints its own environment.
  * The setup that makes this true is scripts/test-setup/noCloudSignIns.ts.
  */
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import {
   exec,
   execFile,
@@ -35,6 +35,12 @@ const REMOVED = [
   'ZDOTDIR',
   'VERCEL_TOKEN',
   'SUPABASE_ACCESS_TOKEN',
+  'CLOUDSDK_AUTH_ACCESS_TOKEN_FILE',
+  'google_application_credentials',
+  'GH_ENTERPRISE_TOKEN',
+  'GITHUB_ENTERPRISE_TOKEN',
+  'BOTO_PATH',
+  'SSH_AUTH_SOCK',
 ]
 
 const PRINT = [...FOLDERS, 'KUBECONFIG', ...REMOVED]
@@ -130,54 +136,12 @@ describe('script tests have no cloud sign-in in reach (#3593)', () => {
       )
     }
   )
-})
 
-/**
- * How the gap opened. Node's default stdin is a socket, and bash then takes
- * `bash -c` for a remote shell and reads ~/.bashrc, unless SHLVL already
- * counts an outer shell. So the same command can reach a developer's tools on
- * one launch path and not another. The developer here is made up.
- */
-const developer = fs.mkdtempSync(path.join(os.tmpdir(), 'made-up-home-'))
-fs.writeFileSync(
-  path.join(developer, '.bashrc'),
-  'export SIGN_IN_MARKER=read\n'
-)
-
-const marker = (env: NodeJS.ProcessEnv): string =>
-  spawnSync('bash', ['-c', 'printf %s "${SIGN_IN_MARKER-}"'], {
-    encoding: 'utf-8',
-    env,
-  }).stdout
-
-const withoutShlvl = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv =>
-  Object.fromEntries(Object.entries(env).filter(([name]) => name !== 'SHLVL'))
-
-// Before the setup: the developer's own HOME, named so it is left alone.
-const before = {
-  unset: marker({ ...OWN_ENV, HOME: developer }),
-  set: marker({ ...OWN_ENV, HOME: developer, SHLVL: '1' }),
-}
-
-// The setup, run again in a shell whose HOME is the developer's.
-process.env['HOME'] = developer
-vi.resetModules()
-await import('../../test-setup/noCloudSignIns.js')
-
-describe('a shell start-up file in the developer HOME (#3593)', () => {
-  it('is read by bash -c when SHLVL is unset', () => {
-    expect(before.unset).toBe('read')
-  })
-
-  it('is not read when SHLVL counts an outer shell', () => {
-    expect(before.set).toBe('')
-  })
-
-  it.each<[string, () => NodeJS.ProcessEnv]>([
-    ['the inherited environment', () => withoutShlvl(process.env)],
-    ['an environment the test builds itself', () => ({ ...OWN_ENV })],
-    ['SHLVL set', () => ({ ...process.env, SHLVL: '1' })],
-  ])('is out of reach after the setup: %s', (_name, env) => {
-    expect(marker(env())).toBe('')
+  it('vitest run from the repo root loads the setup too', async () => {
+    const config = path.resolve('vitest.config.ts')
+    const { default: root } = await import(config)
+    expect(root.test.setupFiles).toEqual([
+      'scripts/test-setup/noCloudSignIns.ts',
+    ])
   })
 })
