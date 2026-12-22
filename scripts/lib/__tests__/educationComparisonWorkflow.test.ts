@@ -101,6 +101,14 @@ describe('education-comparison.yml (#3619)', () => {
     }
   })
 
+  it('never sets TSX, which would replace the completeness gate', () => {
+    expect(raw).not.toMatch(/\bTSX\b/)
+  })
+
+  it('says when the collection stopped early', () => {
+    expect(runs).toContain('.stopped')
+  })
+
   it('names failed and empty districts in the run summary', () => {
     expect(runs).toContain('.failedDistricts')
     expect(runs).toContain('.emptyDistricts')

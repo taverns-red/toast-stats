@@ -281,6 +281,30 @@ describe('an empty reply is never a finished file (#3619)', () => {
   })
 })
 
+describe('a site outage stops the collection (#3619)', () => {
+  const ids = ['01', '02', '03', '04', '05', '06']
+  const rawDir = () => join(cacheDir, 'raw-education-comparison/2025-2026')
+
+  it('stops after 3 empty districts in a row, keeping what was saved', async () => {
+    const r = await collect(d => (d === '01' ? FIXTURE : ''), ids)
+    expect(r.requests).toBe(10)
+    expect(r.emptyDistricts).toEqual(['02', '03', '04'])
+    expect(r.stopped).toMatch(/3 districts in a row.*2 districts not requested/)
+    expect(r.built).toBe(0)
+    expect(await readdir(rawDir())).toEqual(['district_01.json'])
+  })
+
+  it('carries on when a good reply breaks the run of empty ones', async () => {
+    const r = await collect(
+      d => (['01', '02', '04', '05'].includes(d) ? '' : FIXTURE),
+      ids
+    )
+    expect(r.emptyDistricts).toEqual(['01', '02', '04', '05'])
+    expect(r.totalPairs).toBe(6)
+    expect(r.stopped).toBeUndefined()
+  })
+})
+
 describe('request pacing for the collection (#3619)', () => {
   it('spaces every request, retries included, and counts them all', async () => {
     let calls = 0
@@ -353,5 +377,18 @@ describe('the ledger history keeps its own no-data rule (#3619)', () => {
     })
     expect(r.results[0]).toMatchObject({ ok: true, action: 'no-data' })
     expect(r.requests).toBe(1)
+  })
+
+  it('does not stop after several no-data districts', async () => {
+    const r = await runEducationLedgerHistoryBackfill({
+      cacheDir,
+      programYears: ['2018-2019'],
+      districts: ['97', '98', '99', '100'],
+      fetcher: fetcherFor(() => ''),
+      fetchSummaryCsv: async () => null,
+      rateMs: 0,
+      sleep: async () => {},
+    })
+    expect(r.totalPairs).toBe(4)
   })
 })

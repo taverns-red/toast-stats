@@ -198,6 +198,17 @@ describe('publish-club-education.sh (#3619)', () => {
     expect(fs.existsSync(shimLog)).toBe(false)
   })
 
+  it('runs the real gate on a matching build, then reads the buckets', () => {
+    writeBuilt(dir, DISTRICTS, 1)
+    writeReference(ref, DISTRICTS, 1)
+    const r = run({ SHIM_FAIL_MATCH: `^ls gs://${STAGING}` }, STAGING)
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toContain('128 district files pass')
+    expect(fs.readFileSync(shimLog, 'utf-8')).toContain(
+      `ls gs://${STAGING}/${PREFIX}/`
+    )
+  })
+
   it('the gate stops an empty build and names mismatches in the summary', () => {
     expect(publishGated(STAGING).status).not.toBe(0)
     writeBuilt(dir, DISTRICTS, 1)
