@@ -7,7 +7,14 @@ import {
   stripLinks,
   stripMeetingCredentials,
   stripPhoneNumbers,
+  clubMeetingFormat,
 } from '@taverns-red/shared-contracts'
+import type { MeetingScheduleEntry } from '@taverns-red/shared-contracts'
+import {
+  listingMode,
+  meetingModeFromText,
+  type MeetingScheduleSource,
+} from './FacMeetingSchedule.js'
 
 const fold = (text: string): string =>
   text
@@ -24,8 +31,6 @@ const NO_PLACE =
 /** A contact instruction: not a meeting place. Matched on folded text. */
 const CONTACT_CUE =
   /\bcontact\w*|\bcall(?:ing)?\b|\be-?mail\w*|\bcourriel\b|\btext\b|\bwhats\s?app\b|\bwechat\b|\btelegram\b|\bskype\b|\bline id\b|\bc\/o\b|\battn\b|@\w|\btel\b|\bphone\b|\btelephone\b|\bcommuniqu\w*|\becri(?:re|vez)\b|\bappel(?:er|ez)\b|\bdemand(?:er|ez)\b|\bjoindre\b|\bjoignez\b|\bs'adresser\b|\baux soins de\b|\ba\/s\b|\bhost:|\borgani[sz]er:|\bco-?ordinator:|\bhote\s*:|\bresponsable\s*:/
-const PERSONAL_CUE =
-  /@\w|\bc\/o\b|\battn\b|\b(?:wechat|whats\s?app|telegram|skype|line id)\b/
 const ROLE_THEN_WORD =
   /\b(?:hosted\s+by|organi[sz]ed\s+by|host|organi[sz]er|co-?ordinator|h[oô]te|anim[ée]e?\s+par|responsable|rejoindre|rejoignez|joindre|joignez)\s+(?:(?:avec|à|au|aux)\s+)?([A-ZÀ-ÖØ-Ý][\w'’À-ÿ-]*)/gi
 const ROLE_NOT_A_NAME =
@@ -40,7 +45,6 @@ const NOT_A_NAME = new Set(
 
 /** A capitalised word after a contact verb or role: a person's name. */
 function namesSomeone(clause: string): boolean {
-  if (PERSONAL_CUE.test(fold(clause))) return true
   const isName = (word: string): boolean =>
     /^[A-ZÀ-ÖØ-Ý]/.test(word) && !NOT_A_NAME.has(word.toLowerCase())
   for (const [, word = ''] of clause.matchAll(ROLE_THEN_WORD)) {
@@ -105,4 +109,35 @@ export function namesMeetingPlace(
   if (kept.length === 0) return false
   const folded = fold(kept.join(', '))
   return namesVenue(folded) || isAddress(folded) || isAddress(street)
+}
+
+const GOOGLE_MEET = /google\s+meet(?:\s+(?:meeting\s+)?room)?/gi
+
+/** A street word after a civic number, or a building noun. */
+const namesStreetOrBuilding = (text: string): boolean =>
+  CIVIC_NUMBER.test(fold(text)) || PLACE_NOUN.test(fold(text))
+
+/**
+ * Do the listing's words say online only? Such a club has no meeting place to
+ * show, whatever old address it keeps (FacMeetingPlace.test.ts).
+ */
+export function saysOnlineOnly(
+  listing: MeetingScheduleSource,
+  schedule: readonly MeetingScheduleEntry[] | undefined
+): boolean {
+  const mode = schedule ? clubMeetingFormat(schedule) : listingMode(listing)
+  if (mode === 'online') return true
+  const location = listing.location?.trim() ?? ''
+  // The parser doesn't read "Google Meet" as online.
+  const words = [listing.meetingDay, listing.meetingTime, location]
+  if (words.some(text => text?.match(GOOGLE_MEET))) {
+    return !namesMeetingPlace(location.replace(GOOGLE_MEET, ' '), null)
+  }
+  // With no Location the Street may hold only words: "2 online meetings".
+  const street = listing.street ?? ''
+  return (
+    location === '' &&
+    meetingModeFromText(street) === 'online' &&
+    !namesStreetOrBuilding(street)
+  )
 }

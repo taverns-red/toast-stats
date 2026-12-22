@@ -263,8 +263,10 @@ export const ClubStatisticsFileSchema = z.object({
    */
   meetingFormat: z.enum(['in-person', 'online', 'hybrid']).optional(),
   /**
-   * True when the listing names a meeting place (#3458). A yes or no only,
-   * never the Location text. Absent in older files (ADR 0019).
+   * True when the listing names a meeting place (#3458). False means none
+   * was found, not that none exists. Use it only through
+   * `isPlaceMaybeOnline`. A yes or no only, never the Location text. Absent
+   * in older files (ADR 0019).
    */
   namesMeetingPlace: z.boolean().optional(),
 })

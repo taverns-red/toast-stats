@@ -81,6 +81,9 @@ export const MeetingTimesDistrictSchema = z.object({
    * Clubs with a meeting place that may also meet online (#3458), apart from
    * `inPerson` and the `in-person` grid, which keep their meaning (ADR 0019).
    * Absent when the district has none, and in older files.
+   * `isPlaceMaybeOnline` is also true of clubs with no schedule, and of
+   * clubs with one in-person and one unstated entry; this count leaves both
+   * out, so a page listing the clubs must do the same.
    */
   placeMaybeOnline: z
     .object({

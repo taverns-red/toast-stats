@@ -29,7 +29,7 @@ import {
   type MeetingScheduleEntry,
 } from '@taverns-red/shared-contracts'
 import { parseMeetingSchedule, scrubFacText } from './FacMeetingSchedule.js'
-import { namesMeetingPlace } from './FacMeetingPlace.js'
+import { namesMeetingPlace, saysOnlineOnly } from './FacMeetingPlace.js'
 
 const TI_HQ_LATITUDE = 39.6478
 const TI_HQ_LONGITUDE = -104.9878
@@ -325,19 +325,19 @@ export function normaliseTiClub(club: TiClub): ClubEnrichment | null {
   // #3460 — the Location is never kept: clubs type a contact person there.
   // It is read only for the meeting schedule (#1789), whose fields are
   // enums, days and times, so nothing personal leaves through it.
-  const meetingSchedule = parseMeetingSchedule({
+  const listing = {
     meetingDay: club.MeetingDay,
     meetingTime: club.MeetingTime,
     location: club.Location,
     street: club.Address?.Street,
-  })
+  }
+  const meetingSchedule = parseMeetingSchedule(listing)
   if (meetingSchedule) result.meetingSchedule = meetingSchedule
   // Absent when the listing has nothing to read, so false always means read.
   if (club.Location?.trim() || club.Address?.Street?.trim()) {
-    result.namesMeetingPlace = namesMeetingPlace(
-      club.Location,
-      club.Address?.Street
-    )
+    result.namesMeetingPlace =
+      namesMeetingPlace(listing.location, listing.street) &&
+      !saysOnlineOnly(listing, meetingSchedule)
   }
 
   return result
