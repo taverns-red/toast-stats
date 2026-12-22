@@ -95,30 +95,41 @@ const usesRenewals = (date: string): boolean =>
   distinguishedMembershipBasis(Number(date.slice(5, 7))) ===
   'confirmed-renewals'
 
+const RESTART_STEP = 'Ask your district whether this club can be restarted.'
+
 function standingStep(input: NextStepInput): NextStep | null {
   const { status, members } = input.current
   const floor = PAID_CLUB_MINIMUM
   const paidClub = `Toastmasters counts a club as paid when it has dues for at least ${floor} members, 3 of whom belonged in the previous period.`
   if (status === 'Suspended') {
-    return {
-      rule: 'suspended',
-      step: `Pay dues for at least ${floor} members to get back in good standing.`,
-      reason: sentences(
-        'Your club is suspended.',
-        paidClub,
-        'World Headquarters can tell you what else reinstatement needs.'
-      ),
-    }
+    return members === 0
+      ? {
+          rule: 'suspended',
+          step: RESTART_STEP,
+          reason: 'Your club is suspended and shows no members.',
+        }
+      : {
+          rule: 'suspended',
+          step: `Pay dues for at least ${floor} members to get back in good standing.`,
+          reason: sentences(
+            'Your club is suspended.',
+            paidClub,
+            'World Headquarters can tell you what else reinstatement needs.'
+          ),
+        }
   }
   if (status === 'Ineligible') {
-    return {
-      rule: 'ineligible',
-      step: 'Send this period’s dues to get back in good standing.',
-      reason: sentences(
-        'Toastmasters lists your club as Ineligible.',
-        paidClub
-      ),
-    }
+    return members === 0
+      ? {
+          rule: 'ineligible',
+          step: RESTART_STEP,
+          reason: 'Your club is listed as Ineligible and shows no members.',
+        }
+      : {
+          rule: 'ineligible',
+          step: 'Send this period’s dues to get back in good standing.',
+          reason: `Your club is listed as Ineligible. A club is paid when dues are in for at least ${floor} members, 3 of whom belonged in the previous period.`,
+        }
   }
   if (members !== null && members < floor) {
     return {
@@ -160,10 +171,17 @@ function aprilStep(input: NextStepInput): NextStep | null {
     reason: sentences(
       ahead &&
         `You’re ahead of last ${input.comparison.monthName} on every measure.`,
-      `With ${plural(goals, 'goal')} met, ${plural(target, 'April renewal')} would complete Distinguished. You have ${aprilRenewals}.`
+      aprilRenewals === 0
+        ? `With ${plural(goals, 'goal')} met, April renewals are what is left. None are in yet.`
+        : `With ${plural(goals, 'goal')} met, ${plural(target, 'April renewal')} would complete Distinguished. You have ${aprilRenewals}.`
     ),
   }
 }
+
+/** A gap of more than this many new members is not a next step. */
+const NEAR_GAP = 3
+/** A new-member goal is worth naming when it asks at most this many more. */
+const GOAL_STRETCH = 2
 
 const figure = (
   comparison: ClubComparison,
@@ -303,6 +321,12 @@ function goalOptions(input: NextStepInput): GoalOption[] {
   )
 }
 
+function behindOnEveryMeasure(comparison: ClubComparison): boolean {
+  return comparison.measures
+    .filter(m => m.id !== 'aprilRenewals')
+    .every(m => m.then !== null && m.now !== null && m.now < m.then)
+}
+
 /** The step and what it takes, naming a second award that is as close. */
 function closestGoal(
   input: NextStepInput,
@@ -338,7 +362,9 @@ function closestGoal(
       step = `1 more DCP goal would make ${DISTINGUISHED_GOALS}.`
       lead = `${what} would do it.`
     }
-    if (noPlan && after >= DISTINGUISHED_GOALS) {
+    if (behindOnEveryMeasure(input.comparison)) {
+      distinguished = null
+    } else if (noPlan && after >= DISTINGUISHED_GOALS) {
       distinguished =
         'Without a Club Success Plan the club can’t be Distinguished this year.'
     } else if (short > 0 && after >= DISTINGUISHED_GOALS) {
@@ -349,9 +375,9 @@ function closestGoal(
   }
   const reason = sentences(
     lead,
+    distinguished,
     first.detail ?? null,
-    context(first),
-    distinguished
+    context(first)
   )
   return {
     rule,
@@ -368,12 +394,16 @@ function membersStep(input: NextStepInput): NextStep | null {
   const members = figure(input.comparison, 'members')
   if (!members) return null
   const n = members.then - members.now
-  if (n < 1 || n > 3) return null
+  if (n < 1 || n > NEAR_GAP) return null
   const fresh = figure(input.comparison, 'newMembers')
   const matchesNew =
-    !!fresh && fresh.then > fresh.now && fresh.now + n >= fresh.then
+    !behindOnEveryMeasure(input.comparison) &&
+    !!fresh &&
+    fresh.then > fresh.now &&
+    fresh.now + n >= fresh.then
   const goal = goalOptions(input).find(o => o.goal === 7 || o.goal === 8)
   const meets = !!goal && goal.needed <= n
+  const nearGoal = !!goal && goal.needed <= n + GOAL_STRETCH
   const back = matchesNew
     ? 'That would bring you level on both members and new members'
     : `You’d be back to ${plural(members.then, 'member')}`
@@ -382,8 +412,8 @@ function membersStep(input: NextStepInput): NextStep | null {
     ? `${back}, and ${target} new members since July would meet a DCP goal.`
     : sentences(
         `${back}.`,
-        !!goal &&
-          `${plural(goal.needed, 'new member')} would also meet a DCP goal.`
+        nearGoal &&
+          `${plural(goal!.needed, 'new member')} would also meet a DCP goal.`
       )
   return {
     rule: 'members-behind',
@@ -411,8 +441,9 @@ function goalBehindStep(input: NextStepInput): NextStep | null {
 
 function newMembersStep(input: NextStepInput): NextStep | null {
   const fresh = figure(input.comparison, 'newMembers')
-  if (!fresh || fresh.now >= fresh.then) return null
+  if (!fresh) return null
   const n = fresh.then - fresh.now
+  if (n < 1 || n > NEAR_GAP) return null
   const month = input.comparison.monthName
   return {
     rule: 'new-members-behind',
