@@ -687,7 +687,7 @@ describe('ClubHealthAnalyticsModule', () => {
         charterDate: '1987-02-15',
         coordinates: { lat: 45.42, lng: -75.69 },
         address: {
-          street: '300 Ottawa Ave',
+          street: '300 Example Ave',
           city: 'Ottawa',
           region: 'ON',
           postalCode: 'K1A 0A0',

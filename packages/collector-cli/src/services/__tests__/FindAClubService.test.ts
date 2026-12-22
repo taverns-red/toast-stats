@@ -12,19 +12,19 @@ import {
 const realClub = {
   Identification: {
     Id: {
-      Value: '00001399',
-      DisplayFriendlyFormat: '1399',
+      Value: '00009914',
+      DisplayFriendlyFormat: '9914',
       Name: 'South Suburban Toastmasters ',
     },
     Name: 'South Suburban Toastmasters ',
   },
   Address: {
-    Street: '2630 W Belleview Ave, Ste 100',
+    Street: '2630 W Example Ave, Ste 100',
     City: 'Littleton',
     PrimaryRegion: { Value: 'CO' },
     PrimaryRegionDescription: 'Colorado',
-    PostalCode: '80123',
-    Coordinates: { Longitude: -105.01863, Latitude: 39.62285 },
+    PostalCode: '00000',
+    Coordinates: { Longitude: -105.50163, Latitude: 39.50285 },
     TimeZone: null,
   },
   Classification: {
@@ -36,7 +36,7 @@ const realClub = {
   CountryName: 'United States',
   CharterDate: '/Date(197190000000)/',
   Email: 'club-100@example.com',
-  FacebookLink: 'https://www.facebook.com/SouthSuburbanTM1399',
+  FacebookLink: 'https://www.facebook.com/SouthSuburbanTM9914',
   TwitterLink: null,
   IsProspective: false,
   Location: 'TOAST Fine Food and Coffee',
@@ -45,7 +45,7 @@ const realClub = {
   HasUpcomingEvent: false,
   Phone: '+15550190000',
   Restriction: [],
-  Website: 'http://1399.toastmastersclubs.org/',
+  Website: 'http://9914.toastmastersclubs.org/',
   AllowsVirtualAttendance: false,
   Note: '',
 }
@@ -103,20 +103,20 @@ describe('normaliseTiClub', () => {
   it('flattens a real TI club into the enrichment shape', () => {
     const result = normaliseTiClub(realClub)
     expect(result).toEqual({
-      clubId: '00001399',
+      clubId: '00009914',
       clubName: 'South Suburban Toastmasters',
       charterDate: '1976-04-01',
-      coordinates: { lat: 39.623, lng: -105.019 },
+      coordinates: { lat: 39.503, lng: -105.502 },
       address: {
         city: 'Littleton',
         region: 'CO',
-        postalCode: '80123',
+        postalCode: '00000',
         country: 'United States',
       },
       email: 'club-100@example.com',
       phone: '+15550190000',
-      website: 'http://1399.toastmastersclubs.org/',
-      facebookLink: 'https://www.facebook.com/SouthSuburbanTM1399',
+      website: 'http://9914.toastmastersclubs.org/',
+      facebookLink: 'https://www.facebook.com/SouthSuburbanTM9914',
       meetingDay: 'Thursday',
       meetingTime: '7:00 am',
       allowsVirtualAttendance: false,
@@ -171,7 +171,7 @@ describe('normaliseTiClub', () => {
       ...realClub,
       Address: {
         ...realClub.Address,
-        Street: 'In-Person last Thurs. of the month, 350 Legget Dr., room 100',
+        Street: 'In-Person last Thurs. of the month, 350 Example Dr., room 100',
       },
       Location:
         'Online. Click "Contact Club" above to <br>register and receive a Zoom link. ',
@@ -276,7 +276,7 @@ describe('normaliseTiClub', () => {
       ...realClub,
       Address: {
         ...realClub.Address,
-        Coordinates: { Longitude: -105.01863, Latitude: 391.2 },
+        Coordinates: { Longitude: -105.50163, Latitude: 391.2 },
       },
     })
     expect(out!.coordinates).toBeUndefined()
@@ -335,7 +335,7 @@ describe('FindAClubService', () => {
     const result = await service.fetchDistrict('26')
     expect(fetchMock).toHaveBeenCalledOnce()
     expect(result.clubs).toHaveLength(1)
-    expect(result.clubs[0]?.clubId).toBe('00001399')
+    expect(result.clubs[0]?.clubId).toBe('00009914')
     expect(result.clubs[0]?.charterDate).toBe('1976-04-01')
   })
 
