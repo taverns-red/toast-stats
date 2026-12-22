@@ -1,4 +1,5 @@
 import { districtDisplayName } from '@taverns-red/shared-contracts'
+import { DistinguishedBasisNote } from '../components/DistinguishedCount'
 import React, { useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import { useDistricts } from '../hooks/useDistricts'
@@ -209,6 +210,10 @@ const DistrictDivisionsPage: React.FC = () => {
                 />
               )
             )}
+
+            {publishedCounts?.some(
+              d => d.distinguishedCounts.provisional > 0
+            ) && <DistinguishedBasisNote className="text-sm" />}
 
             {districtStatistics && effectiveEndDate ? (
               <>

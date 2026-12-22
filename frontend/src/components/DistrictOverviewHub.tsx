@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import { ProvisionalWord } from './DistinguishedCount'
 import { Link } from 'react-router-dom'
 import { BottomSheet } from './BottomSheet'
 import { KpiBulletCard } from './KpiBulletCard'
@@ -249,6 +250,13 @@ export const DistrictOverviewHub: React.FC<DistrictOverviewHubProps> = ({
                   Tier markers: <strong>D</strong> Distinguished ·{' '}
                   <strong>S</strong> Select · <strong>P</strong>{' '}
                   President&apos;s · <strong>Sm</strong> Smedley
+                  {openTile === 'distinguishedClubs' && (
+                    <>
+                      {' '}
+                      · +N <ProvisionalWord tip />: not yet confirmed by April
+                      renewals
+                    </>
+                  )}
                   {planGoals?.[TILE_GOAL[openTile]] !== undefined && (
                     <>
                       {' '}

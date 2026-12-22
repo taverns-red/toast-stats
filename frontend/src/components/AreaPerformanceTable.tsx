@@ -7,7 +7,7 @@ import {
   calculateDistinguishedPercentage,
 } from '../utils/areaGapAnalysis'
 import { renderRecognitionBadge } from '../utils/areaRecognitionBadge'
-import { CountPending, QualifyingTodayExtra } from './DistinguishedCount'
+import { CountPending, ProvisionalExtra } from './DistinguishedCount'
 import { CriterionCell } from './dataTable/cells/CriterionCell'
 import { StaticTableScroll } from './dataTable/StaticTableScroll'
 import {
@@ -117,7 +117,7 @@ const PHONE_METRICS: PriorityMetric<AreaPerformance, never>[] = [
         <span className="block">
           {calculateDistinguishedPercentage(a.clubBase, a.distinguishedClubs)}%
         </span>
-        <QualifyingTodayExtra
+        <ProvisionalExtra
           provisional={a.provisionalDistinguishedClubs}
           stacked
         />
@@ -356,7 +356,7 @@ export const AreaPerformanceTable: React.FC<AreaPerformanceTableProps> = ({
                     {confirmedClubs}/{area.clubBase} {distinguishedPercentage}%
                     {/* On its own line, so the column keeps the width its
                         placeholder had (#2793). */}
-                    <QualifyingTodayExtra
+                    <ProvisionalExtra
                       provisional={area.provisionalDistinguishedClubs}
                       stacked
                     />

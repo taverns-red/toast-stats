@@ -176,11 +176,11 @@ describe('RegionsLeaderboard columns per width tier (#2716)', () => {
     expect(heads).toContain('Round 1 (Jun–Aug): All 7 officers trained')
   })
 
-  /* "+N qualifying today" is wider than the Distinguished column at every
+  /* "+N provisional" is wider than the Distinguished column at every
      tier, so it goes on its own line under "count · %", where the stylesheet
      lets it wrap (#3264). jsdom does no layout; the region smoke measures. */
   it.each([800, 1024, 1280])(
-    '%ipx: "+N qualifying today" sits on its own line under count and share',
+    '%ipx: "+N provisional" sits on its own line under count and share',
     width => {
       renderAt(width, true, '/regions', ROLLUPS, new Map([['01', 12]]))
       const table = screen.getByRole('table', { name: 'Region rankings' })
@@ -189,7 +189,7 @@ describe('RegionsLeaderboard columns per width tier (#2716)', () => {
         extra.closest('.regions-leaderboard__distinguished')
       ).not.toBeNull()
       expect(extra.closest('td')?.textContent).toMatch(
-        /^200\s*· 40%\s*\+12 qualifying today/
+        /^200\s*· 40%\s*\+12 provisional/
       )
     }
   )

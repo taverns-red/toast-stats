@@ -11,7 +11,13 @@ import { clipEdges, shouldPlaceBelow } from '../utils/tooltipViewportShift'
 interface InfoTooltipProps {
   /** What the tooltip is about, e.g. "paid clubs". The trigger is named
    * "About <label>" so a screen reader does not hear "info" six times (#2644). */
-  label: string
+  label?: string
+  /** A word to use as the trigger in place of the icon. It names the button.
+   *  Its panel is laid out in the nearest positioned ancestor, centred on
+   *  the word but held inside that box, so it cannot leave the box or widen
+   *  the page: give the text holding the word `position: relative`
+   *  (provisional-tooltip.smoke.ts). */
+  term?: string
   /** The tooltip text to display on hover/focus/tap */
   text: string
 }
@@ -29,7 +35,7 @@ interface InfoTooltipProps {
  * (`.info-tooltip__trigger`), so it adds no height to the line it sits in; the
  * 44px hit area is an `::after` that overflows the line box.
  */
-const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, text }) => {
+const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, term, text }) => {
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   const [pinned, setPinned] = useState(false)
@@ -41,12 +47,13 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, text }) => {
   // Keeps the panel inside the viewport when the trigger sits near an edge
   // (#1405) — the rightmost table-header tooltip overflowed at every width.
   const { panelRef, style: clampStyle } =
-    useViewportClampedTooltip<HTMLSpanElement>(isVisible)
+    useViewportClampedTooltip<HTMLSpanElement>(isVisible && !term)
   // Opens above the trigger unless a scrolling ancestor (or the viewport)
   // would cut it off there, as on a table's first row (#3446). Measured
   // before paint, so a flipped panel never shows above first.
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [below, setBelow] = useState(false)
+  const [termLeft, setTermLeft] = useState(0)
   // The decision reads only the trigger, the panel's height and the clip
   // area, none of which depend on the current placement, so a re-open needs
   // no reset.
@@ -56,10 +63,20 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, text }) => {
       const trigger = triggerRef.current
       const panel = panelRef.current
       if (!trigger || !panel) return
-      const t = trigger.getBoundingClientRect()
+      // A `term` panel hangs off its positioned ancestor, not the word, so
+      // the room above and below is measured from that box.
+      const anchor = (term && (panel.offsetParent as HTMLElement)) || trigger
+      const t = anchor.getBoundingClientRect()
       const p = panel.getBoundingClientRect()
       // A layout-less environment (jsdom without stubs) reports a zero box.
       if (p.height === 0) return
+      if (term) {
+        const word = trigger.getBoundingClientRect()
+        const centred =
+          word.left + word.width / 2 - t.left - anchor.clientLeft - p.width / 2
+        const max = Math.max(0, anchor.clientWidth - p.width)
+        setTermLeft(Math.min(Math.max(0, centred), max))
+      }
       const clip = clipEdges(trigger)
       setBelow(
         shouldPlaceBelow({
@@ -74,17 +91,19 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, text }) => {
     place()
     window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
-  }, [isVisible, panelRef])
+  }, [isVisible, panelRef, term])
 
   useEffect(() => {
     if (!isVisible) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
+      // Only the tooltip closes: a sheet or dialog around it stays open.
+      e.stopPropagation()
       setDismissed(true)
       setPinned(false)
     }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => document.removeEventListener('keydown', onKeyDown, true)
   }, [isVisible])
 
   // Safari does not focus a button on click, so onBlur never fires and a
@@ -111,14 +130,21 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, text }) => {
   }
 
   return (
-    <span ref={rootRef} className="relative inline-flex items-center ml-1">
+    <span
+      ref={rootRef}
+      className={`inline-flex items-center${term ? '' : ' relative ml-1'}`}
+    >
       <button
         ref={triggerRef}
         type="button"
-        aria-label={`About ${label}`}
+        aria-label={term ? undefined : `About ${label}`}
         aria-expanded={isVisible}
         aria-describedby={isVisible ? panelId : undefined}
-        className="info-tooltip__trigger text-[var(--ink-3)] hover:text-[var(--ink-2)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+        className={`info-tooltip__trigger ${
+          term
+            ? 'info-tooltip__trigger--fit cursor-help underline decoration-dotted underline-offset-2'
+            : 'text-[var(--ink-3)] hover:text-[var(--ink-2)] transition-colors'
+        } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]`}
         onMouseEnter={() => {
           setDismissed(false)
           setHovered(true)
@@ -134,32 +160,36 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, text }) => {
         }}
         onClick={handleClick}
       >
-        <svg
-          className="w-3.5 h-3.5"
-          fill="currentColor"
-          viewBox="0 0 20 20"
-          aria-hidden="true"
-        >
-          <path
-            fillRule="evenodd"
-            d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z"
-            clipRule="evenodd"
-          />
-        </svg>
+        {term ?? (
+          <svg
+            className="w-3.5 h-3.5"
+            fill="currentColor"
+            viewBox="0 0 20 20"
+            aria-hidden="true"
+          >
+            <path
+              fillRule="evenodd"
+              d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z"
+              clipRule="evenodd"
+            />
+          </svg>
+        )}
       </button>
       {isVisible && (
         <span
           role="tooltip"
           id={panelId}
           ref={panelRef}
-          style={clampStyle}
+          style={term ? { left: termLeft } : clampStyle}
           data-placement={below ? 'below' : 'above'}
-          className={`absolute ${below ? 'top-full mt-2' : 'bottom-full mb-2'} tooltip-panel tooltip-panel--centered tooltip-panel--bordered px-3 py-2 text-sm font-normal normal-case tracking-normal text-white bg-gray-900 rounded-lg shadow-lg whitespace-normal w-56 z-(--z-tooltip) leading-relaxed`}
+          className={`absolute ${below ? 'top-full mt-2' : 'bottom-full mb-2'} tooltip-panel ${term ? 'max-w-full' : 'tooltip-panel--centered'} tooltip-panel--bordered px-3 py-2 text-sm text-left font-normal normal-case tracking-normal text-white bg-gray-900 rounded-lg shadow-lg whitespace-normal w-56 z-(--z-tooltip) leading-relaxed`}
         >
           {text}
-          <span
-            className={`absolute tooltip-arrow--centered border-4 border-transparent ${below ? 'bottom-full border-b-gray-900' : 'top-full border-t-gray-900'}`}
-          />
+          {!term && (
+            <span
+              className={`absolute tooltip-arrow--centered border-4 border-transparent ${below ? 'bottom-full border-b-gray-900' : 'top-full border-t-gray-900'}`}
+            />
+          )}
         </span>
       )}
     </span>
