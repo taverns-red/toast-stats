@@ -238,6 +238,9 @@ describe('ClubLastYearPage (#3619)', () => {
     expect(await measure(/^Members/)).toHaveTextContent(
       'Last year 14This year 122 to match last December'
     )
+    expect(
+      screen.getByRole('heading', { name: 'December 2026 vs December 2025' })
+    ).toBeInTheDocument()
     expect(screen.getByText('How last year finished')).toBeInTheDocument()
   })
 
@@ -283,6 +286,9 @@ describe('ClubLastYearPage (#3619)', () => {
       )
     ).toBeInTheDocument()
     expect(await measure(/^Members/)).not.toHaveTextContent('Last year')
+    expect(
+      screen.getByRole('heading', { name: 'December 2026' })
+    ).toBeInTheDocument()
   })
 
   it('points a club with no members to the district', async () => {
@@ -308,6 +314,9 @@ describe('ClubLastYearPage (#3619)', () => {
     expect(await measure(/^Members/)).toHaveTextContent(
       'Last year 16This year 142 to match last December'
     )
+    expect(
+      screen.getByRole('heading', { name: 'December 2025 vs December 2024' })
+    ).toBeInTheDocument()
     expect(screen.queryByText(/isn’t over/)).not.toBeInTheDocument()
   })
 
