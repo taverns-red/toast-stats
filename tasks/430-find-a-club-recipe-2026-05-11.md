@@ -45,19 +45,19 @@ Key constraints:
 {
   "Identification": {
     "Id": {
-      "Value": "00001399", // 8-char zero-padded — primary key
-      "DisplayFriendlyFormat": "1399",
+      "Value": "00009914", // 8-char zero-padded — primary key
+      "DisplayFriendlyFormat": "9914",
       "Name": "South Suburban Toastmasters ",
     },
     "Name": "South Suburban Toastmasters ",
   },
   "Address": {
-    "Street": "2630 W Belleview Ave, Ste 100",
+    "Street": "9999 W Example Ave, Ste 999",
     "City": "Littleton",
     "PrimaryRegion": { "Value": "CO" }, // state / province code
     "PrimaryRegionDescription": "Colorado",
-    "PostalCode": "80123",
-    "Coordinates": { "Longitude": -105.01863, "Latitude": 39.62285 },
+    "PostalCode": "00000",
+    "Coordinates": { "Longitude": -105.501, "Latitude": 39.502 },
     "TimeZone": null,
   },
   "Classification": {
@@ -69,15 +69,15 @@ Key constraints:
   "CharterDate": "/Date(197190000000)/", // .NET ms-since-epoch — parse to ISO
   "Email": "club-100@example.com",
   "Phone": "+15550190000",
-  "Website": "http://1399.toastmastersclubs.org/",
-  "FacebookLink": "https://www.facebook.com/SouthSuburbanTM1399",
+  "Website": "http://9914.toastmastersclubs.org/",
+  "FacebookLink": "https://www.facebook.com/SouthSuburbanTM9914",
   "TwitterLink": null,
   "MeetingDay": "Thursday",
   "MeetingTime": "7:00 am ",
   "AllowsVirtualAttendance": false,
   "IsProspective": false, // club-in-formation flag
   "HasUpcomingEvent": false,
-  "Location": "TOAST Fine Food and Coffee<br>...",
+  "Location": "Sample Fine Food and Coffee<br>...",
   "Note": "",
   "Restriction": [], // gendered / age / language restrictions
 }

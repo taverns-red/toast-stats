@@ -38,8 +38,8 @@
         "cspSubmitted": true,
         "charterDate": "2001-04-16",
         "coordinates": {
-          "lat": 61.09563,
-          "lng": -149.78687
+          "lat": 61.096,
+          "lng": -149.787
         },
         "address": {
           "street": "Zoom",
@@ -88,8 +88,8 @@
         "cspSubmitted": true,
         "charterDate": "1983-07-01",
         "coordinates": {
-          "lat": 64.82695,
-          "lng": -147.71374
+          "lat": 64.827,
+          "lng": -147.714
         },
         "address": {
           "street": "Members' Homes",
@@ -302,8 +302,8 @@
         "Club Distinguished Status": "",
         "charterDate": "2001-04-16",
         "coordinates": {
-          "lat": 61.09563,
-          "lng": -149.78687
+          "lat": 61.096,
+          "lng": -149.787
         },
         "address": {
           "street": "Zoom",
@@ -349,8 +349,8 @@
         "Club Distinguished Status": "",
         "charterDate": "1983-07-01",
         "coordinates": {
-          "lat": 64.82695,
-          "lng": -147.71374
+          "lat": 64.827,
+          "lng": -147.714
         },
         "address": {
           "street": "Members' Homes",

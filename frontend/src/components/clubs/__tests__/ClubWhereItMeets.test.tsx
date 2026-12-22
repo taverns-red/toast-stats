@@ -145,14 +145,14 @@ describe('ClubWhereItMeets — unreadable address (#2268)', () => {
       <ClubWhereItMeets
         info={{
           ...INFO,
-          place: 'Xishiku, Xic, BJ',
+          place: 'Example, Xic, BJ',
           placeNote: 'address partly not readable — see toastmasters.org',
         }}
       />
     )
     expect(
       screen.getByRole('list', { name: 'Where the club meets' })
-    ).toHaveTextContent('Xishiku, Xic, BJ')
+    ).toHaveTextContent('Example, Xic, BJ')
     expect(screen.getByRole('list', { name: 'Club links' })).toHaveTextContent(
       'address partly not readable — see toastmasters.org'
     )
@@ -167,7 +167,7 @@ describe('ClubWhereItMeets — unreadable address (#2268)', () => {
           place: null,
           placeNote: 'Address not readable — see toastmasters.org',
           websiteUrl: null,
-          contactUrl: 'https://www.toastmasters.org/Find-a-Club/06513503',
+          contactUrl: 'https://www.toastmasters.org/Find-a-Club/99999936',
         }}
       />
     )

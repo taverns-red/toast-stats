@@ -20,7 +20,7 @@ passed a "no contact detail left" invariant.
 Running the same normaliser over six more single raw-fac files (D02, D06,
 D101, D85, D91, U) found what D61 never had: a person's name with a social
 handle on its own line, "c/o" plus a full name, "Contact <first name> for
-link", and WeChat ids. It also found street addresses ("23300 58th Ave W")
+link", and WeChat ids. It also found street addresses ("23300 10th Sample Ave W")
 eaten as phone numbers. None of these show in D61, so the D61 fixture could
 not falsify the scrubber.
 
