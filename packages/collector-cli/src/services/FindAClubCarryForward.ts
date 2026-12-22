@@ -68,7 +68,10 @@ export const FAC_ROW_FIELDS: readonly string[] = [
  * The fields the merger writes onto `clubs[]` rows only (#1789). Never
  * `location` (#3460): a prior snapshot's Location is not carried forward.
  */
-export const FAC_PARSED_ONLY_FIELDS: readonly string[] = ['meetingSchedule']
+export const FAC_PARSED_ONLY_FIELDS: readonly string[] = [
+  'meetingSchedule',
+  'meetingFormat',
+]
 
 type Row = Record<string, unknown>
 

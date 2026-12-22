@@ -23,12 +23,15 @@
  */
 
 import {
+  clubMeetingFormat,
+  replaceMeetingLinks,
   scrubPlaceText,
   stripLinks,
   stripMeetingCredentials,
   stripPhoneNumbers,
 } from '@taverns-red/shared-contracts'
 import type {
+  ClubMeetingFormat,
   MeetingScheduleEntry,
   MeetingWeekday,
 } from '@taverns-red/shared-contracts'
@@ -153,10 +156,10 @@ export function scrubFacLocation(
 /* ── Meeting mode ──────────────────────────────────────────────────── */
 
 const ONLINE_WORD =
-  /\b(?:online|on-line|on line|virtual\w*|virtuel\w*|en ligne|zoom|teams|webex|remote)\b/
+  /\b(?:online|on-line|on line|virtual\w*|virtuel\w*|en ligne|zoom|teams|webex|google meet|visioconf\w*|a distance(?!\s+de\b)|remote)\b/
 const HYBRID_WORD = /\bhybri\w*/
 const IN_PERSON_WORD =
-  /\bin[\s-]?person\b|\ben personne\b|\bpresentiel\w*|\ben salle\b/
+  /\bin[\s-]?person\b|\ben personne\b|\bpresentiel\w*|\ben presence\b|\ben salle\b/
 const MODE_WORDS: [MeetingMode, string][] = [
   ['hybrid', HYBRID_WORD.source],
   ['in-person', IN_PERSON_WORD.source],
@@ -168,13 +171,22 @@ const MODE_WORDS: [MeetingMode, string][] = [
  *  online. Enforced by the "negated location" and #3085 negation tests in
  *  FacMeetingSchedule.test.ts. */
 const MODE_NEGATION =
-  /\b(?:not|no|never|non|pas(?:\s+de)?)\s+(?:(?:en|on|via|by|over|sur|par)\s+)?$/
+  /\b(?:not|no|never|non|pas(?:\s+de)?|without|sans|aucune?)(?:\s+longer)?(?:\s+(?:meet(?:s|ing|ings)?|held|reunions?|rencontres?))?\s+(?:(?:en|on|via|by|over|sur|par)\s+)?$/
+
+const REMOTE_PHRASE = String.raw`(?:remote attendance|(?:participation|assistance) a distance)`
+/** "Aucune participation à distance", "Zoom not available": the word in it
+ *  is not a way of meeting, and the flag does not count. Tested by
+ *  "declined remote attendance is not an online word". */
+const DECLINED = String.raw`\b(?:no|aucune?|sans|without|pas d(?:e\s+|['’]))\s*${REMOTE_PHRASE}|(?:${REMOTE_PHRASE}|\b(?:zoom|teams|online|virtual(?:\s+meetings?)?))\s+(?:is\s+|est\s+|isn['’]t\s+)?(?:(?:not\s+|non\s+|pas\s+|un|in)(?:available|disponible)|(?<=isn['’]t\s+)available)`
+const DECLINED_ONE = new RegExp(DECLINED)
+const DECLINED_G = new RegExp(DECLINED, 'g')
 
 function isNegatedMode(text: string, modeIndex: number): boolean {
   return MODE_NEGATION.test(text.slice(0, modeIndex))
 }
 
-function withoutNegatedModes(text: string): string {
+function withoutNegatedModes(source: string): string {
+  const text = source.replace(DECLINED_G, match => ' '.repeat(match.length))
   let folded: string[] | undefined
   for (const [, source] of MODE_WORDS) {
     for (const match of text.matchAll(new RegExp(`(?:${source})`, 'g'))) {
@@ -188,7 +200,7 @@ function withoutNegatedModes(text: string): string {
 
 /** Location text that names no place. */
 const NO_PLACE =
-  /^(?:contact(?: us)?|to be determined|tbd|tba|n\/?a|suspended|see website|varies|various)$/
+  /^(?:contact(?: us)?|to be determined|tbd|tba|n\/?a|suspended|basement|see website|varies|various)$/
 const ONLINE_ALT = `(?:${ONLINE_WORD.source})`
 /** "Online only", "Exclusivement via Zoom": every meeting is online. */
 const ONLY_ONLINE = new RegExp(
@@ -221,11 +233,11 @@ const STATUS_LINE = new RegExp(
 const ALTERNATING = new RegExp(
   `\\b(?:alternat\\w*|alternance)\\b(?:\\W+\\w+){0,4}?\\W+(?:${ONLINE_ALT}|hybri\\w*|in[\\s-]?person|en personne|presentiel\\w*|weeks?|semaines?|reunions?|meetings?)`
 )
-/** A civic number with a street word within three words ("975 Rue des
- *  Lys", "1020 Rte de l'Eglise", "350 Legget Dr."), not "7 pm" or
+/** A civic number with a street word within three words ("999 Rue des
+ *  Exemples", "1020 Rte de l'Exemple", "350 Sample Dr."), not "7 pm" or
  *  "every 2 weeks". */
 const CIVIC_NUMBER =
-  /\b\d{1,6}[a-z]?,?(?:\s+[\w'.-]+){0,3}?\s+(?:rue|st|street|ave|avenue|rd|road|dr|drive|blvd|boul|boulevard|ch|chemin|rte|route|way|lane|ln|cres|crescent|pl|place|pkwy|parkway|ct|court|cote|hwy|highway|terrace|square)\b/
+  /\b\d{1,6}[a-z]?(?:\s+(?:bis|ter))?,?(?:\s+[\w'.-]+){0,3}?\s+(?:rue|st|street|ave|avenue|rd|road|dr|drive|blvd|boul|boulevard|ch|chemin|rte|route|way|lane|ln|cres|crescent|pl|place|pkwy|parkway|ct|court|cote|hwy|highway|terrace|square)\b/
 /** Nouns that name a building or room, English and French, folded. */
 const PLACE_NOUN =
   /\b(?:centre|center|centres|hall|church|eglise|paroisse|parish|chapel|campus|library|bibliotheque|school|ecole|college|cegep|university|universite|room|salle|complex|complexe|pavillon|community|communautaire|plant|building|batiment|edifice|restaurant|cafe|hotel|tower|floor|etage|residence|manor|mall|arena)\b/
@@ -247,8 +259,13 @@ function modesIn(text: string): MeetingMode[] {
   ).map(([mode]) => mode)
 }
 
-/** Folded text that names a place: three letters or more, not NO_PLACE. */
+/** Folded text with a line that names a place: three letters or more, not
+ *  NO_PLACE. */
 function namesPlace(folded: string): boolean {
+  return folded.split('\n').some(lineNamesPlace)
+}
+
+function lineNamesPlace(folded: string): boolean {
   const bare = folded
     .replace(/[^a-z/ ]+/g, ' ')
     .replace(/\s+/g, ' ')
@@ -306,6 +323,93 @@ export function meetingModeFromText(
   return namesPlace(folded) ? 'in-person' : undefined
 }
 
+/* ── Signals in the raw text (#3458) ───────────────────────────────── */
+
+const STREET_MODE_WORD = String.raw`(?:online|virtual\w*|virtuel\w*|zoom|teams|hybrid\w*|remote)`
+/** A building's name ("Teams Tower", "Virtual Way Community Centre"):
+ *  tested by "a mode word in a building name is part of the place". */
+const BUILDING_MODE_WORD = new RegExp(
+  String.raw`\b${STREET_MODE_WORD}(?=\s+(?:(?:way|road|rd|street|st)\s+)?(?:community\s+)?(?:tower|building|centre|center|hall|house|plaza)\b)`,
+  'giu'
+)
+/** A mode word that names a street: before the street word ("12 Virtual
+ *  Way", "100 Teams Parkway") or after it ("12 Rue Virtuelle"). Tested by
+ *  "a mode word in a street name is part of the address". */
+const CIVIC_MODE_WORDS = [
+  String.raw`(\b\d{1,6}[a-z]?,?\s+(?:[\p{L}\d'.-]+\s+){0,2}?)${STREET_MODE_WORD}(?=\s+(?:way|rd|road|st|street|ave|avenue|dr|drive|blvd|boulevard|lane|ln|cres|crescent|court|ct|place|pl|pkwy|parkway|circle|terrace|square|hwy|highway|trail)\b)`,
+  String.raw`(\b\d{1,6}[a-z]?(?:\s+(?:bis|ter))?,?\s+(?:rue|avenue|ave|boul|boulevard|blvd|chemin|ch|route|rte|place|all[eé]e|impasse|c[oô]te)\.?\s+(?:(?:de|du|des)\s+(?:la\s+)?)?)${STREET_MODE_WORD}`,
+].map(source => new RegExp(source, 'giu'))
+/** Opens a clause about the dates that differ, accented or folded. */
+const EXCEPTION_WORDS = String.raw`(?:except|excluding|sauf|unless|but not|closed|(?<!but )not (?:in(?!\s+person)|the|on the)|off (?:in|on|during|for|the)|no meetings?|rel[âa]che|ferm[ée]e?s?|[àa] l['’]exception|(?<![àa] )l['’]exception|pas de (?:r[ée]unions?|rencontres?)(?=\s+(?:en|pendant|durant|l['’]|le|la|les)\b)(?!\s+en\s+(?:ligne|personne|pr[ée]sentiel|salle)))(?![\p{L}])`
+/** A clause gets its own line, so it never gives the other meetings its
+ *  week or season. Tested by "%j gives no label or week". */
+const EXCEPTION = new RegExp(
+  String.raw`(?<![\p{L}])(?=${EXCEPTION_WORDS})`,
+  'giu'
+)
+const EXCEPTION_LINE = new RegExp(String.raw`^\W*${EXCEPTION_WORDS}`, 'iu')
+const CONNECTOR = /\s*(?:[,;()]|\s[-–—]\s|\s(?:and|et|&|\+)\s)\s*/
+/** A room of an online call, not a room in a building. */
+const CALL_ROOM = /\b(?:waiting|meeting|breakout|chat) room\b/
+
+/** "City Hall and Zoom" is two ways of meeting, so two lines. Words from an
+ *  exception on stay with their clause. Tested by "a venue and an online
+ *  word on one line". */
+function splitVenueFromOnline(line: string): string {
+  const at = line.search(new RegExp(EXCEPTION.source, 'iu'))
+  const head = at < 0 ? line : line.slice(0, at)
+  const parts = head.split(CONNECTOR).filter(part => part.trim() !== '')
+  const folded = parts.map(fold)
+  const online = folded.map(part => ONLINE_WORD.test(part))
+  const venue = folded.some(
+    (part, i) => !online[i] && !CALL_ROOM.test(part) && namesVenue(part)
+  )
+  if (!venue || !online.includes(true)) return line
+  return parts.join('<br>') + (at < 0 ? '' : ` ${line.slice(at)}`)
+}
+
+/** "in-person events" are not how the club meets. */
+const IN_PERSON_EVENTS = /\bin[\s-]?person (?=events?\b)/gi
+
+/**
+ * A meeting link ("[link]" in the shared fixture) says the club meets
+ * online; an email address ("[email]") says nothing. Tested by
+ * clubFormatAgreement.test.ts and "reads the meeting link in %j".
+ */
+function markSignals(text: string): string {
+  // The link gets its own line, so a venue beside it still counts.
+  const online = '<br>online<br>'
+  const linked = replaceMeetingLinks(text, online)
+    .replace(/\[link\]/gi, online)
+    .replace(/\[email\]/gi, ' ')
+  const civic = CIVIC_MODE_WORDS.reduce(
+    (marked, words) => marked.replace(words, '$1civic'),
+    linked
+  )
+  return civic
+    .replace(BUILDING_MODE_WORD, 'civic')
+    .replace(IN_PERSON_EVENTS, '')
+    .split(/<br\s*\/?>|\n/i)
+    .map(splitVenueFromOnline)
+    .join('<br>')
+    .replace(EXCEPTION, '<br>')
+}
+
+function negatesOnline(text: string): boolean {
+  return [...text.matchAll(new RegExp(ONLINE_WORD.source, 'g'))].some(match =>
+    isNegatedMode(text, match.index)
+  )
+}
+
+const REMOTE_OPTION =
+  /\bremote attendance\b(?!\s+(?:is\s+)?(?:not\s+|un)available)(?:\s+(?:is\s+)?available)?/g
+
+function offersRemote(text: string): boolean {
+  return [...text.matchAll(REMOTE_OPTION)].some(
+    match => !isNegatedMode(text, match.index)
+  )
+}
+
 /**
  * The mode from FAC Location and Street. The raw Location's words count
  * even on a line the scrubber drops; a place counts only on a public line
@@ -315,12 +419,15 @@ export function meetingModeFromText(
  */
 function locationMode(
   location: string | null | undefined,
-  street: string | null | undefined
+  street: string | null | undefined,
+  bareVenueIsUnknown: boolean
 ): MeetingMode | undefined {
   const raw = meetingModeFromText(location)
   const scrubbed = scrubFacLocation(location)
   const placed = meetingModeFromText(scrubbed, { place: true })
-  if (raw !== 'online') return raw ?? placed
+  if (raw !== 'online') {
+    return raw ?? (bareVenueIsUnknown ? undefined : placed)
+  }
   const folded = fold(location ?? '')
   if (saysAllOnline(folded)) return 'online'
   const streetModes = modesIn(fold(street ?? ''))
@@ -399,13 +506,16 @@ const LAST_WEEK = new RegExp(
   `\\b(?:last|dernier|derniere)\\s+(?:${Object.values(WEEKDAY_WORDS).join('|')})\\b|\\b(?:last|dernier|derniere)\\b.*\\b(?:of the month|du mois)\\b`
 )
 /** Mode words read in MeetingDay text. Narrower than the location words on
- *  purpose: a day-text mode overrides the venue, so "Tuesday, remote
- *  attendance available" at a hall must stay in-person (test: "keeps the
- *  day-text mode words"). */
+ *  purpose: a day-text mode overrides the venue, and "remote attendance"
+ *  adds to the venue instead (test: 'reads "remote attendance available"
+ *  at a venue as hybrid'). */
 const DAY_MODE_WORDS: [MeetingMode, string][] = [
   ['hybrid', 'hybri\\w*'],
   ['in-person', 'in[\\s-]?person|en personne|presentiel\\w*'],
-  ['online', 'online|on-line|virtual\\w*|virtuel\\w*|en ligne|zoom|teams'],
+  [
+    'online',
+    'online|on-line|virtual\\w*|virtuel\\w*|en ligne|zoom|teams|google meet|visioconf\\w*',
+  ],
 ]
 /** One token at a time: an ordinal week or a mode word. */
 const ORDINAL_OR_MODE = new RegExp(
@@ -1213,6 +1323,140 @@ function skipsHolidays(...texts: (string | null | undefined)[]): boolean {
   return texts.some(t => typeof t === 'string' && EXCEPT_HOLIDAYS.test(fold(t)))
 }
 
+/* ── Ways of meeting written line by line (#3458) ──────────────────── */
+
+const ORDINAL = `(?:${ORDINAL_WORDS.map(([, w]) => w).join('|')})`
+/** "3rd week", "1st and 3rd Thursday"; not "3rd Floor". */
+const LINE_WEEKS = new RegExp(
+  `\\b(${ORDINAL}(?:\\s*(?:,|&|and|et|/)\\s*${ORDINAL})*)\\s+(?:weeks?|semaines?|${Object.values(WEEKDAY_WORDS).join('|')})\\b`,
+  'g'
+)
+const LAST_TWO = /\b(?:last (?:two|2)|(?:deux|2) derniers?)\b/
+const ONCE_A_MONTH = /\bonce (?:a|per) month\b|\bune fois par mois\b/
+const EVERY_WEEK = /\bevery week\b|\bweekly\b|\bchaque semaine\b/
+const SEASON_NAMED =
+  /\b(?:in|during)\s+(?:the\s+)?(summer|winter|spring|fall|autumn)\b|\ben\s+(ete|hiver)\b/
+/** Lines, and the sentence that gives "all other meetings" their own mode. */
+const LINE_BREAK =
+  /<br\s*\/?>|\n|(?<=\.)\s+(?=(?:all other|the rest|les autres)\b)/
+
+interface Way {
+  mode: 'in-person' | 'online'
+  weeks: number[]
+  months?: number[]
+  season?: string
+  weekly: boolean
+}
+
+function weeksInLine(line: string): number[] {
+  if (LAST_TWO.test(line)) return [-2, -1]
+  if (LAST_WEEK.test(line)) return [-1]
+  return [...line.matchAll(LINE_WEEKS)].flatMap(([, list = '']) =>
+    ORDINAL_WORDS.filter(([, words]) =>
+      new RegExp(`\\b(?:${words})\\b`).test(list)
+    ).map(([n]) => n)
+  )
+}
+
+/**
+ * In person and online as separate ways of meeting, when a line gives one
+ * of them its own weeks, months, season or "once a month". Undefined when
+ * no line does, or only one way is named: the club then has one mode.
+ * Tested by clubFormatAgreement.test.ts.
+ */
+function waysByLine(texts: string[]): {
+  ways: Way[] | undefined
+  /** Lines whose months are the whole club's: a season or break that no
+   *  venue owns. Tested by "a season for the whole club". */
+  clubLines: string[]
+} {
+  const lines = texts
+    .flatMap(text => fold(text).split(LINE_BREAK))
+    .map(line => {
+      const unnegated = withoutNegatedModes(line)
+      const stated = modesIn(line)
+      const venue =
+        stated.length === 0 && unnegated === line && namesVenue(line)
+      return {
+        line,
+        stated,
+        modes: venue ? (['in-person'] as MeetingMode[]) : stated,
+      }
+    })
+  if (lines.some(({ line }) => saysAllOnline(line) && ONLY_ONLINE.test(line))) {
+    return { ways: undefined, clubLines: [] }
+  }
+
+  // A clause stays with the venue it is written beside: its months are that
+  // venue's. Any other season or break belongs to the club.
+  const clubLines: string[] = []
+  const read: (typeof lines)[number][] = []
+  for (const entry of lines) {
+    const clause = EXCEPTION_LINE.test(entry.line)
+    if (entry.modes.length > 0 || partMonths(entry.line) === undefined) {
+      if (!clause || entry.modes.length > 0) read.push(entry)
+      else read.push({ ...entry, line: '' })
+      continue
+    }
+    const before = read[read.length - 1]
+    if (clause && before?.modes.includes('in-person')) {
+      before.line = `${before.line} ${entry.line}`
+    } else clubLines.push(entry.line)
+    read.push({ ...entry, line: '' })
+  }
+
+  const own: Way[] = []
+  const rest: Way[] = []
+  for (const { line, stated, modes } of read) {
+    const plain = modes.filter(m => m !== 'hybrid') as Way['mode'][]
+    const weeks = weeksInLine(line)
+    const months = partMonths(line)
+    const named = SEASON_NAMED.exec(line)
+    const season =
+      named?.[1] ?? { ete: 'summer', hiver: 'winter' }[named?.[2] ?? '']
+    const monthlyOnce =
+      ONCE_A_MONTH.test(line) &&
+      stated.length === 1 &&
+      lines.some(
+        other => other.stated.length === 1 && other.stated[0] !== stated[0]
+      )
+    const weekly = EVERY_WEEK.test(line)
+    const [mode] = plain
+    if (
+      mode &&
+      modes.length === 1 &&
+      (weeks.length > 0 || months || season || monthlyOnce)
+    ) {
+      own.push({ mode, weeks, months, season, weekly })
+    } else {
+      rest.push(...plain.map(m => ({ mode: m, weeks: [], weekly })))
+    }
+  }
+  const ways = [...own]
+  for (const way of rest) {
+    if (!ways.some(w => w.mode === way.mode)) ways.push(way)
+  }
+  const split = own.length > 0 && new Set(ways.map(w => w.mode)).size > 1
+  return { ways: split ? ways : undefined, clubLines }
+}
+
+function wayEntry(way: Way): Partial<MeetingScheduleEntry> {
+  const fromStart = way.weeks.filter(w => w > 0).sort((a, b) => a - b)
+  const fromEnd = way.weeks.filter(w => w < 0).sort((a, b) => a - b)
+  return {
+    mode: way.mode,
+    cadence:
+      way.weeks.length > 0 ? 'monthly' : way.weekly ? 'weekly' : undefined,
+    weeksOfMonth: fromStart.length > 0 ? fromStart : undefined,
+    lastWeek: fromEnd.includes(-1) ? true : undefined,
+    weeksFromEnd: fromEnd.some(w => w < -1) ? fromEnd : undefined,
+    months: way.months,
+    label: way.season
+      ? `${way.mode === 'online' ? 'Online' : 'In person'} in ${way.season}`
+      : undefined,
+  }
+}
+
 /* ── Parser ────────────────────────────────────────────────────────── */
 
 export interface MeetingScheduleSource {
@@ -1225,14 +1469,98 @@ export interface MeetingScheduleSource {
    * line is left.
    */
   location?: string | null
-  /** FAC Address.Street, raw. Read only for the mode (#3086). */
+  /** FAC Address.Street, raw. Read for the mode (#3086); read as the
+   *  Location when there is none (#3458). */
   street?: string | null
+  /** TI's flag. It never decides a mode; `true` only stops a bare venue
+   *  being read as in person (#3458): "reads a bare venue with the flag". */
+  allowsVirtualAttendance?: boolean | null
 }
 
 function compact(entry: MeetingScheduleEntry): MeetingScheduleEntry {
   return Object.fromEntries(
     Object.entries(entry).filter(([, v]) => v !== undefined)
   ) as MeetingScheduleEntry
+}
+
+/** Nothing but breaks, punctuation or "N/A": Street is read instead. */
+const BLANK = /^(?:\s|<br\s*\/?>|[-–—.,_/]|n\/?a\b)*$/i
+
+/** What the listing says about how the club meets, with or without a
+ *  weekday. */
+function readModes(source: MeetingScheduleSource): {
+  dayText: string
+  groups: WeekGroup[]
+  listed: string
+  defaultMode: MeetingScheduleEntry['mode']
+  ways: Way[] | undefined
+  clubLines: string[]
+} {
+  const dayText =
+    typeof source.meetingDay === 'string' ? fold(source.meetingDay) : ''
+  const { groups, loose } = weekGroupsIn(dayText)
+  const timeText =
+    typeof source.meetingTime === 'string' ? fold(source.meetingTime) : ''
+  const hasLocation = !BLANK.test(source.location ?? '')
+  const listed = hasLocation
+    ? (source.location as string)
+    : (source.street ?? '').split(',').join('<br>')
+  const location = markSignals(listed)
+  const street = hasLocation ? markSignals(source.street ?? '') : ''
+  const texts = [dayText, timeText, fold(location)]
+  const negated =
+    negatesOnline(texts.join('\n')) ||
+    texts.some(text => DECLINED_ONE.test(text))
+  const stated = [...loose, ...modesIn(timeText)]
+  const venueText = location.replace(
+    /remote attendance(?:\s+(?:is\s+)?available)?/gi,
+    ''
+  )
+  const venueMode = locationMode(venueText, street, false)
+  const remoteAtVenue =
+    texts.some(offersRemote) &&
+    !saysAllOnline(fold(location)) &&
+    stated.every(mode => mode === 'in-person') &&
+    (venueMode === 'in-person' || venueMode === 'hybrid')
+  const defaultMode = remoteAtVenue
+    ? 'hybrid'
+    : (combineModes(stated) ??
+      locationMode(
+        location,
+        street,
+        source.allowsVirtualAttendance === true && !negated
+      ))
+  const streetModes = modesIn(fold(street))
+  const byLine =
+    groups.length === 0 && stated.length === 0
+      ? waysByLine([
+          location,
+          ...(streetModes.includes('in-person') ||
+          streetModes.includes('hybrid')
+            ? [street]
+            : []),
+        ])
+      : undefined
+  const { ways, clubLines = [] } = byLine ?? {}
+  return { dayText, groups, listed, defaultMode, ways, clubLines }
+}
+
+/**
+ * How the club meets, read without a weekday (#3458): a listing that says
+ * "Hybrid" or "Online" has no schedule entries to carry it. Undefined when
+ * the listing does not say.
+ */
+export function parseMeetingFormat(
+  source: MeetingScheduleSource
+): Exclude<ClubMeetingFormat, 'unknown'> | undefined {
+  const { groups, defaultMode, ways } = readModes(source)
+  const modes = ways
+    ? ways.map(way => way.mode)
+    : groups.length > 0
+      ? groups.map(group => group.mode ?? defaultMode)
+      : [defaultMode]
+  const format = clubMeetingFormat(modes.map(mode => ({ mode })))
+  return format === 'unknown' ? undefined : format
 }
 
 /**
@@ -1247,7 +1575,7 @@ export function parseMeetingSchedule(
   const days = weekdaysIn(dayText)
   if (days.length === 0) return undefined
 
-  const { groups, loose } = weekGroupsIn(dayText)
+  const { groups, listed, defaultMode, ways, clubLines } = readModes(source)
   // "Last Thursday" (#2627): its own flag, because published readers read
   // weeksOfMonth as numbers 1-5. Only for one day: "2nd Thursday and last
   // Friday" cannot say which day the last week belongs to, so no cadence.
@@ -1261,11 +1589,12 @@ export function parseMeetingSchedule(
     if (!EVERY_SECOND.test(dayText) || weeks.size > 1) cadence = 'monthly'
   } else if (!UNCERTAIN_CADENCE.test(dayText)) cadence = 'weekly'
 
-  const timeText =
-    typeof source.meetingTime === 'string' ? fold(source.meetingTime) : ''
-  const defaultMode =
-    combineModes([...loose, ...modesIn(timeText)]) ??
-    locationMode(source.location, source.street)
+  // Months the whole club meets, for entries split by line.
+  const dayMonths = seasonMonthsIn(
+    source.meetingDay,
+    source.meetingTime,
+    ...clubLines
+  )
 
   const slots = timeSlotsIn(source.meetingTime)
   const perDay = daySlotsIn(source.meetingTime)
@@ -1283,22 +1612,14 @@ export function parseMeetingSchedule(
       ? true
       : undefined
   const timeZone = timeZoneIn(source.meetingTime)
-  const restricted = isRestricted(
-    source.meetingDay,
-    source.meetingTime,
-    source.location
-  )
+  const restricted = isRestricted(source.meetingDay, source.meetingTime, listed)
     ? true
     : undefined
-  const months = seasonMonthsIn(
-    source.meetingDay,
-    source.meetingTime,
-    source.location
-  )
+  const months = seasonMonthsIn(source.meetingDay, source.meetingTime, listed)
   const exceptHolidays = skipsHolidays(
     source.meetingDay,
     source.meetingTime,
-    source.location
+    listed
   )
     ? true
     : undefined
@@ -1306,7 +1627,30 @@ export function parseMeetingSchedule(
   const entries: MeetingScheduleEntry[] = []
   days.forEach((day, index) => {
     const { startTime, endTime } = slotFor(day, index)
-    if (cadence === 'monthly') {
+    if (ways) {
+      for (const way of ways) {
+        const own = wayEntry(way)
+        // What the day text says still holds for a way with no weeks.
+        const fromDay = way.weeks.length === 0
+        entries.push(
+          compact({
+            day,
+            startTime,
+            endTime,
+            timeZone,
+            restricted,
+            uncertain,
+            exceptHolidays,
+            ...own,
+            cadence:
+              own.cadence ??
+              (lastWeek || cadence === 'biweekly' ? cadence : undefined),
+            lastWeek: own.lastWeek ?? (fromDay && lastWeek ? true : undefined),
+            months: own.months ?? dayMonths,
+          } as MeetingScheduleEntry)
+        )
+      }
+    } else if (cadence === 'monthly') {
       const monthly: WeekGroup[] = groups.length > 0 ? groups : [{ weeks: [] }]
       for (const [k, group] of monthly.entries()) {
         entries.push(
