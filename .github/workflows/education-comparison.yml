@@ -42,7 +42,7 @@ jobs:
     permissions:
       contents: read
       id-token: write # Workload Identity Federation
-    # About 130 requests at >= 1.1 s spacing: under 10 minutes, plus retries.
+    # 129 requests at >= 1.1 s spacing: under 10 minutes, plus retries.
     timeout-minutes: 60
 
     steps:
@@ -119,6 +119,18 @@ jobs:
       - name: Log Cloud SDK version
         run: gcloud version
 
+      # What the completeness gate compares against, read before any request to
+      # Toastmasters. A missing object fails the run.
+      - name: '[comparison] Read what is already published for the year'
+        run: |
+          mkdir -p ./reference/reports
+          gcloud storage cp \
+            "gs://${GCS_BUCKET_PRODUCTION}/derived/education-rollup/${PROGRAM_YEAR}.json" \
+            ./reference/rollup.json
+          gcloud storage cp \
+            "gs://${GCS_BUCKET_PRODUCTION}/snapshots/2026-06-30/district_*_reports.json" \
+            ./reference/reports/
+
       # A second run must reuse the first run's raw files (same bytes, no new
       # requests), so only "nothing there yet" may start fresh.
       - name: '[comparison] Resume from the private bucket'
@@ -143,7 +155,9 @@ jobs:
           set -e
           {
             echo "## Education comparison collection (#3619), ${PROGRAM_YEAR}"
-            jq -r '"- districts: \(.totalPairs), failed: \(.failed), requests: \(.requests), files built: \(.built), not available: \(.notAvailable)"' /tmp/comparison.json
+            jq -r '"- districts: \(.totalPairs), failed: \(.failed), requests: \(.requests), files built: \(.built), not available: \(.notAvailable)",
+              "- failed districts: \(.failedDistricts | join(", "))",
+              "- empty replies: \(.emptyDistricts | join(", "))"' /tmp/comparison.json
           } >> "$GITHUB_STEP_SUMMARY"
           exit "${STATUS}"
 
@@ -161,12 +175,12 @@ jobs:
 
       - name: '[comparison] Create the files in staging'
         run: |
-          bash scripts/pipeline/publish-club-education.sh "./cache/derived/club-education/${PROGRAM_YEAR}" "${PROGRAM_YEAR}" "${GCS_BUCKET}"
+          bash scripts/pipeline/publish-club-education.sh "./cache/derived/club-education/${PROGRAM_YEAR}" "${PROGRAM_YEAR}" ./reference "${GCS_BUCKET}"
 
       - name: '[comparison] Publish to production'
         if: inputs.publish == true
         run: |
-          bash scripts/pipeline/publish-club-education.sh "./cache/derived/club-education/${PROGRAM_YEAR}" "${PROGRAM_YEAR}" "${GCS_BUCKET}" "${GCS_BUCKET_PRODUCTION}"
+          bash scripts/pipeline/publish-club-education.sh "./cache/derived/club-education/${PROGRAM_YEAR}" "${PROGRAM_YEAR}" ./reference "${GCS_BUCKET}" "${GCS_BUCKET_PRODUCTION}"
 
       - name: '[comparison] Publish run manifest'
         if: ${{ !cancelled() && steps.actor.outcome == 'success' }}

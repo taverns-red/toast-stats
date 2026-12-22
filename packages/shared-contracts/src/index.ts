@@ -834,6 +834,7 @@ export {
   EDUCATION_COMPARISON_RAW_PREFIX,
   ClubEducationFileSchema,
   clubEducationObjectPath,
+  countedClubNumber,
   educationComparisonRawObjectPath,
   type ClubEducationFile,
 } from './schemas/club-education.schema.js'

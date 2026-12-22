@@ -337,8 +337,11 @@ About 129 requests: one for the district list, then one per district, at least
 
 ## Start it
 
-Start it after the day's daily run has finished, well before 5:00 a.m. ET. It
-shares the `data-pipeline` concurrency group.
+Do not start it while a daily run is queued or running. Both share the
+`data-pipeline` concurrency group, and GitHub keeps only one waiting run in a
+group: a newer one can replace it, so a queued daily run could be dropped.
+Check the Actions page first. Start after the day's daily run has finished,
+well before 5:00 a.m. ET.
 
 1. Staging only. In GitHub: Actions, **Education Comparison Collection**, **Run
    workflow**, leave the publish box empty. Or:
@@ -354,11 +357,22 @@ shares the `data-pipeline` concurrency group.
 
 ## Check it
 
-The run summary shows districts, failed, requests, files built and not
-available. `Failed` should be 0 and `files built` should equal `districts`.
-The run stops before publishing if fewer than 90% of districts have awards.
-Look at `not available` before you publish: a published file cannot be updated
-in place.
+Expect **128 districts** (F and U included): districts 128, failed 0, files
+built 128, not available 0. The run makes 129 requests, more if it had to
+retry.
+
+Before anything is uploaded, the run compares its files with what is already
+published for 2025-2026. It stops, and uploads nothing, unless:
+
+- it has exactly the districts in the published rollup
+  (`derived/education-rollup/2025-2026.json`, at least 128);
+- no district is "not available";
+- each district's award total is within 0.5% (at least 2 awards) of its
+  published `snapshots/2026-06-30/district_<id>_reports.json`. Both count rows
+  of the same Toastmasters report, so only late corrections should differ.
+
+The run summary names the failed districts, the empty replies, and under
+**Not published** the districts that stopped the upload and why.
 
 ```bash
 gcloud storage cat gs://toast-stats-data-staging/derived/club-education/2025-2026/district_61.json \
@@ -370,13 +384,43 @@ After publishing, open
 
 ## If it fails
 
-- **Some districts failed.** Nothing is built. Run it again: it asks only for
-  the missing districts.
+- **Failed districts or empty replies.** Nothing is built. Run it again: it
+  asks only for those districts. An empty reply is tried three times and never
+  saved.
+- **Not published.** Repair each district named (below), then run it again. If
+  most districts are named, stop and find out why first.
 - **"refusing to overwrite".** A published file differs from this build, and
   nothing was written. Find out why before removing anything.
-- **Too few districts with awards.** Nothing is published. The raw files stay,
-  so a new run would not ask again. Remove
-  `gs://toast-stats-raw-private/raw-education-comparison/2025-2026/` first.
+
+## Repair one district
+
+This makes the next run ask Toastmasters for that district again. In the
+commands, replace `<id>` with the district number as it appears in the summary,
+for example `07`, `61` or `F`. You can run them in Cloud Shell, or delete the
+same files in the Google Cloud console under Cloud Storage.
+
+1. Remove the saved reply:
+
+   ```bash
+   gcloud storage rm gs://toast-stats-raw-private/raw-education-comparison/2025-2026/district_<id>.json
+   ```
+
+2. Remove the staging file:
+
+   ```bash
+   gcloud storage rm gs://toast-stats-data-staging/derived/club-education/2025-2026/district_<id>.json
+   ```
+
+3. Only if you had already published, remove the public file:
+
+   ```bash
+   gcloud storage rm gs://toast-stats-data-ca/derived/club-education/2025-2026/district_<id>.json
+   ```
+
+4. Start the workflow again as above. The other districts are unchanged.
+
+"Matched no objects" means that file was not there, which is fine. Remove only
+these files.
 
 ## Undo it
 

@@ -2459,11 +2459,8 @@ export function createCLI(): Command {
         verbose: boolean
         config?: string
       }) => {
-        const {
-          DailyReportFetcher,
-          collectEducationComparison,
-          fetchYearEndDistrictSummary,
-        } = await import('./services/index.js')
+        const { collectEducationComparison } =
+          await import('./services/index.js')
 
         if (!Number.isFinite(options.rateMs) || options.rateMs < 1100) {
           console.error(
@@ -2478,8 +2475,6 @@ export function createCLI(): Command {
           cacheDir,
           programYear: options.programYear,
           districts: options.districts,
-          fetcher: new DailyReportFetcher({ requestIntervalMs: 0 }),
-          fetchSummaryCsv: py => fetchYearEndDistrictSummary(py),
           rateMs: options.rateMs,
           sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
           log: options.verbose

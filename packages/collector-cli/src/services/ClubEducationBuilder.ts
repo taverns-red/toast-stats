@@ -4,7 +4,8 @@
  * reduce each district's raw file to counts per club per month.
  *
  * Every ledger award counts, as on the club page; a row with no award text is
- * not one.
+ * not one. Requests are paced and counted at the fetch itself, so retries are
+ * covered (EducationComparison.test.ts).
  */
 
 import * as fs from 'node:fs/promises'
@@ -15,12 +16,14 @@ import {
   ClubEducationFileSchema,
   EducationLedgerHistoryFileSchema,
   clubEducationObjectPath,
-  normalizeClubId,
+  countedClubNumber,
   type ClubEducationFile,
   type EducationLedgerHistoryFile,
 } from '@taverns-red/shared-contracts'
 
+import { DailyReportFetcher, type FetchLike } from './DailyReportFetcher.js'
 import {
+  fetchYearEndDistrictSummary,
   ledgerHistoryFilePath,
   runEducationLedgerHistoryBackfill,
   type RunEducationLedgerHistoryOptions,
@@ -32,9 +35,8 @@ export function toClubEducationFile(
 ): ClubEducationFile {
   const clubs: Record<string, Record<string, number>> = {}
   for (const record of raw.records) {
-    if (!record.award.trim()) continue
-    const club = normalizeClubId(record.club)
-    if (!/^[1-9]\d*$/.test(club)) continue
+    const club = countedClubNumber(record)
+    if (!club) continue
     const months = (clubs[club] ??= {})
     months[record.yearMonth] =
       (months[record.yearMonth] ?? 0) + record.achievementCount
@@ -59,10 +61,14 @@ export function toClubEducationFile(
   } satisfies ClubEducationFile)
 }
 
-export type CollectEducationComparisonOptions = Omit<
+export type CollectEducationComparisonOptions = Pick<
   RunEducationLedgerHistoryOptions,
-  'programYears' | 'store' | 'force' | 'dryRun'
-> & { programYear: string }
+  'cacheDir' | 'districts' | 'rateMs' | 'sleep' | 'fetchedAt' | 'log'
+> & {
+  programYear: string
+  /** Injected so tests never touch the network. */
+  fetchImpl?: FetchLike
+}
 
 export type CollectEducationComparisonSummary =
   RunEducationLedgerHistorySummary & {
@@ -70,18 +76,46 @@ export type CollectEducationComparisonSummary =
     built: number
     /** Districts published as "not available". */
     notAvailable: number
+    failedDistricts: string[]
+    /** Failed because every reply was empty. */
+    emptyDistricts: string[]
   }
 
 export async function collectEducationComparison(
   options: CollectEducationComparisonOptions
 ): Promise<CollectEducationComparisonSummary> {
-  const { programYear, cacheDir, ...run } = options
-  const summary = await runEducationLedgerHistoryBackfill({
-    ...run,
+  const { programYear, cacheDir, rateMs, sleep, ...run } = options
+  const fetchImpl = run.fetchImpl ?? (globalThis.fetch as FetchLike)
+  let requests = 0
+  const paced: FetchLike = async (url, init) => {
+    if (requests > 0) await sleep(rateMs)
+    requests += 1
+    return fetchImpl(url, init)
+  }
+  const result = await runEducationLedgerHistoryBackfill({
     cacheDir,
     programYears: [programYear],
     store: 'comparison',
+    districts: run.districts,
+    fetchedAt: run.fetchedAt,
+    log: run.log,
+    fetcher: new DailyReportFetcher({
+      fetchImpl: paced,
+      requestIntervalMs: 0,
+      sleepImpl: sleep,
+    }),
+    fetchSummaryCsv: py => fetchYearEndDistrictSummary(py, paced),
+    // `paced` does the spacing.
+    rateMs: 0,
+    sleep,
   })
+  const failures = result.results.filter(r => !r.ok)
+  const summary = {
+    ...result,
+    requests,
+    failedDistricts: failures.map(r => r.districtId),
+    emptyDistricts: failures.filter(r => r.empty).map(r => r.districtId),
+  }
   // A partial set would read as "not available" for the districts that failed.
   if (summary.failed > 0) return { ...summary, built: 0, notAvailable: 0 }
 

@@ -2,7 +2,7 @@
 # Publish last year's per-club award counts, create-only (#3619).
 #
 # Usage: scripts/pipeline/publish-club-education.sh <dir> <programYear> \
-#          <staging-bucket> [<prod-bucket>]
+#          <reference-dir> <staging-bucket> [<prod-bucket>]
 #
 # <dir> holds the built district_<id>.json files. They go to
 # derived/club-education/<programYear>/ in staging and, when a prod bucket is
@@ -10,8 +10,9 @@
 #
 # Create-only: an object already there is kept if its bytes are the same, and
 # otherwise the whole run is refused before any write. Nothing is removed and
-# nothing outside that prefix is touched. The content gate runs first. The
-# tests are publishClubEducation.test.ts.
+# nothing outside that prefix is touched. The completeness gate runs first,
+# against <reference-dir> (see scripts/lib/clubEducationGate.ts). The tests are
+# publishClubEducation.test.ts.
 #
 # Env:   GCLOUD   the gcloud binary (tests use a shim)
 #        TSX      tsx binary (default: the repo's node_modules/.bin/tsx)
@@ -22,11 +23,12 @@ set -euo pipefail
 
 DIR="${1:-}"
 PY="${2:-}"
-STAGING="${3:-}"
-PROD="${4:-}"
-if [ "$#" -lt 3 ] || [ "$#" -gt 4 ] || [ -z "${DIR}" ] || [ -z "${STAGING}" ] ||
+REFERENCE="${3:-}"
+STAGING="${4:-}"
+PROD="${5:-}"
+if [ "$#" -lt 4 ] || [ "$#" -gt 5 ] || [ -z "${DIR}" ] || [ -z "${REFERENCE}" ] || [ -z "${STAGING}" ] ||
   ! [[ "${PY}" =~ ^[0-9]{4}-[0-9]{4}$ ]]; then
-  echo "usage: publish-club-education.sh <dir> <programYear> <staging-bucket> [<prod-bucket>]" >&2
+  echo "usage: publish-club-education.sh <dir> <programYear> <reference-dir> <staging-bucket> [<prod-bucket>]" >&2
   exit 2
 fi
 
@@ -36,7 +38,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TSX="${TSX:-${REPO}/node_modules/.bin/tsx}"
 PREFIX="derived/club-education/${PY}"
 
-"${TSX}" "${REPO}/scripts/club-education-gate.ts" "${DIR}" "${PY}" >&2
+"${TSX}" "${REPO}/scripts/club-education-gate.ts" "${DIR}" "${PY}" "${REFERENCE}" >&2
 
 WORK="$(mktemp -d)"
 cleanup() {

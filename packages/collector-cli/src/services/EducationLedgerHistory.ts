@@ -46,7 +46,10 @@ import {
 } from '../utils/programYearResolver.js'
 import { validateDistrictId } from '../utils/validateDistrictId.js'
 import type { DailyReportFetcher } from './DailyReportFetcher.js'
-import { parseEducationLedgerByMonth } from './DailyReportParser.js'
+import {
+  parseEducationLedgerByMonth,
+  type ParsedEducationLedger,
+} from './DailyReportParser.js'
 import {
   EDUCATION_ARCHIVE_GUID,
   programYearEndDate,
@@ -75,6 +78,14 @@ const startYearOf = (programYear: string): number =>
 export type LedgerStore = 'history' | 'comparison'
 
 const FIRST_COMPARISON_PROGRAM_YEAR = '2025-2026'
+
+/**
+ * Every district of a finished year has awards, so for the comparison folder
+ * an empty reply is a fault: ask again, and never save it.
+ */
+const EMPTY_REPLY_ATTEMPTS = 3
+
+class EmptyReplyError extends Error {}
 
 /** Validates the format (consecutive years) and the folder's year bounds. */
 function assertLedgerProgramYear(
@@ -209,9 +220,10 @@ export async function backfillEducationLedgerHistory(
   )
   const base = { districtId, programYear }
 
+  const rejectsEmpty = options.store === 'comparison'
   if (!options.force) {
     const existing = await readExisting(filePath)
-    if (existing) {
+    if (existing && !(rejectsEmpty && existing.records.length === 0)) {
       return {
         ...base,
         ...ledgerStats(existing.records, programYear),
@@ -221,18 +233,31 @@ export async function backfillEducationLedgerHistory(
     }
   }
 
-  await options.beforeFetch?.()
-  const raw = await fetcher.fetchReport(
-    EDUCATION_ARCHIVE_GUID,
-    districtId,
-    programYear
-  )
-  if (raw === null) {
-    throw new Error(
-      `Archive fetch failed for district ${districtId} PY ${programYear} after retries`
+  const request = async (): Promise<ParsedEducationLedger> => {
+    await options.beforeFetch?.()
+    const raw = await fetcher.fetchReport(
+      EDUCATION_ARCHIVE_GUID,
+      districtId,
+      programYear
     )
+    if (raw === null) {
+      throw new Error(
+        `Archive fetch failed for district ${districtId} PY ${programYear} after retries`
+      )
+    }
+    return parseEducationLedgerByMonth(raw.html)
   }
-  const parsed = parseEducationLedgerByMonth(raw.html)
+  let parsed = await request()
+  if (rejectsEmpty) {
+    for (let i = 1; i < EMPTY_REPLY_ATTEMPTS && !parsed.records.length; i++) {
+      parsed = await request()
+    }
+    if (!parsed.records.length) {
+      throw new EmptyReplyError(
+        `Empty reply for district ${districtId} PY ${programYear} after ${EMPTY_REPLY_ATTEMPTS} attempts`
+      )
+    }
+  }
   const stats = ledgerStats(parsed.records, programYear)
 
   if (options.dryRun) {
@@ -379,6 +404,8 @@ export interface PairResult {
   records?: number
   achievements?: number
   error?: string
+  /** Failed on empty replies (comparison folder only). */
+  empty?: boolean
 }
 
 export interface RunEducationLedgerHistorySummary {
@@ -494,7 +521,13 @@ export async function runEducationLedgerHistoryBackfill(
         // One failed pair never aborts the run; the summary and exit code carry it.
         const message = err instanceof Error ? err.message : String(err)
         py.failed += 1
-        results.push({ programYear, districtId, ok: false, error: message })
+        results.push({
+          programYear,
+          districtId,
+          ok: false,
+          error: message,
+          ...(err instanceof EmptyReplyError && { empty: true }),
+        })
         log(`[ERROR] D${districtId} ${programYear}: ${message}`)
       }
     }

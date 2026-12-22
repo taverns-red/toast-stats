@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { normalizeClubId } from '../naming/clubId.js'
 
 /**
  * Last year's education awards per club (#3619):
@@ -17,6 +18,19 @@ export const CLUB_EDUCATION_PREFIX = 'derived/club-education'
  * it (publishClubEducation.test.ts).
  */
 export const EDUCATION_COMPARISON_RAW_PREFIX = 'raw-education-comparison'
+
+/**
+ * The club a ledger row counts for, or null when it is not an award of a club.
+ * The builder and the publish gate share it so their totals compare.
+ */
+export function countedClubNumber(row: {
+  club: string
+  award: string
+}): string | null {
+  if (!row.award.trim()) return null
+  const club = normalizeClubId(row.club)
+  return /^[1-9]\d*$/.test(club) ? club : null
+}
 
 const ProgramYear = z
   .string()
