@@ -317,6 +317,9 @@ function goalOptions(input: NextStepInput): GoalOption[] {
     } else if (n === 10) {
       const officerList = p.subItems[2]!.achieved >= 1
       const aprilDeadline = `${input.programYear.slice(5)}-04-01`
+      const aprilPaid = input.current.aprilRenewals
+      // 8 or more April renewals: the dues are in, so there is nothing to send.
+      if (aprilPaid !== null && aprilPaid >= DUES_PAID_MINIMUM) continue
       if (!officerList || input.viewedDate >= aprilDeadline) continue
       options.push({
         goal: n,
