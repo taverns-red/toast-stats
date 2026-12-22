@@ -284,7 +284,13 @@ const DistrictMapPage: React.FC = () => {
       divisionPerformance: raw.data.divisionPerformance ?? [],
     }
   }, [snapshot.data])
-  const duesPending = snapshot.isLoading
+  // Waiting only while a first answer is on its way. A failed or paused query
+  // is not waiting: the pins then read "Not available".
+  const duesPending =
+    wantsDues &&
+    !!effectiveEndDate &&
+    snapshot.isPending &&
+    snapshot.fetchStatus !== 'paused'
   const pending =
     (isLazyMode(mode) && !(isTerritoryMode(mode) ? territory : extended)) ||
     (mode === 'renew-apr' && duesPending)
@@ -339,6 +345,9 @@ const DistrictMapPage: React.FC = () => {
     [allClubs, searchParams, applyAll, filtering]
   )
   const facetParam = model.facet?.param
+  // Counts under an April filter wait for its figures too.
+  const countsPending =
+    pending || (searchParams.has('renew-apr') && duesPending)
   const chips = useMemo(() => {
     // Counts ignore this mode's own facet, so pressing a chip never
     // zeroes the others; they include clubs not on the map (spec §4.3).
@@ -462,7 +471,7 @@ const DistrictMapPage: React.FC = () => {
           } as React.CSSProperties
         }
       >
-        {pending ? null : (
+        {countsPending ? null : (
           <React.Suspense
             fallback={
               <>

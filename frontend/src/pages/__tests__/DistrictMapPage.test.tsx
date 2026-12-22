@@ -756,7 +756,7 @@ describe('DistrictMapPage — dues figures from the district snapshot (#3634)', 
     // With no figures every club is "na", so an early filter would keep all 3.
     renderAt('/district/61/map?color=tier&renew-apr=na')
     await settle()
-    expect(screen.getByRole('status')).toHaveTextContent('Showing 0 of 3 clubs')
+    expect(screen.getByRole('status')).toHaveTextContent('Filtering clubs')
     // Nor may the legend count clubs it cannot filter yet.
     expect(
       screen.queryByRole('group', { name: /Distinguished level legend/ })

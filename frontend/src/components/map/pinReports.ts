@@ -15,6 +15,7 @@
 import {
   isDuesReportCurrent,
   normalizeClubId,
+  readDuesFigures,
   type DistrictReportsDataset,
 } from '@taverns-red/shared-contracts'
 import type { ClubTrend } from '../../hooks/useDistrictAnalytics'
@@ -206,6 +207,13 @@ function aprilRule(
     )
   const district = rows(dues?.districtPerformance)
   const division = rows(dues?.divisionPerformance)
+  // Without renewal counts (snapshot not read, or no rows) the report alone
+  // would call paid clubs "Not yet due" or "Not received": say nothing.
+  const readable = Boolean(
+    dues?.districtPerformance.some(
+      r => readDuesFigures('april', r, null).renewals !== null
+    )
+  )
   const startYear = Number(programYearStart(date).slice(0, 4))
   const programYear = `${startYear}-${startYear + 1}`
   const note =
@@ -217,6 +225,7 @@ function aprilRule(
     kind: 'status',
     categories: [RENEWED, LOW, MISSING, INELIGIBLE, NOT_DUE],
     pick: c => {
+      if (!readable) return NOT_AVAILABLE
       const club = normalizeClubId(c.clubId)
       const { state } = readClubDues({
         season: 'april',
@@ -231,7 +240,7 @@ function aprilRule(
     },
     exceptionKey: 'missing',
     ...(note ? { note } : {}),
-    available: Boolean(section || district?.size),
+    available: readable,
   }
 }
 
