@@ -24,12 +24,12 @@ import {
  * meetingDay.
  */
 const LIVE_SHAPE = {
-  clubId: '3045',
+  clubId: '9916',
   address: {
-    street: '790 Edgar Street, Court Building ',
+    street: '790 Example Street, Court Building ',
     city: 'Kingston',
     region: 'ON',
-    postalCode: 'K7M 9G5',
+    postalCode: 'K0K 0A1',
     country: 'Canada',
   },
   email: 'someone@example.com',
@@ -45,11 +45,11 @@ describe('toastmastersClubPageUrl', () => {
   it('links to the club page on toastmasters.org with the 8-digit padded id', () => {
     // Verified live 2026-10-11: /Find-a-Club/00003045 resolves to the club,
     // an unknown id renders "Club not found".
-    expect(toastmastersClubPageUrl('3045')).toBe(
-      'https://www.toastmasters.org/Find-a-Club/00003045'
+    expect(toastmastersClubPageUrl('9916')).toBe(
+      'https://www.toastmasters.org/Find-a-Club/00009916'
     )
-    expect(toastmastersClubPageUrl('00000606')).toBe(
-      'https://www.toastmasters.org/Find-a-Club/00000606'
+    expect(toastmastersClubPageUrl('00000912')).toBe(
+      'https://www.toastmasters.org/Find-a-Club/00000912'
     )
     expect(toastmastersClubPageUrl('28675542')).toBe(
       'https://www.toastmasters.org/Find-a-Club/28675542'
@@ -85,7 +85,7 @@ describe('buildClubMeetingInfo', () => {
       mode: 'In person',
       place: 'Kingston, ON, Canada',
       websiteUrl: 'https://limestonetm.com/',
-      contactUrl: 'https://www.toastmasters.org/Find-a-Club/00003045',
+      contactUrl: 'https://www.toastmasters.org/Find-a-Club/00009916',
     })
   })
 
@@ -150,7 +150,7 @@ describe('buildClubMeetingInfo', () => {
   it('returns null when the snapshot has no Find-A-Club enrichment', () => {
     // Prod 2026-05-31 and the 09-30 / 10-08 dates carry no FAC fields at all:
     // the line is omitted, never rendered blank.
-    expect(buildClubMeetingInfo({ clubId: '3045' })).toBeNull()
+    expect(buildClubMeetingInfo({ clubId: '9916' })).toBeNull()
   })
 
   it('treats contact-only enrichment (email/phone) as no line', () => {
@@ -158,7 +158,7 @@ describe('buildClubMeetingInfo', () => {
     // produce a line that is just a bare link.
     expect(
       buildClubMeetingInfo({
-        clubId: '3045',
+        clubId: '9916',
         email: 'x@example.com',
         phone: '1',
       })
@@ -213,14 +213,14 @@ const LOS_AMIGOS_ONLINE = {
     street: 'https://us02web.zoom.us/j/877614736',
     city: 'Ottawa',
     region: 'ON',
-    postalCode: 'K1Y1M7',
+    postalCode: 'K0K0F6',
     country: 'Canada',
   },
   website: 'https://1009147.toastmastersclubs.org/agenda-02291132.html',
   meetingDay: 'Mondays',
   meetingTime: '18:30 - 20:00  Ottawa EST',
   allowsVirtualAttendance: true,
-  coordinates: { lat: 45.39933, lng: -75.72548 },
+  coordinates: { lat: 45.501, lng: -75.502 },
 }
 
 const PASSCODE_IN_STREET = {
@@ -318,16 +318,16 @@ describe('buildClubMeetingInfo — never a meeting link (#1879)', () => {
 })
 
 /**
- * #2069 — a scheme-less, shortened meeting link. Club 977's `address.street`
+ * #2069 — a scheme-less, shortened meeting link. Club 913's `address.street`
  * in snapshots/2026-10-14/district_201.json on prod (read 2026-10-15) is a
  * "Zoom Link:" label, a bit.ly link, then the street. Link redacted, house
  * number 9s. Already-published files carry it, so the builder must drop it
  * even after the collector stops writing it.
  */
 const CLUB_977 = {
-  clubId: '977',
+  clubId: '913',
   address: {
-    street: 'Zoom Link: bit.ly/REDACTED977, 9999 Overland Ave',
+    street: 'Zoom Link: bit.ly/REDACTED977, 9999 Example Ave',
     city: 'Culver City',
     region: 'CA',
     postalCode: '99999',
@@ -372,7 +372,7 @@ describe('buildClubMeetingInfo — no meeting credential in the place (#2157)', 
 })
 
 describe('buildClubMeetingInfo — no link of any kind in the place (#2069)', () => {
-  it("drops club 977's label, link and street", () => {
+  it("drops club 913's label, link and street", () => {
     const info = buildClubMeetingInfo(CLUB_977)
     expect(info?.place).toBe('Culver City, CA, United States')
     expect(JSON.stringify(info)).not.toMatch(/bit\.ly|zoom link|Overland/i)
@@ -387,7 +387,7 @@ describe('buildClubMeetingInfo — no link of any kind in the place (#2069)', ()
       ...LIVE_SHAPE,
       address: {
         street:
-          'https://us99web.zoom.us/j/99999999999 9999 Airport Plaza Drive',
+          'https://us99web.zoom.us/j/99999999999 9999 Example Plaza Drive',
         city: 'Los Angeles',
         region: 'CA',
       },
@@ -402,7 +402,7 @@ describe('buildClubMeetingInfo — no link of any kind in the place (#2069)', ()
         ...LIVE_SHAPE,
         address: {
           ...LIVE_SHAPE.address,
-          street: `Zoom Link: ${link}, 790 Edgar Street`,
+          street: `Zoom Link: ${link}, 790 Example Street`,
         },
         meetingDay: `Tuesday ${link}`,
         meetingTime: `7:30 pm (${link})`,
@@ -611,7 +611,7 @@ describe('buildClubMeetingInfo — unreadable meeting text (#2247)', () => {
 
   it('carries no note for readable text, even with a stray "?"', () => {
     const info = buildClubMeetingInfo({
-      clubId: '3045',
+      clubId: '9916',
       meetingDay: 'Tuesday?',
       meetingTime: '7:30 pm',
     })
@@ -672,9 +672,9 @@ describe('buildClubMeetingInfo — unreadable address (#2268)', () => {
   })
 
   it.each([
-    ['Where? Cafe, 12 King St'],
-    ['12 King St (Room ?)'],
-    ['Suite 4?, 90 Elgin St'],
+    ['Where? Cafe, 12 Example St'],
+    ['12 Example St (Room ?)'],
+    ['Suite 4?, 90 Example St'],
     ['下午 Building, 5 Main'],
   ])('keeps a legitimate address part with a "?" unchanged: %j', city => {
     const info = buildClubMeetingInfo({

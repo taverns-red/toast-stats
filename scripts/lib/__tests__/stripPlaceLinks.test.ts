@@ -27,7 +27,7 @@ import {
   type WriteMetadata,
 } from '../stripClubContact.js'
 
-const LINKED_STREET = 'Zoom Link: bit.ly/REDACTED977, 9999 Overland Ave'
+const LINKED_STREET = 'Zoom Link: bit.ly/REDACTED977, 9999 Example Ave'
 const ONLY_LINK = 'https://us99web.zoom.us/j/99999999999'
 
 /** A FAC-enriched club as written after #2030 (no email/phone). */

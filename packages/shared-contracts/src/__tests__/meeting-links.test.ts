@@ -10,11 +10,11 @@ import { describe, it, expect } from 'vitest'
 import { containsLink, isShortenedLink, stripLinks } from '../index.js'
 
 /** Club 977 (D201): a shortened Zoom link, then the street address. */
-const CLUB_977_STREET = 'Zoom Link: bit.ly/REDACTED977, 9999 Overland Ave'
+const CLUB_977_STREET = 'Zoom Link: bit.ly/REDACTED977, 9999 Example Ave'
 
 describe('stripLinks (#2069)', () => {
   it('drops the scheme-less bit.ly Zoom link and its label from club 977, keeping the street', () => {
-    expect(stripLinks(CLUB_977_STREET)).toBe('9999 Overland Ave')
+    expect(stripLinks(CLUB_977_STREET)).toBe('9999 Example Ave')
   })
 
   it.each([
@@ -24,8 +24,8 @@ describe('stripLinks (#2069)', () => {
     ['999 W 999th St, bit.ly/REDACTED00', '999 W 999th St'],
     // D201 28675725: a Zoom link before the address.
     [
-      'https://us99web.zoom.us/j/99999999999 9999 Airport Plaza Drive, Suite 9',
-      '9999 Airport Plaza Drive, Suite 9',
+      'https://us99web.zoom.us/j/99999999999 9999 Example Plaza Drive, Suite 9',
+      '9999 Example Plaza Drive, Suite 9',
     ],
     // D61 1009147.
     ['https://us99web.zoom.us/j/999999999', ''],
@@ -79,16 +79,16 @@ describe('stripLinks (#2069)', () => {
   })
 
   it.each([
-    '790 Edgar Street, Court Building',
-    '23300 58th Ave W',
-    'Suite 5/6, 100 King St. W.',
+    '790 Example Street, Court Building',
+    '23300 10th Sample Ave W',
+    'Suite 5/6, 100 Example St. W.',
     'St. Louis Hall, Room 2B',
     'Zoom Only',
     'Virtual, Note: Currently meeting with zoom.',
     'Contact us for Zoom Details',
     'Zoom link sent on request',
     'Online via Zoom',
-    'U.S. Bank Tower, 633 W. 5th St.',
+    'U.S. Example Tower, 633 W. Sample St.',
   ])('keeps a place with no link unchanged: %s', place => {
     expect(stripLinks(place)).toBe(place)
     expect(containsLink(place)).toBe(false)

@@ -172,10 +172,10 @@ describe('ScrapedRecordSchema validation', () => {
         isProspective: false,
         coordinates: { lat: 44.23, lng: -76.48 },
         address: {
-          street: '120 Clergy St E',
+          street: '120 Example St E',
           city: 'Kingston',
           region: 'ON',
-          postalCode: 'K7K 3S3',
+          postalCode: 'K0K 0E5',
           country: 'Canada',
         },
       }

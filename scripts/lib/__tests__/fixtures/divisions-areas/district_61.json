@@ -8,7 +8,7 @@
     "snapshotDate": "2026-06-09",
     "clubs": [
       {
-        "clubId": "00003045",
+        "clubId": "00009916",
         "clubName": "Limestone City Club",
         "divisionId": "A",
         "areaId": "01",
@@ -26,14 +26,14 @@
         "cspSubmitted": true,
         "charterDate": "1960-01-01",
         "coordinates": {
-          "lat": 44.25068,
+          "lat": 44.501,
           "lng": -76.551
         },
         "address": {
-          "street": "790 Edgar Street, Court Building ",
+          "street": "790 Example Street, Court Building ",
           "city": "Kingston",
           "region": "ON",
-          "postalCode": "K7M 9G5",
+          "postalCode": "K0K 0A1",
           "country": "Canada"
         },
         "email": "club-105@example.com",
@@ -45,7 +45,7 @@
         "isProspective": false
       },
       {
-        "clubId": "00009560",
+        "clubId": "00009918",
         "clubName": "CFB Kingston Toastmasters",
         "divisionId": "A",
         "areaId": "01",
@@ -63,14 +63,14 @@
         "cspSubmitted": true,
         "charterDate": "1993-08-01",
         "coordinates": {
-          "lat": 44.24505,
-          "lng": -76.4587
+          "lat": 44.502,
+          "lng": -76.503
         },
         "address": {
-          "street": "2 Sadie Ave",
+          "street": "2 Sample Ave",
           "city": "Kingston ",
           "region": "ON",
-          "postalCode": "K7K 5R5",
+          "postalCode": "K0K 0B2",
           "country": "Canada"
         },
         "email": "club-106@example.com",

@@ -8,7 +8,7 @@
     "snapshotDate": "2026-06-09",
     "clubs": [
       {
-        "clubId": "00000977",
+        "clubId": "00000913",
         "clubName": "Professional Women Toastmasters",
         "divisionId": "A",
         "areaId": "01",
@@ -26,14 +26,14 @@
         "cspSubmitted": true,
         "charterDate": "1990-03-01",
         "coordinates": {
-          "lat": 34.01401,
-          "lng": -118.40319
+          "lat": 34.501,
+          "lng": -118.502
         },
         "address": {
-          "street": "4095 Overland Ave",
+          "street": "4095 Example Ave",
           "city": "Culver City",
           "region": "CA",
-          "postalCode": "90232",
+          "postalCode": "00000",
           "country": "United States"
         },
         "email": "club-101@example.com",
@@ -45,7 +45,7 @@
         "isProspective": false
       },
       {
-        "clubId": "00005942",
+        "clubId": "00009917",
         "clubName": "Dynamic Orators Club",
         "divisionId": "A",
         "areaId": "01",
@@ -63,14 +63,14 @@
         "cspSubmitted": true,
         "charterDate": "1990-04-01",
         "coordinates": {
-          "lat": 33.97829,
-          "lng": -118.38531
+          "lat": 33.503,
+          "lng": -118.504
         },
         "address": {
-          "street": "6666 Green Valley Circle",
+          "street": "6666 Sample Valley Circle",
           "city": "Culver City",
           "region": "CA",
-          "postalCode": "90230-7068",
+          "postalCode": "00000-0000",
           "country": "United States"
         },
         "email": "club-102@example.com",

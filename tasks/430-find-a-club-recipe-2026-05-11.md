@@ -45,19 +45,19 @@ Key constraints:
 {
   "Identification": {
     "Id": {
-      "Value": "00001399", // 8-char zero-padded — primary key
-      "DisplayFriendlyFormat": "1399",
+      "Value": "00009914", // 8-char zero-padded — primary key
+      "DisplayFriendlyFormat": "9914",
       "Name": "South Suburban Toastmasters ",
     },
     "Name": "South Suburban Toastmasters ",
   },
   "Address": {
-    "Street": "2630 W Belleview Ave, Ste 100",
+    "Street": "2630 W Example Ave, Ste 100",
     "City": "Littleton",
     "PrimaryRegion": { "Value": "CO" }, // state / province code
     "PrimaryRegionDescription": "Colorado",
-    "PostalCode": "80123",
-    "Coordinates": { "Longitude": -105.01863, "Latitude": 39.62285 },
+    "PostalCode": "00000",
+    "Coordinates": { "Longitude": -105.501, "Latitude": 39.502 },
     "TimeZone": null,
   },
   "Classification": {

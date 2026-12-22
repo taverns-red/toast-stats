@@ -72,7 +72,7 @@ vi.mock('../../hooks/useDistrictData', () => ({
 }))
 
 const baseMockClub = {
-  clubId: '00000606',
+  clubId: '00000912',
   clubName: 'St Lawrence Toastmasters',
   divisionId: 'A',
   divisionName: 'Division A',
@@ -185,7 +185,7 @@ const queryClient = new QueryClient({
 })
 
 function renderWithRoute(
-  clubId: string = '00000606',
+  clubId: string = '00000912',
   fromClubsSearch?: string,
   /** Extra router state, e.g. `{ fromEntity }` from an area page (#2646). */
   extraState?: Record<string, unknown>
@@ -331,7 +331,7 @@ describe('ClubDetailPage (#208)', () => {
   })
 
   it('round-trips the prior clubs filter into the Clubs crumb (#577)', () => {
-    renderWithRoute('00000606', '?status=vulnerable')
+    renderWithRoute('00000912', '?status=vulnerable')
 
     expect(screen.getByRole('link', { name: 'Clubs' })).toHaveAttribute(
       'href',
@@ -378,7 +378,7 @@ describe('ClubDetailPage (#208)', () => {
 
     it('leads to the area when opened from an area page', () => {
       const AREA = '/district/61/division/A/area/A1'
-      renderWithRoute('00000606', undefined, {
+      renderWithRoute('00000912', undefined, {
         fromEntity: { label: 'Area A1', to: AREA },
       })
       const { back, crumb, bottom } = parentHrefs()
@@ -391,7 +391,7 @@ describe('ClubDetailPage (#208)', () => {
     })
 
     it('ignores a fromEntity that points outside this district', () => {
-      renderWithRoute('00000606', undefined, {
+      renderWithRoute('00000912', undefined, {
         fromEntity: { label: 'Elsewhere', to: 'https://example.com/' },
       })
       expect(parentHrefs().back).toBe('/district/61/clubs')
@@ -539,10 +539,10 @@ describe('ClubDetailPage (#208)', () => {
           {
             ...baseMockClub,
             address: {
-              street: '790 Edgar Street ',
+              street: '790 Example Street ',
               city: 'Kingston',
               region: 'ON',
-              postalCode: 'K7M 9G5',
+              postalCode: 'K0K 0A1',
               country: 'Canada',
             },
             email: 'officer@example.com',
@@ -568,7 +568,7 @@ describe('ClubDetailPage (#208)', () => {
       screen.getByRole('link', { name: /contact on toastmasters\.org/i })
     ).toHaveAttribute(
       'href',
-      'https://www.toastmasters.org/Find-a-Club/00000606'
+      'https://www.toastmasters.org/Find-a-Club/00000912'
     )
 
     const html = container.innerHTML
@@ -594,7 +594,7 @@ describe('ClubDetailPage (#208)', () => {
                 'https://us06web.zoom.us/j/829949991, MtgID: 829 9499 910 Passcode:826900',
               city: 'Ottawa',
               region: 'ON',
-              postalCode: 'K1Y1M7',
+              postalCode: 'K0K0F6',
               country: 'Canada',
             },
             website:
@@ -644,7 +644,7 @@ describe('ClubDetailPage (#208)', () => {
         allClubs: [
           {
             ...baseMockClub,
-            address: { street: '790 Edgar Street', city: 'Kingston' },
+            address: { street: '790 Example Street', city: 'Kingston' },
             meetingDay: 'Tuesday',
             meetingTime: '7:30 pm',
             allowsVirtualAttendance: true,
@@ -666,7 +666,7 @@ describe('ClubDetailPage (#208)', () => {
               ],
               records: [
                 {
-                  club: '606',
+                  club: '912',
                   division: 'A',
                   area: 'A1',
                   name: 'St Lawrence Toastmasters',
@@ -686,7 +686,7 @@ describe('ClubDetailPage (#208)', () => {
               ],
               records: [
                 {
-                  club: '606',
+                  club: '912',
                   division: 'A',
                   area: 'A1',
                   renewalStatus: 'Paid',
@@ -739,7 +739,7 @@ describe('ClubDetailPage (#208)', () => {
               ],
               records: [
                 {
-                  club: '606',
+                  club: '912',
                   division: 'A',
                   area: 'A1',
                   name: 'St Lawrence Toastmasters',
@@ -798,7 +798,7 @@ describe('ClubDetailPage (#208)', () => {
               ],
               records: [
                 {
-                  club: '606',
+                  club: '912',
                   clubName: 'St Lawrence Toastmasters',
                   division: 'A',
                   area: 'A1',
@@ -818,7 +818,7 @@ describe('ClubDetailPage (#208)', () => {
               ],
               records: [
                 {
-                  club: '606',
+                  club: '912',
                   division: 'A',
                   area: 'A1',
                   name: '',
@@ -1215,14 +1215,14 @@ describe('Membership Trend + DCP Status re-skin (#619)', () => {
 describe('club page primitives (#1843)', () => {
   const located = {
     ...baseMockClub,
-    coordinates: { lat: 45.42197, lng: -75.69486 },
-    address: { street: '90 Elgin Street', city: 'Ottawa', region: 'ON' },
+    coordinates: { lat: 45.501, lng: -75.502 },
+    address: { street: '90 Example Street', city: 'Ottawa', region: 'ON' },
   }
   const neighbour = {
     ...baseMockClub,
     clubId: '00001001',
     clubName: 'Kanata Toastmasters',
-    coordinates: { lat: 45.3088, lng: -75.8987 },
+    coordinates: { lat: 45.503, lng: -75.504 },
   }
   const mockAnalytics = (clubs: unknown[]) =>
     vi.mocked(useDistrictAnalytics).mockReturnValue({
@@ -1239,7 +1239,7 @@ describe('club page primitives (#1843)', () => {
     const rows = screen.getByRole('list', { name: 'More about this club' })
     expect(
       within(rows).getByRole('link', { name: /Multi-year history/ })
-    ).toHaveAttribute('href', '/district/61/club/00000606/history')
+    ).toHaveAttribute('href', '/district/61/club/00000912/history')
   })
 
   it("moves the club's website into the rows (the phone hero keeps Contact only)", () => {
@@ -1260,7 +1260,7 @@ describe('club page primitives (#1843)', () => {
     const link = screen.getByRole('link', {
       name: /St Lawrence Toastmasters on the District 61 club map/,
     })
-    expect(link).toHaveAttribute('href', '/district/61/map?club=00000606')
+    expect(link).toHaveAttribute('href', '/district/61/map?club=00000912')
     expect(container.querySelectorAll('.club-minimap__dot')).toHaveLength(1)
   })
 
@@ -1321,7 +1321,7 @@ describe('membership trend with prior program years (#1791)', () => {
     expect(container.querySelector('text.ref-text')).toHaveTextContent(
       '2024–25 year-end 46'
     )
-    expect(vi.mocked(useClubHistory)).toHaveBeenCalledWith('61', '00000606')
+    expect(vi.mocked(useClubHistory)).toHaveBeenCalledWith('61', '00000912')
   })
 
   it('keeps the stats on the current year only', () => {

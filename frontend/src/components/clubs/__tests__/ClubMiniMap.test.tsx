@@ -44,9 +44,9 @@ beforeEach(() => {
 afterEach(() => cleanup())
 
 const CLUBS = [
-  { clubId: '7238597', coordinates: { lat: 45.42197, lng: -75.69486 } },
-  { clubId: '1001', coordinates: { lat: 45.3088, lng: -75.8987 } },
-  { clubId: '1002', coordinates: { lat: 45.4805, lng: -75.5095 } },
+  { clubId: '9999920', coordinates: { lat: 45.501, lng: -75.502 } },
+  { clubId: '1001', coordinates: { lat: 45.503, lng: -75.504 } },
+  { clubId: '1002', coordinates: { lat: 45.505, lng: -75.506 } },
   { clubId: '1003' },
 ]
 
@@ -55,10 +55,10 @@ const renderMap = (props: Partial<Parameters<typeof ClubMiniMap>[0]> = {}) =>
     <MemoryRouter>
       <ClubMiniMap
         districtId="61"
-        clubId="7238597"
+        clubId="9999920"
         clubName="90 Elgin Toastmasters"
         clubs={CLUBS}
-        place="90 Elgin Street, Ottawa, ON"
+        place="90 Example Street, Ottawa, ON"
         heroPainted
         {...props}
       />
@@ -73,7 +73,7 @@ describe('ClubMiniMap', () => {
     const link = screen.getByRole('link', {
       name: /90 Elgin Toastmasters on the District 61 club map/,
     })
-    expect(link).toHaveAttribute('href', '/district/61/map?club=7238597')
+    expect(link).toHaveAttribute('href', '/district/61/map?club=9999920')
   })
 
   it('draws one dot per located club and one pin, described in text', () => {
@@ -89,7 +89,9 @@ describe('ClubMiniMap', () => {
 
   it('shows where the club meets as text, never colour or position alone', () => {
     renderMap()
-    expect(screen.getByText('90 Elgin Street, Ottawa, ON')).toBeInTheDocument()
+    expect(
+      screen.getByText('90 Example Street, Ottawa, ON')
+    ).toBeInTheDocument()
   })
 
   // #2268 — TI sent "?" for part of the address: the readable part and
@@ -230,10 +232,10 @@ describe('ClubMiniMap', () => {
 
 describe('ClubMiniMap — an online-only club (#2174)', () => {
   const ONLINE = [
-    ...CLUBS.filter(c => c.clubId !== '7238597'),
+    ...CLUBS.filter(c => c.clubId !== '9999920'),
     {
-      clubId: '7238597',
-      coordinates: { lat: 45.42197, lng: -75.69486 },
+      clubId: '9999920',
+      coordinates: { lat: 45.501, lng: -75.502 },
       meetsOnline: true as const,
     },
   ]
