@@ -25,11 +25,27 @@
 import type { MeetingScheduleEntry } from '../types/district-statistics-file.js'
 import type { MeetingTimesMode } from '../schemas/meeting-times.schema.js'
 import { MEETING_WEEKDAYS } from '../schemas/district-statistics-file.schema.js'
+import { isPlaceMaybeOnline } from './clubFormat.js'
 
 /** The fields the rule reads from a club. */
 export interface MeetingSlotClub {
   readonly clubId: string
   readonly meetingSchedule?: readonly MeetingScheduleEntry[] | null
+  readonly allowsVirtualAttendance?: boolean
+  readonly namesMeetingPlace?: boolean
+}
+
+/**
+ * Clubs with a meeting place that may also meet online and no in-person
+ * entry, counted apart from the mode views (meeting-place.test.ts).
+ */
+export interface MeetingPlaceCounts {
+  clubs: number
+  /** Those a mode view also counts in `modeNotStated`. */
+  modeNotStated: number
+  /** Cells of their meetings that state no mode. */
+  counts: number[][]
+  noTime: number[]
 }
 
 export interface MeetingSlotCounts {
@@ -48,6 +64,8 @@ export interface MeetingSlotCounts {
   onlineCapable: number
   /** Scheduled clubs with no meeting in the given month, out of the grid. */
   outOfSeason: number
+  /** Absent when no club is one. */
+  place?: MeetingPlaceCounts
 }
 
 /** The usable months of a meeting, ascending, or null for all year. */
@@ -99,6 +117,12 @@ export function countMeetingSlots(
     Array.from({ length: 24 }, () => new Set<string>())
   )
   const noTime = days.map(() => new Set<string>())
+  const placeCells = days.map(() =>
+    Array.from({ length: 24 }, () => new Set<string>())
+  )
+  const placeNoTime = days.map(() => new Set<string>())
+  let placeClubs = 0
+  let placeModeNotStated = 0
   let scheduled = 0
   let modeNotStated = 0
   let inPerson = 0
@@ -112,7 +136,14 @@ export function countMeetingSlots(
     if (entries.length === 0) continue
     scheduled++
     if (entries.some(e => meetingEntryMatchesMode(e, 'online'))) onlineCapable++
-    if (entries.some(e => meetingEntryMatchesMode(e, 'in-person'))) inPerson++
+    const meetsInPerson = entries.some(e =>
+      meetingEntryMatchesMode(e, 'in-person')
+    )
+    if (meetsInPerson) inPerson++
+    const place =
+      !meetsInPerson &&
+      isPlaceMaybeOnline({ ...club, meetingSchedule: entries })
+    if (place) placeClubs++
     const meeting = entries.filter(e => meetingEntryMeetsIn(e, month))
     if (meeting.length === 0) {
       outOfSeason++
@@ -120,6 +151,17 @@ export function countMeetingSlots(
     }
     if (mode !== 'all' && entries.every(e => e.mode === undefined))
       modeNotStated++
+    if (place) {
+      if (entries.every(e => e.mode === undefined)) placeModeNotStated++
+      for (const e of meeting) {
+        if (e.mode !== undefined) continue
+        const d = days.indexOf(e.day)
+        if (d < 0) continue
+        const h = meetingEntryHour(e)
+        if (h === null) placeNoTime[d]!.add(club.clubId)
+        else placeCells[d]![h]!.add(club.clubId)
+      }
+    }
     for (const e of meeting) {
       if (!meetingEntryMatchesMode(e, mode)) continue
       const d = days.indexOf(e.day)
@@ -139,5 +181,13 @@ export function countMeetingSlots(
     inPerson,
     onlineCapable,
     outOfSeason,
+    ...(placeClubs > 0 && {
+      place: {
+        clubs: placeClubs,
+        modeNotStated: placeModeNotStated,
+        counts: placeCells.map(row => row.map(s => s.size)),
+        noTime: placeNoTime.map(s => s.size),
+      },
+    }),
   }
 }

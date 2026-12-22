@@ -1235,6 +1235,22 @@ function compact(entry: MeetingScheduleEntry): MeetingScheduleEntry {
 }
 
 /**
+ * The mode the listing states as a whole, from the day, time, Location and
+ * Street. It needs no weekday.
+ */
+export function listingMode(
+  source: MeetingScheduleSource
+): MeetingMode | undefined {
+  const text = (value: string | null | undefined): string =>
+    typeof value === 'string' ? fold(value) : ''
+  const { loose } = weekGroupsIn(text(source.meetingDay))
+  return (
+    combineModes([...loose, ...modesIn(text(source.meetingTime))]) ??
+    locationMode(source.location, source.street)
+  )
+}
+
+/**
  * Parse FAC free text into meetingSchedule[] entries. Undefined when the
  * day text names no weekday.
  */
@@ -1246,7 +1262,7 @@ export function parseMeetingSchedule(
   const days = weekdaysIn(dayText)
   if (days.length === 0) return undefined
 
-  const { groups, loose } = weekGroupsIn(dayText)
+  const { groups } = weekGroupsIn(dayText)
   // "Last Thursday" (#2627): its own flag, because published readers read
   // weeksOfMonth as numbers 1-5. Only for one day: "2nd Thursday and last
   // Friday" cannot say which day the last week belongs to, so no cadence.
@@ -1260,11 +1276,7 @@ export function parseMeetingSchedule(
     if (!EVERY_SECOND.test(dayText) || weeks.size > 1) cadence = 'monthly'
   } else if (!UNCERTAIN_CADENCE.test(dayText)) cadence = 'weekly'
 
-  const timeText =
-    typeof source.meetingTime === 'string' ? fold(source.meetingTime) : ''
-  const defaultMode =
-    combineModes([...loose, ...modesIn(timeText)]) ??
-    locationMode(source.location, source.street)
+  const defaultMode = listingMode(source)
 
   const slots = timeSlotsIn(source.meetingTime)
   const perDay = daySlotsIn(source.meetingTime)

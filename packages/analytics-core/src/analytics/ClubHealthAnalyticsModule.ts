@@ -297,6 +297,10 @@ export class ClubHealthAnalyticsModule {
         // #1789 — read by the meeting-time heatmap and map pin modes.
         // Never the free-text location (#3460): clubs type names there.
         ...(club.meetingSchedule && { meetingSchedule: club.meetingSchedule }),
+        ...(club.meetingFormat && { meetingFormat: club.meetingFormat }),
+        ...(typeof club.namesMeetingPlace === 'boolean' && {
+          namesMeetingPlace: club.namesMeetingPlace,
+        }),
       })
     }
 
