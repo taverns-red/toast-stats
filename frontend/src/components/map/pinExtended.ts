@@ -30,6 +30,7 @@ import {
   SEQUENTIAL5,
   isReportsMode,
   reportsModel,
+  type DuesRows,
   type ReportsMode,
 } from './pinReports'
 import { isMeetingMode, meetingModel, type MeetingPinMode } from './pinMeeting'
@@ -175,14 +176,16 @@ function statusCategory(c: ClubTrend): PinCategory {
 
 /** `date` is the viewed snapshot date and `reports` its sidecar, both passed
  *  down by the page (R3). `clubs` is every club in scope: the meeting modes
- *  read from it whether the date carries schedules at all. */
+ *  read from it whether the date carries schedules at all. `dues` is the
+ *  date's district snapshot rows, read by April renewals. */
 export function extendedModel(
   mode: ExtendedMode,
   date: string,
   reports?: DistrictReportsDataset | null,
-  clubs?: readonly ClubTrend[]
+  clubs?: readonly ClubTrend[],
+  dues?: DuesRows | null
 ): ModeModel {
-  if (isReportsMode(mode)) return reportsModel(mode, date, reports)
+  if (isReportsMode(mode)) return reportsModel(mode, date, reports, dues)
   if (isMeetingMode(mode)) return meetingModel(mode, date, clubs)
   if (mode === 'status') {
     return {
@@ -223,7 +226,8 @@ export function applyExtendedFacets<T extends ClubTrend>(
   clubs: readonly T[],
   params: URLSearchParams,
   date: string,
-  reports?: DistrictReportsDataset | null
+  reports?: DistrictReportsDataset | null,
+  dues?: DuesRows | null
 ): T[] {
   let out = [...clubs]
   for (const param of EXTENDED_FACET_PARAMS) {
@@ -233,7 +237,8 @@ export function applyExtendedFacets<T extends ClubTrend>(
       param === 'clubStatus' ? 'status' : param,
       date,
       reports,
-      clubs
+      clubs,
+      dues
     )
     out = out.filter(c => wanted.has(model.categoryOf(c).key))
   }

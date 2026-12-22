@@ -13,6 +13,7 @@ import { districtSectionHeading } from '../config/districtSections'
 import { useDistrictCachedDates } from '../hooks/useDistrictData'
 import { pickerDatesFrom } from '../utils/publishedDates'
 import { useDistrictAnalytics } from '../hooks/useDistrictAnalytics'
+import { useDistrictStatistics } from '../hooks/useMembershipData'
 import { useUrlProgramYear, USER_PICK } from '../hooks/useUrlProgramYear'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useDarkMode } from '../contexts/DarkModeContext'
@@ -58,6 +59,7 @@ import {
   type LegendChip,
   type MapColorMode,
 } from '../components/map/pinModes'
+import type { DuesRows } from '../components/map/pinReports'
 import '../components/map/districtMap.css'
 
 /* District club map (#1784, epic #1781): where are my clubs and which are
@@ -266,8 +268,26 @@ const DistrictMapPage: React.FC = () => {
     void loadPreview()
     void loadPicker()
   }, [])
+  // April renewals also read the date's district snapshot, as the club page
+  // does (#3634); fetched only when that mode or its filter is asked for.
+  const wantsDues = mode === 'renew-apr' || searchParams.has('renew-apr')
+  const snapshot = useDistrictStatistics(
+    wantsDues && effectiveEndDate ? districtId : null,
+    effectiveEndDate ?? undefined
+  )
+  const dues = useMemo(() => {
+    const raw = snapshot.data as unknown as
+      { data?: Partial<DuesRows> } | undefined
+    if (!raw?.data) return null
+    return {
+      districtPerformance: raw.data.districtPerformance ?? [],
+      divisionPerformance: raw.data.divisionPerformance ?? [],
+    }
+  }, [snapshot.data])
+  const duesPending = snapshot.isLoading
   const pending =
-    isLazyMode(mode) && !(isTerritoryMode(mode) ? territory : extended)
+    (isLazyMode(mode) && !(isTerritoryMode(mode) ? territory : extended)) ||
+    (mode === 'renew-apr' && duesPending)
   // Club age is measured at the viewed date, passed down (R3).
   const viewedDate = effectiveEndDate ?? ''
   const model = useMemo(() => {
@@ -279,9 +299,10 @@ const DistrictMapPage: React.FC = () => {
           mode as ExtendedMode,
           viewedDate,
           reports,
-          allClubs
+          allClubs,
+          dues
         )
-  }, [mode, allClubs, territory, extended, pending, viewedDate, reports])
+  }, [mode, allClubs, territory, extended, pending, viewedDate, reports, dues])
   // Visit / online / meeting-slot (#1796) filtering lives in the on-demand
   // filter chunk, which hands its filter up once ready (with the visit
   // snapshot when a round is asked for); until then a filtered deep link
@@ -294,15 +315,24 @@ const DistrictMapPage: React.FC = () => {
   // An extended mode's legend key (`?size=`, `?clubStatus=` …) waits for
   // its chunk too.
   const wantsExtended = EXTENDED_FACET_PARAMS.some(p => searchParams.has(p))
-  const filtering = (wantsFilters && !mapFilter) || (wantsExtended && !extended)
+  const filtering =
+    (wantsFilters && !mapFilter) ||
+    (wantsExtended && !extended) ||
+    (searchParams.has('renew-apr') && duesPending)
   const applyAll = React.useCallback(
     (clubs: typeof allClubs, params: URLSearchParams) => {
       let out = applyFacets(clubs, params)
       if (extended)
-        out = extended.applyExtendedFacets(out, params, viewedDate, reports)
+        out = extended.applyExtendedFacets(
+          out,
+          params,
+          viewedDate,
+          reports,
+          dues
+        )
       return mapFilter ? mapFilter(out, params) : out
     },
-    [mapFilter, extended, viewedDate, reports]
+    [mapFilter, extended, viewedDate, reports, dues]
   )
   const filtered = useMemo(
     () => (filtering ? [] : applyAll(allClubs, searchParams)),

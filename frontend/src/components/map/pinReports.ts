@@ -1,7 +1,9 @@
 /**
  * Pin colour modes read from the district reports sidecar (#1787, spec
  * §4.2): October and April dues renewals, Club Success Plan, officer list,
- * club coach and education awards per member. The meeting modes (day, how
+ * club coach and education awards per member. April renewals also read the
+ * district snapshot's rows, through the club page's own `readClubDues`
+ * (#3634). The meeting modes (day, how
  * members attend) live in `pinMeeting`. Part of the on-demand `pinExtended`
  * chunk.
  *
@@ -11,10 +13,12 @@
  * (`useDistrictAnalytics`, #1954), not a second parse of the section.
  */
 import {
+  isDuesReportCurrent,
   normalizeClubId,
   type DistrictReportsDataset,
 } from '@taverns-red/shared-contracts'
 import type { ClubTrend } from '../../hooks/useDistrictAnalytics'
+import { readClubDues, type ClubDues } from '../../utils/clubDues'
 import { parseVerifiedComplete } from '../../utils/clubStatusOverlay'
 import {
   SUSPENDED,
@@ -39,8 +43,16 @@ export const REPORTS_MODES: readonly ReportsMode[] = [
 export const isReportsMode = (m: string): m is ReportsMode =>
   (REPORTS_MODES as readonly string[]).includes(m)
 
+type RawRows = readonly Readonly<Record<string, unknown>>[]
+
+/** The viewed date's district snapshot rows the April dues rule reads. */
+export interface DuesRows {
+  districtPerformance: RawRows
+  divisionPerformance: RawRows
+}
+
 /** Done · partly · needs action · ineligible (spec §3.3 `compliance`), plus
- *  the April round's "Not open yet". Ineligible is a dark warm grey, not the
+ *  April's "Not yet due". Ineligible is a dark warm grey, not the
  *  spec's `#8C8A82`: that grey sits ΔE 5.8 from "done" green under deutan
  *  simulation, below the validator's 8 (`mapPalette.test.ts`). */
 export const COMPLIANCE_FILLS = {
@@ -96,12 +108,7 @@ const INELIGIBLE = cat(
   COMPLIANCE_FILLS.ineligible,
   'diamond'
 )
-const NOT_OPEN = cat(
-  'notOpen',
-  'Not open yet',
-  COMPLIANCE_FILLS.notOpen,
-  'fill0'
-)
+const NOT_DUE = cat('notOpen', 'Not yet due', COMPLIANCE_FILLS.notOpen, 'fill0')
 const SUBMITTED = cat('yes', 'Submitted', COMPLIANCE_FILLS.done, 'circle')
 const NOT_SUBMITTED = cat(
   'no',
@@ -156,15 +163,76 @@ function programYearStart(date: string): string {
   return `${m >= 7 ? y : y - 1}-07-01`
 }
 
-function renewalCategory(status: string, pyStart: string | null): PinCategory {
+function renewalCategory(status: string): PinCategory {
   const s = status.trim().toLowerCase()
-  const verified = parseVerifiedComplete(status)
-  if (verified) return pyStart && verified < pyStart ? NOT_OPEN : RENEWED
+  if (parseVerifiedComplete(status)) return RENEWED
   if (s.startsWith('low')) return LOW
   if (s.startsWith('ineligible')) return INELIGIBLE
   if (s.includes('not here')) return MISSING
   // A status TI hasn't printed before: say so rather than guess.
   return NOT_AVAILABLE
+}
+
+/** The club page's April dues states, as pins. */
+const APRIL_CATEGORIES: Record<ClubDues['state'], PinCategory> = {
+  verified: RENEWED,
+  minimumPaid: RENEWED,
+  notYetDue: NOT_DUE,
+  notReceived: MISSING,
+  low: LOW,
+  ineligible: INELIGIBLE,
+  other: NOT_AVAILABLE,
+  noRecord: NOT_AVAILABLE,
+  unavailable: NOT_AVAILABLE,
+}
+
+function aprilRule(
+  date: string,
+  reports: DistrictReportsDataset | null | undefined,
+  dues: DuesRows | null | undefined
+): Rule {
+  const section = reports?.sections.aprilDuesRenewal
+  // The first row per club, as the club page's `find` reads it.
+  const records = byClub(
+    section?.records,
+    r => r.club,
+    (r, prev: { renewalStatus: string } | undefined) => prev ?? r
+  )
+  const rows = (list: RawRows | undefined) =>
+    byClub(
+      list,
+      r => String(r['Club'] ?? ''),
+      (r, prev: RawRows[number] | undefined) => prev ?? r
+    )
+  const district = rows(dues?.districtPerformance)
+  const division = rows(dues?.divisionPerformance)
+  const startYear = Number(programYearStart(date).slice(0, 4))
+  const programYear = `${startYear}-${startYear + 1}`
+  const note =
+    date && !isDuesReportCurrent('april', programYear, date)
+      ? `Not yet due: April dues are due April 1, ${startYear + 1}.`
+      : undefined
+  return {
+    title: 'April renewals',
+    kind: 'status',
+    categories: [RENEWED, LOW, MISSING, INELIGIBLE, NOT_DUE],
+    pick: c => {
+      const club = normalizeClubId(c.clubId)
+      const { state } = readClubDues({
+        season: 'april',
+        section,
+        record: records?.get(club),
+        districtRecord: district?.get(club) ?? null,
+        divisionRecord: division?.get(club) ?? null,
+        programYear,
+        snapshotDate: date,
+      })
+      return APRIL_CATEGORIES[state]
+    },
+    exceptionKey: 'missing',
+    ...(note ? { note } : {}),
+    available: Boolean(section || district?.size),
+  }
 }
 
 const NOT_SUBMITTED_RE = /^\s*not\s+submitted\s*$/i
@@ -183,37 +251,27 @@ interface Rule {
 function rule(
   mode: ReportsMode,
   date: string,
-  reports: DistrictReportsDataset | null | undefined
+  reports: DistrictReportsDataset | null | undefined,
+  dues: DuesRows | null | undefined
 ): Rule {
   const id = (c: ClubTrend) => normalizeClubId(c.clubId)
   const sections = reports?.sections
-  if (mode === 'renew-oct' || mode === 'renew-apr') {
-    const april = mode === 'renew-apr'
-    const section = april
-      ? sections?.aprilDuesRenewal
-      : sections?.octoberDuesRenewal
+  if (mode === 'renew-apr') return aprilRule(date, reports, dues)
+  if (mode === 'renew-oct') {
     const rows = byClub(
-      section?.records,
+      sections?.octoberDuesRenewal?.records,
       r => r.club,
       r => r.renewalStatus
     )
-    // Only April's round can be last year's: on the viewed PY's dates
-    // before it opens, every "verified" row is the previous April.
-    const pyStart = april && date ? programYearStart(date) : null
     return {
-      title: april ? 'April renewals' : 'October renewals',
+      title: 'October renewals',
       kind: 'status',
-      categories: april
-        ? [RENEWED, LOW, MISSING, INELIGIBLE, NOT_OPEN]
-        : [RENEWED, LOW, MISSING, INELIGIBLE],
+      categories: [RENEWED, LOW, MISSING, INELIGIBLE],
       pick: c => {
         const s = rows?.get(id(c))
-        return s === undefined ? NOT_AVAILABLE : renewalCategory(s, pyStart)
+        return s === undefined ? NOT_AVAILABLE : renewalCategory(s)
       },
       exceptionKey: 'missing',
-      ...(april
-        ? { note: 'Not open yet: renewed for last April’s round only.' }
-        : {}),
       available: rows !== null,
     }
   }
@@ -302,14 +360,15 @@ function rule(
   }
 }
 
-/** `date` is the viewed snapshot date and `reports` its sidecar, both passed
- *  down by the page (R3). */
+/** `date` is the viewed snapshot date, `reports` its sidecar and `dues` its
+ *  district snapshot rows, all passed down by the page (R3). */
 export function reportsModel(
   mode: ReportsMode,
   date: string,
-  reports: DistrictReportsDataset | null | undefined
+  reports: DistrictReportsDataset | null | undefined,
+  dues?: DuesRows | null
 ): ModeModel {
-  const r = rule(mode, date, reports)
+  const r = rule(mode, date, reports, dues)
   const note = r.available
     ? r.note
     : `${r.title} is not available for ${date || 'this date'}.`

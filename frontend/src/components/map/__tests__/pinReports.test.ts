@@ -251,7 +251,8 @@ describe('April dues renewal (?color=renew-apr, #3634)', () => {
   })
 
   it('from April 1 the report decides for a club under 8', () => {
-    expect(at('1269833', '2027-04-01')).toBe('Renewed')
+    // Its report date (09/02/2026) is before this period's window.
+    expect(at('1269833', '2027-04-01')).toBe('Not received')
     expect(at('1849755', '2027-04-01')).toBe(NA)
   })
 
