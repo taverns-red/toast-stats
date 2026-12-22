@@ -313,21 +313,92 @@ export function sponsorMentorRole(code: string): SponsorMentorRole {
   return SPONSOR_MENTOR_ROLES[code.trim().toUpperCase()] ?? 'other'
 }
 
+/** Renewals that make a club's dues paid for a period (Policy 2.0 §4). */
+export const DUES_PAID_MINIMUM = 8
+
+export type DuesSeason = 'october' | 'april'
+
 export type DuesRenewalState =
-  'verified' | 'notReceived' | 'low' | 'ineligible' | 'notYetDue' | 'other'
+  | 'verified'
+  | 'minimumPaid'
+  | 'notReceived'
+  | 'low'
+  | 'ineligible'
+  | 'notYetDue'
+  | 'other'
+
+export interface DuesFigures {
+  /** Toastmasters marks the club verified for the period. */
+  markedVerified: boolean
+  /** Renewals paid; null when the row or column is missing, never 0. */
+  renewals: number | null
+}
+
+const DUES_COLUMNS: Readonly<
+  Record<DuesSeason, { renewals: string; marker: string }>
+> = {
+  october: { renewals: 'Oct. Ren.', marker: 'October Renewals' },
+  april: { renewals: 'Apr. Ren.', marker: 'April Renewals' },
+}
+
+/** A whole number from a raw dashboard cell, else null. */
+function cellCount(value: unknown): number | null {
+  const text = typeof value === 'number' ? String(value) : value
+  if (typeof text !== 'string' || !/^\s*\d+\s*$/.test(text)) return null
+  return Number(text)
+}
 
 /**
- * One club's dues-renewal state for a period. A "Verified complete" record
- * counts for this program year only if it was verified inside the window
- * that period's payments fall in (October: from 1 June of the PY's first
- * year; April: from 1 December) — the report keeps last period's
- * verification until the new one arrives (D61, October 2026: the April
- * report still showed January 2026). Before 1 January of the PY's second
- * year, April dues are not yet due.
+ * A club's dues figures for a period, from its raw `districtPerformance` row
+ * (the renewal count; late renewals are their own column) and
+ * `divisionPerformance` row (the 0/1 verified marker).
+ */
+export function readDuesFigures(
+  season: DuesSeason,
+  districtRow: Readonly<Record<string, unknown>> | null | undefined,
+  divisionRow: Readonly<Record<string, unknown>> | null | undefined
+): DuesFigures {
+  const columns = DUES_COLUMNS[season]
+  return {
+    markedVerified: cellCount(divisionRow?.[columns.marker]) === 1,
+    renewals: cellCount(districtRow?.[columns.renewals]),
+  }
+}
+
+/** Whether a "Verified complete" status is dated in this period's window. */
+export function isDuesVerificationInPeriod(
+  status: string,
+  season: DuesSeason,
+  programYear: string
+): boolean {
+  if (!/^verified complete/i.test(status)) return false
+  const startYear = Number.parseInt(programYear.slice(0, 4), 10)
+  const windowStart =
+    season === 'october' ? `${startYear}-06-01` : `${startYear}-12-01`
+  const iso = usDateToIso(status)
+  return iso !== null && iso >= windowStart
+}
+
+/**
+ * One club's dues state for a period, for the club page and the rollups
+ * (#3634), in this order:
+ *
+ * 1. Toastmasters' verified marker, or a "Verified complete" record dated in
+ *    this period's window (October: from 1 June of the PY's first year;
+ *    April: from 1 December) — the report keeps last period's verification
+ *    until the new one arrives (D61, October 2026).
+ * 2. `DUES_PAID_MINIMUM` renewals or more.
+ * 3. Before the due date (1 October, 1 April): not yet due.
+ * 4. From then on, the dues report's status.
+ *
+ * Without a renewal count, steps 2 and 3 are skipped and April is not yet due
+ * only before 1 January of the PY's second year. A "New Club" record skips
+ * step 3. Enforced by `reportsVocabulary.test.ts`.
  */
 export function classifyDuesRenewal(input: {
+  /** The dues report's status; '' when the club has no record. */
   status: string
-  season: 'october' | 'april'
+  season: DuesSeason
   /** `YYYY-YYYY`. */
   programYear: string
   /** The snapshot's logical date, `YYYY-MM-DD`. */
@@ -335,36 +406,27 @@ export function classifyDuesRenewal(input: {
   markedVerified?: boolean
   renewals?: number | null
 }): DuesRenewalState {
-  const startYear = Number.parseInt(input.programYear.slice(0, 4), 10)
-  if (
-    input.season === 'april' &&
-    input.snapshotDate < `${startYear + 1}-01-01`
-  ) {
-    return 'notYetDue'
+  const { status, season, programYear, snapshotDate } = input
+  const renewals = input.renewals ?? null
+  const startYear = Number.parseInt(programYear.slice(0, 4), 10)
+  const aprilNotOpen =
+    season === 'april' && snapshotDate < `${startYear + 1}-01-01`
+
+  if (input.markedVerified) return 'verified'
+  if (renewals === null && aprilNotOpen) return 'notYetDue'
+  if (isDuesVerificationInPeriod(status, season, programYear)) return 'verified'
+  if (renewals !== null) {
+    if (renewals >= DUES_PAID_MINIMUM) return 'minimumPaid'
+    const dueDate =
+      season === 'october' ? `${startYear}-10-01` : `${startYear + 1}-04-01`
+    if (snapshotDate < dueDate && !/^new club/i.test(status)) {
+      return 'notYetDue'
+    }
   }
-  const windowStart =
-    input.season === 'october' ? `${startYear}-06-01` : `${startYear}-12-01`
-  const status = input.status
-  if (/^verified complete/i.test(status)) {
-    const iso = usDateToIso(status)
-    return iso && iso >= windowStart ? 'verified' : 'notReceived'
-  }
+  if (aprilNotOpen) return 'notYetDue'
+  if (/^verified complete/i.test(status)) return 'notReceived'
   if (/^ineligible/i.test(status)) return 'ineligible'
   if (/^low/i.test(status)) return 'low'
   if (/not here/i.test(status)) return 'notReceived'
   return 'other'
-}
-
-export interface DuesFigures {
-  markedVerified: boolean
-  /** null: the row or column is missing, which is never 0. */
-  renewals: number | null
-}
-
-export function readDuesFigures(
-  _season: 'october' | 'april',
-  _districtRow: Readonly<Record<string, unknown>> | null | undefined,
-  _divisionRow: Readonly<Record<string, unknown>> | null | undefined
-): DuesFigures {
-  return { markedVerified: false, renewals: null }
 }

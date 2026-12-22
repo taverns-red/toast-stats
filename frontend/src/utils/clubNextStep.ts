@@ -9,7 +9,10 @@ import {
   officersTrainedInRound,
   OFFICER_TRAINING_DCP_THRESHOLD,
 } from '@taverns-red/analytics-core'
-import type { ScrapedRecord } from '@taverns-red/shared-contracts'
+import {
+  DUES_PAID_MINIMUM,
+  type ScrapedRecord,
+} from '@taverns-red/shared-contracts'
 import type { ClubTrend } from '../hooks/useDistrictAnalytics'
 import type { ClubComparison, ClubFigures, MeasureId } from './clubLastYear'
 import { extractDcpGoalProgress } from './dcpGoals'
@@ -52,7 +55,6 @@ export interface NextStepInput {
 
 /* TI's paid-club minimum (District Recognition Program, Item 1490, p. 6);
    enforced by clubNextStep.test.ts "under 8 members". */
-const PAID_CLUB_MINIMUM = 8
 const TOTAL_GOALS = 10
 const DISTINGUISHED_GOALS = 5
 
@@ -106,7 +108,7 @@ const RESTART_STEP = 'Ask your district whether this club can be restarted.'
 
 function standingStep(input: NextStepInput): NextStep | null {
   const { status, members } = input.current
-  const floor = PAID_CLUB_MINIMUM
+  const floor = DUES_PAID_MINIMUM
   const paidClub = `Toastmasters counts a club as paid when it has dues for at least ${floor} members, 3 of whom belonged in the previous period.`
   if (status === 'Suspended') {
     return members === 0

@@ -21,6 +21,9 @@
  *   (`parseProspectStage`, `prospectProgress`, `classifyDuesRenewal`,
  *   `sponsorMentorRole`), the
  *   same rules the district pages apply.
+ * - **Dues also read the district's snapshot** (#3634): the renewal count and
+ *   verified marker. Without it a district classifies on the report alone and
+ *   omits `minimumPaid`.
  * - Counts only (Lesson 153): club ids are used to deduplicate and dropped;
  *   no club name, location or person reaches the output.
  *
@@ -33,11 +36,13 @@ import {
   normalizeClubId,
   parseProspectStage,
   prospectProgress,
+  readDuesFigures,
   sponsorMentorRole,
   type DistrictRegionHistory,
   type DistrictReportsDataset,
   type DistrictReportsSections,
   type DuesRenewalCounts,
+  type DuesSeason,
   type ProspectiveStageCount,
   type ProspectiveStepsCount,
   type ReportsRollupDistrict,
@@ -153,13 +158,29 @@ function addSteps(
   }
 }
 
+/** One district's raw snapshot rows by club; null without its snapshot. */
+interface DuesRowIndex {
+  district: ReadonlyMap<string, Readonly<Record<string, unknown>>>
+  division: ReadonlyMap<string, Readonly<Record<string, unknown>>>
+}
+
+function indexDuesRows(rows: DistrictDuesRows): DuesRowIndex {
+  const byClub = (list: DistrictDuesRows['districtPerformance']) =>
+    new Map(list.map(r => [normalizeClubId(r['Club']), r]))
+  return {
+    district: byClub(rows.districtPerformance),
+    division: byClub(rows.divisionPerformance),
+  }
+}
+
 function duesCounts(
   records: SectionRecords<'octoberDuesRenewal'>,
-  season: 'october' | 'april',
+  season: DuesSeason,
   programYear: string,
-  snapshotDate: string
+  snapshotDate: string,
+  rows: DuesRowIndex | null
 ): DuesRenewalCounts {
-  const counts: DuesRenewalCounts = {
+  const counts: Required<DuesRenewalCounts> = {
     clubs: records.length,
     verified: 0,
     notReceived: 0,
@@ -167,25 +188,35 @@ function duesCounts(
     ineligible: 0,
     notYetDue: 0,
     other: 0,
+    minimumPaid: 0,
   }
   for (const r of records) {
+    const club = normalizeClubId(r.club)
     counts[
       classifyDuesRenewal({
         status: r.renewalStatus,
         season,
         programYear,
         snapshotDate,
+        ...readDuesFigures(
+          season,
+          rows?.district.get(club),
+          rows?.division.get(club)
+        ),
       })
     ] += 1
   }
-  return counts
+  if (rows) return counts
+  const { minimumPaid: _unread, ...reportOnly } = counts
+  return reportOnly
 }
 
 /** One district's figures from its claimed records. */
 function districtFigures(
   c: Claimed,
   programYear: string,
-  snapshotDate: string
+  snapshotDate: string,
+  rows: DuesRowIndex | null
 ): ReportsRollupFigures {
   let prospective: ReportsRollupFigures['prospective'] = null
   if (c.prospectiveClubs) {
@@ -246,10 +277,16 @@ function districtFigures(
     prospective,
     coached,
     octoberDues: c.octoberDuesRenewal
-      ? duesCounts(c.octoberDuesRenewal, 'october', programYear, snapshotDate)
+      ? duesCounts(
+          c.octoberDuesRenewal,
+          'october',
+          programYear,
+          snapshotDate,
+          rows
+        )
       : null,
     aprilDues: c.aprilDuesRenewal
-      ? duesCounts(c.aprilDuesRenewal, 'april', programYear, snapshotDate)
+      ? duesCounts(c.aprilDuesRenewal, 'april', programYear, snapshotDate, rows)
       : null,
     officerList: c.officerList
       ? {
@@ -276,6 +313,23 @@ function sumCounts<T extends Record<string, number>>(
     }
   }
   return out
+}
+
+/**
+ * Σ of dues blocks. `minimumPaid` sums over the blocks that carry it (a block
+ * without it classified no club that way), so the states still add up to
+ * `clubs`. Enforced by "keeps the count in a sum where one district has no
+ * snapshot" in reportsRollups.test.ts.
+ */
+function sumDues(
+  parts: readonly (DuesRenewalCounts | null)[]
+): DuesRenewalCounts | null {
+  if (parts.some(p => p === null)) return null
+  const blocks = parts as DuesRenewalCounts[]
+  const sum = sumCounts(blocks.map(({ minimumPaid: _, ...rest }) => rest))
+  const paid = blocks.flatMap(b => b.minimumPaid ?? [])
+  if (sum === null || paid.length === 0) return sum
+  return { ...sum, minimumPaid: paid.reduce((a, b) => a + b, 0) }
 }
 
 /**
@@ -316,8 +370,8 @@ export function sumReportsRollupFigures(
   return {
     prospective,
     coached: sumCounts(blocks.map(b => b.coached)),
-    octoberDues: sumCounts(blocks.map(b => b.octoberDues)),
-    aprilDues: sumCounts(blocks.map(b => b.aprilDues)),
+    octoberDues: sumDues(blocks.map(b => b.octoberDues)),
+    aprilDues: sumDues(blocks.map(b => b.aprilDues)),
     officerList: sumCounts(blocks.map(b => b.officerList)),
     sponsorsMentors: sumCounts(blocks.map(b => b.sponsorsMentors)),
   }
@@ -399,11 +453,21 @@ export function buildReportsRollups(
       ? (history?.districts[id]?.byProgramYear[programYear] ?? null)
       : null
 
+  const snapshots = new Map(
+    (input.districtSnapshots ?? []).map(s => [s.districtId, indexDuesRows(s)])
+  )
   const districts: Record<string, ReportsRollupDistrict> = {}
   for (const id of ids) {
     const c = claimed.get(id)
     districts[id] = {
-      ...(c ? districtFigures(c, programYear, snapshotDate) : NULL_FIGURES),
+      ...(c
+        ? districtFigures(
+            c,
+            programYear,
+            snapshotDate,
+            snapshots.get(id) ?? null
+          )
+        : NULL_FIGURES),
       region: regionOf(id),
       reports: status.get(id) as ReportsRollupDistrictStatus,
     }

@@ -8,6 +8,8 @@
 # date's sidecars. It reads, from <bucket>, single objects of ONE date only:
 #   - snapshots/<date>/district_*_reports.json — the placed sidecars (none:
 #     nothing to roll up, nothing written, exit 0);
+#   - snapshots/<date>/district_<id>.json — the raw renewal counts and
+#     verified markers the dues rule reads (#3634);
 #   - snapshots/<date>/all-districts-rankings.json — names the date's
 #     districts, so a district without a sidecar reads null, not 0;
 #   - config/district-region-history.json (#1820) — the logical date's PY's
@@ -65,8 +67,9 @@ if ! "${GCLOUD}" storage ls "${SNAP}/district_*_reports.json" >"${WORK}/ls.out" 
   exit 1
 fi
 
-mkdir -p "${WORK}/reports"
-"${GCLOUD}" storage cp "${SNAP}/district_*_reports.json" "${WORK}/reports/"
+mkdir -p "${WORK}/districts"
+# Matches the sidecars and the district snapshots; the builder tells them apart.
+"${GCLOUD}" storage cp "${SNAP}/district_*.json" "${WORK}/districts/"
 "${GCLOUD}" storage cp "${SNAP}/all-districts-rankings.json" "${WORK}/"
 
 # 2. Each PY's own regions; without them, no region blocks.
@@ -83,9 +86,10 @@ fi
 mkdir -p "${WORK}/out"
 "${TSX}" "${BUILDER}" build \
   --date "${DATE}" \
-  --reports "${WORK}/reports" \
+  --reports "${WORK}/districts" \
   --rankings "${WORK}/all-districts-rankings.json" \
   --region-history "${WORK}/district-region-history.json" \
+  --districts "${WORK}/districts" \
   --out "${WORK}/out/reports-rollups.json" >"${WORK}/summary.json"
 
 # 3. Upload beside the sidecars, through the wrapper (run manifest).

@@ -1,7 +1,10 @@
 import {
   classifyDuesRenewal,
   clubIdsMatch,
+  DUES_PAID_MINIMUM,
+  isDuesVerificationInPeriod,
   readClubVisitAward,
+  readDuesFigures,
   usDateToIso,
   type DistrictReportsDataset,
 } from '@taverns-red/shared-contracts'
@@ -100,11 +103,10 @@ function officerListRow(input: ComplianceInput): ComplianceRow {
 }
 
 /**
- * Dues, read with the shared rule (`classifyDuesRenewal`, #2012) that the
- * pipeline's region/world rollups use: a "Verified complete" record counts
- * for this program year only if it was verified inside the window that
- * period's payments fall in, and April dues are not yet due before
- * 1 January of the PY's second year.
+ * Dues, read with the shared rule (`classifyDuesRenewal`, #2012, #3634) that
+ * the pipeline's region/world rollups use. The source line names whichever
+ * report gave the answer. A tick or "not yet due" can come from the dashboard
+ * alone; anything the dues report decides needs the report.
  */
 function duesRow(
   input: ComplianceInput,
@@ -116,61 +118,71 @@ function duesRow(
     season === 'october'
       ? input.reports?.sections.octoberDuesRenewal
       : input.reports?.sections.aprilDuesRenewal
-  if (!section) return unavailable(key, label)
-  const src = source('Dues renewal report', section)
-  const classify = (status: string) =>
-    classifyDuesRenewal({
-      status,
-      season,
-      programYear: input.programYear,
-      snapshotDate: input.snapshotDate,
-    })
+  const rec = section?.records.find(r => clubIdsMatch(r.club, input.clubId))
+  const status = rec?.renewalStatus ?? ''
+  const figures = readDuesFigures(
+    season,
+    input.districtRecord,
+    input.divisionRecord
+  )
+  const state = classifyDuesRenewal({
+    status,
+    season,
+    programYear: input.programYear,
+    snapshotDate: input.snapshotDate,
+    ...figures,
+  })
+  const reportSource = source('Dues renewal report', section)
+  const dashboard = (name: string) =>
+    `${name} · ${formatDisplayDate(input.snapshotDate)}`
+  const row = (
+    rowState: ComplianceState,
+    value: string,
+    src = reportSource
+  ): ComplianceRow => ({ key, label, state: rowState, value, source: src })
 
-  if (classify('') === 'notYetDue') {
-    const startYear = Number.parseInt(input.programYear.slice(0, 4), 10)
-    return {
-      key,
-      label,
-      state: 'neutral',
-      value: `Not yet due (April ${startYear + 1})`,
-      source: src,
+  if (state === 'verified') {
+    if (isDuesVerificationInPeriod(status, season, input.programYear)) {
+      return row(
+        'ok',
+        `Verified ${formatDisplayDate(usDateToIso(status) as string)}`
+      )
     }
+    return row('ok', 'Verified', dashboard('Division performance report'))
+  }
+  const countSource = dashboard('District performance report')
+  if (state === 'minimumPaid') {
+    return row(
+      'ok',
+      `${figures.renewals} paid, meets the minimum of ${DUES_PAID_MINIMUM}`,
+      countSource
+    )
+  }
+  if (state === 'notYetDue') {
+    const startYear = Number.parseInt(input.programYear.slice(0, 4), 10)
+    const due =
+      season === 'october' ? `October ${startYear}` : `April ${startYear + 1}`
+    if (figures.renewals !== null) {
+      return row(
+        'neutral',
+        `Not yet due (${due}) · ${figures.renewals} paid so far`,
+        countSource
+      )
+    }
+    if (section) return row('neutral', `Not yet due (${due})`)
   }
 
-  const rec = section.records.find(r => clubIdsMatch(r.club, input.clubId))
-  if (!rec)
-    return { key, label, state: 'neutral', value: 'No record', source: src }
-  const status = rec.renewalStatus
-
-  switch (classify(status)) {
-    case 'verified':
-      return {
-        key,
-        label,
-        state: 'ok',
-        value: `Verified ${formatDisplayDate(usDateToIso(status) as string)}`,
-        source: src,
-      }
+  if (!section) return unavailable(key, label)
+  if (!rec) return row('neutral', 'No record')
+  switch (state) {
     case 'notReceived':
-      return { key, label, state: 'warn', value: 'Not received', source: src }
+      return row('warn', 'Not received')
     case 'ineligible':
-      return {
-        key,
-        label,
-        state: 'bad',
-        value: 'Minimum not yet met (ineligible)',
-        source: src,
-      }
+      return row('bad', 'Minimum not yet met (ineligible)')
     case 'low':
-      return {
-        key,
-        label,
-        state: 'warn',
-        value: 'Minimum not yet met',
-        source: src,
-      }
+      return row('warn', 'Minimum not yet met')
     default:
-      return { key, label, state: 'neutral', value: status, source: src }
+      return row('neutral', status)
   }
 }
 

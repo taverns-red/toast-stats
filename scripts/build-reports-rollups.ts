@@ -4,11 +4,14 @@
  * Thin glue around the pure fold in ./lib/reportsRollups.js:
  *
  *   build --date <YYYY-MM-DD> --reports <dir> --rankings <file>
- *         --region-history <file> --out <file>
+ *         --region-history <file> --districts <dir> --out <file>
  *
  * - <reports>/district_*_reports.json: every sidecar at the date;
  * - <rankings>: the date's all-districts-rankings.json, whose rows name the
  *   date's districts, so a district without a sidecar reads null;
+ * - <districts>/district_<id>.json: the date's district snapshots, read for
+ *   the raw dues figures (#3634); a district without one is warned about and
+ *   classified on its reports alone;
  * - <region-history>: config/district-region-history.json; a missing file
  *   means no region blocks (the reason is written into the artifact).
  * Every input is validated against its shared contract (fail closed: a
@@ -28,13 +31,26 @@ import {
   DistrictRegionHistorySchema,
   DistrictReportsDatasetSchema,
   ReportsRollupsSchema,
+  ScrapedRecordSchema,
 } from '@taverns-red/shared-contracts'
-import type { z } from 'zod'
+import { z } from 'zod'
 import { buildReportsRollups } from './lib/reportsRollups.js'
 import { summarizeZodIssues } from './lib/zodIssueSummary.js'
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 const SIDECAR = /^district_[A-Za-z0-9]+_reports\.json$/
+const DISTRICT_SNAPSHOT = /^district_[A-Za-z0-9]+\.json$/
+
+/** The part of a district snapshot the dues rule reads. */
+const DistrictDuesSnapshotSchema = z.object({
+  districtId: z.string(),
+  data: z
+    .object({
+      districtPerformance: z.array(ScrapedRecordSchema),
+      divisionPerformance: z.array(ScrapedRecordSchema),
+    })
+    .optional(),
+})
 
 function log(msg: string): void {
   process.stderr.write(`${msg}\n`)
@@ -86,6 +102,7 @@ function main(): void {
   const reportsDir = arg('reports')
   const rankingsFile = arg('rankings')
   const historyFile = arg('region-history')
+  const districtsDir = arg('districts')
   const out = arg('out')
 
   if (!fs.existsSync(rankingsFile)) fail(`no rankings at ${rankingsFile}`)
@@ -111,6 +128,26 @@ function main(): void {
     )
   )
 
+  const districtSnapshots = (
+    fs.existsSync(districtsDir) ? fs.readdirSync(districtsDir).sort() : []
+  )
+    .filter(f => DISTRICT_SNAPSHOT.test(f))
+    .flatMap(f => {
+      const { districtId, data } = readValid(
+        path.join(districtsDir, f),
+        DistrictDuesSnapshotSchema,
+        'district-snapshot'
+      )
+      return data ? [{ districtId, ...data }] : []
+    })
+  const read = new Set(districtSnapshots.map(s => s.districtId))
+  const unread = districtIds.filter(id => !read.has(id))
+  if (unread.length > 0) {
+    log(
+      `::warning::build-reports-rollups: ${unread.length} of ${districtIds.length} districts have no district snapshot at ${date} (${unread.join(', ')}); their dues are read from the reports alone`
+    )
+  }
+
   const regionHistory = fs.existsSync(historyFile)
     ? readValid(
         historyFile,
@@ -126,6 +163,7 @@ function main(): void {
       districtIds,
       reports,
       regionHistory,
+      districtSnapshots,
     })
   )
   const body = Buffer.from(JSON.stringify(rollups))

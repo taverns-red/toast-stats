@@ -83,17 +83,21 @@ export const DuesRenewalCountsSchema = z
   .object({
     /** Clubs on the report. */
     clubs: Count,
-    /** Verified inside this period's window. */
+    /** Marked verified, or verified inside this period's window. */
     verified: Count,
     /** Not here, or only last period's verification. */
     notReceived: Count,
     /** Minimum requirement not yet met. */
     low: Count,
     ineligible: Count,
-    /** April only, before 1 January of the PY's second year. */
+    /** Before the due date and under the minimum (`classifyDuesRenewal`). */
     notYetDue: Count,
     /** A status outside the recorded vocabulary. */
     other: Count,
+    /**
+     * Ticked on the renewal count alone, so in none of the states above
+     * (#3634). Absent when no district snapshot was read, as in older files.
+     */
     minimumPaid: Count.optional(),
   })
   .strict()
