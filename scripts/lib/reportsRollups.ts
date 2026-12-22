@@ -161,8 +161,8 @@ function addSteps(
 /**
  * How many of these dues-report clubs lack a row in either snapshot sheet. A
  * district with any is only partly read, so it publishes null dues rather than
- * counting those clubs on the report alone. None did on the 11 dates checked
- * (August to December 2026, #3634).
+ * counting those clubs on the report alone. None did on the 10 dates checked
+ * (September to December 2026, #3634).
  */
 export function clubsWithoutDuesRows(
   records: readonly { club: string }[],
