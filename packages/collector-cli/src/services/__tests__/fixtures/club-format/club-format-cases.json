@@ -1,0 +1,2518 @@
+[
+  {
+    "id": "online-word-real-street",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Fri",
+      "MeetingTime": "12:00 - 1:00 p.m. (EST)",
+      "Location": "Online",
+      "Street": "123 Example Ave West",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "Location says only Online; the street left in the listing is not a meeting place."
+  },
+  {
+    "id": "online-word-old-street-fr-en",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Wednesday",
+      "MeetingTime": "07:15 - 08:30 EDT",
+      "Location": "Reunion en ligne/ Online Meeting ",
+      "Street": "123 Ave. Exemple",
+      "City": "Laval",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "Bilingual online wording beside a street address."
+  },
+  {
+    "id": "online-via-zoom-old-street",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "2nd & 4th Wednesday",
+      "MeetingTime": "6:30 pm",
+      "Location": "Online via Zoom",
+      "Street": "456 rue de l'Exemple",
+      "City": "Gatineau",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online",
+          "weeksOfMonth": [2, 4]
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "Online words win over the street; weeks 2 and 4 are stated."
+  },
+  {
+    "id": "online-virtual-day-word",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Thursday - Virtual",
+      "MeetingTime": "12:00 pm - 1:00 pm",
+      "Location": "Online",
+      "Street": "Online",
+      "City": "NEPEAN",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "Mode word in the day text and in Location."
+  },
+  {
+    "id": "online-day-word-contact-link",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Every Friday - online",
+      "MeetingTime": "12:15 pm",
+      "Location": "ZOOM -contact [email]<br>ZOOM - contact [email] for link",
+      "Street": "[email] for link",
+      "City": "Montreal",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online",
+          "cadence": "weekly"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "Day text says online; Location only gives how to get the link."
+  },
+  {
+    "id": "online-only-with-venue-line",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Tuesdays",
+      "MeetingTime": "12:00 pm",
+      "Location": "MS Teams Meetings On-Line Only.<br>Exemplar Administration",
+      "Street": "123 Cote-Exemple Ouest Road West",
+      "City": "Dorval",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "An explicit 'Only' covers every meeting, even with a venue line."
+  },
+  {
+    "id": "online-status-line-note",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Thursday",
+      "MeetingTime": "4:00 pm EST",
+      "Location": "Example Agency<br>Note: Online meetings",
+      "Street": "123 Sample's Meadow Driveway",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "A line that is only 'Online meetings' states how every meeting runs."
+  },
+  {
+    "id": "status-line-virtual-meetings",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Wednesday",
+      "MeetingTime": "7:15 am",
+      "Location": "Virtual meetings<br>3rd Floor, Room 0-000",
+      "Street": "virtual meetings",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "A status-line listing: a room line beside 'Virtual meetings' is not a venue."
+  },
+  {
+    "id": "status-line-currently-virtually",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Wednesdays (meeting virtually)",
+      "MeetingTime": "12:00 to 1:00 pm",
+      "Location": "Place Jean Exemple<br>currently meeting virtually",
+      "Street": "123 Boulevard Saint-Exemple",
+      "City": "Gatineau",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "Status line 'currently meeting virtually' beside a building name."
+  },
+  {
+    "id": "status-line-online-since",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Every Thursday",
+      "MeetingTime": "1:00 pm",
+      "Location": "ExC <br>(Online since April 2020)",
+      "Street": "PO Box 1234, Exemple",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online",
+          "cadence": "weekly"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "Status line '(Online since April 2020)'."
+  },
+  {
+    "id": "status-line-fr-rencontres-virtuelle",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "12:00 pm",
+      "Location": "Rencontres virtuelle via TEAMS<br>5th Fl Salon d'exemple",
+      "Street": "[email]",
+      "City": "Montreal",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "French status line; the street field holds an email, which is scrubbed."
+  },
+  {
+    "id": "online-only-meets-only",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Wednesday",
+      "MeetingTime": "12:00 pm",
+      "Location": "Meets online only (Virtually via Zoom)",
+      "Street": "A1A 1A1",
+      "City": "Online meetings only (Ottawa based)",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "A postal code and a wordy city; Location is explicit."
+  },
+  {
+    "id": "online-fr-exclusivement-biweekly",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Un samedi sur deux",
+      "MeetingTime": "14h @ UTC-5",
+      "Location": "Exlusivement via Zoom<br>Online meetings: [link]",
+      "Street": "Contactez-nous pour obtenir le lien",
+      "City": "Montreal",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online",
+          "cadence": "biweekly"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "French 'exclusivement' (misspelled in the listing) and a link."
+  },
+  {
+    "id": "online-only-flag-false",
+    "source": "synthetic, an online-only listing with the flag flipped",
+    "fac": {
+      "MeetingDay": "Monday",
+      "MeetingTime": "1 p.m. EST",
+      "Location": "Online only<br>See website for Zoom contact",
+      "Street": "online only",
+      "City": "online only",
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": false,
+      "mapped": false
+    },
+    "note": "The club's words win over AllowsVirtualAttendance=false."
+  },
+  {
+    "id": "online-passcode-scrubbed",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "2nd and 4th Thursday",
+      "MeetingTime": "7:00PM-8:00PM Zoom opens at 6:45pm",
+      "Location": " Meeting Online",
+      "Street": "[link], MtgID: [id] Passcode: [passcode]",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online",
+          "weeksOfMonth": [2, 4]
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "Meeting link, id and passcode are scrubbed; Location alone says online."
+  },
+  {
+    "id": "online-neg-not-in-person-venue",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "1st & 3rd Saturdays, skip holidays",
+      "MeetingTime": "11:00 am",
+      "Location": "Online only: [link]<br>NOT in person at City Hall!",
+      "Street": "123 Example Ave W",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online",
+          "weeksOfMonth": [1, 3]
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "A negated 'in person' is not an in-person word."
+  },
+  {
+    "id": "online-neg-no-in-person-sessions",
+    "source": "toast-stats FacMeetingSchedule.test.ts negated location",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Zoom meetings, no in-person sessions",
+      "Street": null,
+      "City": null,
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "'no in-person' negates the in-person word."
+  },
+  {
+    "id": "online-neg-fr-pas-en-personne",
+    "source": "toast-stats FacMeetingSchedule.test.ts negated location",
+    "fac": {
+      "MeetingDay": "Mardi",
+      "MeetingTime": "19 h",
+      "Location": "En ligne seulement, pas en personne",
+      "Street": null,
+      "City": null,
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "French 'seulement' and 'pas en personne'."
+  },
+  {
+    "id": "online-neg-fr-pas-de-presentiel",
+    "source": "toast-stats FacMeetingSchedule.test.ts negated location",
+    "fac": {
+      "MeetingDay": "Mardi",
+      "MeetingTime": "19 h",
+      "Location": "Zoom, pas de présentiel",
+      "Street": null,
+      "City": null,
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": false,
+      "mapped": false
+    },
+    "note": "French negation; the words win even with the flag false."
+  },
+  {
+    "id": "hybrid-word-weeks-venue",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "1st, 3rd & 5th Tuesday of each month",
+      "MeetingTime": "7:00 pm - 9:00 pm (ET)",
+      "Location": "South Exampleton Community Center<br>Online - Hybrid",
+      "Street": "123 Sample Street Orleans, Contact us",
+      "City": "Orléans",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid",
+          "weeksOfMonth": [1, 3, 5]
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "Explicit 'Hybrid' beside a venue."
+  },
+  {
+    "id": "hybrid-zoom-and-in-person-hybrid",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Monday (except holidays)",
+      "MeetingTime": "17:30 - 19:30 (ET)",
+      "Location": "Exampleton Community Centre<br>Zoom & in-person hybrid meetings",
+      "Street": "12 Sample Street,, Ground Floor Meeting Room",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "Explicit hybrid wording."
+  },
+  {
+    "id": "hybrid-every-second-monday-no-cadence",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Every Second Monday",
+      "MeetingTime": "12:00 - 12:40 PM",
+      "Location": "XYZ Canada Head Office<br>Hybrid",
+      "Street": "1234 Jean Exemple Ste 100",
+      "City": "St. Laurent",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "'Every Second Monday' is ambiguous (second Monday or every other Monday), so no weeks or cadence."
+  },
+  {
+    "id": "hybrid-virtual-slash-hybrid",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Monday",
+      "MeetingTime": "6:45 pm",
+      "Location": "Virtual / Hybrid Online<br>Contact us for Zoom / Hybrid Details Ottawa, ON  Canada",
+      "Street": "Online / Hybrid, 1234 Sample street",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "'Virtual / Hybrid' names both; any hybrid makes the club hybrid."
+  },
+  {
+    "id": "hybrid-last-two-tuesdays-in-person",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "6:30 pm",
+      "Location": "Hybrid  and online.<br>(We meet in person the last two Tuesdays of the month. All other meetings are virtual.)",
+      "Street": "123 John Sample Lane",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person",
+          "weeksOfMonth": [-2, -1]
+        },
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "In person the last two Tuesdays, online the rest: two entries. weeksOfMonth [-2, -1] is the last two weeks of the month."
+  },
+  {
+    "id": "hybrid-in-person-plus-online-once-a-month",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Thursdays",
+      "MeetingTime": "7 pm -  9 pm",
+      "Location": "In person meeting<br>Online meeting once a month",
+      "Street": "St Example Anglican church, 1234 Sample avenue",
+      "City": "Montreal",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        },
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "Two modes named for the same day."
+  },
+  {
+    "id": "hybrid-fr-guest-restriction-not-only-online",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Mercredi au 2 semaine",
+      "MeetingTime": "12:00 - 13:00",
+      "Location": "Reunion en personne et hybride sur Teams<br>(seulement pour les employes de Modelia)",
+      "Street": "1 Complexe Modelia",
+      "City": "Montreal",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "'seulement' limits who may attend; it does not say online only."
+  },
+  {
+    "id": "hybrid-online-weekly-venue-3rd-week-seasonal",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Tuesdays",
+      "MeetingTime": "18:45",
+      "Location": "Online (every week)<br>Exemplar Recreation Complex (3rd week of the month, September to June)",
+      "Street": "1234 Example Drive",
+      "City": "Kanata",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online",
+          "cadence": "weekly"
+        },
+        {
+          "mode": "in-person",
+          "weeksOfMonth": [3],
+          "months": [1, 2, 3, 4, 5, 6, 9, 10, 11, 12]
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "Online all year, venue only from September to June: the season belongs to the in-person entry only."
+  },
+  {
+    "id": "hybrid-weeks-split-in-person-online",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Thursday",
+      "MeetingTime": "7:30 pm - 9:00 pm",
+      "Location": "IN PERSON: 1st and 3rd Thursday<br>ONLINE: 2nd and 4th Thursday",
+      "Street": "Exemplar Recreation Complex, 1234 Example Drive",
+      "City": "Kanata",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person",
+          "weeksOfMonth": [1, 3]
+        },
+        {
+          "mode": "online",
+          "weeksOfMonth": [2, 4]
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "Weekly mix stated per week."
+  },
+  {
+    "id": "hybrid-weekly-mix-wed-1st-3rd-in-person",
+    "source": "real listing shape, details made up (flag false)",
+    "fac": {
+      "MeetingDay": "Wed.1st and 3rd in person  (2nd online) ",
+      "MeetingTime": "7:30 pm",
+      "Location": "Sample Centre<br>In Person for 1st and 3rd Wednesdays - Online 2nd Wednesdays ",
+      "Street": null,
+      "City": null,
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person",
+          "weeksOfMonth": [1, 3]
+        },
+        {
+          "mode": "online",
+          "weeksOfMonth": [2]
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": false,
+      "mapped": true
+    },
+    "note": "The club's words win over AllowsVirtualAttendance=false."
+  },
+  {
+    "id": "hybrid-2nd-virtual-4th-hybrid",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "2nd (Virtual) and 4th (Hybrid) Thursday",
+      "MeetingTime": "7:00 pm - 9:00 pm",
+      "Location": "Exemplar Recreation Complex<br>Zoom (Please contact [email] to RSVP)",
+      "Street": "1234 Example Drive",
+      "City": "Kanata",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online",
+          "weeksOfMonth": [2]
+        },
+        {
+          "mode": "hybrid",
+          "weeksOfMonth": [4]
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "Mode per week; an RSVP email is scrubbed."
+  },
+  {
+    "id": "hybrid-fr-alternance-avec-reunions-en-ligne",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:30 p.m.",
+      "Location": "UEX - Pavillon Exemple-Modèle<br> (ET en alternance avec des runions en ligne viia ZOOM)",
+      "Street": "123 boul. Exemple-Modèle",
+      "City": "Gatineau",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "Alternating with online meetings: some in person, so never all online."
+  },
+  {
+    "id": "hybrid-alternating-virtual-in-person-weekly",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Wednesdays",
+      "MeetingTime": "7PM-weekly alternating virtual/in-person",
+      "Location": "Salle du Modele<br>5th floor",
+      "Street": "1234, rue Saint-Exemple",
+      "City": "Montreal",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid",
+          "cadence": "weekly"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "Alternation stated in the time text."
+  },
+  {
+    "id": "hybrid-online-all-year-street-in-person-last-thursday",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Thursday",
+      "MeetingTime": "12:00 pm EST",
+      "Location": "Online. Click \"Contact Club\" above to <br>register and receive a Zoom link. ",
+      "Street": "In-Person last Thurs. of the month, 123 Sample Dr., room 100",
+      "City": "Kanata",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        },
+        {
+          "mode": "in-person",
+          "weeksOfMonth": [-1]
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "Street field holds the in-person week; Location holds online. weeksOfMonth [-1] is the last week of the month."
+  },
+  {
+    "id": "hybrid-online-all-year-last-friday-in-person",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Friday",
+      "MeetingTime": "7:00 am to 8:30 am ",
+      "Location": "Online Via Zoom - English Speaking Club<br>Last Friday of month: at Exemple Dejeuners, 1234 Rte de l'Ecole, St-Foy, Quebec",
+      "Street": "Online Via Zoom, Last Friday of month:Exemple Dejeuners",
+      "City": "St-Foy",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        },
+        {
+          "mode": "in-person",
+          "weeksOfMonth": [-1]
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "Online weekly, one named in-person Friday."
+  },
+  {
+    "id": "hybrid-fr-zoom-en-salle-seasonal",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Mercredi soir (de septembre à mai)",
+      "MeetingTime": "19 h 00",
+      "Location": "Zoom : Contactez-nous pour avoir le lien<br>En salle : ",
+      "Street": "123, Chemin Exemple",
+      "City": "Chicoutimi",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid",
+          "months": [1, 2, 3, 4, 5, 9, 10, 11, 12]
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "French 'Zoom' plus 'En salle'; season stated in the day."
+  },
+  {
+    "id": "hybrid-saturday-via-zoom-and-in-person-tbd",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Saturday 1st and 3rd of each month",
+      "MeetingTime": "9:00 am  EST",
+      "Location": "1234 Sample, St. Laurent and Via Zoom<br>Meeting place in-person to be determined",
+      "Street": "1234 Sample",
+      "City": "Montreal",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid",
+          "weeksOfMonth": [1, 3]
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "Both modes are named, even though the in-person place is not set."
+  },
+  {
+    "id": "hybrid-venue-plus-zoom-on-request",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "123 Rue des Exemples, Sherbrooke,  QC A1A 1A1<br>Lien zoom sur demande",
+      "Street": "123 Rue des Exemples, salle 9",
+      "City": "SHERBROOKE",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "A venue line and an online option on request."
+  },
+  {
+    "id": "hybrid-venue-plus-zoom-line",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Wednesday",
+      "MeetingTime": "7:00 PM",
+      "Location": "XYZ Community Council / EXEMPLA<br>Zoom",
+      "Street": "1234 Ave Jean Exemple de Modele, Suite 100",
+      "City": "Montreal",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "A venue line and a Zoom line."
+  },
+  {
+    "id": "hybrid-venue-plus-online-teams-link",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Wednesdays",
+      "MeetingTime": "12:00pm",
+      "Location": "ABC MTL Campus<br>Online, contact us for the MS Teams private link",
+      "Street": "1234 Cote-de-Exemple",
+      "City": "Saint-Laurent",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "A campus line beside 'Online' is two modes."
+  },
+  {
+    "id": "hybrid-ou-en-ligne-valider",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Wednesday",
+      "MeetingTime": "7:00 pm to 9:00 pm",
+      "Location": "Paroisse Saint-Exemple<br>Ou en ligne (valider)/Or online (please check with the club)",
+      "Street": "123 Rue Jean-Exemple",
+      "City": "Boucherville",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "'Or online' names a second mode; the hedge does not remove it."
+  },
+  {
+    "id": "online-in-person-events-not-a-mode",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Tuesday evenings",
+      "MeetingTime": "6:30 pm- 8:30 pm",
+      "Location": "Meetings on Zoom with in-person events<br>On-line meetings",
+      "Street": "Most are in Ottawa- Hull",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "'in-person events' are not a meeting mode; the format comes from the other entries, which are online."
+  },
+  {
+    "id": "hybrid-link-plus-in-person-quarterly",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Thursday",
+      "MeetingTime": "12:00 noon",
+      "Location": "[link]<br>Sample Space (in-person quarterly)",
+      "Street": "12 Sample Avenue",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "A meeting link counts as online; with a separate in-person line the club is hybrid."
+  },
+  {
+    "id": "online-bare-meeting-links",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Wednesday",
+      "MeetingTime": "4:45 pm (EST)",
+      "Location": "[link]<br>[link]",
+      "Street": "123 Example Driveway, Sample's Meadow Drive",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "A Location that is only meeting links counts as online."
+  },
+  {
+    "id": "seasonal-online-in-summer-not-all-online",
+    "source": "toast-stats FacMeetingSchedule.test.ts #3086 review",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": null,
+      "Location": "Community Centre<br>Online meetings in summer",
+      "Street": null,
+      "City": null,
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online",
+          "label": "Online in summer"
+        },
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "'Online meetings in summer' is qualified, so it is not all online: two entries by season."
+  },
+  {
+    "id": "seasonal-fr-in-person-sept-to-may",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Jeudi soir (de septembre à mai)",
+      "MeetingTime": "19 h 00",
+      "Location": "Point de service Emile-Exemple<br>Présentiel : Point de service Émile-Exemple (presbytère)",
+      "Street": null,
+      "City": null,
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person",
+          "months": [1, 2, 3, 4, 5, 9, 10, 11, 12]
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": false,
+      "mapped": true
+    },
+    "note": "French 'Présentiel' and a season in the day text."
+  },
+  {
+    "id": "seasonal-hybrid-not-negated",
+    "source": "toast-stats FacMeetingSchedule.test.ts negated location",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": null,
+      "Location": "Not hybrid in summer",
+      "Street": null,
+      "City": null,
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "none"
+        }
+      ],
+      "format": "unknown",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "A negated hybrid word is no signal; nothing else says how the club meets."
+  },
+  {
+    "id": "in-person-plain-venue-flag-false",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Maison de la Famille Le Modèle",
+      "Street": null,
+      "City": null,
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": false,
+      "mapped": true
+    },
+    "note": "A plain venue and AllowsVirtualAttendance=false."
+  },
+  {
+    "id": "in-person-explicit-only-not-online",
+    "source": "toast-stats FacMeetingSchedule.test.ts negated location",
+    "fac": {
+      "MeetingDay": "Thursday",
+      "MeetingTime": null,
+      "Location": "Library, not online. In person only",
+      "Street": null,
+      "City": null,
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "Explicit words win over the flag."
+  },
+  {
+    "id": "in-person-neg-not-on-zoom",
+    "source": "toast-stats FacMeetingSchedule.test.ts negated location",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": null,
+      "Location": "City Hall - not on Zoom",
+      "Street": null,
+      "City": null,
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "A negated online word."
+  },
+  {
+    "id": "hybrid-day-text-remote-available",
+    "source": "toast-stats FacMeetingSchedule.test.ts keeps the day-text mode words",
+    "fac": {
+      "MeetingDay": "Tuesday, remote attendance available",
+      "MeetingTime": "7pm",
+      "Location": "City Hall",
+      "Street": null,
+      "City": null,
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "'Remote attendance available' is an online option beside a venue, so hybrid."
+  },
+  {
+    "id": "weeks-split-online-1st-in-person-3rd",
+    "source": "toast-stats FacMeetingSchedule.test.ts negated week",
+    "fac": {
+      "MeetingDay": "1st Tuesday online, 3rd Tuesday not online",
+      "MeetingTime": "7pm",
+      "Location": "City Hall",
+      "Street": null,
+      "City": null,
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online",
+          "weeksOfMonth": [1]
+        },
+        {
+          "mode": "in-person",
+          "weeksOfMonth": [3]
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "Mode per week; the negated week takes the venue's mode."
+  },
+  {
+    "id": "in-person-closed-flooding",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:30 pm",
+      "Location": "Centre Communautaire Jean Exemple<br>(temporarily closed: 2026 flooding)",
+      "Street": null,
+      "City": null,
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": false,
+      "mapped": true
+    },
+    "note": "A venue closed for now is still in person."
+  },
+  {
+    "id": "unknown-venue-flag-true-1",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Monday",
+      "MeetingTime": "7:00 pm",
+      "Location": "College Saint-Jean-Exemple",
+      "Street": "1234 Boulevard Jérôme-Modèle Ouest",
+      "City": "Québec",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "none"
+        }
+      ],
+      "format": "unknown",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "No mode word; the flag alone never decides. Today's Toast Stats reads in person; red-district reads hybrid."
+  },
+  {
+    "id": "unknown-venue-flag-true-2",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Thursday",
+      "MeetingTime": "6:00 pm",
+      "Location": "Sample Hill Community Center",
+      "Street": "123 Sample St East",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "none"
+        }
+      ],
+      "format": "unknown",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "A community centre and no mode word."
+  },
+  {
+    "id": "unknown-contact-us-flag-true",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Tuesdays",
+      "MeetingTime": "12:00",
+      "Location": "Contact us",
+      "Street": "12 Sample Dr",
+      "City": "Nepean",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "none"
+        }
+      ],
+      "format": "unknown",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "Location names no place and no mode."
+  },
+  {
+    "id": "unknown-room-varies-email-for-room",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Thursday",
+      "MeetingTime": "12:00 pm",
+      "Location": "Tower C, Room varies, Place de Modele, please email for room #",
+      "Street": "123 Sample Street",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "none"
+        }
+      ],
+      "format": "unknown",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "'please email' is not a mode word."
+  },
+  {
+    "id": "unknown-workers-only-restriction",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Friday (XYZ workers only)",
+      "MeetingTime": "12:00 pm",
+      "Location": "Example Affairs Canada",
+      "Street": "123 Sample Dr",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "none"
+        }
+      ],
+      "format": "unknown",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "'workers only' limits who attends, not the mode."
+  },
+  {
+    "id": "unknown-prospective-no-text-flag-true",
+    "source": "synthetic, shape of a prospective club",
+    "fac": {
+      "MeetingDay": null,
+      "MeetingTime": null,
+      "Location": null,
+      "Street": null,
+      "City": null,
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [],
+      "format": "unknown",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "No text at all and the flag is true: nothing to read."
+  },
+  {
+    "id": "unknown-prospective-no-text-flag-false",
+    "source": "synthetic, shape of a prospective club",
+    "fac": {
+      "MeetingDay": null,
+      "MeetingTime": null,
+      "Location": null,
+      "Street": null,
+      "City": null,
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [],
+      "format": "unknown",
+      "virtualAttendance": false,
+      "mapped": false
+    },
+    "note": "No text at all; flag false alone does not make in person."
+  },
+  {
+    "id": "unknown-city-online-only-no-text",
+    "source": "synthetic, shape of the city fallback",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": null,
+      "Location": null,
+      "Street": null,
+      "City": "Online",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "none"
+        }
+      ],
+      "format": "unknown",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "City alone is not the club's words about its meetings; no city fallback."
+  },
+  {
+    "id": "unknown-suspended-basement",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Thursday",
+      "MeetingTime": "6:00 pm - 7:30 pm",
+      "Location": "SUSPENDED<br>Basement",
+      "Street": null,
+      "City": null,
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "none"
+        }
+      ],
+      "format": "unknown",
+      "virtualAttendance": false,
+      "mapped": false
+    },
+    "note": "'SUSPENDED' beside a room says nothing about the mode; no place is named."
+  },
+  {
+    "id": "in-person-plain-venue-street-city-flag-false",
+    "source": "real listing shape, details made up",
+    "fac": {
+      "MeetingDay": "Tuesdays",
+      "MeetingTime": "6:30 p.m.",
+      "Location": "The Sample Centre",
+      "Street": "123 Sample Ave",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": false,
+      "mapped": true
+    },
+    "note": "Plain venue with a street and city, flag false."
+  },
+  {
+    "id": "fr-en-ligne-seulement",
+    "source": "synthetic, French club wording",
+    "fac": {
+      "MeetingDay": "Mardi",
+      "MeetingTime": "19 h",
+      "Location": "En ligne seulement",
+      "Street": null,
+      "City": null,
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "The French form of 'Online only'; the flag is true but the words decide."
+  },
+  {
+    "id": "fr-hybride-lieu",
+    "source": "synthetic, French club wording",
+    "fac": {
+      "MeetingDay": "Mardi",
+      "MeetingTime": "19 h",
+      "Location": "Hybride : Centre communautaire Exemple",
+      "Street": "123 rue de l'Exemple",
+      "City": "Gatineau",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "The French form of 'Hybrid: <place>'."
+  },
+  {
+    "id": "fr-en-personne-lieu",
+    "source": "synthetic, French club wording",
+    "fac": {
+      "MeetingDay": "Mardi",
+      "MeetingTime": "19 h",
+      "Location": "En personne : Centre communautaire Exemple",
+      "Street": "123 rue de l'Exemple",
+      "City": "Gatineau",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "The French form of 'In person: <place>'; the words win over the flag."
+  },
+  {
+    "id": "blank-location-plain-street-flag-false",
+    "source": "red-district #2770 review, agreed with Toast Stats",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": null,
+      "Street": "123 Sample Ave",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": false,
+      "mapped": true
+    },
+    "note": "No Location: the street is the venue. Flag false and no mode words: in person."
+  },
+  {
+    "id": "blank-location-plain-street-flag-true",
+    "source": "red-district #2770 review, agreed with Toast Stats",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": null,
+      "Street": "123 Sample Ave",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "none"
+        }
+      ],
+      "format": "unknown",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "No Location, a plain street and the flag: no mode, but a place, so mapped."
+  },
+  {
+    "id": "blank-location-street-is-meeting-link",
+    "source": "red-district #2770 review, agreed with Toast Stats",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": null,
+      "Street": "[link]",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "A Street that is only a meeting link counts as online, as a Location would."
+  },
+  {
+    "id": "blank-location-street-mode-words",
+    "source": "red-district #2770 review, agreed with Toast Stats",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": null,
+      "Street": "Online / Hybrid, 1234 Sample street",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "With no Location the Street is read as a Location: Hybrid wins."
+  },
+  {
+    "id": "blank-location-street-mode-word-in-address-flag-false",
+    "source": "red-district #2770 review, agreed with Toast Stats",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": null,
+      "Street": "12 Virtual Way",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": false,
+      "mapped": true
+    },
+    "note": "A mode word inside a civic address names a place, not a way of meeting."
+  },
+  {
+    "id": "blank-location-street-mode-word-in-address-flag-true",
+    "source": "red-district #2770 review, agreed with Toast Stats",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": null,
+      "Street": "450 Online Rd",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "none"
+        }
+      ],
+      "format": "unknown",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "Same as above with the flag: no mode, a place, so mapped."
+  },
+  {
+    "id": "privacy-named-contact-after-venue",
+    "source": "red-district #2770 review, agreed with Toast Stats",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Ottawa City Hall, Room 3; ask [name]",
+      "Street": null,
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "none"
+        }
+      ],
+      "format": "unknown",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "No Location text is published; the club has a venue, so it is mapped."
+  },
+  {
+    "id": "privacy-email-instruction-only",
+    "source": "red-district #2770 review, agreed with Toast Stats",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Please email president@example.org",
+      "Street": "12 Main Street",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "none"
+        }
+      ],
+      "format": "unknown",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "Only a contact instruction: no place, so no pin and no place text."
+  },
+  {
+    "id": "privacy-see-website",
+    "source": "red-district #2770 review, agreed with Toast Stats",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "See website",
+      "Street": null,
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "none"
+        }
+      ],
+      "format": "unknown",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "Names no place."
+  },
+  {
+    "id": "privacy-tbd",
+    "source": "red-district #2770 review, agreed with Toast Stats",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "TBD",
+      "Street": null,
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "none"
+        }
+      ],
+      "format": "unknown",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "Names no place."
+  },
+  {
+    "id": "privacy-street-meeting-id-and-passcode",
+    "source": "red-district #2770 review, agreed with Toast Stats",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": null,
+      "Street": "Zoom 812 345 6789 pw 1234, 123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": false,
+      "mapped": true
+    },
+    "note": "No Street text is published; the street is a civic address, so it is mapped."
+  },
+  {
+    "id": "privacy-french-contact-cue",
+    "source": "red-district #2770 review, agreed with Toast Stats",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Centre communautaire, communiquez avec [name]",
+      "Street": null,
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "none"
+        }
+      ],
+      "format": "unknown",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "No Location text is published; the French contact instruction is not a place, 'Centre communautaire' is, so it is mapped."
+  },
+  {
+    "id": "blank-location-street-online-and-address",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": null,
+      "Street": "Online, 123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "With no Location, an online word beside a civic address is both ways of meeting."
+  },
+  {
+    "id": "blank-location-street-online-and-address-fr",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": null,
+      "Street": "En ligne, 123 rue Principale",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": false,
+      "mapped": true
+    },
+    "note": "French form of the online word beside a civic address."
+  },
+  {
+    "id": "map-link-venue-flag-false",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Community Centre<br>[map link]",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": false,
+      "mapped": true
+    },
+    "note": "A map link is not a meeting link."
+  },
+  {
+    "id": "map-link-venue-flag-true",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Community Centre<br>[map link]",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "none"
+        }
+      ],
+      "format": "unknown",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "A map link is not a meeting link: a venue with the flag and no mode words."
+  },
+  {
+    "id": "venue-and-link-one-line",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Community Centre [link]",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "A venue and a meeting link on one line."
+  },
+  {
+    "id": "venue-and-link-one-line-fr",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Centre communautaire, [link]",
+      "Street": "123 rue Principale",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": false,
+      "mapped": true
+    },
+    "note": "French venue and a meeting link on one line."
+  },
+  {
+    "id": "online-no-meetings-in-summer",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Online, no meetings in summer",
+      "Street": null,
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "A break with no meetings is not an online period."
+  },
+  {
+    "id": "online-no-meetings-in-summer-fr",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "En ligne, relâche l'été",
+      "Street": null,
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "French form of a summer break."
+  },
+  {
+    "id": "online-except-third-week",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Online except the 3rd Tuesday",
+      "Street": null,
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "The exception is not an online period and names no other way to meet."
+  },
+  {
+    "id": "online-except-third-week-fr",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "En ligne, sauf le 3e mardi",
+      "Street": null,
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "French form of an excepted week."
+  },
+  {
+    "id": "online-except-third-week-place",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Online except the 3rd Tuesday, at City Hall",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        },
+        {
+          "mode": "in-person",
+          "weeksOfMonth": [3]
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "A place named for the excepted week: that week is in person."
+  },
+  {
+    "id": "online-except-third-week-in-person",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Online except the 3rd Tuesday, in person",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        },
+        {
+          "mode": "in-person",
+          "weeksOfMonth": [3]
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "'In person' named for the excepted week."
+  },
+  {
+    "id": "online-except-third-week-in-person-fr",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "En ligne, sauf le 3e mardi en personne",
+      "Street": "123 rue Principale",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        },
+        {
+          "mode": "in-person",
+          "weeksOfMonth": [3]
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "French 'en personne' named for the excepted week."
+  },
+  {
+    "id": "no-remote-attendance-flag-false",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "City Hall<br>No remote attendance",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": false,
+      "mapped": true
+    },
+    "note": "The club says there is no remote attendance."
+  },
+  {
+    "id": "no-remote-attendance-flag-true",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "City Hall<br>No remote attendance",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "The club's words win over the flag."
+  },
+  {
+    "id": "no-remote-attendance-fr",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Centre communautaire<br>Pas de participation à distance",
+      "Street": "123 rue Principale",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "French form of no remote attendance."
+  },
+  {
+    "id": "no-weekday-hybrid",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": null,
+      "MeetingTime": null,
+      "Location": "Hybrid",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "The stated format counts when no weekday is given."
+  },
+  {
+    "id": "no-weekday-online",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": null,
+      "MeetingTime": null,
+      "Location": "Online",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [],
+      "format": "online",
+      "virtualAttendance": false,
+      "mapped": false
+    },
+    "note": "The stated format counts when no weekday is given."
+  },
+  {
+    "id": "no-weekday-hybride-fr",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": null,
+      "MeetingTime": null,
+      "Location": "Hybride",
+      "Street": "123 rue Principale",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [],
+      "format": "hybrid",
+      "virtualAttendance": false,
+      "mapped": true
+    },
+    "note": "French stated format with no weekday."
+  },
+  {
+    "id": "no-weekday-en-ligne-fr",
+    "source": "agreed with toast-stats#3458, 2026-12-21",
+    "fac": {
+      "MeetingDay": null,
+      "MeetingTime": null,
+      "Location": "En ligne",
+      "Street": null,
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "French stated format with no weekday."
+  },
+  {
+    "id": "google-meet-is-an-online-word",
+    "source": "agreed with toast-stats#3458, 2026-12-21 (part 3)",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Google Meet",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": false,
+      "mapped": false
+    },
+    "note": "The full phrase Google Meet is an online word, like Zoom."
+  },
+  {
+    "id": "google-meet-currently-meeting-old-street",
+    "source": "agreed with toast-stats#3458, 2026-12-21 (part 3)",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Currently meeting using Google Meet",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "Online words win over the street address."
+  },
+  {
+    "id": "google-meet-beside-venue",
+    "source": "agreed with toast-stats#3458, 2026-12-21 (part 3)",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "City Hall<br>Google Meet",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "A venue plus Google Meet is hybrid."
+  },
+  {
+    "id": "google-meet-negated-at-venue",
+    "source": "agreed with toast-stats#3458, 2026-12-21 (part 3)",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "City Hall<br>Not on Google Meet",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "The club says it is not on Google Meet."
+  },
+  {
+    "id": "google-meet-fr-reunion",
+    "source": "agreed with toast-stats#3458, 2026-12-21 (part 3)",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Réunion sur Google Meet",
+      "Street": "123 rue Principale",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "online"
+        }
+      ],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "French form of a Google Meet meeting."
+  },
+  {
+    "id": "google-meet-fr-beside-venue",
+    "source": "agreed with toast-stats#3458, 2026-12-21 (part 3)",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Centre communautaire<br>Réunion sur Google Meet",
+      "Street": "123 rue Principale",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "hybrid"
+        }
+      ],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "French venue plus Google Meet is hybrid."
+  },
+  {
+    "id": "google-meet-fr-negated-at-venue",
+    "source": "agreed with toast-stats#3458, 2026-12-21 (part 3)",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "Centre communautaire<br>Pas sur Google Meet",
+      "Street": "123 rue Principale",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "French: not on Google Meet."
+  },
+  {
+    "id": "meet-alone-is-not-online",
+    "source": "agreed with toast-stats#3458, 2026-12-21 (part 3)",
+    "fac": {
+      "MeetingDay": "Tuesday",
+      "MeetingTime": "7:00 pm",
+      "Location": "We meet at City Hall",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": false
+    },
+    "expected": {
+      "entries": [
+        {
+          "mode": "in-person"
+        }
+      ],
+      "format": "in-person",
+      "virtualAttendance": false,
+      "mapped": true
+    },
+    "note": "Control: the word meet alone says nothing about online."
+  },
+  {
+    "id": "live-hybrid-meetings-in-street-only",
+    "source": "masked live listing from toast-stats#3458",
+    "fac": {
+      "MeetingDay": null,
+      "MeetingTime": null,
+      "Location": null,
+      "Street": "Hybrid Meetings from Springfield, using Zoom",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "With no Location, the Street carries the club's words."
+  },
+  {
+    "id": "live-online-open-to-all",
+    "source": "masked live listing from toast-stats#3458",
+    "fac": {
+      "MeetingDay": "Online - Open to All above 18 Years",
+      "MeetingTime": null,
+      "Location": "Online - Open to All above 18 Years",
+      "Street": "Online",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [],
+      "format": "online",
+      "virtualAttendance": true,
+      "mapped": false
+    },
+    "note": "Day and Location both say online."
+  },
+  {
+    "id": "live-hybrid-slash-online-employees",
+    "source": "masked live listing from toast-stats#3458",
+    "fac": {
+      "MeetingDay": "For Example Co employees only",
+      "MeetingTime": null,
+      "Location": "Example Co<br>Hybrid/online",
+      "Street": "123 Main St",
+      "City": "Ottawa",
+      "AllowsVirtualAttendance": true
+    },
+    "expected": {
+      "entries": [],
+      "format": "hybrid",
+      "virtualAttendance": true,
+      "mapped": true
+    },
+    "note": "Hybrid/online beside a company name."
+  }
+]
