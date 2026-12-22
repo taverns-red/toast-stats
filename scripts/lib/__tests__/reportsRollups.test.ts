@@ -550,6 +550,21 @@ describe('buildReportsRollups: dues from the district snapshot (#3634)', () => {
     expect(ReportsRollupsSchema.safeParse(two).success).toBe(true)
   })
 
+  it.each(['districtPerformance', 'divisionPerformance'] as const)(
+    'a club on the dues report with no %s row leaves the district unread',
+    sheet => {
+      const full = snapshot('61')
+      const out = buildReportsRollups(
+        input({
+          districtSnapshots: [{ ...full, [sheet]: full[sheet].slice(1) }],
+        })
+      )
+      expect(out.districts['61']?.octoberDues).toBeNull()
+      expect(out.world.aprilDues).toBeNull()
+      expect(out.districts['61']?.officerList).not.toBeNull()
+    }
+  )
+
   it('reads dues as null without any district snapshot', () => {
     const none = buildReportsRollups(input({ districtSnapshots: undefined }))
     expect(none.world.octoberDues).toBeNull()

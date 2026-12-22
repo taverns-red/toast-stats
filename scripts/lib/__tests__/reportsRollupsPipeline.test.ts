@@ -140,14 +140,16 @@ function seedAll(): void {
 }
 
 /** D61's snapshot rows for the sidecar's clubs, each with `count` renewals. */
-function putSnapshot(count: string): string[] {
+function putSnapshot(count: string, dropped = 0): string[] {
   const sidecar = JSON.parse(
     fs.readFileSync(
       path.join(FIX, `snapshots/${DATE}/district_61_reports.json`),
       'utf-8'
     )
   ) as { sections: { aprilDuesRenewal: { records: { club: string }[] } } }
-  const clubs = sidecar.sections.aprilDuesRenewal.records.map(r => r.club)
+  const clubs = sidecar.sections.aprilDuesRenewal.records
+    .map(r => r.club)
+    .slice(dropped)
   const row = (club: string) => ({ Club: club.padStart(8, '0') })
   putBytes(
     `snapshots/${DATE}/district_61.json`,
@@ -262,6 +264,15 @@ describe('build-reports-rollups.sh: snapshots/<date>/reports-rollups.json', () =
         }
       )
     ).toBeNull()
+  })
+
+  it('warns with the count when clubs have no snapshot row', () => {
+    seedAll()
+    putSnapshot('0', 2)
+    const r = runScript()
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.stderr).toMatch(/::warning::.*no district snapshot row.*61: 2/)
+    expect(readArtifact().world.aprilDues).toBeNull()
   })
 
   it('names --districts in its usage', () => {
