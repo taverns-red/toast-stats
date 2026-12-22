@@ -58,6 +58,14 @@ export interface ReportsRollupsInput {
   reports: readonly DistrictReportsDataset[]
   /** null: no region history, so no region blocks. */
   regionHistory: DistrictRegionHistory | null
+  /** The date's district snapshot rows, for the dues figures. */
+  districtSnapshots?: readonly DistrictDuesRows[]
+}
+
+export interface DistrictDuesRows {
+  districtId: string
+  districtPerformance: readonly Readonly<Record<string, unknown>>[]
+  divisionPerformance: readonly Readonly<Record<string, unknown>>[]
 }
 
 const REGION_SOURCE = 'config/district-region-history.json' as const

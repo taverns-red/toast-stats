@@ -332,6 +332,8 @@ export function classifyDuesRenewal(input: {
   programYear: string
   /** The snapshot's logical date, `YYYY-MM-DD`. */
   snapshotDate: string
+  markedVerified?: boolean
+  renewals?: number | null
 }): DuesRenewalState {
   const startYear = Number.parseInt(input.programYear.slice(0, 4), 10)
   if (
@@ -351,4 +353,18 @@ export function classifyDuesRenewal(input: {
   if (/^low/i.test(status)) return 'low'
   if (/not here/i.test(status)) return 'notReceived'
   return 'other'
+}
+
+export interface DuesFigures {
+  markedVerified: boolean
+  /** null: the row or column is missing, which is never 0. */
+  renewals: number | null
+}
+
+export function readDuesFigures(
+  _season: 'october' | 'april',
+  _districtRow: Readonly<Record<string, unknown>> | null | undefined,
+  _divisionRow: Readonly<Record<string, unknown>> | null | undefined
+): DuesFigures {
+  return { markedVerified: false, renewals: null }
 }

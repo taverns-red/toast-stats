@@ -343,6 +343,8 @@ export {
   type ProspectWaitingOn,
   sponsorMentorRole,
   classifyDuesRenewal,
+  readDuesFigures,
+  type DuesFigures,
   type ParsedProspectStage,
   type SponsorMentorRole,
   type DuesRenewalState,

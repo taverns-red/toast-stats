@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   classifyDuesRenewal,
+  readDuesFigures,
   parseProspectStage,
   sponsorMentorRole,
   usDateToIso,
@@ -192,5 +193,133 @@ describe('classifyDuesRenewal', () => {
 
   it('keeps any other status as other, never a guess', () => {
     expect(at('Something new', 'october')).toBe('other')
+  })
+})
+
+// #3634: verified marker, then 8 paid, then not yet due, then the report.
+describe('classifyDuesRenewal with the dashboard figures', () => {
+  const NOT_HERE = '**Renewals not here**'
+  type Season = 'october' | 'april'
+  const at = (
+    season: Season,
+    snapshotDate: string,
+    figures: { markedVerified?: boolean; renewals?: number | null } = {},
+    status = NOT_HERE
+  ) =>
+    classifyDuesRenewal({
+      status,
+      season,
+      programYear: '2026-2027',
+      snapshotDate,
+      ...figures,
+    })
+
+  it.each<[Season, string]>([
+    ['october', '2026-09-15'],
+    ['october', '2026-11-15'],
+    ['april', '2026-12-21'],
+    ['april', '2027-05-15'],
+  ])('%s on %s: the verified marker ticks it', (season, date) => {
+    expect(at(season, date, { markedVerified: true, renewals: 0 })).toBe(
+      'verified'
+    )
+    expect(at(season, date, { markedVerified: true, renewals: 12 })).toBe(
+      'verified'
+    )
+    expect(at(season, date, { markedVerified: true })).toBe('verified')
+  })
+
+  it('reads an early October verification, dated last spring, as verified', () => {
+    const early = 'Verified complete - 03/10/2026'
+    expect(
+      at('october', '2026-10-15', { markedVerified: true, renewals: 3 }, early)
+    ).toBe('verified')
+  })
+
+  it.each<[Season, string]>([
+    ['october', '2026-09-15'],
+    ['october', '2026-11-15'],
+    ['april', '2026-12-21'],
+    ['april', '2027-05-15'],
+  ])('%s on %s: 8 renewals are the minimum paid', (season, date) => {
+    const unmarked = { markedVerified: false }
+    expect(at(season, date, { ...unmarked, renewals: 8 })).toBe('minimumPaid')
+    expect(at(season, date, { ...unmarked, renewals: 7 })).not.toBe(
+      'minimumPaid'
+    )
+  })
+
+  it.each<[Season, string, string]>([
+    ['october', '2026-09-30', 'notYetDue'],
+    ['october', '2026-10-01', 'notReceived'],
+    ['april', '2026-12-31', 'notYetDue'],
+    ['april', '2027-01-01', 'notYetDue'],
+    ['april', '2027-03-31', 'notYetDue'],
+    ['april', '2027-04-01', 'notReceived'],
+  ])('%s under 8 on %s reads %s', (season, date, state) => {
+    expect(at(season, date, { markedVerified: false, renewals: 5 })).toBe(state)
+    expect(at(season, date, { markedVerified: false, renewals: 0 })).toBe(state)
+  })
+
+  it('keeps a verification inside the window that has no marker', () => {
+    const figures = { markedVerified: false, renewals: 3 }
+    expect(
+      at('october', '2026-09-15', figures, 'Verified complete - 08/03/2026')
+    ).toBe('verified')
+    expect(
+      at('april', '2027-02-10', figures, 'Verified complete - 02/01/2027')
+    ).toBe('verified')
+    expect(
+      at('april', '2026-12-31', figures, 'Verified complete - 12/15/2026')
+    ).toBe('verified')
+  })
+
+  it('without a count keeps the old behaviour, never reading it as 0', () => {
+    for (const renewals of [null, undefined]) {
+      expect(at('october', '2026-09-15', { renewals })).toBe('notReceived')
+      expect(at('april', '2026-12-31', { renewals })).toBe('notYetDue')
+      expect(at('april', '2027-01-01', { renewals })).toBe('notReceived')
+      expect(at('april', '2027-03-31', { renewals })).toBe('notReceived')
+    }
+  })
+
+  it('keeps a New Club record as today unless the marker or count applies', () => {
+    const status = 'New Club'
+    const under = { markedVerified: false, renewals: 2 }
+    expect(at('october', '2026-09-15', under, status)).toBe('other')
+    expect(at('april', '2027-02-10', under, status)).toBe('other')
+    expect(at('april', '2026-12-21', under, status)).toBe('notYetDue')
+    expect(at('april', '2027-02-10', { renewals: 9 }, status)).toBe(
+      'minimumPaid'
+    )
+    expect(at('april', '2027-02-10', { markedVerified: true }, status)).toBe(
+      'verified'
+    )
+  })
+})
+
+describe('readDuesFigures', () => {
+  const districtRow = { 'Oct. Ren.': '11', 'Apr. Ren.': '5', 'Late Ren.': '4' }
+  const divisionRow = { 'October Renewals': '1', 'April Renewals': '0' }
+
+  it("reads each season's count and marker, late renewals left out", () => {
+    expect(readDuesFigures('october', districtRow, divisionRow)).toEqual({
+      renewals: 11,
+      markedVerified: true,
+    })
+    expect(readDuesFigures('april', districtRow, divisionRow)).toEqual({
+      renewals: 5,
+      markedVerified: false,
+    })
+  })
+
+  it('a missing row, column or blank cell is unknown, never 0', () => {
+    const unknown = { renewals: null, markedVerified: false }
+    expect(readDuesFigures('april', null, undefined)).toEqual(unknown)
+    expect(readDuesFigures('april', {}, {})).toEqual(unknown)
+    expect(readDuesFigures('april', { 'Apr. Ren.': '' }, {})).toEqual(unknown)
+    expect(readDuesFigures('april', { 'Apr. Ren.': 'n/a' }, {})).toEqual(
+      unknown
+    )
   })
 })

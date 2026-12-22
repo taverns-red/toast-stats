@@ -449,3 +449,67 @@ describe('no person names, and no club names either', () => {
     expect(JSON.stringify(out)).not.toContain(planted)
   })
 })
+
+// #3634: the dues rule also reads each district's dashboard figures.
+describe('buildReportsRollups: dues from the district snapshot (#3634)', () => {
+  const ids = (D61.sections.aprilDuesRenewal?.records ?? []).map(r => r.club)
+  const snapshot = (districtId: string) => ({
+    districtId,
+    // Zero-padded, as the raw dashboard rows are.
+    districtPerformance: ids.map((club, i) => ({
+      Club: club.padStart(8, '0'),
+      'Oct. Ren.': '0',
+      'Apr. Ren.': i < 10 ? '8' : '7',
+    })),
+    divisionPerformance: ids.map((club, i) => ({
+      Club: club.padStart(8, '0'),
+      'October Renewals': '0',
+      'April Renewals': i === 0 || i === 20 ? '1' : '0',
+    })),
+  })
+  const out = buildReportsRollups(
+    input({ districtSnapshots: [snapshot('61')] })
+  )
+
+  it('counts clubs ticked on their count alone apart from verified ones', () => {
+    expect(out.districts['61']?.aprilDues).toEqual({
+      clubs: 161,
+      verified: 2,
+      notReceived: 0,
+      low: 0,
+      ineligible: 0,
+      notYetDue: 150,
+      other: 0,
+      minimumPaid: 9,
+    })
+    expect(ReportsRollupsSchema.parse(out)).toEqual(out)
+  })
+
+  it('every dues block still adds up to its clubs', () => {
+    for (const block of [out.world, out.districts['61']!]) {
+      for (const dues of [block.octoberDues!, block.aprilDues!]) {
+        const { clubs, ...states } = dues
+        expect(Object.values(states).reduce((a, b) => a + b, 0)).toBe(clubs)
+      }
+    }
+  })
+
+  it('keeps the count in a sum where one district has no snapshot', () => {
+    const two = buildReportsRollups(
+      input({
+        districtIds: ['61', '86'],
+        reports: [D61, cloneAs('86')],
+        districtSnapshots: [snapshot('61')],
+      })
+    )
+    expect(two.districts['86']?.aprilDues).not.toHaveProperty('minimumPaid')
+    expect(two.world.aprilDues).toMatchObject({ clubs: 322, minimumPaid: 9 })
+    const { clubs, ...states } = two.world.aprilDues!
+    expect(Object.values(states).reduce((a, b) => a + b, 0)).toBe(clubs)
+  })
+
+  it('omits the field without any district snapshot', () => {
+    const old = buildReportsRollups(input())
+    expect(old.world.aprilDues).not.toHaveProperty('minimumPaid')
+  })
+})

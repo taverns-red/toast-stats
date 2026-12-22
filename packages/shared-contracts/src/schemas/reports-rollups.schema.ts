@@ -94,6 +94,7 @@ export const DuesRenewalCountsSchema = z
     notYetDue: Count,
     /** A status outside the recorded vocabulary. */
     other: Count,
+    minimumPaid: Count.optional(),
   })
   .strict()
 

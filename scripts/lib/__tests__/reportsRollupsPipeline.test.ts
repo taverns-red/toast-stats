@@ -173,6 +173,38 @@ describe('build-reports-rollups.sh: snapshots/<date>/reports-rollups.json', () =
     expect(out.world.octoberDues?.verified).toBe(138)
   })
 
+  it("reads the date's district snapshots for the dues figures (#3634)", () => {
+    seedAll()
+    const sidecar = JSON.parse(
+      fs.readFileSync(
+        path.join(FIX, `snapshots/${DATE}/district_61_reports.json`),
+        'utf-8'
+      )
+    ) as { sections: { aprilDuesRenewal: { records: { club: string }[] } } }
+    const clubs = sidecar.sections.aprilDuesRenewal.records.map(r => r.club)
+    putBytes(
+      `snapshots/${DATE}/district_61.json`,
+      Buffer.from(
+        JSON.stringify({
+          districtId: '61',
+          status: 'success',
+          data: {
+            districtPerformance: clubs.map(club => ({
+              Club: club.padStart(8, '0'),
+              'Oct. Ren.': '9',
+              'Apr. Ren.': '9',
+            })),
+            divisionPerformance: [],
+          },
+        })
+      ),
+      true
+    )
+    const r = runScript()
+    expect(r.status, r.stderr).toBe(0)
+    expect(readArtifact().world.aprilDues?.minimumPaid).toBe(clubs.length)
+  })
+
   it('stores it -Z with the snapshot headers', () => {
     seedAll()
     expect(runScript().status).toBe(0)

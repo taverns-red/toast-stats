@@ -43,6 +43,8 @@ export interface ComplianceInput {
   clubId: string
   /** The club's raw `divisionPerformance` row from the dashboard snapshot. */
   divisionRecord: Record<string, string | number | null> | null
+  /** The club's raw `districtPerformance` row from the same snapshot. */
+  districtRecord?: Record<string, string | number | null> | null
   /** The club's raw `clubPerformance` row from the same snapshot (#3449). */
   clubRecord: Record<string, string | number | null> | null
   charterDate: string | undefined
