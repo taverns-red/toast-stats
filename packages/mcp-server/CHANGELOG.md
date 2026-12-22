@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.18](https://github.com/taverns-red/toast-stats/compare/toast-stats-mcp-v0.1.17...toast-stats-mcp-v0.1.18) (2026-12-22)
+
+
+### Tests
+
+* use made-up addresses in test data ([#3593](https://github.com/taverns-red/toast-stats/issues/3593)) ([#3623](https://github.com/taverns-red/toast-stats/issues/3623)) ([73a61f1](https://github.com/taverns-red/toast-stats/commit/73a61f13f52bd9aeb96f6d7e94fec59e8bf7ac44))
+
 ## [0.1.17](https://github.com/taverns-red/toast-stats/compare/toast-stats-mcp-v0.1.16...toast-stats-mcp-v0.1.17) (2026-12-22)
 
 

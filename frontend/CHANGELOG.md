@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.86.0](https://github.com/taverns-red/toast-stats/compare/frontend-v3.85.0...frontend-v3.86.0) (2026-12-22)
+
+
+### Features
+
+* club page comparing this year with last year ([#3619](https://github.com/taverns-red/toast-stats/issues/3619)) ([#3627](https://github.com/taverns-red/toast-stats/issues/3627)) ([5d7b809](https://github.com/taverns-red/toast-stats/commit/5d7b8095ec7ec33d6184afef679ed54313982c6d))
+* show clubs that have a meeting place and may also meet online ([#3458](https://github.com/taverns-red/toast-stats/issues/3458)) ([#3628](https://github.com/taverns-red/toast-stats/issues/3628)) ([706d5c1](https://github.com/taverns-red/toast-stats/commit/706d5c16e3557de4a76d455c3a84b0169cde414f))
+* show confirmed clubs only in the composition and explain "provisional" ([#3617](https://github.com/taverns-red/toast-stats/issues/3617)) ([1a21743](https://github.com/taverns-red/toast-stats/commit/1a21743a88f876edde3978a2074479424e708f1e))
+
+
+### Tests
+
+* use made-up addresses in test data ([#3593](https://github.com/taverns-red/toast-stats/issues/3593)) ([#3623](https://github.com/taverns-red/toast-stats/issues/3623)) ([73a61f1](https://github.com/taverns-red/toast-stats/commit/73a61f13f52bd9aeb96f6d7e94fec59e8bf7ac44))
+
 ## [3.85.0](https://github.com/taverns-red/toast-stats/compare/frontend-v3.84.0...frontend-v3.85.0) (2026-12-22)
 
 

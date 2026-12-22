@@ -1,5 +1,32 @@
 # Changelog
 
+## [2.110.0](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.109.0...toast-stats-v2.110.0) (2026-12-22)
+
+
+### Features
+
+* club page comparing this year with last year ([#3619](https://github.com/taverns-red/toast-stats/issues/3619)) ([#3627](https://github.com/taverns-red/toast-stats/issues/3627)) ([5d7b809](https://github.com/taverns-red/toast-stats/commit/5d7b8095ec7ec33d6184afef679ed54313982c6d))
+* publish whether a club listing names a meeting place ([#3458](https://github.com/taverns-red/toast-stats/issues/3458)) ([#3622](https://github.com/taverns-red/toast-stats/issues/3622)) ([4c77a52](https://github.com/taverns-red/toast-stats/commit/4c77a525e442a718bd35fc1f622e6c391fb76ddf))
+* remove the club meeting street from past published files ([#3593](https://github.com/taverns-red/toast-stats/issues/3593)) ([#3618](https://github.com/taverns-red/toast-stats/issues/3618)) ([3edf008](https://github.com/taverns-red/toast-stats/commit/3edf00872fbadfcc517083c0b14c5825021f534c))
+* show clubs that have a meeting place and may also meet online ([#3458](https://github.com/taverns-red/toast-stats/issues/3458)) ([#3628](https://github.com/taverns-red/toast-stats/issues/3628)) ([706d5c1](https://github.com/taverns-red/toast-stats/commit/706d5c16e3557de4a76d455c3a84b0169cde414f))
+* show confirmed clubs only in the composition and explain "provisional" ([#3617](https://github.com/taverns-red/toast-stats/issues/3617)) ([1a21743](https://github.com/taverns-red/toast-stats/commit/1a21743a88f876edde3978a2074479424e708f1e))
+
+
+### Tests
+
+* keep script tests away from real cloud sign-ins ([#3593](https://github.com/taverns-red/toast-stats/issues/3593)) ([#3626](https://github.com/taverns-red/toast-stats/issues/3626)) ([c303002](https://github.com/taverns-red/toast-stats/commit/c303002e7b471ccf13fec0e0ef141e9515b49670))
+* use made-up addresses in test data ([#3593](https://github.com/taverns-red/toast-stats/issues/3593)) ([#3623](https://github.com/taverns-red/toast-stats/issues/3623)) ([73a61f1](https://github.com/taverns-red/toast-stats/commit/73a61f13f52bd9aeb96f6d7e94fec59e8bf7ac44))
+
+
+### Dependencies
+
+* **deps-dev:** Bump semver from 6.3.1 to 6.3.2 ([#3609](https://github.com/taverns-red/toast-stats/issues/3609)) ([6097a62](https://github.com/taverns-red/toast-stats/commit/6097a62d5d35588fc4c75a0b4600bc13a3f711ac))
+
+
+### Continuous Integration
+
+* pin actions to commit SHAs ([#2877](https://github.com/taverns-red/toast-stats/issues/2877), [#2970](https://github.com/taverns-red/toast-stats/issues/2970)) ([#3621](https://github.com/taverns-red/toast-stats/issues/3621)) ([2d1cea1](https://github.com/taverns-red/toast-stats/commit/2d1cea1794b62e2aa96bff617d3c09112bd99a7a))
+
 ## [2.109.0](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.108.0...toast-stats-v2.109.0) (2026-12-22)
 
 

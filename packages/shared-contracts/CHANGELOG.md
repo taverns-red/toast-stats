@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.38.0](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.37.0...shared-contracts-v1.38.0) (2026-12-22)
+
+
+### Features
+
+* publish whether a club listing names a meeting place ([#3458](https://github.com/taverns-red/toast-stats/issues/3458)) ([#3622](https://github.com/taverns-red/toast-stats/issues/3622)) ([4c77a52](https://github.com/taverns-red/toast-stats/commit/4c77a525e442a718bd35fc1f622e6c391fb76ddf))
+
+
+### Tests
+
+* use made-up addresses in test data ([#3593](https://github.com/taverns-red/toast-stats/issues/3593)) ([#3623](https://github.com/taverns-red/toast-stats/issues/3623)) ([73a61f1](https://github.com/taverns-red/toast-stats/commit/73a61f13f52bd9aeb96f6d7e94fec59e8bf7ac44))
+
 ## [1.37.0](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.36.0...shared-contracts-v1.37.0) (2026-12-22)
 
 
