@@ -56,8 +56,27 @@ function withSteps(): ReportsRollups {
 }
 
 describe('ReportsRollupsSchema (#2012)', () => {
-  it('the writer emits steps-complete counts at version 1.1.0 (#2388)', () => {
-    expect(RECORDED._format.version).toBe('1.1.0')
+  it('the writer emits minimumPaid at version 1.2.0 (#3634)', () => {
+    expect(RECORDED._format.version).toBe('1.2.0')
+    expect(RECORDED.world.aprilDues?.minimumPaid).toBe(0)
+  })
+
+  it('still parses a 1.1.0 file written before minimumPaid', () => {
+    const before = JSON.parse(
+      readFileSync(
+        new URL(
+          './__fixtures__/recorded-reports-rollups-v1.1.0.json',
+          import.meta.url
+        ),
+        'utf-8'
+      )
+    ) as ReportsRollups
+    expect(before._format.version).toBe('1.1.0')
+    expect(before.world.aprilDues).not.toHaveProperty('minimumPaid')
+    expect(ReportsRollupsSchema.parse(before)).toEqual(before)
+  })
+
+  it('the writer emits steps-complete counts (#2388)', () => {
     expect(RECORDED.world.prospective?.byStepsComplete).toEqual([
       { stepsComplete: 1, clubs: 6 },
     ])
