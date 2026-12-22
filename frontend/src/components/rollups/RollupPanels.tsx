@@ -1,7 +1,10 @@
 import React from 'react'
 import type { RegionRollupFigures } from '@taverns-red/shared-contracts'
 import { useIsMobile } from '../../hooks/useIsMobile'
-import { DistinguishedCount } from '../DistinguishedCount'
+import {
+  DistinguishedBasisNote,
+  DistinguishedCount,
+} from '../DistinguishedCount'
 import {
   formatShare,
   rollupKpis,
@@ -135,6 +138,7 @@ export const RollupPanels: React.FC<RollupPanelsProps> = ({
           </li>
         ))}
       </ul>
+      {counts && <DistinguishedBasisNote className="text-sm" />}
 
       {attention}
 

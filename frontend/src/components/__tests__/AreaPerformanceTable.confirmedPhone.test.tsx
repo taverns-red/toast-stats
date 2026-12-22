@@ -1,7 +1,7 @@
 /**
  * Phone area table: confirmed Distinguished column (#2580, part). Ron's
  * 2026-11-13 call for the other compact tables applies here too: the extra
- * "+N qualifying today" sits on its own line under the confirmed count.
+ * "+N provisional" sits on its own line under the confirmed count.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
@@ -56,7 +56,7 @@ describe('AreaPerformanceTable Dist. column on phones (#2580)', () => {
     expect(within(row).getByText('40%')).toBeInTheDocument()
     expect(
       within(row).getByTestId('distinguished-provisional')
-    ).toHaveTextContent('+2 qualifying today')
+    ).toHaveTextContent('+2 provisional')
   })
 
   it('shows a placeholder, not the qualifying-today count, while loading', () => {

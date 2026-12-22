@@ -162,12 +162,12 @@ for (const [scheme, season] of [
   })
 }
 
-/* The Distinguished tile draws "N +M qualifying today" (#2554). The number
+/* The Distinguished tile draws "N +M provisional" (#2554). The number
  * never shrinks; the extra must stay fully readable
  * for the widest realistic pair (two-digit confirmed and provisional), not
  * just today's D61 figures. */
 for (const width of [375, 360]) {
-  test(`Distinguished tile keeps "+N qualifying today" readable with a two-digit pair at ${width}`, async ({
+  test(`Distinguished tile keeps "+N provisional" readable with a two-digit pair at ${width}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 812 })
@@ -193,9 +193,9 @@ for (const width of [375, 360]) {
     }, markup)
     expect(m, 'the Distinguished tile row is missing').not.toBeNull()
     expect(m!.text, 'the injected pair is not the real wording').toContain(
-      '+88 qualifying today'
+      '+88 provisional'
     )
-    expect(m!.clipped, '"+88 qualifying today" is clipped').toBe(false)
+    expect(m!.clipped, '"+88 provisional" is clipped').toBe(false)
     expect(m!.confClipped, 'the number is clipped').toBe(false)
   })
 
@@ -203,7 +203,7 @@ for (const width of [375, 360]) {
    * tall as its neighbours. The page has no height to spare (D201 sits at
    * the 4,000px cap, #2575), and the global span line-height once made this
    * row 6px taller. */
-  test(`a one-line "+N qualifying today" leaves the Distinguished row as tall as the others at ${width}`, async ({
+  test(`a one-line "+N provisional" leaves the Distinguished row as tall as the others at ${width}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 812 })

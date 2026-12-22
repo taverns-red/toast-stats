@@ -1,5 +1,5 @@
 /* #2580 group 2: the regions leaderboard's Distinguished cell is the
- * confirmed count with "+N qualifying today" beside it, from the pipeline's
+ * confirmed count with "+N provisional" beside it, from the pipeline's
  * per-region pair; % stays on the confirmed basis. */
 import { describe, it, expect, afterEach } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
@@ -43,7 +43,7 @@ const rollups = [
 ]
 
 describe('RegionsLeaderboard — qualifying today (#2580)', () => {
-  it('shows +N qualifying today in the Distinguished cell, none for 0 or unknown', async () => {
+  it('shows +N provisional in the Distinguished cell, none for 0 or unknown', async () => {
     render(
       <MemoryRouter initialEntries={['/regions?sort=distinguished&dir=desc']}>
         <RegionsLeaderboard
@@ -57,7 +57,7 @@ describe('RegionsLeaderboard — qualifying today (#2580)', () => {
     const r1 = rows.find(r => /Region 01|^01|\b01\b/.test(r.textContent ?? ''))!
     expect(
       within(r1).getByTestId('distinguished-provisional')
-    ).toHaveTextContent('+12 qualifying today')
+    ).toHaveTextContent('+12 provisional')
     expect(
       within(table).getAllByTestId('distinguished-provisional')
     ).toHaveLength(1)

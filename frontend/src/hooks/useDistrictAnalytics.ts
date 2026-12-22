@@ -171,7 +171,15 @@ export interface DistrictAnalytics {
    * district (#2553). Optional: files written before the daily run that
    * publishes it do not carry it (ADR 0019).
    */
-  distinguishedCounts?: { confirmed: number; provisional: number }
+  distinguishedCounts?: {
+    confirmed: number
+    provisional: number
+    /** The same pair per level; the composition reads `confirmed`. */
+    byTier?: Record<
+      'smedley' | 'presidents' | 'select' | 'distinguished',
+      { confirmed: number; provisional: number }
+    >
+  }
   /**
    * The same count for each division, and each area within it (#2553,
    * PR #2559). The divisions sum to `distinguishedCounts`. Optional: files

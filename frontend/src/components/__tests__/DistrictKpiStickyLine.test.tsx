@@ -83,7 +83,7 @@ describe('DistrictKpiStickyLine (#2708)', () => {
     render(<DistrictKpiStickyLine kpis={kpis} />)
     const dist = line().querySelectorAll('.district-kpi-stuck__item')[2]
     expect(dist?.textContent).toContain('120')
-    expect(dist?.textContent).toContain('+12 qualifying today')
+    expect(dist?.textContent).toContain('+12 provisional')
   })
 
   it('says qualifying today when the Distinguished count is not confirmed (#2580, D5)', () => {
@@ -134,7 +134,7 @@ describe('DistrictKpiStickyLine (#2708)', () => {
   it('marks the +N extra as droppable below 360, apart from the count (#2717)', () => {
     render(<DistrictKpiStickyLine kpis={kpis} />)
     const extra = line().querySelector('.district-kpi-stuck__extra')
-    expect(extra?.textContent).toContain('+12 qualifying today')
+    expect(extra?.textContent).toContain('+12 provisional')
     expect(line().querySelector('.district-kpi-stuck__basis')).toBeNull()
   })
 

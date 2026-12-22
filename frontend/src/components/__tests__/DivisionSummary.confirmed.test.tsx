@@ -3,7 +3,7 @@
  *
  * On these surfaces `distinguishedClubs` is the confirmed count (the overlay in
  * `applyPipelineDistinguished` puts it there), and
- * `provisionalDistinguishedClubs` is the "+N qualifying today" beside it.
+ * `provisionalDistinguishedClubs` is the "+N provisional" beside it.
  */
 import { describe, it, expect, afterEach } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
@@ -33,7 +33,7 @@ describe('DivisionSummary confirmed Distinguished count', () => {
     const pill = screen.getByLabelText(/^Distinguished clubs:/)
     expect(pill).toHaveTextContent('3/5')
     expect(screen.getByTestId('distinguished-provisional')).toHaveTextContent(
-      '+2 qualifying today'
+      '+2 provisional'
     )
   })
 

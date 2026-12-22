@@ -56,7 +56,7 @@ describe('AreaPerformanceTable confirmed Distinguished count', () => {
     expect(row).not.toHaveTextContent('6/10')
     expect(
       within(row).getByTestId('distinguished-provisional')
-    ).toHaveTextContent('+2 qualifying today')
+    ).toHaveTextContent('+2 provisional')
   })
 
   it('shows no extra when nothing is provisional or it is unknown', () => {
@@ -88,7 +88,7 @@ describe('AreaPerformanceRow confirmed Distinguished count', () => {
     expect(row).toHaveTextContent('4/10 40%')
     expect(
       within(row).getByTestId('distinguished-provisional')
-    ).toHaveTextContent('+2 qualifying today')
+    ).toHaveTextContent('+2 provisional')
   })
 })
 

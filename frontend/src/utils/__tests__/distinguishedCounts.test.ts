@@ -19,24 +19,32 @@ describe('resolveDistinguishedCounts (#2554)', () => {
     ).toEqual({ confirmed: 3, provisional: 3, source: 'analytics' })
   })
 
-  it('falls back to rankings confirmed, provisional = qualifying - confirmed', () => {
-    // D61 on 2026-10-27: 6 qualifying today, 3 confirmed.
-    expect(
-      resolveDistinguishedCounts({
-        counts: undefined,
-        rankingConfirmed: 3,
-        qualifyingToday: 6,
-      })
-    ).toEqual({ confirmed: 3, provisional: 3, source: 'rankings' })
+  /* Qualifying minus confirmed is not "provisional": after April nothing is,
+     and before April it also counts clubs that are not flagged. */
+  const fallback = (snapshotDate: string, flagged: number | null) =>
+    resolveDistinguishedCounts({
+      rankingConfirmed: 3,
+      qualifyingToday: 38,
+      ...({ snapshotDate, flagged } as object),
+    })
+
+  it('falls back to rankings confirmed and the flagged clubs', () => {
+    expect(fallback('2022-03-31', 15)).toEqual({
+      confirmed: 3,
+      provisional: 15,
+      source: 'rankings',
+    })
   })
 
-  it('never reports a negative provisional when the bases differ', () => {
-    expect(
-      resolveDistinguishedCounts({
-        rankingConfirmed: 8,
-        qualifyingToday: 6,
-      })
-    ).toEqual({ confirmed: 8, provisional: 0, source: 'rankings' })
+  it.each(['2019-04-30', '2019-05-31', '2019-06-30'])(
+    'shows nothing provisional from April to June (%s)',
+    date => {
+      expect(fallback(date, 4).provisional).toBe(0)
+    }
+  )
+
+  it('reports unknown with no per-club flags', () => {
+    expect(fallback('2022-03-31', null).provisional).toBeNull()
   })
 
   it('with neither source of confirmed, shows qualifying-today alone', () => {

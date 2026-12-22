@@ -17,7 +17,7 @@ describe('DistinguishedCount (#2554)', () => {
       /^3$/
     )
     expect(screen.getByTestId('distinguished-provisional')).toHaveTextContent(
-      '+3 qualifying today'
+      '+3 provisional'
     )
   })
 
@@ -40,27 +40,15 @@ describe('DistinguishedCount (#2554)', () => {
     )
   })
 
-  it('explains provisional in a tooltip title', () => {
-    render(<DistinguishedCount confirmed={3} provisional={2} />)
-    const prov = screen.getByTestId('distinguished-provisional')
-    expect(prov).toHaveAttribute(
-      'title',
-      expect.stringMatching(/qualify on current membership/i)
-    )
-    expect(prov).toHaveAttribute(
-      'title',
-      expect.stringMatching(/April renewals/i)
-    )
-  })
-
   // #2580 (#2579 review): `title` is invisible on touch and to most screen
   // readers, so the explanation has to be in the text itself.
   it('explains provisional without relying on the title attribute', () => {
     render(<DistinguishedCount confirmed={3} provisional={2} />)
     const prov = screen.getByTestId('distinguished-provisional')
-    expect(prov).toHaveTextContent('+2 qualifying today')
+    expect(prov).toHaveTextContent('+2 provisional')
+    expect(prov).not.toHaveAttribute('title')
     const note = within(prov).getByTestId('distinguished-provisional-note')
-    expect(note).toHaveTextContent(/not yet confirmed/i)
+    expect(note).toHaveTextContent(/except the April renewals/i)
     expect(note).toHaveClass('sr-only')
     // It lengthens the accessible name of the hub tile button: keep it short.
     expect(PROVISIONAL_NOTE.split(/\s+/).length).toBeLessThanOrEqual(8)
@@ -95,11 +83,11 @@ describe('DistinguishedCount (#2554)', () => {
 // Ron D5 (2026-11-12): the explanation must work on touch, so it is visible
 // text on the page, not a title tooltip and not screen-reader-only.
 describe('DistinguishedBasisNote (#2580, D5)', () => {
-  it('explains confirmed and qualifying today in visible text', () => {
+  it('explains confirmed and provisional in visible text', () => {
     render(<DistinguishedBasisNote />)
     const note = screen.getByTestId('distinguished-basis-note')
     expect(note).toHaveTextContent(/confirmed/i)
-    expect(note).toHaveTextContent(/qualifying today/i)
+    expect(note).toHaveTextContent(/provisional/i)
     expect(note).toHaveTextContent(/April renewals/i)
     expect(note).toHaveTextContent(/rank/i)
     expect(note).not.toHaveClass('sr-only')
