@@ -349,6 +349,28 @@ describe('the restore runbook (#3593)', () => {
     }
   })
 
+  // zsh, the default shell on a Mac, ties these names to PATH and friends
+  // (status is read-only), so setting one breaks the rest of a pasted block.
+  it('sets no variable that zsh reserves, in any shell block', () => {
+    const name = '(?:path|cdpath|fpath|manpath|status)'
+    const sets = new RegExp(
+      [
+        `(?:^|[;&|({]|\\b(?:do|then)\\b)\\s*(?:(?:export|local|typeset|declare|readonly)\\s+)?${name}\\+?=`,
+        `\\bread\\b[^;&|<)]*\\s${name}(?![\\w-])`,
+        `\\bfor\\s+${name}\\s+in\\b`,
+      ].join('|')
+    )
+    const lines = [
+      ...text.matchAll(
+        /^[ \t]*```(?:bash|sh|zsh|shell)\n([\s\S]*?)^[ \t]*```/gm
+      ),
+    ]
+      .flatMap(match => match[1]!.split('\n'))
+      .filter(line => !line.trim().startsWith('#'))
+    expect(lines.length).toBeGreaterThan(100)
+    expect(lines.filter(line => sets.test(line))).toEqual([])
+  })
+
   /** The first fenced bash block after `heading`. */
   const block = (heading: string): string =>
     (text.split(heading)[1] ?? '').split('```bash\n')[1]?.split('\n```')[0] ??
