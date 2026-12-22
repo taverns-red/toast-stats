@@ -1215,7 +1215,9 @@ Then run the census in step 6b for the same dates.
 
 Every overwritten generation stays in prod soft delete for 30 days (staging: 7). The restore planner has no content check.
 
-- **Automatic restore.** It picks a pre-rewrite generation only when its window spans the rewrite. The one way in is re-running failed jobs, data smoke included, of a run that promoted before the rewrite, within 13 days of it. Start a new run instead of re-running failed jobs.
+Do not re-run any data-pipeline run from before #3584 or #3615: a re-run uses its original code and can publish streets or unrounded coordinates again, and GitHub allows re-runs for 30 days.
+
+- **Automatic restore.** It picks a pre-rewrite generation only when its window spans the rewrite. The one way in is re-running failed jobs, data smoke included, of a run that promoted before the rewrite, within 13 days of it. Start a new run instead of re-running failed jobs. The same goes for the street rewrite workflow: "Re-run failed jobs" can cancel a daily run that is waiting, before the queue check starts.
 - **Manual planner** (step 2). The same happens with `--since` before the rewrite and `--until` after it.
 - **By hand.** A hand-run `gcloud storage restore` can republish any older generation.
 
@@ -1231,11 +1233,11 @@ Use the run's id and the backup stamp from its summary. First copy 3 backups asi
 WORK=$(mktemp -d)
 gh run download <run-id> -n street-rewrite-<run-id> -D "$WORK"
 awk -F, 'NR>1 && $10!="" {print $11, $1, $9}' "$WORK/street-rewrite-objects.csv" | head -3 |
-  while read -r backup path md5; do
+  while read -r backup object md5; do
     original="gs://toast-stats-backups-ca/$backup"
-    copy="gs://toast-stats-backups-ca/street-3593-<stamp>/restore-test/$path"
+    copy="gs://toast-stats-backups-ca/street-3593-<stamp>/restore-test/$object"
     gcloud storage cp "$original" "$copy"
-    echo "$path expected md5 $md5"
+    echo "$object expected md5 $md5"
     gcloud storage objects describe "$original" --format='value(md5_hash,content_encoding,cache_control)'
     gcloud storage objects describe "$copy" --format='value(md5_hash,content_encoding,cache_control)'
   done
@@ -1246,9 +1248,9 @@ For each file the two lines must match, and the md5 must be the expected one. Th
 Then put one object back for real, over the live one, only if it has not changed since the rewrite:
 
 ```bash
-read -r backup path generation < <(awk -F, 'NR>1 && $10!="" {print $11, $1, $10}' "$WORK/street-rewrite-objects.csv" | head -1)
-gcloud storage cp "gs://toast-stats-backups-ca/$backup" "gs://toast-stats-data-ca/$path" --if-generation-match="$generation"
-gcloud storage objects describe "gs://toast-stats-data-ca/$path" --format='value(md5_hash,content_encoding,cache_control)'
+read -r backup object generation < <(awk -F, 'NR>1 && $10!="" {print $11, $1, $10}' "$WORK/street-rewrite-objects.csv" | head -1)
+gcloud storage cp "gs://toast-stats-backups-ca/$backup" "gs://toast-stats-data-ca/$object" --if-generation-match="$generation"
+gcloud storage objects describe "gs://toast-stats-data-ca/$object" --format='value(md5_hash,content_encoding,cache_control)'
 gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*'
 ```
 
@@ -1276,9 +1278,9 @@ If the response to a write is lost, the row has a backup and no new generation, 
 ```bash
 : > unconfirmed.txt
 awk -F, 'NR>1 && $11!="" && $10=="" {print $11, $1, $9}' street-rewrite-objects.csv |
-  while read -r backup path md5; do
-    gcloud storage objects describe "gs://toast-stats-data-ca/$path" --format='value(generation,md5_hash)' < /dev/null |
-      { read -r generation now; [ "$now" = "$md5" ] || echo "$backup $path $generation" >> unconfirmed.txt; }
+  while read -r backup object md5; do
+    gcloud storage objects describe "gs://toast-stats-data-ca/$object" --format='value(generation,md5_hash)' < /dev/null |
+      { read -r generation now; [ "$now" = "$md5" ] || echo "$backup $object $generation" >> unconfirmed.txt; }
   done
 cat unconfirmed.txt
 ```
