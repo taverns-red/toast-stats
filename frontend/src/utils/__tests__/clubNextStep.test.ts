@@ -12,6 +12,8 @@ interface Case {
   base?: number
   csp?: boolean
   charterDate?: string
+  /** The site's newest snapshot; the viewed date unless given. */
+  newestDate?: string
 }
 
 function choose(c: Case) {
@@ -19,6 +21,7 @@ function choose(c: Case) {
   const current = figures(c.now)
   return chooseNextStep({
     viewedDate: date,
+    newestDate: c.newestDate ?? date,
     programYear: '2026-2027',
     current,
     membershipBase: c.base ?? current.members,
@@ -452,6 +455,16 @@ describe('the order and limits of the rules', () => {
   it('a finished program year has no next step', () => {
     expect(choose({ date: '2027-06-30' })).toBeNull()
   })
+
+  it('nor does a mid-year date once a later year has begun', () => {
+    expect(choose({ date: '2026-12-20', newestDate: '2027-07-31' })).toBeNull()
+  })
+
+  it('the current program year still has one', () => {
+    expect(
+      choose({ date: '2026-12-20', newestDate: '2027-06-30' })
+    ).not.toBeNull()
+  })
 })
 
 describe('the Club Success Plan', () => {
@@ -470,6 +483,15 @@ describe('the Club Success Plan', () => {
       charterDate: '2026-10-01',
     })
     expect(result.reason).toContain('by December 30')
+  })
+
+  it('says nothing for a club that chartered after April 1', () => {
+    const result = step({
+      ...missing,
+      date: '2027-05-01',
+      charterDate: '2027-04-10',
+    })
+    expect(result.reason).not.toContain('Success Plan')
   })
 
   it('says the club can’t be Distinguished once the date has passed', () => {
@@ -524,7 +546,7 @@ describe('wording from the review', () => {
     )
   })
 
-  it('says last July had no goals', () => {
+  it('says last July had no DCP goals', () => {
     const result = step({
       date: '2026-07-31',
       now: { goals: 0 },
@@ -532,7 +554,7 @@ describe('wording from the review', () => {
       row: { level1: 3 },
     })
     expect(result.reason).toBe(
-      'The goal needs 4 officers trained in each of the two rounds. Last July you had none.'
+      'The goal needs 4 officers trained in each of the two rounds. Last July you had no DCP goals.'
     )
   })
 })

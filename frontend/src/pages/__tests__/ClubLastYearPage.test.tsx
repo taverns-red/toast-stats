@@ -15,7 +15,21 @@ import {
 import { ProgramYearProvider } from '../../contexts/ProgramYearContext'
 import { DarkModeProvider } from '../../contexts/DarkModeContext'
 import ClubLastYearPage from '../ClubLastYearPage'
+import type * as Cdn from '../../services/cdn'
 import { goalRow } from '../../utils/__tests__/clubLastYear.fixtures'
+
+/* The manifest is cached for the life of the module, so a failure is faked. */
+const manifest = vi.hoisted(() => ({ down: false }))
+vi.mock('../../services/cdn', async importOriginal => {
+  const actual = await importOriginal<object & typeof Cdn>()
+  return {
+    ...actual,
+    fetchCdnManifest: () =>
+      manifest.down
+        ? Promise.reject(new Error('manifest down'))
+        : actual.fetchCdnManifest(),
+  }
+})
 
 Object.defineProperty(window, 'matchMedia', {
   value: vi.fn().mockImplementation((query: string) => ({
@@ -178,6 +192,7 @@ beforeEach(() => {
 
 afterEach(() => {
   onlineManager.setOnline(true)
+  manifest.down = false
   cleanup()
   vi.unstubAllGlobals()
 })
@@ -373,6 +388,39 @@ describe('ClubLastYearPage (#3619)', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText('Next step')).toBeNull()
     expect(await measure(/^Members/)).toHaveTextContent('Last year')
+  })
+
+  it('gives no next step mid-year in a finished program year', async () => {
+    renderAt(`/district/221/club/${CLUB}/last-year?py=2025&date=2025-12-31`)
+    expect(
+      await screen.findByText(
+        'This program year has finished.',
+        undefined,
+        WAIT
+      )
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Next step')).toBeNull()
+  })
+
+  it('hides the step when the newest date can’t be read', async () => {
+    manifest.down = true
+    renderAt()
+    expect(await measure(/^Members/)).toHaveTextContent('Last year')
+    expect(screen.queryByText('Next step')).toBeNull()
+    expect(screen.queryByText('This program year has finished.')).toBeNull()
+  })
+
+  it('says the month chart is offline, not missing figures', async () => {
+    renderAt()
+    const button = await measure(/^New members/)
+    onlineManager.setOnline(false)
+    await userEvent.click(button)
+    expect(
+      await screen.findByText(/You’re offline/, undefined, WAIT)
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('table', { name: 'New members by month' })
+    ).toBeNull()
   })
 
   it('invites the reader to share it with members', async () => {
