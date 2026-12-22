@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.86.2](https://github.com/taverns-red/toast-stats/compare/frontend-v3.86.1...frontend-v3.86.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* the map and health page read April dues like the club page ([#3634](https://github.com/taverns-red/toast-stats/issues/3634)) ([#3637](https://github.com/taverns-red/toast-stats/issues/3637)) ([a87cc3c](https://github.com/taverns-red/toast-stats/commit/a87cc3c2076de72d5760a91f57533dbfeeb6ed4e))
+* tick dues on the verified marker or 8 renewals ([#3634](https://github.com/taverns-red/toast-stats/issues/3634)) ([#3636](https://github.com/taverns-red/toast-stats/issues/3636)) ([ab4cf92](https://github.com/taverns-red/toast-stats/commit/ab4cf927249576bda1a396f8f82948487a3eff93))
+
 ## [3.86.1](https://github.com/taverns-red/toast-stats/compare/frontend-v3.86.0...frontend-v3.86.1) (2026-12-22)
 
 

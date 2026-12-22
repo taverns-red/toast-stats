@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.38.0](https://github.com/taverns-red/toast-stats/compare/collector-cli-v1.37.0...collector-cli-v1.38.0) (2026-12-22)
+
+
+### Features
+
+* collect last year's education awards once, as per-club monthly counts ([#3619](https://github.com/taverns-red/toast-stats/issues/3619)) ([#3633](https://github.com/taverns-red/toast-stats/issues/3633)) ([d77af96](https://github.com/taverns-red/toast-stats/commit/d77af96b3bf1b94b45391fd1f9c099b14f050d1d))
+
 ## [1.37.0](https://github.com/taverns-red/toast-stats/compare/collector-cli-v1.36.0...collector-cli-v1.37.0) (2026-12-22)
 
 
