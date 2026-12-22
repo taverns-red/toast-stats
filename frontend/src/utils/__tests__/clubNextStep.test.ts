@@ -413,11 +413,13 @@ describe('the order and limits of the rules', () => {
     ['before April 1', '2027-03-31', 1, 5, true],
     ['with 7 April renewals paid', '2026-12-20', 1, 7, true],
     ['with 8 April renewals paid', '2026-12-20', 1, 8, false],
-    ['with 20 April renewals paid', '2027-03-31', 1, 20, false],
+    ['with 12 April renewals paid', '2027-03-31', 1, 12, false],
   ])('goal 10 %s', (_, date, officerList, aprilRenewals, offered) => {
     const result = step({
       date,
-      now: { goals: 9, aprilRenewals },
+      // Short of 20 members, so the April renewals step stays out of the way.
+      now: { goals: 9, members: 15, aprilRenewals },
+      base: 25,
       row: { ...ALL_BUT_ADMIN, officerList },
     })
     expect(result.step.includes('April dues')).toBe(offered)
