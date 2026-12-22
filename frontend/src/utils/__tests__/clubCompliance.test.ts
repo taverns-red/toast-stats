@@ -100,6 +100,7 @@ const base: ComplianceInput = {
   reports: dataset(),
   clubId: '01009147',
   divisionRecord: { 'Nov Visit award': '1', 'May Visit award': '0' },
+  districtRecord: null,
   clubRecord: { 'Off. Trained Round 1': '5', 'Off. Trained Round 2': '2' },
   charterDate: '2009-01-01',
   programYear: '2026-2027',
