@@ -27,10 +27,10 @@
         "charterDate": "1960-01-01",
         "coordinates": {
           "lat": 44.501,
-          "lng": -76.551
+          "lng": -76.501
         },
         "address": {
-          "street": "790 Example Street, Court Building ",
+          "street": "790 Example Street, Sample Building ",
           "city": "Kingston",
           "region": "ON",
           "postalCode": "K0K 0A1",
@@ -84,7 +84,7 @@
         "charterDate": "1993-08-01",
         "coordinates": {
           "lat": 44.502,
-          "lng": -76.503
+          "lng": -76.502
         },
         "address": {
           "street": "2 Sample Ave",
@@ -120,7 +120,7 @@
         "charterDate": "2012-02-16",
         "coordinates": {
           "lat": 44.504,
-          "lng": -76.505
+          "lng": -76.504
         },
         "address": {
           "street": "100 Placeholder Ave",
@@ -371,10 +371,10 @@
         "charterDate": "1960-01-01",
         "coordinates": {
           "lat": 44.501,
-          "lng": -76.551
+          "lng": -76.501
         },
         "address": {
-          "street": "790 Example Street, Court Building ",
+          "street": "790 Example Street, Sample Building ",
           "city": "Kingston",
           "region": "ON",
           "postalCode": "K0K 0A1",
@@ -417,7 +417,7 @@
         "charterDate": "1993-08-01",
         "coordinates": {
           "lat": 44.502,
-          "lng": -76.503
+          "lng": -76.502
         },
         "address": {
           "street": "2 Sample Ave",
@@ -462,7 +462,7 @@
         "charterDate": "2012-02-16",
         "coordinates": {
           "lat": 44.504,
-          "lng": -76.505
+          "lng": -76.504
         },
         "address": {
           "street": "100 Placeholder Ave",

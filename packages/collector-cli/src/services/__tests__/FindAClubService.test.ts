@@ -24,7 +24,7 @@ const realClub = {
     PrimaryRegion: { Value: 'CO' },
     PrimaryRegionDescription: 'Colorado',
     PostalCode: '00000',
-    Coordinates: { Longitude: -105.50163, Latitude: 39.50285 },
+    Coordinates: { Longitude: -105.54321, Latitude: 39.12345 },
     TimeZone: null,
   },
   Classification: {
@@ -106,7 +106,7 @@ describe('normaliseTiClub', () => {
       clubId: '00009914',
       clubName: 'South Suburban Toastmasters',
       charterDate: '1976-04-01',
-      coordinates: { lat: 39.503, lng: -105.502 },
+      coordinates: { lat: 39.123, lng: -105.543 },
       address: {
         city: 'Littleton',
         region: 'CO',
@@ -276,7 +276,7 @@ describe('normaliseTiClub', () => {
       ...realClub,
       Address: {
         ...realClub.Address,
-        Coordinates: { Longitude: -105.50163, Latitude: 391.2 },
+        Coordinates: { Longitude: -105.54321, Latitude: 391.2 },
       },
     })
     expect(out!.coordinates).toBeUndefined()

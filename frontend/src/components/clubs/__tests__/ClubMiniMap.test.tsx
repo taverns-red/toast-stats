@@ -98,12 +98,12 @@ describe('ClubMiniMap', () => {
   // the note, never the "?" text.
   it('shows the address note beside the readable place', () => {
     renderMap({
-      place: 'Xishiku, Xic, BJ',
+      place: 'Example, Xic, BJ',
       placeNote: 'address partly not readable — see toastmasters.org',
     })
     expect(
       screen.getByText(
-        'Xishiku, Xic, BJ · address partly not readable — see toastmasters.org'
+        'Example, Xic, BJ · address partly not readable — see toastmasters.org'
       )
     ).toBeInTheDocument()
   })

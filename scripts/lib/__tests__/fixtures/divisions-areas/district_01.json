@@ -27,7 +27,7 @@
         "charterDate": "1990-03-01",
         "coordinates": {
           "lat": 34.501,
-          "lng": -118.502
+          "lng": -118.501
         },
         "address": {
           "street": "4095 Example Ave",
@@ -63,8 +63,8 @@
         "cspSubmitted": true,
         "charterDate": "1990-04-01",
         "coordinates": {
-          "lat": 33.503,
-          "lng": -118.504
+          "lat": 33.502,
+          "lng": -118.502
         },
         "address": {
           "street": "6666 Sample Valley Circle",

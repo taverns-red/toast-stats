@@ -19,8 +19,8 @@
         "clubStatus": "Ineligible",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 33.73744,
-          "lng": -84.38917
+          "lat": 33.737,
+          "lng": -84.389
         },
         "address": {
           "city": "Atlanta",
@@ -41,8 +41,8 @@
         "clubStatus": "Ineligible",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 47.92403,
-          "lng": 106.85607
+          "lat": 47.924,
+          "lng": 106.856
         },
         "address": {
           "city": "Ulaanbaatar",
@@ -63,8 +63,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 46.31944,
-          "lng": 9.11445
+          "lat": 46.319,
+          "lng": 9.114
         },
         "address": {
           "city": "NA",
@@ -85,8 +85,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -38.37937,
-          "lng": 145.16518
+          "lat": -38.379,
+          "lng": 145.165
         },
         "address": {
           "city": "Online Club",
@@ -108,7 +108,7 @@
         "cspSubmitted": true,
         "coordinates": {
           "lat": 35.097,
-          "lng": 129.0081
+          "lng": 129.008
         },
         "address": {
           "city": "Busan",
@@ -129,8 +129,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 39.91998,
-          "lng": -86.28181
+          "lat": 39.92,
+          "lng": -86.282
         },
         "address": {
           "city": "No Physical Address ",
@@ -151,8 +151,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 26.24243,
-          "lng": -80.29265
+          "lat": 26.242,
+          "lng": -80.293
         },
         "address": {
           "city": "Coral Springs",
@@ -173,8 +173,8 @@
         "clubStatus": "Active",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 35.63974,
-          "lng": 139.75648
+          "lat": 35.64,
+          "lng": 139.756
         },
         "address": {
           "city": "Suzu",
@@ -195,8 +195,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 27.93935,
-          "lng": -82.73959
+          "lat": 27.939,
+          "lng": -82.74
         },
         "address": {
           "city": "Clearwater",
@@ -217,8 +217,8 @@
         "clubStatus": "Active",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 39.30256,
-          "lng": -76.89234
+          "lat": 39.303,
+          "lng": -76.892
         },
         "address": {
           "city": "Ellicott City",
@@ -239,8 +239,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 17.4646,
-          "lng": 78.36663
+          "lat": 17.465,
+          "lng": 78.367
         },
         "address": {
           "city": "Kondapur, Hyderabad",
@@ -261,8 +261,8 @@
         "clubStatus": "Ineligible",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 42.35111,
-          "lng": -71.06103
+          "lat": 42.351,
+          "lng": -71.061
         },
         "address": {
           "city": "Boston",
@@ -297,8 +297,8 @@
         "clubStatus": "Ineligible",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 14.54246,
-          "lng": 49.12313
+          "lat": 14.542,
+          "lng": 49.123
         },
         "address": {
           "city": "Mukala",
@@ -319,8 +319,8 @@
         "clubStatus": "Active",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 39.84737,
-          "lng": -82.91234
+          "lat": 39.847,
+          "lng": -82.912
         },
         "address": {
           "city": "Online",
@@ -341,8 +341,8 @@
         "clubStatus": "Low",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 47.87417,
-          "lng": 106.84802
+          "lat": 47.874,
+          "lng": 106.848
         },
         "address": {
           "city": "Ulaanbaatar",
@@ -363,11 +363,11 @@
         "clubStatus": "Low",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 43.55936,
-          "lng": -79.72187
+          "lat": 43.559,
+          "lng": -79.722
         },
         "address": {
-          "city": " https://us02web.zoom.us/j/81808506",
+          "city": " https://us02web.zoom.us/j/99999999",
           "country": "Canada"
         }
       },
@@ -385,8 +385,8 @@
         "clubStatus": "Active",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 38.63433,
-          "lng": -90.55947
+          "lat": 38.634,
+          "lng": -90.559
         },
         "address": {
           "city": "Chesterfield",
@@ -407,8 +407,8 @@
         "clubStatus": "Ineligible",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 31.24613,
-          "lng": -86.81388
+          "lat": 31.246,
+          "lng": -86.814
         },
         "address": {
           "city": "Damascus",
@@ -429,8 +429,8 @@
         "clubStatus": "Low",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 23.34561,
-          "lng": 113.43037
+          "lat": 23.346,
+          "lng": 113.43
         },
         "address": {
           "city": "Hong Kong",
@@ -451,8 +451,8 @@
         "clubStatus": "Low",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 62.44862,
-          "lng": -114.38252
+          "lat": 62.449,
+          "lng": -114.383
         },
         "address": {
           "city": "Yellowknife",
@@ -473,8 +473,8 @@
         "clubStatus": "Active",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 14.54246,
-          "lng": 49.12313
+          "lat": 14.542,
+          "lng": 49.123
         },
         "address": {
           "city": "Mukalla",
@@ -495,8 +495,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 52.8652,
-          "lng": -7.97946
+          "lat": 52.865,
+          "lng": -7.979
         },
         "address": {
           "city": "Online Club",
@@ -531,8 +531,8 @@
         "clubStatus": "Active",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 47.91581,
-          "lng": 106.92027
+          "lat": 47.916,
+          "lng": 106.92
         },
         "address": {
           "city": "Ulaanbaatar",
@@ -553,8 +553,8 @@
         "clubStatus": "Active",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 47.92403,
-          "lng": 106.85607
+          "lat": 47.924,
+          "lng": 106.856
         },
         "address": {
           "city": "Ulaanbaatar",
@@ -575,8 +575,8 @@
         "clubStatus": "Ineligible",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 47.91897,
-          "lng": 106.92713
+          "lat": 47.919,
+          "lng": 106.927
         },
         "address": {
           "city": "Ulaanbaatar",
@@ -597,8 +597,8 @@
         "clubStatus": "Active",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 47.89974,
-          "lng": 106.90945
+          "lat": 47.9,
+          "lng": 106.909
         },
         "address": {
           "city": "Ulaanbaatar",

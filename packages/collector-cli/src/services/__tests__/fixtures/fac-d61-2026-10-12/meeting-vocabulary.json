@@ -80,7 +80,7 @@
   {
     "MeetingDay": "Jeudi",
     "MeetingTime": "19:00 pm",
-    "Location": "Centre recreatif saint-Exemple<br>130, 50e rue Exemple",
+    "Location": "Centre recreatif saint-Exemple<br>999, 50e rue Exemple",
     "AllowsVirtualAttendance": false
   },
   {
@@ -98,7 +98,7 @@
   {
     "MeetingDay": "https://example.toastmastersclubs.org/",
     "MeetingTime": "6:30 pm",
-    "Location": "OPG Saunders Hydro Dam Visitor Centre<br>2500 Example St W, Cornwall, ON K0K 0G7",
+    "Location": "OPG Saunders Hydro Dam Visitor Centre<br>9999 Example St W, Cornwall, ON K0K 0G7",
     "AllowsVirtualAttendance": false
   },
   {
@@ -116,7 +116,7 @@
   {
     "MeetingDay": "Thursday",
     "MeetingTime": "12:00 pm",
-    "Location": "50 Example Street, Room 509-B<br>Phase 1, Place du Portage",
+    "Location": "99 Example Street, Room 509-B<br>Phase 1, Place du Portage",
     "AllowsVirtualAttendance": true
   },
   {
@@ -158,7 +158,7 @@
   {
     "MeetingDay": "Tuesday",
     "MeetingTime": "7:00 pm",
-    "Location": "975 Rue des Exemples, Sherbrooke,  QC J0J 0A1<br>Lien zoom sur demande",
+    "Location": "999 Rue des Exemples, Sherbrooke,  QC J0J 0A1<br>Lien zoom sur demande",
     "AllowsVirtualAttendance": true
   },
   {
@@ -182,7 +182,7 @@
   {
     "MeetingDay": "Monday",
     "MeetingTime": "7:30PM to 9:30PM",
-    "Location": "Briarwood Presbyterian Church<br>70  Example Boulevard, Beaconsfield, QC  H0H 0C3",
+    "Location": "Briarwood Presbyterian Church<br>99  Example Boulevard, Beaconsfield, QC  H0H 0C3",
     "AllowsVirtualAttendance": true
   },
   {
@@ -200,7 +200,7 @@
   {
     "MeetingDay": "Mercredi et Jeudi",
     "MeetingTime": "18h30 pm et 7:00 am",
-    "Location": "825 Exemple, bureau 500",
+    "Location": "999 Exemple, bureau 500",
     "AllowsVirtualAttendance": true
   },
   {
@@ -242,7 +242,7 @@
   {
     "MeetingDay": "Friday",
     "MeetingTime": "7:00 am to 8:30 am ",
-    "Location": "Online Via Zoom - English Speaking Club<br>Last Friday of month: at Cora Dejeuners, 1020 Rte de l'Exemple, St-Foy, Quebec",
+    "Location": "Online Via Zoom - English Speaking Club<br>Last Friday of month: at Cora Dejeuners, 9999 Rte de l'Exemple, St-Foy, Quebec",
     "AllowsVirtualAttendance": true
   },
   {
@@ -254,7 +254,7 @@
   {
     "MeetingDay": "Mardi",
     "MeetingTime": "18h45",
-    "Location": "130, 25e Avenue Exemple J0J 0B2<br>Club Optimiste de Saint-Eustache ",
+    "Location": "999, 25e Avenue Exemple J0J 0B2<br>Club Optimiste de Saint-Eustache ",
     "AllowsVirtualAttendance": false
   },
   {
@@ -374,7 +374,7 @@
   {
     "MeetingDay": "Saturday 1st and 3rd of each month",
     "MeetingTime": "9:00 am  EST",
-    "Location": "3700 Exemple, St. Laurent and Via Zoom<br>Meeting place in-person to be determined",
+    "Location": "9999 Exemple, St. Laurent and Via Zoom<br>Meeting place in-person to be determined",
     "AllowsVirtualAttendance": true
   },
   {
@@ -482,7 +482,7 @@
   {
     "MeetingDay": "Thursday",
     "MeetingTime": "7:00 pm",
-    "Location": "Briarwood Presbyterian Church, <br>70 Example Blvd, Beaconsfield H0H 0C3",
+    "Location": "Briarwood Presbyterian Church, <br>99 Example Blvd, Beaconsfield H0H 0C3",
     "AllowsVirtualAttendance": false
   },
   {
@@ -578,7 +578,7 @@
   {
     "MeetingDay": "Thursday",
     "MeetingTime": "6:15 pm",
-    "Location": "680, rue Exemple Ouest<br>Montreal",
+    "Location": "999, rue Exemple Ouest<br>Montreal",
     "AllowsVirtualAttendance": false
   },
   {
@@ -680,7 +680,7 @@
   {
     "MeetingDay": "Monday",
     "MeetingTime": "7:30 pm",
-    "Location": "1960 Chemin Ste Exemple, Saint-Lazare /City <br>1960 Chemin Ste Exemple, Saint-Lazare /City Hall",
+    "Location": "9999 Chemin Ste Exemple, Saint-Lazare /City <br>9999 Chemin Ste Exemple, Saint-Lazare /City Hall",
     "AllowsVirtualAttendance": true
   },
   {
@@ -722,7 +722,7 @@
   {
     "MeetingDay": "2nd and 4th Friday",
     "MeetingTime": "9:30 am",
-    "Location": "Hybrid meeting Zoom and<br>1274 Cafe - Best Western Plus (across from Westgate Mall)",
+    "Location": "Hybrid meeting Zoom and<br>9999 Example Cafe - Best Western Plus (across from Westgate Mall)",
     "AllowsVirtualAttendance": true
   },
   {
@@ -782,7 +782,7 @@
   {
     "MeetingDay": "Tuesdays",
     "MeetingTime": "12:00",
-    "Location": "90 Example Street",
+    "Location": "99 Example Street",
     "AllowsVirtualAttendance": true
   },
   {
@@ -974,7 +974,7 @@
   {
     "MeetingDay": "Alternating Tuesdays/Thursdays",
     "MeetingTime": "12:00 pm",
-    "Location": "1500",
+    "Location": "9999",
     "AllowsVirtualAttendance": true
   },
   {

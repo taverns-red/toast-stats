@@ -3,10 +3,8 @@
  * (#2069, extending #2026).
  *
  * Prod files written before #2074 carry FAC `address.street` verbatim, and
- * some clubs typed their meeting link there. Club 913 (D201, prod
- * snapshots/2026-10-14, read 2026-10-15): "Zoom Link: <bit.ly link>,
- * <street>". The shapes below are recorded ones with the link, ids and
- * house numbers replaced by placeholders. No real link is fixtured.
+ * some clubs typed their meeting link there: "Zoom Link: <bit.ly link>,
+ * <street>". The clubs, numbers, streets and links below are made up.
  *
  * The contract: rewrite only a place-text value that contains a link,
  * through the same scrubbers the collector uses since #2074; every other
@@ -27,7 +25,8 @@ import {
   type WriteMetadata,
 } from '../stripClubContact.js'
 
-const LINKED_STREET = 'Zoom Link: bit.ly/REDACTED913, 9999 Example Ave'
+const STREET = '9999 Example Ave'
+const LINKED_STREET = `Zoom Link: bit.ly/REDACTED913, ${STREET}`
 const ONLY_LINK = 'https://us99web.zoom.us/j/99999999999'
 
 /** A FAC-enriched club as written after #2030 (no email/phone). */
@@ -57,12 +56,12 @@ const onlyLinkClub = () => club('141', ONLY_LINK)
  * id is a way into the meeting just as a link is, so it is scrubbed now.
  */
 const CREDENTIAL_STREET = 'ZOOM ID 999 9999 9999'
-const credentialClub = () => club('7708247', CREDENTIAL_STREET)
-/** #2157: D02 club 7893475 typed its passcode into its city (redacted). */
+const credentialClub = () => club('99999938', CREDENTIAL_STREET)
+/** #2157: A club typed its passcode into its city (redacted). */
 const CREDENTIAL_CITY = 'Springfield Passcode: 000000'
 const credentialCityClub = () => ({
-  ...club('7893475', '9 Main St'),
-  address: { ...club('7893475', '9 Main St').address, city: CREDENTIAL_CITY },
+  ...club('99999937', '9 Main St'),
+  address: { ...club('99999937', '9 Main St').address, city: CREDENTIAL_CITY },
 })
 
 function districtFile() {
@@ -189,12 +188,12 @@ describe('scrubPlaceLinks — meeting credentials (#2157)', () => {
 
   it('scrubs a top-level city (prospectiveClubs, clubs-by-region rows)', () => {
     const shard = {
-      clubs: [{ id: '7893475', name: 'Club X', city: CREDENTIAL_CITY }],
+      clubs: [{ id: '99999937', name: 'Club X', city: CREDENTIAL_CITY }],
       prospectiveClubs: [{ clubId: '1', city: CREDENTIAL_CITY }],
     }
     const { value, scrubbed } = scrubPlaceLinks(shard)
     expect(value).toEqual({
-      clubs: [{ id: '7893475', name: 'Club X', city: 'Springfield' }],
+      clubs: [{ id: '99999937', name: 'Club X', city: 'Springfield' }],
       prospectiveClubs: [{ clubId: '1', city: 'Springfield' }],
     })
     expect(scrubbed).toBe(2)
@@ -334,7 +333,7 @@ describe('runStrip — place links (#2069)', () => {
       unchanged: 1,
       errors: 0,
       keysRemoved: 0,
-      // 10 links, plus club 7708247's credential street (#2157).
+      // 10 links, plus club 99999938's credential street (#2157).
       placeValuesScrubbed: 11,
     })
   })
@@ -372,7 +371,8 @@ describe('runStrip — place links (#2069)', () => {
         dryRun,
       })
       const out = toJsonl(run.rows) + JSON.stringify(run.summary)
-      expect(out).not.toMatch(/REDACTED|bit\.ly|zoom\.us|Overland/i)
+      expect(out).not.toMatch(/REDACTED|bit\.ly|zoom\.us/i)
+      expect(out).not.toContain(STREET)
     }
   })
 })

@@ -71,6 +71,9 @@ vi.mock('../../hooks/useDistrictData', () => ({
   })),
 }))
 
+/** Shared by the input and the check that it is never rendered. */
+const MADE_UP_STREET = '790 Example Street'
+
 const baseMockClub = {
   clubId: '00000912',
   clubName: 'St Lawrence Toastmasters',
@@ -539,7 +542,7 @@ describe('ClubDetailPage (#208)', () => {
           {
             ...baseMockClub,
             address: {
-              street: '790 Example Street ',
+              street: `${MADE_UP_STREET} `,
               city: 'Kingston',
               region: 'ON',
               postalCode: 'K0K 0A1',
@@ -563,7 +566,7 @@ describe('ClubDetailPage (#208)', () => {
     expect(screen.getByText('Tuesday · 7:30 pm')).toBeInTheDocument()
     expect(screen.getByText('Online or hybrid')).toBeInTheDocument()
     expect(screen.getByText('Kingston, ON, Canada')).toBeInTheDocument()
-    expect(container.innerHTML).not.toContain('Edgar Street') // #3593
+    expect(container.innerHTML).not.toContain(MADE_UP_STREET) // #3593
     expect(
       screen.getByRole('link', { name: /contact on toastmasters\.org/i })
     ).toHaveAttribute(
@@ -580,7 +583,7 @@ describe('ClubDetailPage (#208)', () => {
 
   // #1879 — and never a meeting link. Live shape: TI's FAC carries the Zoom
   // link (sometimes with MtgID + Passcode) in address.street, not website
-  // (D61 clubs 1009147 and 7396993, snapshot 2026-10-10).
+  // (made-up records in that shape).
   it('never renders a meeting link, meeting ID or passcode (#1879)', () => {
     const mockedHook = vi.mocked(useDistrictAnalytics)
     mockedHook.mockReturnValueOnce({
@@ -591,14 +594,14 @@ describe('ClubDetailPage (#208)', () => {
             ...baseMockClub,
             address: {
               street:
-                'https://us06web.zoom.us/j/829949991, MtgID: 829 9499 910 Passcode:826900',
+                'https://us06web.zoom.us/j/999999999, MtgID: 999 9999 999 Passcode:987654',
               city: 'Ottawa',
               region: 'ON',
               postalCode: 'K0K0F6',
               country: 'Canada',
             },
             website:
-              'https://1009147.toastmastersclubs.org/agenda-02291132.html',
+              'https://9999931.toastmastersclubs.org/agenda-00000000.html',
             meetingDay: 'Mondays',
             meetingTime: '18:30 - 20:00  Ottawa EST',
             allowsVirtualAttendance: true,
@@ -619,7 +622,7 @@ describe('ClubDetailPage (#208)', () => {
     for (const site of sites)
       expect(site).toHaveAttribute(
         'href',
-        'https://1009147.toastmastersclubs.org/agenda-02291132.html'
+        'https://9999931.toastmastersclubs.org/agenda-00000000.html'
       )
     expect(
       screen.getByRole('link', { name: /contact on toastmasters\.org/i })
@@ -629,8 +632,8 @@ describe('ClubDetailPage (#208)', () => {
     expect(html).not.toMatch(
       /zoom\.us|teams\.microsoft|teams\.live|meet\.google|webex\.com|gotomeeting|meet\.goto|meet\.jit\.si/i
     )
-    expect(html).not.toContain('829949991')
-    expect(html).not.toContain('826900')
+    expect(html).not.toContain('999999999')
+    expect(html).not.toContain('987654')
     expect(html).not.toMatch(/passcode|mtgid/i)
   })
 

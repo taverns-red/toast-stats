@@ -731,7 +731,7 @@ describe('ClubHealthAnalyticsModule', () => {
         address: { city: 'Windsor', region: 'CT', country: 'United States' },
         meetingDay: 'Tuesday',
         meetingTime: '7:00 pm',
-        coordinates: { lat: 41.8526, lng: -72.6437 },
+        coordinates: { lat: 41.853, lng: -72.644 },
         allowsVirtualAttendance: true,
         meetsOnline: true as const,
       }

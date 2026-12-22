@@ -1,10 +1,8 @@
 /**
  * No link of any kind in a club's published meeting place (#2069, #1879).
  *
- * The recorded strings are TI Find-A-Club `Address.Street` values from
- * snapshots/2026-10-14/district_201.json and district_61.json on prod (read
- * 2026-10-15). The link itself is replaced by a same-shape placeholder and
- * house numbers by 9s: no real link, id or passcode is fixtured.
+ * The strings keep the shapes of TI Find-A-Club `Address.Street` values. The
+ * links, codes, addresses and club numbers in them are made up.
  */
 import { describe, it, expect } from 'vitest'
 import { containsLink, isShortenedLink, stripLinks } from '../index.js'
@@ -18,16 +16,16 @@ describe('stripLinks (#2069)', () => {
   })
 
   it.each([
-    // D201 7871284: the street is only a link.
+    // D201 99999935: the street is only a link.
     ['bit.ly/REDACTED00', ''],
-    // D201 1098501: the link follows the address.
+    // D201 99999934: the link follows the address.
     ['999 W 999th St, bit.ly/REDACTED00', '999 W 999th St'],
-    // D201 28675725: a Zoom link before the address.
+    // D201 99999933: a Zoom link before the address.
     [
       'https://us99web.zoom.us/j/99999999999 9999 Example Plaza Drive, Suite 9',
       '9999 Example Plaza Drive, Suite 9',
     ],
-    // D61 1009147.
+    // D61 9999931.
     ['https://us99web.zoom.us/j/999999999', ''],
   ])('recorded street %j → %j', (street, expected) => {
     expect(stripLinks(street)).toBe(expected)
@@ -79,7 +77,7 @@ describe('stripLinks (#2069)', () => {
   })
 
   it.each([
-    '790 Example Street, Court Building',
+    '790 Example Street, Sample Building',
     '23300 10th Sample Ave W',
     'Suite 5/6, 100 Example St. W.',
     'St. Louis Hall, Room 2B',
@@ -132,7 +130,7 @@ describe('isShortenedLink (#2069)', () => {
   })
 
   it.each([
-    'https://1009147.toastmastersclubs.org/',
+    'https://9999931.toastmastersclubs.org/',
     'https://www.meetup.com/club',
     'https://example.org/bit.ly/x',
     'https://notbit.ly.example.com/',

@@ -27,7 +27,7 @@
         "charterDate": "2026-04-30",
         "coordinates": {
           "lat": 37.501,
-          "lng": -122.502
+          "lng": -122.501
         },
         "address": {
           "street": "140 New Example St",
@@ -63,8 +63,8 @@
         "cspSubmitted": true,
         "charterDate": "1958-10-01",
         "coordinates": {
-          "lat": 37.503,
-          "lng": -122.504
+          "lat": 37.502,
+          "lng": -122.502
         },
         "address": {
           "street": "3391 Sample Rd",

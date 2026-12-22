@@ -18,15 +18,14 @@ import {
  * meeting day/time, online/hybrid, website and a "Contact on toastmasters.org"
  * link — NEVER email or phone.
  *
- * Fixture values mirror the live CDN record for club 9916 in
- * snapshots/2026-10-10/analytics/district_61_analytics.json (read 2026-10-11),
- * including the trailing space TI leaves on `street` and a free-text
- * meetingDay.
+ * The number, street and point are made up. The shape follows a
+ * published record, including the trailing space TI leaves on `street` and a
+ * free-text meetingDay.
  */
 const LIVE_SHAPE = {
   clubId: '9916',
   address: {
-    street: '790 Example Street, Court Building ',
+    street: '790 Example Street, Sample Building ',
     city: 'Kingston',
     region: 'ON',
     postalCode: 'K0K 0A1',
@@ -43,7 +42,7 @@ const LIVE_SHAPE = {
 
 describe('toastmastersClubPageUrl', () => {
   it('links to the club page on toastmasters.org with the 8-digit padded id', () => {
-    // Verified live 2026-10-11: /Find-a-Club/00009916 resolves to the club,
+    // Format verified live 2026-10-11: /Find-a-Club/00009916 resolves to the club,
     // an unknown id renders "Club not found".
     expect(toastmastersClubPageUrl('9916')).toBe(
       'https://www.toastmasters.org/Find-a-Club/00009916'
@@ -203,20 +202,20 @@ describe('buildClubMeetingInfo', () => {
  * (Zoom, Teams, Meet, Webex, GoTo, Jitsi, any direct-entry URL, which may
  * carry a passcode). Show the mode instead; the contact link is the way in.
  *
- * Fixtures are the live records from
- * snapshots/2026-10-10/analytics/district_61_analytics.json (read 2026-10-11).
- * TI's FAC carries the link in `address.street`, not `website`.
+ * The records below are made up (numbers, names, addresses, links and codes).
+ * They keep the shape of TI's FAC, which carries the link in `address.street`,
+ * not `website`.
  */
 const LOS_AMIGOS_ONLINE = {
-  clubId: '1009147',
+  clubId: '9999931',
   address: {
-    street: 'https://us02web.zoom.us/j/877614736',
+    street: 'https://us02web.zoom.us/j/999999998',
     city: 'Ottawa',
     region: 'ON',
     postalCode: 'K0K0F6',
     country: 'Canada',
   },
-  website: 'https://1009147.toastmastersclubs.org/agenda-02291132.html',
+  website: 'https://9999931.toastmastersclubs.org/agenda-00000000.html',
   meetingDay: 'Mondays',
   meetingTime: '18:30 - 20:00  Ottawa EST',
   allowsVirtualAttendance: true,
@@ -224,10 +223,10 @@ const LOS_AMIGOS_ONLINE = {
 }
 
 const PASSCODE_IN_STREET = {
-  clubId: '7396993',
+  clubId: '9999932',
   address: {
     street:
-      'https://us06web.zoom.us/j/829949991, MtgID: 829 9499 910 Passcode:826900',
+      'https://us06web.zoom.us/j/999999999, MtgID: 999 9999 999 Passcode:987654',
     city: 'Ottawa',
     region: 'ON',
   },
@@ -237,7 +236,7 @@ const PASSCODE_IN_STREET = {
 }
 
 const MEETING_LINKS = [
-  'https://us02web.zoom.us/j/877614736',
+  'https://us02web.zoom.us/j/999999998',
   'https://zoom.us/j/123456789?pwd=abc',
   'https://teams.microsoft.com/l/meetup-join/19%3ameeting_x',
   'https://teams.live.com/meet/9876',
@@ -262,18 +261,18 @@ describe('buildClubMeetingInfo — never a meeting link (#1879)', () => {
   it('keeps a normal club website and the contact link', () => {
     const info = buildClubMeetingInfo(LOS_AMIGOS_ONLINE)
     expect(info?.websiteUrl).toBe(
-      'https://1009147.toastmastersclubs.org/agenda-02291132.html'
+      'https://9999931.toastmastersclubs.org/agenda-00000000.html'
     )
     expect(info?.contactUrl).toBe(
-      'https://www.toastmasters.org/Find-a-Club/01009147'
+      'https://www.toastmasters.org/Find-a-Club/09999931'
     )
   })
 
   it('never carries a meeting ID or passcode', () => {
     const info = buildClubMeetingInfo(PASSCODE_IN_STREET)
     const serialised = JSON.stringify(info)
-    expect(serialised).not.toContain('829949991')
-    expect(serialised).not.toContain('826900')
+    expect(serialised).not.toContain('999999999')
+    expect(serialised).not.toContain('987654')
     expect(serialised).not.toMatch(/passcode|mtgid/i)
     // A plain mention of Zoom with no link is not a way in, so it stays.
     expect(info?.schedule).toBe('Thursday · 7:00PM-8:00PM Zoom opens at 6:45pm')
@@ -295,13 +294,13 @@ describe('buildClubMeetingInfo — never a meeting link (#1879)', () => {
   it('drops a scheme-less meeting link too', () => {
     const info = buildClubMeetingInfo({
       ...LIVE_SHAPE,
-      address: { ...LIVE_SHAPE.address, street: 'zoom.us/j/877614736' },
+      address: { ...LIVE_SHAPE.address, street: 'zoom.us/j/999999998' },
     })
     expect(info?.place).toBe('Kingston, ON, Canada')
   })
 
   it('keeps an address that only mentions online meetings in words', () => {
-    // Live D61 values (clubs 676481, 5833, 654417): no link, nothing to join.
+    // Live D61 values (shapes only): no link, nothing to join.
     for (const city of [
       'Zoom Only',
       'Virtual, Note: Currently meeting with zoom.',
@@ -319,15 +318,16 @@ describe('buildClubMeetingInfo — never a meeting link (#1879)', () => {
 
 /**
  * #2069 — a scheme-less, shortened meeting link. Club 913's `address.street`
- * in snapshots/2026-10-14/district_201.json on prod (read 2026-10-15) is a
+ * is a
  * "Zoom Link:" label, a bit.ly link, then the street. Link redacted, house
  * number 9s. Already-published files carry it, so the builder must drop it
  * even after the collector stops writing it.
  */
+const CLUB_913_STREET = '9999 Example Ave'
 const CLUB_913 = {
   clubId: '913',
   address: {
-    street: 'Zoom Link: bit.ly/REDACTED913, 9999 Example Ave',
+    street: `Zoom Link: bit.ly/REDACTED913, ${CLUB_913_STREET}`,
     city: 'Culver City',
     region: 'CA',
     postalCode: '99999',
@@ -352,7 +352,7 @@ const SCHEMELESS_LINKS = [
 ]
 
 describe('buildClubMeetingInfo — no meeting credential in the place (#2157)', () => {
-  // D02 club 7893475 typed its passcode into its city (value redacted).
+  // A club typed its passcode into its city (value redacted).
   it('keeps the city and drops the passcode typed into it', () => {
     const info = buildClubMeetingInfo({
       ...CLUB_913,
@@ -375,14 +375,15 @@ describe('buildClubMeetingInfo — no link of any kind in the place (#2069)', ()
   it("drops club 913's label, link and street", () => {
     const info = buildClubMeetingInfo(CLUB_913)
     expect(info?.place).toBe('Culver City, CA, United States')
-    expect(JSON.stringify(info)).not.toMatch(/bit\.ly|zoom link|Overland/i)
+    expect(JSON.stringify(info)).not.toMatch(/bit\.ly|zoom link/i)
+    expect(JSON.stringify(info)).not.toContain(CLUB_913_STREET)
   })
 
   it('keeps the attendance mode when a street is left after the link', () => {
     expect(buildClubMeetingInfo(CLUB_913)?.mode).toBe('Online or hybrid')
   })
 
-  it('drops the street after a Zoom link too (D201 28675725 shape)', () => {
+  it('drops the street after a Zoom link too (D201 99999933 shape)', () => {
     const info = buildClubMeetingInfo({
       ...LIVE_SHAPE,
       address: {
@@ -513,7 +514,7 @@ describe('meetingWhen (#2174)', () => {
 
 /**
  * #2247 — TI's Find-a-Club API sends literal "?" bytes where a club typed
- * CJK text (raw response for D88 06513503: `"MeetingTime":"??2:30-??4:30"`,
+ * CJK text (raw response for D88 99999936: `"MeetingTime":"??2:30-??4:30"`,
  * `"MeetingDay":"???"`). The text is gone upstream. Ron (2026-10-24): never
  * show or parse it; say it is not readable and point to toastmasters.org.
  * Fixtures are the four prod values from the 2026-10-21 census.
@@ -551,8 +552,8 @@ describe('isUnreadableFacText (#2247)', () => {
 })
 
 describe('buildClubMeetingInfo — unreadable meeting text (#2247)', () => {
-  const D88_06513503 = {
-    clubId: '06513503',
+  const D88_99999936 = {
+    clubId: '99999936',
     meetingDay: '???',
     meetingTime: '??2:30-??4:30',
     allowsVirtualAttendance: false,
@@ -560,7 +561,7 @@ describe('buildClubMeetingInfo — unreadable meeting text (#2247)', () => {
   }
 
   it('never renders the "?" text and says the time is not readable', () => {
-    const info = buildClubMeetingInfo(D88_06513503)
+    const info = buildClubMeetingInfo(D88_99999936)
     expect(info).not.toBeNull()
     expect(info?.schedule).toBeNull()
     expect(info?.scheduleNote).toBe(UNREADABLE_SCHEDULE_NOTE)
@@ -569,7 +570,7 @@ describe('buildClubMeetingInfo — unreadable meeting text (#2247)', () => {
     )
     expect(JSON.stringify(info)).not.toContain('??')
     expect(info?.contactUrl).toBe(
-      'https://www.toastmasters.org/Find-a-Club/06513503'
+      'https://www.toastmasters.org/Find-a-Club/99999936'
     )
   })
 
@@ -620,7 +621,7 @@ describe('buildClubMeetingInfo — unreadable meeting text (#2247)', () => {
   })
 
   it('meetingWhen gives the note instead of the "?" text', () => {
-    expect(meetingWhen(D88_06513503)).toBe(UNREADABLE_SCHEDULE_NOTE)
+    expect(meetingWhen(D88_99999936)).toBe(UNREADABLE_SCHEDULE_NOTE)
     expect(meetingWhen({ meetingDay: '??', meetingTime: '7:00 pm' })).toBe(
       '7:00 pm · day not readable — see toastmasters.org'
     )
@@ -631,17 +632,17 @@ describe('buildClubMeetingInfo — unreadable meeting text (#2247)', () => {
 })
 
 /**
- * #2268 — the same "?" loss reaches addresses. D88 06513503 on the wire
- * (prod snapshot 2026-10-23, district_88_analytics.json): street
- * "1????31 Xishiku,Xic", city "??", region "BJ". Ron (2026-10-24): decide
+ * #2268 — the same "?" loss reaches addresses. D88 99999936 on the wire
+ * (a made-up copy of the shape): street
+ * "1????31 Example,Xic", city "??", region "BJ". Ron (2026-10-24): decide
  * per comma-separated part — drop what the #2247 rule calls unreadable
  * (a "?"-run word such as "1????31" too), keep the rest, and say so.
  */
 describe('buildClubMeetingInfo — unreadable address (#2268)', () => {
-  const D88_06513503 = {
-    clubId: '06513503',
+  const D88_99999936 = {
+    clubId: '99999936',
     address: {
-      city: '1????31 Xishiku,Xic',
+      city: '1????31 Example,Xic',
       region: 'BJ',
       country: 'China',
     },
@@ -649,8 +650,8 @@ describe('buildClubMeetingInfo — unreadable address (#2268)', () => {
   }
 
   it('keeps the readable parts and says the address is partly lost', () => {
-    const info = buildClubMeetingInfo(D88_06513503)
-    expect(info?.place).toBe('Xishiku, Xic, BJ, China')
+    const info = buildClubMeetingInfo(D88_99999936)
+    expect(info?.place).toBe('Example, Xic, BJ, China')
     expect(info?.placeNote).toBe(UNREADABLE_PARTIAL_ADDRESS_NOTE)
     expect(UNREADABLE_PARTIAL_ADDRESS_NOTE).toBe(
       'address partly not readable — see toastmasters.org'

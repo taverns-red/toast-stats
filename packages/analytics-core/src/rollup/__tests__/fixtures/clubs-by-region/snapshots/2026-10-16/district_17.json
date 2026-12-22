@@ -19,8 +19,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.94155,
-          "lng": 115.84046
+          "lat": -31.942,
+          "lng": 115.84
         },
         "address": {
           "city": "West Leederville",
@@ -41,8 +41,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.95498,
-          "lng": 115.85278
+          "lat": -31.955,
+          "lng": 115.853
         },
         "address": {
           "city": "Perth",
@@ -63,8 +63,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.9544,
-          "lng": 115.85484
+          "lat": -31.954,
+          "lng": 115.855
         },
         "address": {
           "city": "Perth",
@@ -85,8 +85,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.99663,
-          "lng": 115.86331
+          "lat": -31.997,
+          "lng": 115.863
         },
         "address": {
           "city": "Perth",
@@ -107,8 +107,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.95597,
-          "lng": 115.85898
+          "lat": -31.956,
+          "lng": 115.859
         },
         "address": {
           "city": "Perth",
@@ -129,8 +129,8 @@
         "clubStatus": "Low",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.95201,
-          "lng": 115.85823
+          "lat": -31.952,
+          "lng": 115.858
         },
         "address": {
           "city": "Perth",
@@ -151,8 +151,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.9571,
-          "lng": 115.86485
+          "lat": -31.957,
+          "lng": 115.865
         },
         "address": {
           "city": "Perth",
@@ -173,8 +173,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.95301,
-          "lng": 115.85597
+          "lat": -31.953,
+          "lng": 115.856
         },
         "address": {
           "city": "Perth",
@@ -195,8 +195,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.95539,
-          "lng": 115.8605
+          "lat": -31.955,
+          "lng": 115.861
         },
         "address": {
           "city": "PERTH",
@@ -217,8 +217,8 @@
         "clubStatus": "Low",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.95318,
-          "lng": 115.86201
+          "lat": -31.953,
+          "lng": 115.862
         },
         "address": {
           "city": "Perth",
@@ -239,7 +239,7 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.98545,
+          "lat": -31.985,
           "lng": 115.822
         },
         "address": {
@@ -261,8 +261,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.95519,
-          "lng": 115.8566
+          "lat": -31.955,
+          "lng": 115.857
         },
         "address": {
           "city": "Perth ",
@@ -283,8 +283,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.97435,
-          "lng": 115.81926
+          "lat": -31.974,
+          "lng": 115.819
         },
         "address": {
           "city": "Crawley",
@@ -305,8 +305,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.95185,
-          "lng": 115.85047
+          "lat": -31.952,
+          "lng": 115.85
         },
         "address": {
           "city": "Perth",
@@ -327,8 +327,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.98042,
-          "lng": 115.90086
+          "lat": -31.98,
+          "lng": 115.901
         },
         "address": {
           "city": "Victoria Park",
@@ -349,8 +349,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.99647,
-          "lng": 115.86421
+          "lat": -31.996,
+          "lng": 115.864
         },
         "address": {
           "city": "Como",
@@ -371,8 +371,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.99778,
-          "lng": 115.90377
+          "lat": -31.998,
+          "lng": 115.904
         },
         "address": {
           "city": " East Victoria Park",
@@ -393,8 +393,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.98873,
-          "lng": 115.90552
+          "lat": -31.989,
+          "lng": 115.906
         },
         "address": {
           "city": "East Victoria Park",
@@ -415,8 +415,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.98876,
-          "lng": 115.90546
+          "lat": -31.989,
+          "lng": 115.905
         },
         "address": {
           "city": "Perth",
@@ -437,8 +437,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.98796,
-          "lng": 115.86626
+          "lat": -31.988,
+          "lng": 115.866
         },
         "address": {
           "city": "South Perth",
@@ -459,8 +459,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.86096,
-          "lng": 115.75997
+          "lat": -31.861,
+          "lng": 115.76
         },
         "address": {
           "city": "North Beach",
@@ -481,8 +481,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.79404,
-          "lng": 115.79844
+          "lat": -31.794,
+          "lng": 115.798
         },
         "address": {
           "city": "Woodvale ",
@@ -503,8 +503,8 @@
         "clubStatus": "Low",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.84338,
-          "lng": 115.80768
+          "lat": -31.843,
+          "lng": 115.808
         },
         "address": {
           "city": "Warwick",
@@ -525,8 +525,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.73985,
-          "lng": 115.73943
+          "lat": -31.74,
+          "lng": 115.739
         },
         "address": {
           "city": "Currambine",
@@ -547,8 +547,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.67519,
-          "lng": 115.70491
+          "lat": -31.675,
+          "lng": 115.705
         },
         "address": {
           "city": "Mindarie",
@@ -569,7 +569,7 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.96318,
+          "lat": -31.963,
           "lng": 115.779
         },
         "address": {
@@ -591,8 +591,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.8953,
-          "lng": 115.77464
+          "lat": -31.895,
+          "lng": 115.775
         },
         "address": {
           "city": "Doubleview",
@@ -613,8 +613,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.94806,
-          "lng": 115.85973
+          "lat": -31.948,
+          "lng": 115.86
         },
         "address": {
           "city": "Northbridge  ",
@@ -635,8 +635,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.91802,
-          "lng": 115.83624
+          "lat": -31.918,
+          "lng": 115.836
         },
         "address": {
           "city": "Mount Hawthorn",
@@ -657,8 +657,8 @@
         "clubStatus": "Low",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.95066,
-          "lng": 115.82007
+          "lat": -31.951,
+          "lng": 115.82
         },
         "address": {
           "city": "Subiaco",
@@ -679,8 +679,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.91684,
-          "lng": 115.88679
+          "lat": -31.917,
+          "lng": 115.887
         },
         "address": {
           "city": "Bayswater",
@@ -701,8 +701,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.92811,
-          "lng": 115.89134
+          "lat": -31.928,
+          "lng": 115.891
         },
         "address": {
           "city": "Maylands  ",
@@ -723,8 +723,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.92794,
-          "lng": 115.89133
+          "lat": -31.928,
+          "lng": 115.891
         },
         "address": {
           "city": "Maylands",
@@ -745,8 +745,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.95186,
-          "lng": 115.85474
+          "lat": -31.952,
+          "lng": 115.855
         },
         "address": {
           "city": "Perth",
@@ -767,8 +767,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.9317,
-          "lng": 115.85577
+          "lat": -31.932,
+          "lng": 115.856
         },
         "address": {
           "city": "North Perth",
@@ -789,8 +789,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.95067,
-          "lng": 115.82007
+          "lat": -31.951,
+          "lng": 115.82
         },
         "address": {
           "city": "Subiaco, Western Australia",
@@ -811,8 +811,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.96092,
-          "lng": 115.93502
+          "lat": -31.961,
+          "lng": 115.935
         },
         "address": {
           "city": "Cloverdale",
@@ -833,8 +833,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.89008,
-          "lng": 116.00696
+          "lat": -31.89,
+          "lng": 116.007
         },
         "address": {
           "city": "Midland",
@@ -855,8 +855,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.90419,
-          "lng": 115.94973
+          "lat": -31.904,
+          "lng": 115.95
         },
         "address": {
           "city": "PERTH",
@@ -877,8 +877,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.87769,
-          "lng": 115.8899
+          "lat": -31.878,
+          "lng": 115.89
         },
         "address": {
           "city": "Noranda",
@@ -899,8 +899,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.78372,
-          "lng": 115.96468
+          "lat": -31.784,
+          "lng": 115.965
         },
         "address": {
           "city": "Ellenbrook",
@@ -921,8 +921,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -32.08306,
-          "lng": 115.92244
+          "lat": -32.083,
+          "lng": 115.922
         },
         "address": {
           "city": "Canning Vale",
@@ -943,8 +943,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -32.05618,
-          "lng": 115.92149
+          "lat": -32.056,
+          "lng": 115.921
         },
         "address": {
           "city": "CANNING VALE",
@@ -965,8 +965,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -32.11166,
-          "lng": 115.93484
+          "lat": -32.112,
+          "lng": 115.935
         },
         "address": {
           "city": "Harrisdale",
@@ -987,8 +987,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -32.04025,
-          "lng": 115.8677
+          "lat": -32.04,
+          "lng": 115.868
         },
         "address": {
           "city": "Rossmoyne",
@@ -1009,8 +1009,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.95184,
-          "lng": 115.8587
+          "lat": -31.952,
+          "lng": 115.859
         },
         "address": {
           "city": "Perth",
@@ -1031,8 +1031,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -32.05135,
-          "lng": 115.75074
+          "lat": -32.051,
+          "lng": 115.751
         },
         "address": {
           "city": "Perth",
@@ -1054,7 +1054,7 @@
         "cspSubmitted": true,
         "coordinates": {
           "lat": -32.027,
-          "lng": 115.76282
+          "lng": 115.763
         },
         "address": {
           "city": "Perth",
@@ -1075,8 +1075,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -32.01406,
-          "lng": 115.8387
+          "lat": -32.014,
+          "lng": 115.839
         },
         "address": {
           "city": "Applecross",
@@ -1097,8 +1097,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -32.05422,
-          "lng": 115.74827
+          "lat": -32.054,
+          "lng": 115.748
         },
         "address": {
           "city": "Fremantle",
@@ -1119,8 +1119,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -32.52912,
-          "lng": 115.7519
+          "lat": -32.529,
+          "lng": 115.752
         },
         "address": {
           "city": "Mandurah",
@@ -1141,8 +1141,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -32.28314,
-          "lng": 115.76064
+          "lat": -32.283,
+          "lng": 115.761
         },
         "address": {
           "city": "Hillman",
@@ -1163,8 +1163,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -32.52931,
-          "lng": 115.75549
+          "lat": -32.529,
+          "lng": 115.755
         },
         "address": {
           "city": "Mandurah",
@@ -1185,8 +1185,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.95701,
-          "lng": 115.86478
+          "lat": -31.957,
+          "lng": 115.865
         },
         "address": {
           "city": "Perth",
@@ -1207,8 +1207,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -33.32741,
-          "lng": 115.63609
+          "lat": -33.327,
+          "lng": 115.636
         },
         "address": {
           "city": "Bunbury",
@@ -1229,8 +1229,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -33.84715,
-          "lng": 116.05753
+          "lat": -33.847,
+          "lng": 116.058
         },
         "address": {
           "city": "Greenbushes ",
@@ -1251,8 +1251,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -33.65214,
-          "lng": 115.34483
+          "lat": -33.652,
+          "lng": 115.345
         },
         "address": {
           "city": "Busselton",
@@ -1273,8 +1273,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -30.74613,
-          "lng": 121.46761
+          "lat": -30.746,
+          "lng": 121.468
         },
         "address": {
           "city": "Kalgoorlie",
@@ -1295,8 +1295,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -33.5713,
-          "lng": 115.82446
+          "lat": -33.571,
+          "lng": 115.824
         },
         "address": {
           "city": "Donnybrook",
@@ -1317,8 +1317,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -32.06493,
-          "lng": 115.85397
+          "lat": -32.065,
+          "lng": 115.854
         },
         "address": {
           "city": "Bull Creek",
@@ -1339,8 +1339,8 @@
         "clubStatus": "Low",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -31.95285,
-          "lng": 115.85731
+          "lat": -31.953,
+          "lng": 115.857
         },
         "address": {
           "city": "Perth",
@@ -1361,8 +1361,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -32.04895,
-          "lng": 115.89609
+          "lat": -32.049,
+          "lng": 115.896
         },
         "address": {
           "city": "Willetton",
@@ -1383,8 +1383,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": -32.06376,
-          "lng": 115.85555
+          "lat": -32.064,
+          "lng": 115.856
         },
         "address": {
           "city": "Bull Creek",

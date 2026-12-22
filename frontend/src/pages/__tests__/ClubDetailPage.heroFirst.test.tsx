@@ -99,7 +99,7 @@ vi.mock('../../hooks/useDistrictAnalytics', () => ({
 }))
 
 /** The snapshot's transformed club record — the real shape of
- *  `district_61.json` → `data.clubs[]` (prod 2026-10-11, 90 Elgin). */
+ *  `district_61.json` → `data.clubs[]` (a made-up club in the published shape). */
 const snapshotClub = {
   clubId: '9999920',
   clubName: '90 Elgin Toastmasters',
