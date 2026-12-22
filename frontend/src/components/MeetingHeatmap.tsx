@@ -7,6 +7,8 @@ import {
   entriesInSlot,
   describeMeetingEntry,
   meetingFilterToken,
+  isPlaceClub,
+  PLACE_LABEL,
   slotKey,
   type MeetingClub,
   type MeetingMode,
@@ -20,6 +22,7 @@ import {
   MeetingModeSwitch,
   MeetingTable,
 } from './meetings/MeetingHeatmapParts'
+import { MeetingPlaceNote } from './meetings/MeetingPlaceNote'
 import {
   clubsText,
   isSlot,
@@ -86,6 +89,7 @@ export const MeetingHeatmap: React.FC<MeetingHeatmapProps> = ({
         totalClubs={map.totalClubs}
         inPerson={map.inPerson}
         onlineCapable={map.onlineCapable}
+        withPlace={map.placeClubs > 0}
         unknown={
           map.unknown.length > 0 ? (
             <Link
@@ -110,6 +114,11 @@ export const MeetingHeatmap: React.FC<MeetingHeatmapProps> = ({
         mode={mode}
         monthName={month ? monthName(month) : null}
       >
+        <MeetingPlaceNote
+          mode={mode}
+          counted={map.placeClubs}
+          leftOut={map.placeLeftOut}
+        />
         {map.modeNotStated.length > 0 && (
           <>
             {' '}
@@ -255,6 +264,9 @@ const SelectionPanel: React.FC<{
                   .map(describeMeetingEntry)
                   .join('; ')}
               </span>
+              {isPlaceClub(c) && (
+                <span className="meetings-selection__meta">{PLACE_LABEL}</span>
+              )}
               <span className="meetings-selection__meta">
                 {[c.divisionName, c.areaName].filter(Boolean).join(' · ')}
               </span>

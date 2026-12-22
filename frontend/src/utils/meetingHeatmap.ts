@@ -24,9 +24,10 @@
  * Privacy: only the parsed fields are read. Never the free-text day, time or
  * location, never a link, email or phone.
  */
-import type {
-  MeetingScheduleEntry,
-  MeetingWeekday,
+import {
+  isPlaceMaybeOnline,
+  type MeetingScheduleEntry,
+  type MeetingWeekday,
 } from '@taverns-red/shared-contracts'
 import { HOLIDAY_NOTE, describeSeason, entryMeetsIn } from './meetingSeason'
 
@@ -64,7 +65,12 @@ export interface MeetingClub {
   areaId?: string
   areaName?: string
   meetingSchedule?: MeetingScheduleEntry[] | null
+  meetingFormat?: 'in-person' | 'online' | 'hybrid'
+  allowsVirtualAttendance?: boolean
+  namesMeetingPlace?: boolean
 }
+
+export const PLACE_LABEL = 'Has a meeting place, may also meet online'
 
 /** A cell: weekday and start hour (0–23), or `null` = time not stated. */
 export interface MeetingSlot {
@@ -96,8 +102,12 @@ export interface MeetingHeatmap {
   outOfSeason: MeetingClub[]
   /** Clubs with an online or hybrid meeting. */
   onlineCapable: number
-  /** Clubs with an in-person or hybrid meeting. */
+  /** Clubs with an in-person or hybrid meeting, plus `placeClubs`. */
   inPerson: number
+  /** Scheduled clubs labelled {@link PLACE_LABEL} (#3458). */
+  placeClubs: number
+  /** Those of them the Online view leaves out in this month. */
+  placeLeftOut: number
   /** Weekdays where no club (in this mode) starts 17:00–21:59. */
   eveningGaps: MeetingWeekday[]
 }
@@ -124,6 +134,27 @@ export function entryHour(e: MeetingScheduleEntry): number | null {
 const schedule = (c: MeetingClub): MeetingScheduleEntry[] =>
   Array.isArray(c.meetingSchedule) ? c.meetingSchedule : []
 
+/**
+ * A meeting place and maybe online, with no meeting already stated as in
+ * person: the same clubs `countMeetingSlots` counts apart, so a district's
+ * grid matches its region's (meetingPlace.test.ts).
+ */
+export const isPlaceClub = (c: MeetingClub): boolean =>
+  isPlaceMaybeOnline(c) &&
+  !schedule(c).some(e => entryMatchesMode(e, 'in-person'))
+
+/** The In person view also takes a place club's unstated meetings. */
+const clubEntryMatches = (
+  c: MeetingClub,
+  e: MeetingScheduleEntry,
+  mode: MeetingMode
+): boolean =>
+  entryMatchesMode(e, mode) ||
+  (mode === 'in-person' && e.mode === undefined && isPlaceClub(c))
+
+const statesNoMode = (c: MeetingClub): boolean =>
+  schedule(c).every(e => e.mode === undefined)
+
 /** The club's meetings that run in the viewed month. */
 const inSeason = (c: MeetingClub, month: Month): MeetingScheduleEntry[] =>
   schedule(c).filter(e => entryMeetsIn(e, month))
@@ -132,11 +163,14 @@ const isOutOfSeason = (c: MeetingClub, month: Month) =>
   schedule(c).length > 0 && inSeason(c, month).length === 0
 
 const entryInSlot = (
+  c: MeetingClub,
   e: MeetingScheduleEntry,
   slot: MeetingSlot,
   mode: MeetingMode
 ) =>
-  e.day === slot.day && entryHour(e) === slot.hour && entryMatchesMode(e, mode)
+  e.day === slot.day &&
+  entryHour(e) === slot.hour &&
+  clubEntryMatches(c, e, mode)
 
 /** Weekdays where no club starts 17:00–21:59 in a [day][hour] grid. */
 export function eveningGapsOf(
@@ -162,6 +196,8 @@ export function buildMeetingHeatmap(
   let scheduled = 0
   let onlineCapable = 0
   let inPerson = 0
+  let placeClubs = 0
+  let placeLeftOut = 0
 
   for (const club of clubs) {
     const entries = schedule(club)
@@ -171,16 +207,18 @@ export function buildMeetingHeatmap(
     }
     scheduled++
     if (entries.some(e => entryMatchesMode(e, 'online'))) onlineCapable++
-    if (entries.some(e => entryMatchesMode(e, 'in-person'))) inPerson++
+    const place = isPlaceClub(club)
+    if (place) placeClubs++
+    if (place || entries.some(e => entryMatchesMode(e, 'in-person'))) inPerson++
     const meeting = inSeason(club, month)
     if (meeting.length === 0) {
       outOfSeason.push(club)
       continue
     }
-    if (mode !== 'all' && entries.every(e => e.mode === undefined))
-      modeNotStated.push(club)
+    if (place && statesNoMode(club)) placeLeftOut++
+    else if (mode !== 'all' && statesNoMode(club)) modeNotStated.push(club)
     for (const e of meeting) {
-      if (!entryMatchesMode(e, mode)) continue
+      if (!clubEntryMatches(club, e, mode)) continue
       const d = WEEKDAYS.indexOf(e.day)
       if (d < 0) continue
       const h = entryHour(e)
@@ -203,6 +241,8 @@ export function buildMeetingHeatmap(
     outOfSeason,
     onlineCapable,
     inPerson,
+    placeClubs,
+    placeLeftOut,
     eveningGaps,
   }
 }
@@ -224,7 +264,7 @@ export function clubsInSlot<C extends MeetingClub>(
   month?: Month
 ): C[] {
   return clubs
-    .filter(c => inSeason(c, month).some(e => entryInSlot(e, slot, mode)))
+    .filter(c => inSeason(c, month).some(e => entryInSlot(c, e, slot, mode)))
     .sort(byName)
 }
 
@@ -246,7 +286,8 @@ export function clubsForSelection<C extends MeetingClub>(
           .filter(
             c =>
               inSeason(c, month).length > 0 &&
-              schedule(c).every(e => e.mode === undefined)
+              statesNoMode(c) &&
+              !isPlaceClub(c)
           )
           .sort(byName)
   return clubsInSlot(clubs, selection, mode, month)
@@ -259,7 +300,7 @@ export function entriesInSlot(
   mode: MeetingMode,
   month?: Month
 ): MeetingScheduleEntry[] {
-  return inSeason(club, month).filter(e => entryInSlot(e, slot, mode))
+  return inSeason(club, month).filter(e => entryInSlot(club, e, slot, mode))
 }
 
 const pad = (h: number) => String(h).padStart(2, '0')
@@ -332,7 +373,7 @@ export function matchesMeetingFilter(
     e =>
       e.day === f.day &&
       (f.hour === undefined || entryHour(e) === f.hour) &&
-      entryMatchesMode(e, f.mode)
+      clubEntryMatches(club, e, f.mode)
   )
 }
 

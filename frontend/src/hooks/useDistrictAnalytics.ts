@@ -103,6 +103,9 @@ export interface ClubTrend {
    * (#1796) counts such a club as "unknown", never drops it.
    */
   meetingSchedule?: MeetingScheduleEntry[] | null
+  meetingFormat?: 'in-person' | 'online' | 'hybrid'
+  /** The listing names a meeting place (#3458). */
+  namesMeetingPlace?: boolean
   /**
    * #2160 / #2174 — the club meets only online (FAC virtual attendance and
    * every parsed meeting online; hybrid clubs are not flagged). It keeps its

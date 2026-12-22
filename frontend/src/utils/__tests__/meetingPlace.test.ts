@@ -82,24 +82,33 @@ describe('the district heatmap', () => {
 
 describe('the region and world heatmaps', () => {
   const view = parseMeetingTimes(recorded) as MeetingTimesView
-  const districts = scopeMeetingTimes(view, { kind: 'world' }).districts
+  const raw = structuredClone(recorded) as unknown as {
+    districts: Record<
+      string,
+      {
+        modes: Record<string, { modeNotStated: number }>
+        placeMaybeOnline?: unknown
+      }
+    >
+  }
+  const first = Object.values(raw.districts)[0]!
+  // As published, the mode views still count these two as not stating a mode.
+  first.modes['in-person']!.modeNotStated += 2
+  first.modes['online']!.modeNotStated += 2
+  const world = (value: unknown) =>
+    scopeMeetingTimes(parseMeetingTimes(value)!, { kind: 'world' }).districts
+  const districts = world(structuredClone(raw))
   const counts = view.districts[0]!.modes.all.counts.map(row =>
     row.map(() => 0)
   )
   counts[0]![19] = 2
-  const raw = structuredClone(recorded) as unknown as {
-    districts: Record<string, Record<string, unknown>>
-  }
-  const [firstId] = Object.keys(raw.districts)
-  raw.districts[firstId!]!['placeMaybeOnline'] = {
+  first.placeMaybeOnline = {
     clubs: 3,
     modeNotStated: 2,
     counts,
     noTime: [0, 0, 0, 0, 0, 0, 0],
   }
-  const added = scopeMeetingTimes(parseMeetingTimes(raw)!, {
-    kind: 'world',
-  }).districts
+  const added = world(raw)
 
   it('adds the separate count and cells to In person', () => {
     const before = aggregateMeetingTimes(districts, 'in-person')
