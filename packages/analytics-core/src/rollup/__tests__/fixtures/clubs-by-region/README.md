@@ -37,3 +37,6 @@ computed from these bytes.
   - `packages/shared-contracts/src/__tests__/__fixtures__/recorded-clubs-by-region.json`:
     the club's `h` from `v` to `i` (two shard rows and its world point), and
     Region 05's health counts as above.
+- #3593 (2026-12-21): the builder publishes coordinates to 3 decimals, so the
+  `lat`/`lng` values in `recorded-clubs-by-region.json` (shard rows, top lists
+  and world points) were rounded. The input district files are unchanged.

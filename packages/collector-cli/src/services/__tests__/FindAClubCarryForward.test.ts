@@ -31,6 +31,7 @@ import {
 } from '../FindAClubCarryForward.js'
 import { mergeFacIntoSnapshot } from '../FindAClubMerger.js'
 import type { DistrictSnapshot } from '../../types/findAClub.js'
+import { parseCoordinates } from '@taverns-red/shared-contracts'
 
 type Row = Record<string, unknown>
 
@@ -64,22 +65,26 @@ function stripped(snap: DistrictSnapshot): DistrictSnapshot {
 /**
  * The fixture as today's FAC parse would write it. Prod's 2026-10-10 merge
  * kept a trailing space in club 9560's city ("Kingston "); scrubFacText
- * (#2157, later) trims it. That trim is the only difference, so the carried
- * snapshot is checked against this, not against the raw fixture.
+ * (#2157, later) trims it, and coordinates are rounded (#3593). Those are the
+ * only differences, so the carried snapshot is checked against this, not against the raw fixture.
  */
 function freshlyScrubbed(snap: DistrictSnapshot): DistrictSnapshot {
   const out = clone(snap)
   for (const key of ['clubs', 'clubPerformance'] as const) {
     for (const r of rows(out, key)) {
       const a = r['address'] as Row | undefined
-      if (a && typeof a['city'] === 'string') a['city'] = a['city'].trim()
+      const at = parseCoordinates(r['coordinates'])
+      if (at) r['coordinates'] = at
+      if (!a) continue
+      delete a['street'] // #3593
+      if (typeof a['city'] === 'string') a['city'] = a['city'].trim()
     }
   }
   return out
 }
 
 describe('the fixture', () => {
-  it('differs from its fresh-scrubbed form only by the city trim', () => {
+  it('differs from its fresh form only by city trim, street and rounding', () => {
     expect(rows(ENRICHED, 'clubs')[1]!['address']).toMatchObject({
       city: 'Kingston ',
     })
@@ -93,6 +98,18 @@ describe('the fixture', () => {
     )
     expect(rows(ENRICHED, 'clubs')[0]!['clubId']).toBe('3045')
     expect(rows(ENRICHED, 'clubs')[0]!['coordinates']).toBeDefined()
+  })
+})
+
+describe('carried coordinates (#3593)', () => {
+  it('rounds a point published unrounded before to 3 decimals', () => {
+    const prior = structuredClone(ENRICHED)
+    const id = rows(prior, 'clubs')[0]!['clubId']
+    rows(prior, 'clubs')[0]!['coordinates'] = { lat: 44.23456, lng: -76.48765 }
+    const out = carryForwardFac(stripped(ENRICHED), prior).snapshot
+    expect(
+      rows(out, 'clubs').find(c => c['clubId'] === id)!['coordinates']
+    ).toEqual({ lat: 44.235, lng: -76.488 })
   })
 })
 
@@ -129,7 +146,7 @@ describe('carryForwardFac', () => {
     const out = carryForwardFac(rebuilt, ENRICHED).snapshot
     expect(rows(out, 'clubs')[0]!['membershipCount']).toBe(99)
     expect(rows(out, 'clubs')[0]!['coordinates']).toEqual(
-      rows(ENRICHED, 'clubs')[0]!['coordinates']
+      rows(freshlyScrubbed(ENRICHED), 'clubs')[0]!['coordinates']
     )
     expect(rows(out, 'clubPerformance')[0]!['Active Members']).toBe('99')
     expect(rows(out, 'clubPerformance')[0]!['meetingDay']).toBe(
@@ -243,7 +260,6 @@ describe('carryForwardFac — carried text is scrubbed like fresh FAC (#2157, #2
     const club = rows(out, 'clubs')[0]!
     const address = club['address'] as Row
     const texts = [
-      address['street'],
       address['city'],
       club['meetingTime'],
       rows(out, 'clubPerformance')[0]!['meetingDay'],
@@ -254,8 +270,8 @@ describe('carryForwardFac — carried text is scrubbed like fresh FAC (#2157, #2
       expect(containsPlaceSecret(text as string), String(text)).toBe(false)
       expect(text as string).not.toMatch(/555-01|482913|123456/)
     }
-    // The public part stays.
-    expect(address['street']).toContain('790 Edgar Street')
+    // The public part stays; the street never does (#3593).
+    expect(address).not.toHaveProperty('street')
     expect(address['city']).toContain('Kingston')
     // #3460 — a Location is not carried at all, scrubbed or not.
     expect(club).not.toHaveProperty('location')

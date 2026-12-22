@@ -710,6 +710,8 @@ describe('ClubHealthAnalyticsModule', () => {
       expect(out?.charterDate).toBe('1987-02-15')
       expect(out?.coordinates).toEqual({ lat: 45.42, lng: -75.69 })
       expect(out?.address?.city).toBe('Ottawa')
+      // #3593: a district file written earlier still holds the street.
+      expect(out?.address).not.toHaveProperty('street')
       // #2026: contact fields stay out of the promoted analytics JSON.
       expect(out).not.toHaveProperty('email')
       expect(out).not.toHaveProperty('phone')
@@ -742,8 +744,8 @@ describe('ClubHealthAnalyticsModule', () => {
       expect(byId.get('28675595')?.meetsOnline).toBe(true)
       // Split rollout: the pin stays until the frontend hides online pins.
       expect(byId.get('28675595')?.coordinates).toEqual({
-        lat: 41.8526,
-        lng: -72.6437,
+        lat: 41.853,
+        lng: -72.644,
       })
       expect(byId.get('315')).not.toHaveProperty('meetsOnline')
     })

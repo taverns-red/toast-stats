@@ -28,11 +28,7 @@ import {
   type ScrapedRecordAddress,
   type MeetingScheduleEntry,
 } from '@taverns-red/shared-contracts'
-import {
-  parseMeetingSchedule,
-  scrubFacStreet,
-  scrubFacText,
-} from './FacMeetingSchedule.js'
+import { parseMeetingSchedule, scrubFacText } from './FacMeetingSchedule.js'
 
 const TI_HQ_LATITUDE = 39.6478
 const TI_HQ_LONGITUDE = -104.9878
@@ -290,9 +286,8 @@ export function normaliseTiClub(club: TiClub): ClubEnrichment | null {
   if (coords) result.coordinates = coords
 
   const address: ClubEnrichment['address'] = {}
-  // #2069 — Street is free text: a club may type its meeting link there.
-  const street = scrubFacStreet(club.Address?.Street)
-  if (street) address.street = street
+  // #3593 — the Street is never kept: clubs type home addresses there, in
+  // forms no rule catches. Enforced by streetNotPublished.test.ts.
   // #2157 — City, region and postal code are free text as well: D02 club
   // 7893475 typed its meeting passcode into its City.
   const city = scrubFacText(club.Address?.City)

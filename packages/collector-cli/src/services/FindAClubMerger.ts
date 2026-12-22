@@ -38,6 +38,7 @@ import {
   meetsOnlyOnline,
   normalizeClubId,
   omitClubContactFields,
+  parseCoordinates,
   resolveClubLocations,
 } from '@taverns-red/shared-contracts'
 import {
@@ -220,18 +221,18 @@ export function mergeFacIntoSnapshot(
       ...snapshot,
       data: {
         ...snapshot.data,
-        // #2026: no row keeps a contact email/phone, a legacy one included.
-        // No stale free-text location either, matched or not. Enforced by
-        // FindAClubMerger.test.ts (#3472).
+        // No row keeps a contact email/phone, a free-text location or a
+        // street, matched or not, a legacy one included. Enforced by
+        // FindAClubMerger.test.ts and streetNotPublished.test.ts.
         clubPerformance: enrichedClubs.map(r =>
-          withoutLocation(omitClubContactFields(r))
+          withRoundedPoint(withoutPlaceText(omitClubContactFields(r)))
         ),
         // Only spread .clubs[] back when we actually had one to enrich.
         // Undefined when the snapshot lacked the parsed array (older
         // shape) so we don't fabricate it.
         ...(enrichedParsedClubs !== undefined && {
           clubs: enrichedParsedClubs.map(r =>
-            withoutLocation(omitClubContactFields(r))
+            withRoundedPoint(withoutPlaceText(omitClubContactFields(r)))
           ),
         }),
         prospectiveClubs,
@@ -260,16 +261,33 @@ function withoutStalePoint<T extends Record<string, unknown>>(
 }
 
 /**
- * The row without a free-text `location`: the merge writes none, so one on
- * the target row is stale, and published text can name people. Enforced by
- * FindAClubMerger.test.ts (#3472).
+ * The row's point at the published precision. A row with no FAC match keeps
+ * the point an earlier merge left, which may be finer. Enforced by
+ * FindAClubMerger.location.test.ts (#3593).
  */
-function withoutLocation<T>(row: T): T {
-  if (typeof row !== 'object' || row === null || !('location' in row)) {
+function withRoundedPoint<T>(row: T): T {
+  if (typeof row !== 'object' || row === null || !('coordinates' in row)) {
     return row
   }
   const rest: Record<string, unknown> = { ...row }
+  const at = parseCoordinates(rest['coordinates'])
+  if (at) rest['coordinates'] = at
+  else delete rest['coordinates']
+  return rest as T
+}
+
+/** `row` without its free-text `location` (#3460) or street (#3593). */
+function withoutPlaceText<T>(row: T): T {
+  if (typeof row !== 'object' || row === null) return row
+  const rest = { ...(row as Record<string, unknown>) }
   delete rest['location']
+  const address = rest['address']
+  if (typeof address === 'object' && address !== null && 'street' in address) {
+    const kept: Record<string, unknown> = { ...address }
+    delete kept['street']
+    if (Object.keys(kept).length > 0) rest['address'] = kept
+    else delete rest['address']
+  }
   return rest as T
 }
 

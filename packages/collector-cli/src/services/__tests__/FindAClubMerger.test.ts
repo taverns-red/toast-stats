@@ -473,7 +473,6 @@ describe('mergeFacIntoSnapshot', () => {
     expect(merged['charterDate']).toBe('1976-04-01')
     expect(merged['coordinates']).toEqual({ lat: 45.42, lng: -75.69 })
     expect(merged['address']).toEqual({
-      street: '300 Ottawa Ave',
       city: 'Ottawa',
       region: 'ON',
       postalCode: 'K1A 0A0',

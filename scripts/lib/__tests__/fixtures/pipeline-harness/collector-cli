@@ -8,11 +8,12 @@
 #       before the FAC merge (17-key clubs, no prospectiveClubs; README there)
 #   ../date-completeness/prod-district_02.json     the same file after the
 #       FAC merge (prospectiveClubs; 26-key clubs once the club contact keys
-#       email/phone are dropped, as every writer has since #2026)
+#       email/phone and the street are dropped, as every writer does)
 #   ../date-completeness/prod-{metadata,manifest}.json  the per-date
 #       metadata.json / manifest.json, reduced to the date's districts
 # Every district file is the recorded one re-keyed (districtId,
-# data.districtId, data.snapshotDate); nothing else is edited.
+# data.districtId, data.snapshotDate); the enriched file also loses its
+# contact keys and has its points rounded. Nothing else is edited.
 #
 #   scrape --date D --transform [--force] --verbose --districts X|--discover-districts
 #       writes raw-csv/D/district-<id>/club-performance.csv for each id
@@ -47,6 +48,8 @@ if [ -n "${STUB_LOG:-}" ]; then printf 'collector-cli %s\n' "$*" >>"${STUB_LOG}"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REC="${HERE}/../date-completeness"
+# The built shared-contracts package (the harness job builds it first).
+CONTRACTS="${HERE}/../../../../../packages/shared-contracts/dist/cjs/index.js"
 UNENRICHED="${REC}/staging-district_02.json"
 ENRICHED="${REC}/prod-district_02.json"
 
@@ -76,10 +79,25 @@ rekey() {
      | .data.districtId = $id | .data.snapshotDate = $d' "$1"
 }
 
-# The enriched file for <id> and <date>: no club contact keys (#2026).
+# Every club point through the shared helper, as the real merger writes it
+# (#3593).
+round_points() {
+  node -e '
+    const { parseCoordinates } = require(process.argv[1])
+    const file = JSON.parse(require("fs").readFileSync(0, "utf8"), (k, v) =>
+      k === "coordinates" ? parseCoordinates(v) : v
+    )
+    process.stdout.write(JSON.stringify(file) + "\n")
+  ' "${CONTRACTS}"
+}
+
+# The enriched file for <id> and <date>: no club contact keys (#2026), no
+# street and rounded points (#3593), as the real merger writes it.
 enriched() {
   rekey "${ENRICHED}" "$1" "$2" |
-    jq -c 'walk(if type == "object" then del(.email, .phone) else . end)'
+    jq -c 'walk(if type == "object" then del(.email, .phone, .address.street?)
+      | if .address == {} then del(.address) else . end else . end)' |
+    round_points
 }
 
 # metadata.json + manifest.json over the date's district files.

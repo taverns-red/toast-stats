@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.17](https://github.com/taverns-red/toast-stats/compare/toast-stats-mcp-v0.1.16...toast-stats-mcp-v0.1.17) (2026-12-22)
+
+
+### Bug Fixes
+
+* **privacy:** stop publishing the club meeting street ([#3593](https://github.com/taverns-red/toast-stats/issues/3593), [#3505](https://github.com/taverns-red/toast-stats/issues/3505)) ([#3584](https://github.com/taverns-red/toast-stats/issues/3584)) ([5745bd3](https://github.com/taverns-red/toast-stats/commit/5745bd367da822035f89da0e253afc11999bcc5c))
+
 ## [0.1.16](https://github.com/taverns-red/toast-stats/compare/toast-stats-mcp-v0.1.15...toast-stats-mcp-v0.1.16) (2026-12-12)
 
 

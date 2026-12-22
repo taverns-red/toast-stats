@@ -21,8 +21,9 @@
  * Local disk only (R9): the pipeline hydrates the index from staging first
  * and uploads what `written` lists after (scripts/pipeline/process-dates.sh).
  * It runs on the PUBLISHED month end — after the Find-A-Club enrichment — so
- * a revision is byte-identical to what `snapshots/<monthEnd>/` served that
- * day.
+ * a closing revision is byte-identical to what `snapshots/<monthEnd>/`
+ * served that day. Revision 0 is too, except that a club street in the prior
+ * copy is left out (#3593).
  *
  * Fail closed: a month end that is not closing data, a collection date that
  * disagrees with the snapshot's, a malformed index or a missing district
@@ -39,6 +40,7 @@ import {
   ReconciliationRevisionIndexSchema,
   type ReconciliationRevision,
   type ReconciliationRevisionIndex,
+  roundCoordinate,
 } from '@taverns-red/shared-contracts'
 import { validateDistrictId } from '../utils/validateDistrictId.js'
 
@@ -154,6 +156,48 @@ async function planCopies(
   return copies
 }
 
+/** An address with no key but the street goes with it. */
+function heldOnlyStreet(key: string, value: unknown): boolean {
+  if (key.toLowerCase() !== 'address') return false
+  if (typeof value !== 'object' || value === null) return false
+  const keys = Object.keys(value)
+  return keys.length > 0 && keys.every(k => k.toLowerCase() === 'street')
+}
+
+/**
+ * `bytes` without any `address.street` and with club points at the published
+ * precision: the prior copy may predate both (#3593), and the promotion gate
+ * holds the whole run over one. A file with nothing to change keeps its exact
+ * bytes. Enforced by RevisionStore.test.ts and
+ * promotionContentGateLocation.test.ts.
+ */
+function asPublishable(bytes: Buffer): Buffer {
+  let found = false
+  const walk = (node: unknown, parent: string): unknown => {
+    if (Array.isArray(node)) return node.map(item => walk(item, parent))
+    if (typeof node !== 'object' || node === null) return node
+    const entries: Array<[string, unknown]> = []
+    for (const [key, child] of Object.entries(node)) {
+      if (parent === 'address' && key.toLowerCase() === 'street') {
+        found = true
+        continue
+      }
+      const fine =
+        (key === 'lat' || key === 'lng') &&
+        typeof child === 'number' &&
+        roundCoordinate(child) !== child
+      if (fine) found = true
+      const kept = fine
+        ? roundCoordinate(child)
+        : walk(child, key.toLowerCase())
+      if (!heldOnlyStreet(key, child)) entries.push([key, kept])
+    }
+    return Object.fromEntries(entries)
+  }
+  const value = walk(JSON.parse(bytes.toString('utf-8')), '')
+  return found ? Buffer.from(JSON.stringify(value, null, 2), 'utf-8') : bytes
+}
+
 /** The date's rankings file, copied with each revision (phase 3). */
 const RANKINGS_FILE_NAME = 'all-districts-rankings.json'
 
@@ -206,11 +250,9 @@ async function planRevisionZero(
     )
   }
   const revRel = `${RECONCILIATION_REVISIONS_DIR}/${date}`
-  const copies = await planCopies(
-    priorSnapshotDir,
-    prior.successfulDistricts,
-    revRel
-  )
+  const copies = (
+    await planCopies(priorSnapshotDir, prior.successfulDistricts, revRel)
+  ).map(c => ({ rel: c.rel, bytes: asPublishable(c.bytes) }))
   const rankings = await planRankings(priorSnapshotDir, revRel)
   if (rankings) copies.push(rankings)
   await assertWriteOnce(dir, copies)
