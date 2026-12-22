@@ -14,6 +14,7 @@ import { spawnSync } from 'node:child_process'
 import { parse } from 'yaml'
 import { topLevelConjuncts } from '../prodWriteGuard.js'
 import { EXPECTED, PIPELINE } from '../gcpIdentityMap.js'
+import { writeStubExecutable } from './stubExecutable.js'
 import { STREET_FAMILIES, STREET_TARGETS } from '../streetRewrite.js'
 
 interface Step {
@@ -291,10 +292,9 @@ describe('street-rewrite.yml: a waiting daily run is never cancelled (#3593)', (
   // Runs the step's script with a stand-in `gh` that prints `count`.
   const exit = (count: string, ghStatus = 0): number => {
     const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gh-3593-'))
-    fs.writeFileSync(
+    writeStubExecutable(
       path.join(bin, 'gh'),
-      `#!/bin/sh\necho "${count}"\nexit ${ghStatus}\n`,
-      { mode: 0o755 }
+      `echo "${count}"\nexit ${ghStatus}\n`
     )
     return (
       spawnSync('bash', ['-e', '-c', check?.run ?? 'exit 99'], {
