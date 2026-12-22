@@ -13,8 +13,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   DistrictReportsDatasetSchema,
+  clubIdsMatch,
   type DistrictReportsDataset,
 } from '@taverns-red/shared-contracts'
+import { summarizeClubCompliance } from '../../../utils/clubCompliance'
 import type { ClubTrend } from '../../../hooks/useDistrictAnalytics'
 import {
   EXTENDED_FACET_PARAMS,
@@ -205,24 +207,109 @@ describe('October dues renewal (?color=renew-oct)', () => {
   })
 })
 
-describe('April dues renewal (?color=renew-apr)', () => {
-  it('a verification before the viewed PY began belongs to the last round: "Not open yet", never green', () => {
-    expect(label('renew-apr', club({ clubId: '1009147' }))).toBe('Not open yet')
+describe('April dues renewal (?color=renew-apr, #3634)', () => {
+  const rows = (clubs: [string, string, string?][]) => ({
+    districtPerformance: clubs.map(([id, n]) => ({
+      Club: id.padStart(8, '0'),
+      'Apr. Ren.': n,
+    })),
+    divisionPerformance: clubs.map(([id, , marker = '0']) => ({
+      Club: id.padStart(8, '0'),
+      'April Renewals': marker,
+    })),
+  })
+  const ROWS = rows([
+    ['1009147', '10'],
+    ['1269833', '6'],
+    ['1849755', '0'],
+    ['28679503', '2', '1'],
+    ['42', '8'],
+  ])
+  const at = (
+    id: string,
+    date = DATE,
+    reports: DistrictReportsDataset | null = REPORTS,
+    dues: typeof ROWS | null = ROWS
+  ) =>
+    extendedModel('renew-apr', date, reports, undefined, dues).categoryOf(
+      club({ clubId: id })
+    ).label
+
+  it('8 or more paid, or marked verified, is Renewed', () => {
+    expect(at('1009147')).toBe('Renewed')
+    expect(at('28679503')).toBe('Renewed')
+    expect(at('42')).toBe('Renewed')
+    expect(at('42', DATE, null)).toBe('Renewed')
   })
 
-  it('a verification inside the viewed PY is Renewed', () => {
-    expect(label('renew-apr', club({ clubId: '1269833' }))).toBe('Renewed')
+  it('under 8 before April 1 is Not yet due, never Not received', () => {
+    for (const date of [DATE, '2027-01-01', '2027-03-31']) {
+      // A late verification of last April is dated inside this window.
+      expect(at('1269833', date)).toBe('Not yet due')
+      expect(at('1849755', date)).toBe('Not yet due')
+    }
   })
 
-  it('the PY comes from the viewed date (R3): in May 2026 the January 2026 renewal is current', () => {
+  it('from April 1 the report decides for a club under 8', () => {
+    expect(at('1269833', '2027-04-01')).toBe('Renewed')
+    expect(at('1849755', '2027-04-01')).toBe(NA)
+  })
+
+  it('with no report and no figures there is nothing to say', () => {
+    expect(at('7', DATE, null)).toBe(NA)
+    expect(at('1009147', DATE, null, null)).toBe(NA)
+  })
+
+  it('agrees with the club page for every club and date', () => {
+    const page = (id: string, date: string) => {
+      const value = summarizeClubCompliance({
+        reports: REPORTS,
+        clubId: id,
+        districtRecord:
+          ROWS.districtPerformance.find(r => clubIdsMatch(r.Club, id)) ?? null,
+        divisionRecord:
+          ROWS.divisionPerformance.find(r => clubIdsMatch(r.Club, id)) ?? null,
+        clubRecord: null,
+        charterDate: undefined,
+        programYear: '2026-2027',
+        snapshotDate: date,
+      }).find(r => r.key === 'aprilDues')!.value
+      if (value.startsWith('Verified') || value.includes('meets the minimum'))
+        return 'Renewed'
+      if (value.startsWith('Not yet due')) return 'Not yet due'
+      if (value === 'Not received') return 'Not received'
+      if (value === 'Minimum not yet met') return 'Below minimum'
+      if (value.includes('ineligible')) return 'Ineligible'
+      return NA
+    }
+    const ids = ['1009147', '1269833', '1849755', '28679503', '42', '7']
+    for (const date of [DATE, '2027-01-01', '2027-04-01', '2027-05-15']) {
+      for (const id of ids) {
+        expect([date, id, at(id, date)]).toEqual([date, id, page(id, date)])
+      }
+    }
+  })
+
+  it('the legend filter and counts read the same figures', () => {
+    const clubs = [club({ clubId: '1009147' }), club({ clubId: '1269833' })]
     expect(
-      label('renew-apr', club({ clubId: '1009147' }), REPORTS, '2026-05-15')
-    ).toBe('Renewed')
+      applyExtendedFacets(
+        clubs,
+        new URLSearchParams('renew-apr=renewed'),
+        DATE,
+        REPORTS,
+        ROWS
+      ).map(c => c.clubId)
+    ).toEqual(['1009147'])
   })
 
-  it('keeps Ineligible, and a missing row is not available', () => {
-    expect(label('renew-apr', club({ clubId: '28679503' }))).toBe('Ineligible')
-    expect(label('renew-apr', club({ clubId: '1849755' }))).toBe(NA)
+  it('the note says when April dues are due, and goes once they are', () => {
+    const note = (date: string) =>
+      extendedModel('renew-apr', date, REPORTS, undefined, ROWS).note
+    expect(note('2027-03-31')).toBe(
+      'Not yet due: April dues are due April 1, 2027.'
+    )
+    expect(note('2027-04-01')).toBeUndefined()
   })
 })
 

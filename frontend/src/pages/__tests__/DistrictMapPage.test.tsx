@@ -601,6 +601,29 @@ describe('DistrictMapPage — reports-sidecar colour modes (#1787)', () => {
     ).toBeGreaterThan(0)
   })
 
+  it('?color=renew-apr reads the district snapshot rows, as the club page does (#3634)', async () => {
+    fetchSnapshot.mockResolvedValueOnce({
+      districtId: '61',
+      data: {
+        districtPerformance: [
+          { Club: '00000101', 'Apr. Ren.': '10' },
+          { Club: '00000102', 'Apr. Ren.': '3' },
+        ],
+        divisionPerformance: [],
+      },
+    } as never)
+    renderAt('/district/61/map?color=renew-apr')
+    const legend = await screen.findByRole('group', {
+      name: 'April renewals legend',
+    })
+    expect(
+      await within(legend).findByRole('button', { name: /^Renewed 1/ })
+    ).toBeInTheDocument()
+    expect(
+      within(legend).getByRole('button', { name: /^Not yet due 1/ })
+    ).toBeInTheDocument()
+  })
+
   it('?color=day colours by the parsed schedule; clubs without one are "Not stated"', async () => {
     renderAt('/district/61/map?color=day')
     const legend = await screen.findByRole('group', {
