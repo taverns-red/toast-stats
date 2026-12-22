@@ -1,0 +1,225 @@
+import { describe, expect, it } from 'vitest'
+import { compareWithLastYear, type ClubFigures } from '../clubLastYear'
+import { chooseNextStep } from '../clubNextStep'
+import { figures, goalRow, type RowOptions } from './clubLastYear.fixtures'
+
+interface Case {
+  date?: string
+  now?: Partial<ClubFigures>
+  /** null: no figures for last year. */
+  then?: Partial<ClubFigures> | null
+  row?: RowOptions
+  base?: number
+  csp?: boolean
+}
+
+function step(c: Case) {
+  const date = c.date ?? '2026-12-20'
+  const current = figures(c.now)
+  return chooseNextStep({
+    viewedDate: date,
+    programYear: '2026-2027',
+    current,
+    membershipBase: c.base ?? current.members,
+    cspSubmitted: c.csp ?? true,
+    goalRow: goalRow(c.row),
+    comparison: compareWithLastYear({
+      viewedDate: date,
+      basisDate: '2025-12-31',
+      current,
+      previous: c.then === null ? null : figures(c.then ?? c.now),
+    }),
+  })
+}
+
+describe('chooseNextStep', () => {
+  it('1: a suspended club is told what good standing takes', () => {
+    const result = step({ now: { status: 'Suspended' } })
+    expect(result.rule).toBe('suspended')
+    expect(result.step).toContain('at least 8 members')
+  })
+
+  it('1: under 8 members comes before last year', () => {
+    const result = step({ now: { members: 6 }, then: { members: 8 } })
+    expect(result.rule).toBe('low-membership')
+    expect(result.step).toBe('2 more members would bring the club to 8.')
+  })
+
+  it('1: Low and Ineligible clubs are not in good standing', () => {
+    expect(step({ now: { status: 'Low' } }).rule).toBe('low-membership')
+    expect(step({ now: { status: 'Ineligible' } }).rule).toBe('ineligible')
+  })
+
+  it('2: Distinguished except for April renewals', () => {
+    const result = step({
+      now: { members: 31, goals: 5, aprilRenewals: 10 },
+      base: 30,
+    })
+    expect(result.rule).toBe('april-renewals')
+    expect(result.step).toBe('10 more April renewals would reach 20.')
+    expect(result.reason).toContain('You have 10.')
+  })
+
+  it('2: uses the net-growth route when it is closer', () => {
+    const result = step({
+      now: { members: 15, goals: 5, aprilRenewals: 10 },
+      base: 9,
+    })
+    expect(result.step).toBe('2 more April renewals would reach 12.')
+  })
+
+  it('2: not from April, when active members count', () => {
+    const result = step({
+      date: '2027-04-30',
+      now: { members: 31, goals: 5, aprilRenewals: 10 },
+      base: 30,
+    })
+    expect(result.rule).not.toBe('april-renewals')
+  })
+
+  it('2: not without a Club Success Plan', () => {
+    const result = step({
+      now: { members: 31, goals: 5, aprilRenewals: 10 },
+      base: 30,
+      csp: false,
+    })
+    expect(result.rule).not.toBe('april-renewals')
+  })
+
+  it('3: 2 behind, which also matches last year’s new members', () => {
+    const result = step({
+      now: { members: 12, newMembers: 0 },
+      then: { members: 14, newMembers: 2 },
+    })
+    expect(result.rule).toBe('members-behind')
+    expect(result.step).toBe('2 new members would match last December.')
+    expect(result.reason).toBe(
+      'That would bring you level on both members and new members. 4 new members would also meet a DCP goal.'
+    )
+  })
+
+  it('3: says so when the same members meet a goal', () => {
+    const result = step({
+      now: { members: 11, newMembers: 2 },
+      then: { members: 13, newMembers: 0 },
+      row: { newMembers: 2 },
+    })
+    expect(result.reason).toBe(
+      'You’d be back to 13 members and gain a DCP goal.'
+    )
+  })
+
+  it('3: not for a gap of 4 or more', () => {
+    expect(step({ now: { members: 12 }, then: { members: 16 } }).rule).not.toBe(
+      'members-behind'
+    )
+  })
+
+  it('4: officer training while the round is open', () => {
+    const result = step({
+      now: { goals: 2 },
+      then: { goals: 3 },
+      row: { round1: 4 },
+    })
+    expect(result.rule).toBe('goal-behind')
+    expect(result.step).toBe(
+      'Train 4 officers by February 28 to gain a DCP goal.'
+    )
+    expect(result.reason).toContain('last December’s 3 goals')
+  })
+
+  it('4: no training between rounds or when round 1 was missed', () => {
+    const missed = step({ now: { goals: 2 }, row: { round1: 3, round2: 3 } })
+    expect(missed.step).not.toContain('officer')
+    const closed = step({
+      date: '2027-03-31',
+      now: { goals: 2 },
+      row: { round1: 4, round2: 3 },
+    })
+    expect(closed.step).not.toContain('officer')
+  })
+
+  it('4: names two goals that are equally close', () => {
+    const result = step({
+      now: { goals: 4, members: 13 },
+      then: null,
+      row: { level1: 1, level2: 1, level3: 1, round1: 0 },
+      base: 12,
+    })
+    expect(result.step).toBe('1 more DCP goal would make 5.')
+    expect(result.reason).toContain(
+      '1 more Level 2 or Level 3 award would do it.'
+    )
+    expect(result.reason).toContain('Distinguished also needs 2 more members.')
+  })
+
+  it('4: never offers an “additional” goal before its first', () => {
+    const result = step({
+      now: { goals: 0 },
+      date: '2027-03-31',
+      row: { newMembers: 0, level1: 0 },
+    })
+    expect(result.step).not.toContain('8 more')
+  })
+
+  it('5: new members behind, with goals ahead', () => {
+    const result = step({
+      now: { goals: 4, newMembers: 1 },
+      then: { goals: 3, newMembers: 3 },
+      row: { newMembers: 1 },
+    })
+    expect(result.rule).toBe('new-members-behind')
+    expect(result.step).toBe(
+      '2 new members would match last December’s new members.'
+    )
+  })
+
+  it('6: ahead takes the closest unmet goal', () => {
+    const result = step({
+      now: { goals: 3, members: 25 },
+      then: { goals: 2, members: 22 },
+      row: { level1: 3, round1: 0 },
+    })
+    expect(result.rule).toBe('goal-ahead')
+    expect(result.step).toBe('1 more Level 1 award would gain a DCP goal.')
+  })
+
+  it.each([
+    ['a new or reinstated club', null],
+    ['a club suspended last December', { status: 'Suspended' }],
+  ])('6: %s takes the closest unmet goal', (_, then) => {
+    const result = step({ then, row: { level1: 3, round1: 0 } })
+    expect(result.rule).toBe('goal-ahead')
+    expect(result.reason).not.toContain('last December')
+  })
+
+  it('a club that moved is compared like any other', () => {
+    const result = step({
+      now: { members: 27 },
+      then: { members: 29 },
+    })
+    expect(result.rule).toBe('members-behind')
+  })
+
+  it('7: all 10 goals met keeps renewals on track', () => {
+    const result = step({
+      now: { goals: 10, members: 25, aprilRenewals: 25 },
+      row: {
+        level1: 4,
+        level2: 2,
+        addLevel2: 2,
+        level3: 2,
+        level4: 1,
+        addLevel4: 1,
+        newMembers: 4,
+        addNewMembers: 4,
+        round1: 4,
+        round2: 4,
+        duesOct: 1,
+        officerList: 1,
+      },
+    })
+    expect(result.rule).toBe('all-goals')
+    expect(result.step).toBe('Keep renewals on track.')
+  })
+})
