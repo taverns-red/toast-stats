@@ -19,6 +19,7 @@ import { ErrorDisplay, EmptyState } from './ErrorDisplay'
 import DistinguishedCompositionBar from './DistinguishedCompositionBar'
 import PaymentComposition from './PaymentComposition'
 import type { SnapshotDate } from '../types/snapshotDate'
+import type { DistrictRanking } from '../types/districts'
 
 /**
  * The one-line Club Success Plan summary under the overview header (#1555,
@@ -137,14 +138,6 @@ interface DistrictOverviewProps {
    * the phone hub, where the hub above it already is the overview (#1842).
    */
   heading?: string
-  /** The Distinguished KPI card's figure and basis (#2580), resolved by the
-   *  page (R3). Absent while it loads. */
-  distinguished?:
-    | {
-        current: number
-        basis?: 'confirmed' | 'qualifying-today' | undefined
-      }
-    | undefined
 }
 
 export const DistrictOverview: React.FC<DistrictOverviewProps> = ({
@@ -153,7 +146,6 @@ export const DistrictOverview: React.FC<DistrictOverviewProps> = ({
   selectedDate,
   programYearStartDate,
   heading = 'Overview',
-  distinguished,
 }) => {
   const {
     data: analytics,
@@ -165,10 +157,8 @@ export const DistrictOverview: React.FC<DistrictOverviewProps> = ({
   // breakdowns). Scoped to the SAME snapshot the analytics above use — an
   // unscoped read here showed the current year's Payment Composition under a
   // past program year (#1396 / R3).
-  const { ranking: districtRanking } = useDistrictRanking(
-    districtId,
-    selectedDate
-  )
+  const { ranking: districtRanking, isLoading: isLoadingRanking } =
+    useDistrictRanking(districtId, selectedDate)
 
   const clubCount = analytics?.allClubs.length ?? 0
   const avgMembersPerClub =
@@ -265,7 +255,8 @@ export const DistrictOverview: React.FC<DistrictOverviewProps> = ({
         <div className="mt-4 grid grid-cols-1 min-[980px]:grid-cols-2 gap-4">
           <ConfirmedComposition
             analytics={analytics}
-            distinguished={distinguished}
+            ranking={districtRanking}
+            isLoadingRanking={isLoadingRanking}
           />
           <PaymentComposition
             totalMembership={analytics.totalMembership}
@@ -282,11 +273,14 @@ export const DistrictOverview: React.FC<DistrictOverviewProps> = ({
 }
 
 /** The composition counts confirmed clubs only, so it adds up to the card
- *  (DistrictOverview.confirmedComposition.test.tsx). */
+ *  (DistrictOverview.confirmedComposition.test.tsx). Older analytics files have
+ *  no per-level counts; the dated rankings row has TI's levels, and
+ *  Distinguished is what its total leaves over. */
 const ConfirmedComposition: React.FC<{
   analytics: DistrictAnalytics
-  distinguished: DistrictOverviewProps['distinguished']
-}> = ({ analytics, distinguished }) => {
+  ranking: DistrictRanking | null
+  isLoadingRanking: boolean
+}> = ({ analytics, ranking, isLoadingRanking }) => {
   const totalClubs = analytics.allClubs.length
   const none = { smedley: 0, presidents: 0, select: 0, distinguished: 0 }
   const byTier = analytics.distinguishedCounts?.byTier
@@ -301,33 +295,31 @@ const ConfirmedComposition: React.FC<{
       />
     )
   }
-  // Older files have no per-level confirmed counts.
-  if (!distinguished) {
-    return (
+  if (!ranking) {
+    const empty = { ...none, totalClubs }
+    return isLoadingRanking ? (
       <GhostPanel>
-        <DistinguishedCompositionBar {...none} totalClubs={totalClubs} />
+        <DistinguishedCompositionBar {...empty} />
       </GhostPanel>
+    ) : (
+      <DistinguishedCompositionBar {...empty} unavailable />
     )
   }
-  if (distinguished.basis === 'qualifying-today') {
-    return (
-      <DistinguishedCompositionBar
-        {...none}
-        totalClubs={totalClubs}
-        unavailable
-      />
-    )
-  }
-  const tiers = analytics.distinguishedClubs
-  const tierTotal =
-    tiers.smedley + tiers.presidents + tiers.select + tiers.distinguished
+  const smedley = ranking.smedleyDistinguished ?? 0
+  const presidents = ranking.presidentsDistinguished ?? 0
+  const select = ranking.selectDistinguished ?? 0
+  const levels = smedley + presidents + select
+  const total = ranking.distinguishedClubs
+  // No levels on the row, or levels that exceed its total: show the total only.
+  const unsplit = total > 0 && (levels === 0 || levels > total)
   return (
     <DistinguishedCompositionBar
-      {...tiers}
+      smedley={smedley}
+      presidents={presidents}
+      select={select}
+      distinguished={Math.max(0, total - levels)}
       totalClubs={totalClubs}
-      {...(tierTotal !== distinguished.current && {
-        unsplit: distinguished.current,
-      })}
+      {...(unsplit && { unsplit: total })}
     />
   )
 }

@@ -500,7 +500,7 @@ export const RegionsLeaderboard: React.FC<RegionsLeaderboardProps> = ({
           },
         ]
       : buildPhoneMetrics(provisionalByRegion)
-  // The phone chip stacks confirmed, "+N qualifying today" (14px), then the
+  // The phone chip stacks confirmed, "+N provisional" (14px), then the
   // share (#2580).
   const phoneMetrics = basePhoneMetrics
 

@@ -5,9 +5,8 @@ import InfoTooltip from './InfoTooltip'
 
    Confirmed is the headline; the rest follows as "+N provisional" and is never
    added in. Every surface that shows the count goes through this, so they
-   cannot drift apart again. Spans only, so it sits inside a <p> or a <div>.
-   Pass `plain` inside another control (a tile <button>, a row link), where the
-   word "provisional" must not be a button of its own.
+   cannot drift apart again. Spans only, and no focus stop unless `tip`, so it
+   sits inside a table row, a tile <button> or a row link.
 
    `provisional` absent or 0 draws the confirmed count alone, which is the
    landing KPI today (rankings carry no provisional figure). Legacy palette:
@@ -16,24 +15,27 @@ import InfoTooltip from './InfoTooltip'
 export const PROVISIONAL_TOOLTIP =
   'A provisional club is not fully Distinguished yet. It meets every requirement except the April renewals.'
 
-/** The short form read out where the word cannot open the tooltip (no digits,
- *  so it never reads as a second count). */
+/** The short form read out beside a count (no digits, so it never reads as a
+ *  second count). */
 export const PROVISIONAL_NOTE = 'meets everything except the April renewals'
 
-/** The word "provisional" with its explanation (ProvisionalTerm.test.tsx). */
-export const ProvisionalWord: React.FC<{ plain?: boolean | undefined }> = ({
-  plain = false,
+/** The word "provisional" with its explanation (ProvisionalTerm.test.tsx).
+ *  Text with a `title` by default: repeated rows get no tab stop or tap
+ *  target. `tip` makes it the focusable, tappable tooltip, which needs room
+ *  for a 44px hit area (provisional-tooltip.smoke.ts). */
+export const ProvisionalWord: React.FC<{ tip?: boolean | undefined }> = ({
+  tip = false,
 }) =>
-  plain ? (
+  tip ? (
+    <InfoTooltip term="provisional" text={PROVISIONAL_TOOLTIP} />
+  ) : (
     <>
-      provisional
+      <span title={PROVISIONAL_TOOLTIP}>provisional</span>
       <span data-testid="distinguished-provisional-note" className="sr-only">
         {' '}
         {PROVISIONAL_NOTE}
       </span>
     </>
-  ) : (
-    <InfoTooltip term="provisional" text={PROVISIONAL_TOOLTIP} />
   )
 
 /** Visible one-line key to the confirmed / provisional pair (#2580). */
@@ -43,11 +45,12 @@ export const DistinguishedBasisNote: React.FC<{ className?: string }> = ({
   <p
     id="distinguished-basis-note"
     data-testid="distinguished-basis-note"
-    className={className}
+    className={`distinguished-basis-note${className ? ` ${className}` : ''}`}
   >
     Distinguished clubs: the headline is confirmed by April renewals, and rank
-    and % use it. &quot;+N provisional&quot; counts clubs that meet every
-    requirement except the April renewals; it is never added in.
+    and % use it. &quot;+N <ProvisionalWord tip />
+    &quot; counts clubs that meet every requirement except the April renewals;
+    it is never added in.
   </p>
 )
 
@@ -56,8 +59,8 @@ export const DistinguishedBasisNote: React.FC<{ className?: string }> = ({
 export const ProvisionalExtra: React.FC<{
   provisional?: number | null | undefined
   stacked?: boolean | undefined
-  plain?: boolean | undefined
-}> = ({ provisional, stacked = false, plain }) =>
+  tip?: boolean | undefined
+}> = ({ provisional, stacked = false, tip }) =>
   provisional != null && provisional > 0 ? (
     <>
       {' '}
@@ -69,7 +72,7 @@ export const ProvisionalExtra: React.FC<{
             : 'distinguished-count__provisional'
         }
       >
-        +{provisional.toLocaleString()} <ProvisionalWord plain={plain} />
+        +{provisional.toLocaleString()} <ProvisionalWord tip={tip} />
       </span>
     </>
   ) : null
@@ -101,8 +104,6 @@ export interface DistinguishedCountProps {
   /** Compact phone table (#2580): the extra sits on its own line under the
    *  confirmed count, at the 14px data size rather than the desktop 12px. */
   stacked?: boolean | undefined
-  /** Inside another control: "provisional" is text, not a button. */
-  plain?: boolean | undefined
 }
 
 export const DistinguishedCount: React.FC<DistinguishedCountProps> = ({
@@ -110,7 +111,6 @@ export const DistinguishedCount: React.FC<DistinguishedCountProps> = ({
   provisional,
   basis = 'confirmed',
   stacked = false,
-  plain,
 }) => (
   <>
     <span
@@ -133,11 +133,7 @@ export const DistinguishedCount: React.FC<DistinguishedCountProps> = ({
       </>
     )}
     {basis === 'confirmed' && (
-      <ProvisionalExtra
-        provisional={provisional}
-        stacked={stacked}
-        plain={plain}
-      />
+      <ProvisionalExtra provisional={provisional} stacked={stacked} />
     )}
   </>
 )

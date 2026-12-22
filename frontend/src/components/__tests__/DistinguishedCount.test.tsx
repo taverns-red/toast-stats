@@ -43,7 +43,7 @@ describe('DistinguishedCount (#2554)', () => {
   // #2580 (#2579 review): `title` is invisible on touch and to most screen
   // readers, so the explanation has to be in the text itself.
   it('explains provisional without relying on the title attribute', () => {
-    render(<DistinguishedCount confirmed={3} provisional={2} plain />)
+    render(<DistinguishedCount confirmed={3} provisional={2} />)
     const prov = screen.getByTestId('distinguished-provisional')
     expect(prov).toHaveTextContent('+2 provisional')
     expect(prov).not.toHaveAttribute('title')

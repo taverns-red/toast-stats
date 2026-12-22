@@ -25,7 +25,10 @@ import { ContextBar } from '../components/ContextBar'
 import { DatePairPicker } from '../components/DatePairPicker'
 import { DatePairPresetChips } from '../components/DatePairPresetChips'
 import { KpiDeltaCard } from '../components/KpiDeltaCard'
-import { ProvisionalWord } from '../components/DistinguishedCount'
+import {
+  DistinguishedBasisNote,
+  PROVISIONAL_TOOLTIP,
+} from '../components/DistinguishedCount'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import ErrorBoundary from '../components/ErrorBoundary'
 import { ErrorDisplay } from '../components/ErrorDisplay'
@@ -192,7 +195,8 @@ function distinguishedClubsTile(
     }
     provisional = (
       <>
-        +{toResolved.provisional.toLocaleString()} <ProvisionalWord />
+        +{toResolved.provisional.toLocaleString()}{' '}
+        <span title={PROVISIONAL_TOOLTIP}>provisional</span>
         {change}
       </>
     )
@@ -705,6 +709,9 @@ const DistrictChangesPage: React.FC = () => {
                     )}
                   />
                 </div>
+                {(toCounts.counts?.provisional ?? 0) > 0 && (
+                  <DistinguishedBasisNote className="text-sm" />
+                )}
 
                 {/* The ?club= filter, named and clearable (#2452). It sits
                     under the KPI tiles, which stay district-wide, and over

@@ -946,7 +946,7 @@ const DistrictsPage: React.FC = () => {
     </div>
   )
 
-  // The rollups add "+N qualifying today" to the KPI and the rows, so the
+  // The rollups add "+N provisional" to the KPI and the rows, so the
   // rows wait for their answer (DistrictsPage.rollupsGate.test.tsx). A held
   // rankings query is not "loading", so the dates index is waited for here
   // (DistrictsPage.dateGate.test.tsx).
@@ -1079,7 +1079,7 @@ const DistrictsPage: React.FC = () => {
 
   // Phone priority columns (#1834): the metrics a visitor can pick 2 of.
   // Same values as the full table's cells; growth % rides under the value.
-  // "+N qualifying today" stacks under the confirmed count at 14px (#2580).
+  // "+N provisional" stacks under the confirmed count at 14px (#2580).
   const valueWithGrowth = (
     value: number,
     rank: number,

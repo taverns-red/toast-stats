@@ -56,7 +56,7 @@ describe('district Distinguished KPI: confirmed headline (#2554)', () => {
       .getByText('Distinguished Clubs')
       .closest('[data-testid="kpi-bullet-card"]') as HTMLElement
     expect(within(card).getByTestId('kpi-value')).toHaveTextContent(
-      /^3 \+3 provisional$/
+      visibleThenNote('3 +3 provisional')
     )
     expect(within(card).getByTestId('world-rank')).toHaveTextContent(
       '#30 of 128'

@@ -1,8 +1,8 @@
 /* The Overview shows two Distinguished-club counts (#2390). Ron decided on
  * 2026-10-28 to keep both and label them; the counting rules don't change.
  *
- *  - The KPI card (performance-targets `currentProgress.distinguished`)
- *    counts clubs QUALIFYING TODAY. Desktop says so in the card's info
+ *  - The KPI card shows the confirmed count with "+N provisional" beside
+ *    it (Ron, 2026-12-21). Desktop explains it in the card's info
  *    tooltip; phones say so in the hub tile's detail sheet (the hub carries
  *    no tooltips, and the 375 page has a hard height budget).
  *  - The trophy case's gap (competitive-awards `distinguishedClubsRemaining`,
@@ -80,8 +80,8 @@ const status: DistinguishedDistrictStatus = {
   distinguishedClubsRemaining: 69,
 }
 
-describe('KPI card: "qualifying today" (#2390)', () => {
-  it('the desktop card tooltip says the count is clubs qualifying today', async () => {
+describe('KPI card: "+N provisional" (#2390)', () => {
+  it('the desktop card tooltip says what "+N provisional" counts', async () => {
     render(
       <MemoryRouter>
         <DistrictKpiStrip kpis={kpis} />
@@ -92,14 +92,16 @@ describe('KPI card: "qualifying today" (#2390)', () => {
     expect(card).not.toBeNull()
     fireEvent.focus(within(card).getByRole('button', { name: /more info/i }))
     const tip = await waitFor(() => within(card).getByRole('tooltip'))
-    expect(tip).toHaveTextContent(/qualifying today/i)
+    // Spec change (Ron 2026-12-21): the extra is labelled "provisional".
+    expect(tip).toHaveTextContent(/provisional/i)
+    expect(tip).not.toHaveTextContent(/qualifying today/i)
     // Points the reader at the other count, so 66 vs 69 reads as two things.
     expect(tip).toHaveTextContent(/confirmed/i)
   })
 
   it('the phone tile sheet says the same', () => {
     const meta = HUB_BULLET_TILES.find(t => t.key === 'distinguishedClubs')!
-    expect(meta.about).toMatch(/qualifying today/i)
+    expect(meta.about).toMatch(/provisional/i)
     expect(meta.about).toMatch(/confirmed/i)
 
     render(
@@ -118,13 +120,13 @@ describe('KPI card: "qualifying today" (#2390)', () => {
       screen.getByRole('button', { name: /^Distinguished Clubs/ })
     )
     const sheet = screen.getByRole('dialog', { name: 'Distinguished Clubs' })
-    expect(sheet).toHaveTextContent(/qualifying today/i)
+    expect(sheet).toHaveTextContent(/provisional/i)
   })
 
   it('the other two cards keep their wording', () => {
     for (const key of ['paidClubs', 'membershipPayments'] as const) {
       const meta = HUB_BULLET_TILES.find(t => t.key === key)!
-      expect(meta.about).not.toMatch(/qualifying today/i)
+      expect(meta.about).not.toMatch(/provisional/i)
     }
   })
 })

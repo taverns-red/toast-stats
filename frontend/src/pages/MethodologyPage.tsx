@@ -773,13 +773,14 @@ const MethodologyPage: React.FC = () => {
             <h4>The KPI card</h4>
             <p>
               The <strong>Distinguished Clubs</strong> KPI card shows the
-              confirmed count (below) as its headline. Provisional clubs are the
-              ones that meet a Distinguished Club Program rung on today&apos;s
-              data (enough DCP goals of 5, 7, 9 or 10, and the membership
-              requirement of 20 members, or net growth of 3 or 5 over the
-              membership base; 25 members for Smedley; with a submitted Club
-              Success Plan from 2025-26 on, see §07) but whose April renewals do
-              not yet hold that level.
+              confirmed count (below) as its headline. Provisional clubs are not
+              fully Distinguished yet. They meet every requirement except the
+              April renewals: on today&apos;s data they have a rung (enough DCP
+              goals of 5, 7, 9 or 10, and the membership requirement of 20
+              members, or net growth of 3 or 5 over the membership base; 25
+              members for Smedley; with a submitted Club Success Plan from
+              2025-26 on, see §07), but their April renewals do not yet hold
+              that level.
             </p>
             <h4>Confirmed: the Gap to Distinguished District</h4>
             <p>
@@ -830,13 +831,13 @@ const MethodologyPage: React.FC = () => {
               run publishes <code>distinguishedCounts</code> for a date, the
               confirmed figure is the dated rankings row&rsquo;s{' '}
               <code>distinguishedClubs</code>. On the district Overview,
-              provisional is then the performance-targets &ldquo;qualifying
-              today&rdquo; count minus it (never below zero), and with no
-              rankings row either the page shows the qualifying-today figure
-              labelled as such, not as confirmed. On What Changed there is no
-              qualifying-today figure, so a date that has only the rankings row
-              shows the confirmed count and &ldquo;Provisional not
-              recorded&rdquo;.
+              &ldquo;+N provisional&rdquo; is then the clubs the file flags as
+              provisionally Distinguished (none from April to June, and none
+              where it flags no clubs), and with no rankings row either the page
+              shows the qualifying-today figure labelled as such, not as
+              confirmed. On What Changed there is no qualifying-today figure, so
+              a date that has only the rankings row shows the confirmed count
+              and &ldquo;Provisional not recorded&rdquo;.
             </p>
           </div>
         </CollapsibleSection>

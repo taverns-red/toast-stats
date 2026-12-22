@@ -73,7 +73,7 @@ const CARD_TOOLTIPS: Record<TieredKpiKey, string> = {
   // Qualifying today, not confirmed: the trophy case's gap counts confirmed
   // clubs, so the two numbers differ by design (#2390).
   distinguishedClubs:
-    'Confirmed Distinguished clubs, with the thresholds for each Distinguished District recognition level. The Distinguished District gap uses this confirmed count; the world rank and percentile are ranked by distinguished % of the club base. +N qualifying today: clubs that qualify on current membership whose April renewals do not yet confirm the level; they are shown beside the count, never added to it.',
+    'Confirmed Distinguished clubs, with the thresholds for each Distinguished District recognition level. The Distinguished District gap uses this confirmed count; the world rank and percentile are ranked by distinguished % of the club base. +N provisional: clubs that meet every requirement except the April renewals; they are shown beside the count, never added to it.',
 }
 
 // The measure each card's world rank is actually based on. It is not the
@@ -236,6 +236,12 @@ const KpiExpanded: React.FC<KpiBodyProps> = ({ kpis, ghost, planGoals }) => (
           <strong>{t.short}</strong> {t.full}
         </span>
       ))}
+      <span className="district-kpi-strip__legend-item">
+        <span aria-hidden="true" className="district-kpi-strip__sep">
+          ·
+        </span>
+        +N <ProvisionalWord tip />: not yet confirmed by April renewals
+      </span>
       {planGoals && Object.keys(planGoals).length > 0 && (
         <span className="district-kpi-strip__legend-item">
           <span aria-hidden="true" className="district-kpi-strip__sep">

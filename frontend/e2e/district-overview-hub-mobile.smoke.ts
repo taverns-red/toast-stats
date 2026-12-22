@@ -10,7 +10,7 @@ import { DistinguishedCount } from '../src/components/DistinguishedCount'
  * shorter than the rendered "qualifying today"). */
 const pairMarkup = (confirmed: number, provisional: number): string =>
   renderToStaticMarkup(
-    createElement(DistinguishedCount, { confirmed, provisional, plain: true })
+    createElement(DistinguishedCount, { confirmed, provisional })
   )
 
 /* District Overview hub on a phone (#1842, mobile epic #1827 Phase 2,

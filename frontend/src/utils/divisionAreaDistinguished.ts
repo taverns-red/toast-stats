@@ -6,7 +6,7 @@
    them on the snapshot-derived rows for the division and area surfaces only.
 
    On the rows this returns, `distinguishedClubs` is the CONFIRMED count and
-   `provisionalDistinguishedClubs` is the "+N qualifying today" beside it. The
+   `provisionalDistinguishedClubs` is the "+N provisional" beside it. The
    recognition status and `recognitionState` are re-derived from the confirmed
    count, so a surface never shows a "Distinguished" badge beside a pill that
    has not reached its threshold. The shared `extractDivisionPerformance`

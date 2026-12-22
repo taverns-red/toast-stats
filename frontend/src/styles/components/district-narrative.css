@@ -178,6 +178,7 @@
 
   /* Tier-marker legend (#681) — expands the D/S/P/Sm bullet-bar ticks. */
   .district-kpi-strip__legend {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
