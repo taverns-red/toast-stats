@@ -86,7 +86,7 @@ describe('chooseNextStep', () => {
     expect(result.step).toBe(
       '10 more April renewals would complete Distinguished.'
     )
-    expect(result.reason).toContain('You have 10.')
+    expect(result.reason).toContain('You have 10. The rest are due by April 1.')
   })
 
   it('2: uses the net-growth route when it is closer', () => {
@@ -276,7 +276,7 @@ describe('chooseNextStep', () => {
     })
     expect(result.step).toBe('20 April renewals would complete Distinguished.')
     expect(result.reason).toContain(
-      'With 5 goals met, April renewals are what is left. None are in yet.'
+      'With 5 goals met, April renewals are what is left. None are in yet. They’re due by April 1.'
     )
   })
 
@@ -394,7 +394,7 @@ describe('the order and limits of the rules', () => {
     })
     expect(result.rule).toBe('april-renewals')
     expect(result.reason).toBe(
-      'With 5 goals met, April renewals are what is left. You have 10.'
+      'With 5 goals met, April renewals are what is left. You have 10. The rest are due by April 1.'
     )
   })
 
