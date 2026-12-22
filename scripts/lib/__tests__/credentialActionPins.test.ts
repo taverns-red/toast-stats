@@ -175,6 +175,42 @@ jobs:
     )
   })
 
+  it('reads actions inside parallel step groups, nested too', () => {
+    const grouped = (ref: string): SourceFile =>
+      workflow(`jobs:
+  j:
+    permissions:
+      id-token: write
+    steps:
+      - parallel:
+          - uses: actions/checkout@${ref}
+          - parallel:
+              - uses: actions/setup-node@${ref}
+`)
+    const found = violations(grouped('v7'))
+    expect(found).toMatch(/actions\/checkout@v7: not SHA-pinned/)
+    expect(found).toMatch(/actions\/setup-node@v7: not SHA-pinned/)
+    const pinned = grouped(`${SHA_A} # v7.0.0`)
+    expect(scanActionUses([pinned])).toHaveLength(2)
+    // One SHA per repository: the two actions differ, so both pass.
+    expect(violations(pinned)).toBe('')
+  })
+
+  it('wants a digest on the image of a local Docker action', () => {
+    const docker = (image: string): SourceFile => ({
+      file: '.github/actions/d/action.yml',
+      text: `runs:
+  using: docker
+  image: ${image}
+`,
+    })
+    expect(violations(docker('docker://alpine:3'))).toMatch(/alpine:3/)
+    expect(violations(docker(`docker://alpine@sha256:${'c'.repeat(64)}`))).toBe(
+      ''
+    )
+    expect(violations(docker('Dockerfile'))).toBe('')
+  })
+
   it('rejects a local action it has not scanned', () => {
     expect(violations(job('uses: ./tools/x'))).toMatch(/local action outside/)
   })
