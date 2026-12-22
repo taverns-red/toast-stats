@@ -604,6 +604,47 @@ describe('summarizeClubCompliance: dues from the dashboard figures', () => {
     })
   })
 
+  const aprilReport = (renewalStatus: string) =>
+    dataset({
+      aprilDuesRenewal: {
+        sources: src('dues-renewal'),
+        records: [
+          {
+            club: '1009147',
+            division: 'D',
+            area: '33',
+            renewalStatus,
+            name: '',
+            location: '',
+          },
+        ],
+      },
+    })
+
+  it('marked verified before April 1 shows no date from the report', () => {
+    for (const snapshotDate of ['2026-12-21', '2027-03-31']) {
+      const marked = figures('2', '1', {
+        snapshotDate,
+        reports: aprilReport('Verified complete - 12/02/2026'),
+      })
+      expect(row(marked, 'aprilDues')).toMatchObject({
+        state: 'ok',
+        value: 'Verified',
+      })
+    }
+  })
+
+  it('8 paid with a report date in the window reads as verified', () => {
+    const both = figures('8', '0', {
+      snapshotDate: '2027-04-10',
+      reports: aprilReport('Verified complete - 04/02/2027'),
+    })
+    expect(row(both, 'aprilDues')).toMatchObject({
+      state: 'ok',
+      value: 'Verified Apr 2, 2027',
+    })
+  })
+
   it('without the columns April warns only from April 1', () => {
     for (const snapshotDate of ['2027-01-01', '2027-03-31']) {
       expect(row({ ...base, snapshotDate }, 'aprilDues')).toMatchObject({

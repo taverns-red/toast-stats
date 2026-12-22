@@ -284,6 +284,16 @@ describe('classifyDuesRenewal with the dashboard figures', () => {
     expect(at('april', '2027-04-01', {}, status)).toBe('verified')
   })
 
+  it('8 paid with an in-window verification is verified, not minimum paid', () => {
+    const paid = { markedVerified: false, renewals: 8 }
+    expect(
+      at('october', '2026-09-15', paid, 'Verified complete - 08/03/2026')
+    ).toBe('verified')
+    expect(
+      at('april', '2027-04-10', paid, 'Verified complete - 04/02/2027')
+    ).toBe('verified')
+  })
+
   it('keeps an October verification inside the window that has no marker', () => {
     const figures = { markedVerified: false, renewals: 3 }
     expect(
