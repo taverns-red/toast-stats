@@ -133,6 +133,19 @@ describe('compareWithLastYear', () => {
     expect(april).toMatchObject({ then: null, verdict: null })
   })
 
+  it('does not read this year’s missing figure as 0', () => {
+    const members = compare({ current: figures({ members: null }) }).measures[0]
+    expect(members).toMatchObject({ now: null, verdict: null })
+  })
+
+  it.each([
+    ['2026-03-02', 'chartered-since'],
+    ['2025-12-31', 'no-snapshot'],
+  ])('a club chartered %s with no snapshot: %s', (charterDate, reason) => {
+    const result = compare({ basisDate: null, previous: null, charterDate })
+    expect(result.noComparison).toBe(reason)
+  })
+
   it('never shows a missing figure as 0', () => {
     const members = compare({
       previous: figures({ members: null }),

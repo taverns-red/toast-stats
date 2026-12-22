@@ -7,7 +7,11 @@ import { screen, render, cleanup, within } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
-import { QueryClientProvider, QueryClient } from '@tanstack/react-query'
+import {
+  onlineManager,
+  QueryClientProvider,
+  QueryClient,
+} from '@tanstack/react-query'
 import { ProgramYearProvider } from '../../contexts/ProgramYearContext'
 import { DarkModeProvider } from '../../contexts/DarkModeContext'
 import ClubLastYearPage from '../ClubLastYearPage'
@@ -173,6 +177,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  onlineManager.setOnline(true)
   cleanup()
   vi.unstubAllGlobals()
 })
@@ -300,6 +305,85 @@ describe('ClubLastYearPage (#3619)', () => {
       })
     ).toBeInTheDocument()
     expect(screen.queryByText(/no figures for your club/)).toBeNull()
+  })
+
+  it('gives no next step while last year’s file is loading', async () => {
+    const real = fetch
+    const slow = vi.fn((input: string | URL) =>
+      String(input).endsWith('2025-12-31/district_38.json')
+        ? new Promise<Response>(() => {})
+        : real(input)
+    )
+    vi.stubGlobal('fetch', slow)
+    renderAt()
+    await screen.findByRole('heading', { name: 'Maple Test Speakers' }, WAIT)
+    await vi.waitFor(() =>
+      expect(slow).toHaveBeenCalledWith(
+        expect.stringContaining('2025-12-31/district_38.json')
+      )
+    )
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(screen.queryByText('Next step')).toBeNull()
+    expect(
+      screen.getByRole('status', { name: 'Loading the comparison' })
+    ).toBeInTheDocument()
+  })
+
+  it('gives no next step after last year’s file fails', async () => {
+    delete files['snapshots/2025-12-31/district_38.json']
+    renderAt()
+    await screen.findByText('Could not load this comparison', undefined, {
+      timeout: 8000,
+    })
+    expect(screen.queryByText('Next step')).toBeNull()
+  })
+
+  it('says it is offline instead of loading forever', async () => {
+    onlineManager.setOnline(false)
+    renderAt()
+    expect(
+      await screen.findByText(/You’re offline/, undefined, WAIT)
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Next step')).toBeNull()
+    expect(
+      screen.queryByRole('status', { name: 'Loading the comparison' })
+    ).toBeNull()
+  })
+
+  it('reports a failed club history, not missing figures', async () => {
+    delete files['config/club-district-history/01.json']
+    renderAt()
+    expect(
+      await screen.findByText('Could not load this comparison', undefined, {
+        timeout: 8000,
+      })
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/no figures/)).toBeNull()
+    expect(screen.queryByText('Next step')).toBeNull()
+  })
+
+  it('gives no next step for a finished program year', async () => {
+    renderAt(`/district/221/club/${CLUB}/last-year?py=2025&date=2026-06-30`)
+    expect(
+      await screen.findByText(
+        'This program year has finished.',
+        undefined,
+        WAIT
+      )
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Next step')).toBeNull()
+    expect(await measure(/^Members/)).toHaveTextContent('Last year')
+  })
+
+  it('invites the reader to share it with members', async () => {
+    renderAt()
+    expect(
+      await screen.findByText(
+        'Bring it to your next club meeting, or share it with your members.',
+        undefined,
+        WAIT
+      )
+    ).toBeInTheDocument()
   })
 
   it('names the sharing club from our data', async () => {

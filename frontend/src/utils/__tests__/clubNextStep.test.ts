@@ -11,9 +11,10 @@ interface Case {
   row?: RowOptions
   base?: number
   csp?: boolean
+  charterDate?: string
 }
 
-function step(c: Case) {
+function choose(c: Case) {
   const date = c.date ?? '2026-12-20'
   const current = figures(c.now)
   return chooseNextStep({
@@ -23,6 +24,7 @@ function step(c: Case) {
     membershipBase: c.base ?? current.members,
     cspSubmitted: c.csp ?? true,
     goalRow: goalRow(c.row),
+    charterDate: c.charterDate,
     comparison: compareWithLastYear({
       viewedDate: date,
       basisDate: '2025-12-31',
@@ -30,6 +32,22 @@ function step(c: Case) {
       previous: c.then === null ? null : figures(c.then ?? c.now),
     }),
   })
+}
+
+const step = (c: Case) => choose(c)!
+
+/** Every goal met but the two dues-and-officer-list halves of goal 10. */
+const ALL_BUT_ADMIN = {
+  level1: 4,
+  level2: 2,
+  addLevel2: 2,
+  level3: 2,
+  level4: 1,
+  addLevel4: 1,
+  newMembers: 4,
+  addNewMembers: 4,
+  round1: 4,
+  round2: 4,
 }
 
 describe('chooseNextStep', () => {
@@ -62,7 +80,9 @@ describe('chooseNextStep', () => {
       base: 30,
     })
     expect(result.rule).toBe('april-renewals')
-    expect(result.step).toBe('10 more April renewals would reach 20.')
+    expect(result.step).toBe(
+      '10 more April renewals would complete Distinguished.'
+    )
     expect(result.reason).toContain('You have 10.')
   })
 
@@ -71,7 +91,9 @@ describe('chooseNextStep', () => {
       now: { members: 15, goals: 5, aprilRenewals: 10 },
       base: 9,
     })
-    expect(result.step).toBe('2 more April renewals would reach 12.')
+    expect(result.step).toBe(
+      '2 more April renewals would complete Distinguished.'
+    )
   })
 
   it('2: not from April, when active members count', () => {
@@ -164,7 +186,7 @@ describe('chooseNextStep', () => {
     })
     expect(result.step).toBe('1 more DCP goal would make 5.')
     expect(result.reason).toContain(
-      '1 more Level 2 or Level 3 award would do it.'
+      '1 more Level 3, Level 2 or Online Meeting Mastery award would do it.'
     )
     expect(result.reason).toContain('Distinguished also needs 2 more members.')
   })
@@ -357,5 +379,158 @@ describe('April renewals before April 30', () => {
       base: 30,
     })
     expect(result.reason).toMatch(/ahead of last December on every measure/)
+  })
+})
+
+describe('the order and limits of the rules', () => {
+  it('April renewals come before a members gap', () => {
+    const result = step({
+      now: { members: 31, goals: 5, aprilRenewals: 10 },
+      then: { members: 33, goals: 5 },
+      base: 30,
+    })
+    expect(result.rule).toBe('april-renewals')
+    expect(result.reason).toBe(
+      'With 5 goals met, April renewals are what is left. You have 10.'
+    )
+  })
+
+  it.each([
+    [23, 'members-behind'],
+    [24, 'goal-behind'],
+  ])('a members gap from %i to 20', (then, rule) => {
+    expect(step({ now: { members: 20 }, then: { members: then } }).rule).toBe(
+      rule
+    )
+  })
+
+  it.each([
+    ['without an officer list', '2026-12-20', 0, false],
+    ['on April 1', '2027-04-01', 1, false],
+    ['before April 1', '2027-03-31', 1, true],
+  ])('goal 10 %s', (_, date, officerList, offered) => {
+    const result = step({
+      date,
+      now: { goals: 9, aprilRenewals: 20 },
+      row: { ...ALL_BUT_ADMIN, officerList },
+    })
+    expect(result.step.includes('April dues')).toBe(offered)
+  })
+
+  it('does not offer goal 8 before goal 7', () => {
+    const result = step({
+      now: { goals: 2 },
+      row: { level1: 4, addNewMembers: 3, level2: 2 },
+    })
+    expect(result.step).not.toContain('1 more new member')
+  })
+
+  it('round 1 training does not claim a goal yet', () => {
+    const result = step({ date: '2026-08-15', now: { goals: 2 } })
+    expect(result.step).toBe(
+      'Train 4 officers by August 31 to keep the training goal within reach.'
+    )
+  })
+
+  it.each([
+    ['2026-10-30', false],
+    ['2026-10-31', true],
+    ['2027-03-31', true],
+    ['2027-04-15', false],
+  ])('mentions October renewals on %s: %s', (date, said) => {
+    const result = step({
+      date,
+      now: { goals: 3, octoberRenewals: 10 },
+      then: { goals: 2, octoberRenewals: 13 },
+      row: { level1: 3 },
+    })
+    expect(result.reason.includes('Fewer members renewed in October')).toBe(
+      said
+    )
+  })
+
+  it('a finished program year has no next step', () => {
+    expect(choose({ date: '2027-06-30' })).toBeNull()
+  })
+})
+
+describe('the Club Success Plan', () => {
+  const missing = { now: { goals: 4 }, row: { level1: 3 }, csp: false }
+
+  it('names the due date while the plan can still be filed', () => {
+    expect(step({ ...missing, date: '2026-09-30' }).reason).toContain(
+      'Send your Club Success Plan by September 30 to be eligible for Distinguished.'
+    )
+  })
+
+  it('uses a new club’s own due date', () => {
+    const result = step({
+      ...missing,
+      date: '2026-11-01',
+      charterDate: '2026-10-01',
+    })
+    expect(result.reason).toContain('by December 30')
+  })
+
+  it('says the club can’t be Distinguished once the date has passed', () => {
+    expect(step({ ...missing, date: '2026-10-01' }).reason).toContain(
+      'Without a Club Success Plan the club can’t be Distinguished this year.'
+    )
+  })
+})
+
+describe('wording from the review', () => {
+  const behind = { then: { members: 11, newMembers: 2 } }
+
+  it('says ahead on new members when the step would pass last year', () => {
+    const result = step({
+      ...behind,
+      now: { members: 9, newMembers: 1 },
+      row: { newMembers: 1 },
+    })
+    expect(result.reason).toBe(
+      'You’d be back to 11 members and ahead on new members. 3 new members would also meet a DCP goal.'
+    )
+  })
+
+  it('keeps that apart from the goal the same members meet', () => {
+    const result = step({
+      ...behind,
+      now: { members: 9, newMembers: 1 },
+      row: { newMembers: 2 },
+    })
+    expect(result.reason).toBe(
+      'You’d be back to 11 members and ahead on new members. 4 new members since July would meet a DCP goal.'
+    )
+  })
+
+  it('does not merge two awards when more than 1 is needed', () => {
+    const result = step({
+      now: { goals: 8, aprilRenewals: 20 },
+      row: { ...ALL_BUT_ADMIN, level2: 0, addLevel2: 0, level3: 0 },
+    })
+    expect(result.step).toBe(
+      '2 more Level 2 or Online Meeting Mastery awards, or 2 more Level 3 awards, would gain a DCP goal.'
+    )
+  })
+
+  it('names Online Meeting Mastery for goal 3 too', () => {
+    const result = step({
+      now: { goals: 8, aprilRenewals: 20 },
+      row: { ...ALL_BUT_ADMIN, addLevel2: 1 },
+    })
+    expect(result.step).toBe(
+      '1 more Level 2 or Online Meeting Mastery award would gain a DCP goal.'
+    )
+  })
+
+  it('says last July had no goals', () => {
+    const result = step({
+      date: '2026-07-31',
+      now: { goals: 0 },
+      then: { goals: 0 },
+      row: { level1: 3 },
+    })
+    expect(result.reason).toBe('Last July you had none.')
   })
 })
