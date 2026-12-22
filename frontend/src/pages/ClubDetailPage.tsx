@@ -436,6 +436,17 @@ const ClubDetailPage: React.FC = () => {
     return records?.find(r => clubIdsMatch(r['Club'], clubId)) ?? null
   }, [districtStats, clubId])
 
+  // #3634 — the club's districtPerformance row (renewals paid this period).
+  const clubDistrictRecord = useMemo(() => {
+    if (!districtStats || !clubId) return null
+    const raw = districtStats as unknown as Record<string, unknown>
+    const statsData = raw['data'] as Record<string, unknown> | undefined
+    const records = (statsData?.['districtPerformance'] ??
+      raw['districtPerformance']) as
+      Array<Record<string, string | number | null>> | undefined
+    return records?.find(r => clubIdsMatch(r['Club'], clubId)) ?? null
+  }, [districtStats, clubId])
+
   // The program year the page is showing — the authority for which
   // recognition rungs existed (#1406). Resolved before the projection memo
   // because that memo now depends on it.
@@ -456,6 +467,7 @@ const ClubDetailPage: React.FC = () => {
         clubId: clubId ?? '',
         divisionRecord: clubDivisionRecord,
         clubRecord: clubRawRecord,
+        districtRecord: clubDistrictRecord,
         charterDate: club?.charterDate,
         programYear: programYear.label,
         snapshotDate: effectiveEndDate ?? programYear.endDate,
@@ -465,6 +477,7 @@ const ClubDetailPage: React.FC = () => {
       clubId,
       clubDivisionRecord,
       clubRawRecord,
+      clubDistrictRecord,
       club,
       programYear,
       effectiveEndDate,

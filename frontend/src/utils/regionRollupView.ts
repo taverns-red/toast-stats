@@ -93,8 +93,9 @@ export function rollupSections(
 ): RollupSection[] {
   const n = fig.clubs
   const startYear = Number.parseInt(ctx.programYear.slice(0, 4), 10)
-  // Same rule as the club Compliance panel (#1790): before the April period
-  // opens (1 January of the PY's second year) April dues are not yet due.
+  // Before the April period opens (1 January of the PY's second year) the
+  // dashboard's on-time flag has nothing to say: "not yet due"
+  // (regionRollupView.test.ts).
   const aprilNotDue =
     Number.isFinite(startYear) && ctx.snapshotDate < `${startYear + 1}-01-01`
 

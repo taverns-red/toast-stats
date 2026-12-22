@@ -100,6 +100,7 @@ const base: ComplianceInput = {
   reports: dataset(),
   clubId: '01009147',
   divisionRecord: { 'Nov Visit award': '1', 'May Visit award': '0' },
+  districtRecord: null,
   clubRecord: { 'Off. Trained Round 1': '5', 'Off. Trained Round 2': '2' },
   charterDate: '2009-01-01',
   programYear: '2026-2027',
@@ -481,5 +482,141 @@ describe('summarizeClubCoach', () => {
       label: 'No coach',
     })
     expect(summarizeClubCoach(null, '3045')).toBeNull()
+  })
+})
+
+// #3634: the dashboard's marker and renewal count, on the Compliance panel.
+describe('summarizeClubCompliance: dues from the dashboard figures', () => {
+  const figures = (
+    april: string,
+    marker = '0',
+    extra: Partial<ComplianceInput> = {}
+  ): ComplianceInput => ({
+    ...base,
+    snapshotDate: '2026-12-21',
+    districtRecord: { 'Oct. Ren.': '12', 'Apr. Ren.': april },
+    divisionRecord: { 'October Renewals': '0', 'April Renewals': marker },
+    ...extra,
+  })
+
+  it('8 or more renewals tick the row, from the district figures', () => {
+    expect(row(figures('10'), 'aprilDues')).toEqual({
+      key: 'aprilDues',
+      label: 'April dues',
+      state: 'ok',
+      value: '10 paid, meets the minimum of 8',
+      source: 'District performance report · Dec 21, 2026',
+    })
+  })
+
+  it('under 8 before April 1 shows progress, not a warning', () => {
+    for (const snapshotDate of ['2026-12-21', '2027-01-01', '2027-03-31']) {
+      expect(
+        row(figures('5', '0', { snapshotDate }), 'aprilDues')
+      ).toMatchObject({
+        state: 'neutral',
+        value: 'Not yet due (April 2027) · 5 paid so far',
+      })
+    }
+  })
+
+  it('under 8 before October 1 shows progress', () => {
+    const r = row(
+      figures('0', '0', {
+        snapshotDate: '2026-09-30',
+        districtRecord: { 'Oct. Ren.': '3' },
+      }),
+      'octoberDues'
+    )
+    expect(r).toMatchObject({
+      state: 'ok',
+      value: 'Verified Aug 3, 2026',
+    })
+    const unverified = row(
+      figures('0', '0', {
+        snapshotDate: '2026-09-30',
+        districtRecord: { 'Oct. Ren.': '3' },
+        reports: dataset({
+          octoberDuesRenewal: { sources: src('dues-renewal'), records: [] },
+        }),
+      }),
+      'octoberDues'
+    )
+    expect(unverified).toMatchObject({
+      state: 'neutral',
+      value: 'Not yet due (October 2026) · 3 paid so far',
+    })
+  })
+
+  it('marked verified with a date from last period → Verified, no date', () => {
+    expect(row(figures('2', '1'), 'aprilDues')).toEqual({
+      key: 'aprilDues',
+      label: 'April dues',
+      state: 'ok',
+      value: 'Verified',
+      source: 'Division performance report · Dec 21, 2026',
+    })
+  })
+
+  it('marked verified with a date in this period → Verified with it', () => {
+    const r = row(
+      { ...figures('2'), divisionRecord: { 'October Renewals': '1' } },
+      'octoberDues'
+    )
+    expect(r).toMatchObject({ state: 'ok', value: 'Verified Aug 3, 2026' })
+  })
+
+  it('ticks from the dashboard when the date has no dues report', () => {
+    const none = { reports: null }
+    expect(row(figures('9', '0', none), 'aprilDues')).toMatchObject({
+      state: 'ok',
+      value: '9 paid, meets the minimum of 8',
+    })
+    expect(
+      row(
+        figures('2', '0', { ...none, snapshotDate: '2027-04-01' }),
+        'aprilDues'
+      )
+    ).toMatchObject({ state: 'unknown', source: '' })
+  })
+
+  it('a report dated in the window does not tick April before April 1', () => {
+    const late = figures('6', '0', {
+      reports: dataset({
+        aprilDuesRenewal: {
+          sources: src('dues-renewal'),
+          records: [
+            {
+              club: '1009147',
+              division: 'D',
+              area: '33',
+              renewalStatus: 'Verified complete - 12/02/2026',
+              name: '',
+              location: '',
+            },
+          ],
+        },
+      }),
+    })
+    expect(row(late, 'aprilDues')).toMatchObject({
+      state: 'neutral',
+      value: 'Not yet due (April 2027) · 6 paid so far',
+    })
+  })
+
+  it('without the columns April warns only from April 1', () => {
+    for (const snapshotDate of ['2027-01-01', '2027-03-31']) {
+      expect(row({ ...base, snapshotDate }, 'aprilDues')).toMatchObject({
+        state: 'neutral',
+        value: 'Not yet due (April 2027)',
+      })
+    }
+    expect(
+      row({ ...base, snapshotDate: '2027-04-01' }, 'aprilDues')
+    ).toMatchObject({ state: 'warn', value: 'Not received' })
+    expect(row(base, 'aprilDues')).toMatchObject({
+      value: 'Not yet due (April 2027)',
+      source: 'Dues renewal report · October 11, 2026',
+    })
   })
 })

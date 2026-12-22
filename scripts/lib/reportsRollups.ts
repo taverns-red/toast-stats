@@ -21,6 +21,8 @@
  *   (`parseProspectStage`, `prospectProgress`, `classifyDuesRenewal`,
  *   `sponsorMentorRole`), the
  *   same rules the district pages apply.
+ * - **Dues also read the district's snapshot** (#3634): the renewal count and
+ *   verified marker. A district without readable rows has null dues.
  * - Counts only (Lesson 153): club ids are used to deduplicate and dropped;
  *   no club name, location or person reaches the output.
  *
@@ -30,14 +32,17 @@
 import {
   REPORTS_ROLLUPS_FORMAT,
   classifyDuesRenewal,
+  hasDuesFigures,
   normalizeClubId,
   parseProspectStage,
   prospectProgress,
+  readDuesFigures,
   sponsorMentorRole,
   type DistrictRegionHistory,
   type DistrictReportsDataset,
   type DistrictReportsSections,
   type DuesRenewalCounts,
+  type DuesSeason,
   type ProspectiveStageCount,
   type ProspectiveStepsCount,
   type ReportsRollupDistrict,
@@ -58,6 +63,14 @@ export interface ReportsRollupsInput {
   reports: readonly DistrictReportsDataset[]
   /** null: no region history, so no region blocks. */
   regionHistory: DistrictRegionHistory | null
+  /** The date's district snapshot rows, for the dues figures. */
+  districtSnapshots?: readonly DistrictDuesRows[]
+}
+
+export interface DistrictDuesRows {
+  districtId: string
+  districtPerformance: readonly Readonly<Record<string, unknown>>[]
+  divisionPerformance: readonly Readonly<Record<string, unknown>>[]
 }
 
 const REGION_SOURCE = 'config/district-region-history.json' as const
@@ -145,13 +158,29 @@ function addSteps(
   }
 }
 
+/** One district's raw snapshot rows by club. */
+interface DuesRowIndex {
+  district: ReadonlyMap<string, Readonly<Record<string, unknown>>>
+  division: ReadonlyMap<string, Readonly<Record<string, unknown>>>
+}
+
+function indexDuesRows(rows: DistrictDuesRows): DuesRowIndex {
+  const byClub = (list: DistrictDuesRows['districtPerformance']) =>
+    new Map(list.map(r => [normalizeClubId(r['Club']), r]))
+  return {
+    district: byClub(rows.districtPerformance),
+    division: byClub(rows.divisionPerformance),
+  }
+}
+
 function duesCounts(
   records: SectionRecords<'octoberDuesRenewal'>,
-  season: 'october' | 'april',
+  season: DuesSeason,
   programYear: string,
-  snapshotDate: string
+  snapshotDate: string,
+  rows: DuesRowIndex
 ): DuesRenewalCounts {
-  const counts: DuesRenewalCounts = {
+  const counts: Required<DuesRenewalCounts> = {
     clubs: records.length,
     verified: 0,
     notReceived: 0,
@@ -159,14 +188,21 @@ function duesCounts(
     ineligible: 0,
     notYetDue: 0,
     other: 0,
+    minimumPaid: 0,
   }
   for (const r of records) {
+    const club = normalizeClubId(r.club)
     counts[
       classifyDuesRenewal({
         status: r.renewalStatus,
         season,
         programYear,
         snapshotDate,
+        ...readDuesFigures(
+          season,
+          rows.district.get(club),
+          rows.division.get(club)
+        ),
       })
     ] += 1
   }
@@ -177,7 +213,8 @@ function duesCounts(
 function districtFigures(
   c: Claimed,
   programYear: string,
-  snapshotDate: string
+  snapshotDate: string,
+  rows: DuesRowIndex | null
 ): ReportsRollupFigures {
   let prospective: ReportsRollupFigures['prospective'] = null
   if (c.prospectiveClubs) {
@@ -237,12 +274,26 @@ function districtFigures(
   return {
     prospective,
     coached,
-    octoberDues: c.octoberDuesRenewal
-      ? duesCounts(c.octoberDuesRenewal, 'october', programYear, snapshotDate)
-      : null,
-    aprilDues: c.aprilDuesRenewal
-      ? duesCounts(c.aprilDuesRenewal, 'april', programYear, snapshotDate)
-      : null,
+    octoberDues:
+      c.octoberDuesRenewal && rows
+        ? duesCounts(
+            c.octoberDuesRenewal,
+            'october',
+            programYear,
+            snapshotDate,
+            rows
+          )
+        : null,
+    aprilDues:
+      c.aprilDuesRenewal && rows
+        ? duesCounts(
+            c.aprilDuesRenewal,
+            'april',
+            programYear,
+            snapshotDate,
+            rows
+          )
+        : null,
     officerList: c.officerList
       ? {
           submitted: c.officerList.filter(r => r.officerListSubmitted).length,
@@ -391,11 +442,23 @@ export function buildReportsRollups(
       ? (history?.districts[id]?.byProgramYear[programYear] ?? null)
       : null
 
+  const snapshots = new Map(
+    (input.districtSnapshots ?? [])
+      .filter(s => hasDuesFigures(s.districtPerformance, s.divisionPerformance))
+      .map(s => [s.districtId, indexDuesRows(s)])
+  )
   const districts: Record<string, ReportsRollupDistrict> = {}
   for (const id of ids) {
     const c = claimed.get(id)
     districts[id] = {
-      ...(c ? districtFigures(c, programYear, snapshotDate) : NULL_FIGURES),
+      ...(c
+        ? districtFigures(
+            c,
+            programYear,
+            snapshotDate,
+            snapshots.get(id) ?? null
+          )
+        : NULL_FIGURES),
       region: regionOf(id),
       reports: status.get(id) as ReportsRollupDistrictStatus,
     }

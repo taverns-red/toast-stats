@@ -136,6 +136,42 @@ function seedAll(): void {
     'config/district-region-history.json',
     false
   )
+  putSnapshot('0')
+}
+
+/** D61's snapshot rows for the sidecar's clubs, each with `count` renewals. */
+function putSnapshot(count: string): string[] {
+  const sidecar = JSON.parse(
+    fs.readFileSync(
+      path.join(FIX, `snapshots/${DATE}/district_61_reports.json`),
+      'utf-8'
+    )
+  ) as { sections: { aprilDuesRenewal: { records: { club: string }[] } } }
+  const clubs = sidecar.sections.aprilDuesRenewal.records.map(r => r.club)
+  const row = (club: string) => ({ Club: club.padStart(8, '0') })
+  putBytes(
+    `snapshots/${DATE}/district_61.json`,
+    Buffer.from(
+      JSON.stringify({
+        districtId: '61',
+        status: 'success',
+        data: {
+          districtPerformance: clubs.map(c => ({
+            ...row(c),
+            'Oct. Ren.': count,
+            'Apr. Ren.': count,
+          })),
+          divisionPerformance: clubs.map(c => ({
+            ...row(c),
+            'October Renewals': '0',
+            'April Renewals': '0',
+          })),
+        },
+      })
+    ),
+    true
+  )
+  return clubs
 }
 
 function allObjects(): string[] {
@@ -171,6 +207,70 @@ describe('build-reports-rollups.sh: snapshots/<date>/reports-rollups.json', () =
     const out = readArtifact()
     expect(out.snapshotDate).toBe(DATE)
     expect(out.world.octoberDues?.verified).toBe(138)
+  })
+
+  it("reads the date's district snapshots for the dues figures (#3634)", () => {
+    seedAll()
+    const clubs = putSnapshot('9')
+    const r = runScript()
+    expect(r.status, r.stderr).toBe(0)
+    expect(readArtifact().world.aprilDues?.minimumPaid).toBe(clubs.length)
+  })
+
+  it.each([
+    [
+      'missing',
+      () =>
+        fs.rmSync(
+          path.join(root, BUCKET, `snapshots/${DATE}/district_61.json`)
+        ),
+    ],
+    [
+      'without club rows',
+      () =>
+        putBytes(
+          `snapshots/${DATE}/district_61.json`,
+          Buffer.from(
+            JSON.stringify({
+              districtId: '61',
+              data: { districtPerformance: [], divisionPerformance: [] },
+            })
+          ),
+          true
+        ),
+    ],
+  ])('warns and publishes null dues for a snapshot %s', (_, spoil) => {
+    seedAll()
+    spoil()
+    const r = runScript()
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.stderr).toMatch(
+      /::warning::.*1 of 1 districts have no readable district snapshot.*61/
+    )
+    const out = readArtifact()
+    expect(out.world.octoberDues).toBeNull()
+    expect(out.districts['61']?.aprilDues).toBeNull()
+    expect(
+      checkObject(
+        { path: OBJECT, kind: classifyObject(OBJECT)! },
+        { bytes: new TextEncoder().encode(JSON.stringify(out)) },
+        null,
+        {
+          latestSnapshotDate: DATE,
+          availableDates: [DATE],
+          clubHistoryShards: { staging: [], prod: [] },
+        }
+      )
+    ).toBeNull()
+  })
+
+  it('names --districts in its usage', () => {
+    const r = spawnSync(
+      path.join(REPO, 'node_modules/.bin/tsx'),
+      [path.join(REPO, 'scripts/build-reports-rollups.ts')],
+      { cwd: REPO, encoding: 'utf-8' }
+    )
+    expect(r.stderr).toContain('--districts <dir>')
   })
 
   it('stores it -Z with the snapshot headers', () => {

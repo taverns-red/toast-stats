@@ -45,8 +45,30 @@ const HISTORY = DistrictRegionHistorySchema.parse(
   read('config/district-region-history.json')
 )
 
+/** Snapshot rows for a sidecar's clubs that tick nothing: 0 paid, unmarked. */
+function rowsFor(d: DistrictReportsDataset) {
+  const clubs = [
+    ...(d.sections.octoberDuesRenewal?.records ?? []),
+    ...(d.sections.aprilDuesRenewal?.records ?? []),
+  ].map(r => ({ Club: r.club.padStart(8, '0') }))
+  return {
+    districtId: d.districtId,
+    districtPerformance: clubs.map(c => ({
+      ...c,
+      'Oct. Ren.': '0',
+      'Apr. Ren.': '0',
+    })),
+    divisionPerformance: clubs.map(c => ({
+      ...c,
+      'October Renewals': '0',
+      'April Renewals': '0',
+    })),
+  }
+}
+
 function input(over: Partial<ReportsRollupsInput> = {}): ReportsRollupsInput {
   return {
+    districtSnapshots: (over.reports ?? [D61]).map(rowsFor),
     snapshotDate: '2026-10-15',
     generatedAt: '2026-10-16T10:00:00.000Z',
     districtIds: RANKINGS.rankings.map(r => r.districtId),
@@ -92,6 +114,7 @@ const D61_FIGURES = {
     ineligible: 3,
     notYetDue: 0,
     other: 0,
+    minimumPaid: 0,
   },
   // 2026-10-15 is before 1 January 2027: April dues are not yet due.
   aprilDues: {
@@ -102,6 +125,7 @@ const D61_FIGURES = {
     ineligible: 0,
     notYetDue: 161,
     other: 0,
+    minimumPaid: 0,
   },
   officerList: { submitted: 158, notSubmitted: 3 },
   sponsorsMentors: {
@@ -447,5 +471,88 @@ describe('no person names, and no club names either', () => {
       input({ districtIds: ['61', '86'], reports: [D61, named] })
     )
     expect(JSON.stringify(out)).not.toContain(planted)
+  })
+})
+
+// #3634: the dues rule also reads each district's dashboard figures.
+describe('buildReportsRollups: dues from the district snapshot (#3634)', () => {
+  const ids = (D61.sections.aprilDuesRenewal?.records ?? []).map(r => r.club)
+  const snapshot = (districtId: string) => ({
+    districtId,
+    // Zero-padded, as the raw dashboard rows are.
+    districtPerformance: ids.map((club, i) => ({
+      Club: club.padStart(8, '0'),
+      'Oct. Ren.': '0',
+      'Apr. Ren.': i < 10 ? '8' : '7',
+    })),
+    divisionPerformance: ids.map((club, i) => ({
+      Club: club.padStart(8, '0'),
+      'October Renewals': '0',
+      'April Renewals': i === 0 || i === 20 ? '1' : '0',
+    })),
+  })
+  const out = buildReportsRollups(
+    input({ districtSnapshots: [snapshot('61')] })
+  )
+
+  it('counts clubs ticked on their count alone apart from verified ones', () => {
+    expect(out.districts['61']?.aprilDues).toEqual({
+      clubs: 161,
+      verified: 2,
+      notReceived: 0,
+      low: 0,
+      ineligible: 0,
+      notYetDue: 150,
+      other: 0,
+      minimumPaid: 9,
+    })
+    expect(ReportsRollupsSchema.parse(out)).toEqual(out)
+  })
+
+  it('every dues block still adds up to its clubs', () => {
+    for (const block of [out.world, out.districts['61']!]) {
+      for (const dues of [block.octoberDues!, block.aprilDues!]) {
+        const { clubs, ...states } = dues
+        expect(Object.values(states).reduce((a, b) => a + b, 0)).toBe(clubs)
+      }
+    }
+  })
+
+  const empty = { districtPerformance: [], divisionPerformance: [] }
+  it.each([
+    ['no snapshot file', []],
+    ['a file with no club rows', [{ districtId: '86', ...empty }]],
+    [
+      'rows without a readable count',
+      [
+        {
+          ...snapshot('86'),
+          districtPerformance: ids.map(club => ({ Club: club })),
+        },
+      ],
+    ],
+    ['no division rows', [{ ...snapshot('86'), divisionPerformance: [] }]],
+  ])('%s: the district and every sum above it read null', (_, unread) => {
+    const two = buildReportsRollups(
+      input({
+        districtIds: ['61', '86'],
+        reports: [D61, cloneAs('86')],
+        districtSnapshots: [snapshot('61'), ...unread],
+      })
+    )
+    for (const block of [two.districts['86']!, two.world]) {
+      expect(block.octoberDues).toBeNull()
+      expect(block.aprilDues).toBeNull()
+    }
+    expect(two.regions?.['05']?.aprilDues).toBeNull()
+    expect(two.districts['86']?.officerList).not.toBeNull()
+    expect(two.districts['61']?.aprilDues?.minimumPaid).toBe(9)
+    expect(ReportsRollupsSchema.safeParse(two).success).toBe(true)
+  })
+
+  it('reads dues as null without any district snapshot', () => {
+    const none = buildReportsRollups(input({ districtSnapshots: undefined }))
+    expect(none.world.octoberDues).toBeNull()
+    expect(none.world.aprilDues).toBeNull()
   })
 })

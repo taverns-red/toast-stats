@@ -18,6 +18,7 @@ import { DarkModeProvider } from '../../contexts/DarkModeContext'
 import ClubDetailPage from '../ClubDetailPage'
 import { useDistrictAnalytics } from '../../hooks/useDistrictAnalytics'
 import { useClubHistory } from '../../hooks/useClubHistory'
+import { useDistrictStatistics } from '../../hooks/useMembershipData'
 import { AFTER_PAINT_FALLBACK_MS } from '../../hooks/useAfterPaint'
 
 // Mock localStorage
@@ -869,6 +870,30 @@ describe('ClubDetailPage (#208)', () => {
       'New Members',
       'CSP',
     ])
+  })
+
+  it("ticks April dues from the snapshot's districtPerformance row (#3634)", () => {
+    const mocked = vi.mocked(useDistrictStatistics)
+    const before = mocked.getMockImplementation()!
+    mocked.mockImplementation(
+      () =>
+        ({
+          data: {
+            data: {
+              districtPerformance: [{ Club: '912', 'Apr. Ren.': '10' }],
+            },
+          },
+          isLoading: false,
+        }) as unknown as ReturnType<typeof useDistrictStatistics>
+    )
+    try {
+      renderWithRoute()
+      expect(
+        screen.getByRole('region', { name: 'Compliance' })
+      ).toHaveTextContent('10 paid, meets the minimum of 8')
+    } finally {
+      mocked.mockImplementation(before)
+    }
   })
 
   it('says Compliance is not available when the date has no reports file (#1790)', () => {

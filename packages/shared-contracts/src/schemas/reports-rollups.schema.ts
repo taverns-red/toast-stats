@@ -27,7 +27,8 @@
  * - **Absent is not zero.** A figure is `null` when its report is missing for
  *   the district (no sidecar, or the section absent), and a block's figure is
  *   `null` when any of its districts' is. A present report with no rows is a
- *   measured 0.
+ *   measured 0. The dues figures also need the district's snapshot rows
+ *   (#3634): without readable ones they are null.
  *
  * Counts only: no club names and no person data. Club ids appear only in
  * `scope.duplicateClubs`.
@@ -45,8 +46,10 @@ const Count = z.number().int().nonnegative()
  * 1.1.0 (#2388): the writer emits optional `prospective.byStepsComplete`.
  * 1.0.0 files lack it and still parse. Released only after the reader that
  * accepts it was live in prod: the deployed contract is `.strict()`.
+ * 1.2.0 (#3634): dues blocks carry `minimumPaid`, and are null for a district
+ * without readable snapshot rows. Readers have been tolerant since #2493.
  */
-export const REPORTS_ROLLUPS_VERSION = '1.1.0'
+export const REPORTS_ROLLUPS_VERSION = '1.2.0'
 
 export const ReportsRollupsFormatSchema = z
   .object({
@@ -83,17 +86,22 @@ export const DuesRenewalCountsSchema = z
   .object({
     /** Clubs on the report. */
     clubs: Count,
-    /** Verified inside this period's window. */
+    /** Marked verified, or verified inside this period's window. */
     verified: Count,
     /** Not here, or only last period's verification. */
     notReceived: Count,
     /** Minimum requirement not yet met. */
     low: Count,
     ineligible: Count,
-    /** April only, before 1 January of the PY's second year. */
+    /** Before the due date and under the minimum (`classifyDuesRenewal`). */
     notYetDue: Count,
     /** A status outside the recorded vocabulary. */
     other: Count,
+    /**
+     * Ticked on the renewal count alone, so in none of the states above
+     * (#3634). Absent in files written before 1.2.0.
+     */
+    minimumPaid: Count.optional(),
   })
   .strict()
 
