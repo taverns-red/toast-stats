@@ -531,6 +531,8 @@ describe('wording from the review', () => {
       then: { goals: 0 },
       row: { level1: 3 },
     })
-    expect(result.reason).toBe('Last July you had none.')
+    expect(result.reason).toBe(
+      'The goal needs 4 officers trained in each of the two rounds. Last July you had none.'
+    )
   })
 })
