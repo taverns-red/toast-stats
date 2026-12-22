@@ -42,7 +42,13 @@ describe('chooseNextStep', () => {
   it('1: under 8 members comes before last year', () => {
     const result = step({ now: { members: 6 }, then: { members: 8 } })
     expect(result.rule).toBe('low-membership')
-    expect(result.step).toBe('2 more members would bring the club to 8.')
+    expect(result.step).toBe('2 more members would bring you to 8.')
+  })
+
+  it('1: an Ineligible club with no members is told to send dues', () => {
+    expect(step({ now: { status: 'Ineligible', members: 0 } }).rule).toBe(
+      'ineligible'
+    )
   })
 
   it('1: Low and Ineligible clubs are not in good standing', () => {
@@ -105,7 +111,7 @@ describe('chooseNextStep', () => {
       row: { newMembers: 2 },
     })
     expect(result.reason).toBe(
-      'You’d be back to 13 members and gain a DCP goal.'
+      'You’d be back to 13 members, and 4 new members since July would meet a DCP goal.'
     )
   })
 
@@ -126,6 +132,16 @@ describe('chooseNextStep', () => {
       'Train 4 officers by February 28 to gain a DCP goal.'
     )
     expect(result.reason).toContain('last December’s 3 goals')
+  })
+
+  it('4: says how many officers were trained in each round', () => {
+    const result = step({ now: { goals: 2 }, row: { round1: 6, round2: 1 } })
+    expect(result.step).toBe(
+      'Train 3 more officers by February 28 to gain a DCP goal.'
+    )
+    expect(result.reason).toContain(
+      '6 officers were trained in the first round, so 4 in the second would meet the goal. 1 is trained so far this round.'
+    )
   })
 
   it('4: no training between rounds or when round 1 was missed', () => {
@@ -199,6 +215,15 @@ describe('chooseNextStep', () => {
       then: { members: 29 },
     })
     expect(result.rule).toBe('members-behind')
+  })
+
+  it('always gives a reason', () => {
+    const result = step({
+      then: null,
+      now: { goals: 2 },
+      row: { level1: 3, round1: 0 },
+    })
+    expect(result.reason).toBe('You have 2 of 10 DCP goals so far.')
   })
 
   it('7: all 10 goals met keeps renewals on track', () => {
