@@ -141,6 +141,9 @@ export function mergeFacIntoSnapshot(
     if (facHit.meetingSchedule) {
       parsedOnly['meetingSchedule'] = facHit.meetingSchedule
     }
+    if (typeof facHit.namesMeetingPlace === 'boolean') {
+      parsedOnly['namesMeetingPlace'] = facHit.namesMeetingPlace
+    }
     parsedEnrichmentByClubId.set(clubId, parsedOnly)
   }
 

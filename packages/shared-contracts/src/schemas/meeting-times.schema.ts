@@ -77,6 +77,19 @@ export const MeetingTimesDistrictSchema = z.object({
   inPerson: Count,
   /** Clubs with an online or hybrid meeting. */
   onlineCapable: Count,
+  /**
+   * Clubs with a meeting place that may also meet online (#3458), apart from
+   * `inPerson` and the `in-person` grid, which keep their meaning (ADR 0019).
+   * Absent when the district has none, and in older files.
+   */
+  placeMaybeOnline: z
+    .object({
+      clubs: Count,
+      modeNotStated: Count,
+      counts: z.array(z.array(Count).length(24)).length(7),
+      noTime: z.array(Count).length(7),
+    })
+    .optional(),
   modes: z.object({
     all: MeetingTimesGridSchema,
     'in-person': MeetingTimesGridSchema,

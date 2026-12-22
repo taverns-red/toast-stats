@@ -60,6 +60,10 @@ const ClockTimeSchema = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/)
  *   ("last Thursday", #2627). A separate field, not a `"last"` value in
  *   `weeksOfMonth`: published readers validate that array as numbers 1-5
  *   (ADR 0019). Set only for a string that names one day.
+ * - `weeksFromEnd`: weeks from the end of the month (-1 last), for wording
+ *   that goes further back than the last.
+ * - `label`: the season a way of meeting belongs to. Built from fixed words,
+ *   never the club's text: "rejects free text as a label" (#3458).
  * - `startTime` / `endTime`: local 24-hour time; absent when the text is
  *   ambiguous (a bare "6:30") or unparsed.
  * - `mode`: what the club's own text says. Absent when it says nothing.
@@ -88,6 +92,11 @@ export const MeetingScheduleEntrySchema = z.strictObject({
   cadence: z.enum(['weekly', 'biweekly', 'monthly']).optional(),
   weeksOfMonth: z.array(z.number().int().min(1).max(5)).optional(),
   lastWeek: z.boolean().optional(),
+  weeksFromEnd: z.array(z.number().int().min(-5).max(-1)).optional(),
+  label: z
+    .string()
+    .regex(/^(?:Online|In person) in (?:summer|winter|spring|fall|autumn)$/)
+    .optional(),
   startTime: ClockTimeSchema.optional(),
   endTime: ClockTimeSchema.optional(),
   timeZone: z.string().optional(),
@@ -248,6 +257,16 @@ export const ClubStatisticsFileSchema = z.object({
    * no weekday (consumers count the club as "unknown", never drop it).
    */
   meetingSchedule: z.array(MeetingScheduleEntrySchema).optional(),
+  /**
+   * How the club meets when its listing names no weekday, so there is no
+   * schedule to read it from (#3458). Read it with `clubMeetingFormat`.
+   */
+  meetingFormat: z.enum(['in-person', 'online', 'hybrid']).optional(),
+  /**
+   * True when the listing names a meeting place (#3458). A yes or no only,
+   * never the Location text. Absent in older files (ADR 0019).
+   */
+  namesMeetingPlace: z.boolean().optional(),
 })
 
 /**

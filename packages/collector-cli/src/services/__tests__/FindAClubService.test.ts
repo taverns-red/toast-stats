@@ -123,6 +123,8 @@ describe('normaliseTiClub', () => {
       isProspective: false,
       // The recorded club's `Restriction: []`: open to all (#3511).
       restrictedMembership: false,
+      // The recorded Street is an address (#3458).
+      namesMeetingPlace: true,
       meetingSchedule: [
         {
           day: 'Thursday',

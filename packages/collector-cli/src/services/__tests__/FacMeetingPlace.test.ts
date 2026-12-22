@@ -79,6 +79,11 @@ describe('publishing the boolean (#3458)', () => {
     expect(JSON.stringify(club)).not.toContain('Library')
   })
 
+  it('is absent when the listing has no Location and no Street', () => {
+    const club = normaliseTiClub({ ...tiClub, Location: ' ' })
+    expect(club).not.toHaveProperty('namesMeetingPlace')
+  })
+
   it('writes it onto clubs[] and carries it onto a rebuilt file', () => {
     const merged = mergeFacIntoSnapshot(snapshot(), { Clubs: [tiClub] })
     expect(clubsOf(merged.snapshot)[0]?.['namesMeetingPlace']).toBe(true)
