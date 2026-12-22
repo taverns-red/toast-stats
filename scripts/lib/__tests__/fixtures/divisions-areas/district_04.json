@@ -8,7 +8,7 @@
     "snapshotDate": "2026-06-09",
     "clubs": [
       {
-        "clubId": "28679905",
+        "clubId": "99999921",
         "clubName": "Bloomberg San Francisco Toastmasters - Employees Only",
         "divisionId": "0D",
         "areaId": "0A",
@@ -26,14 +26,14 @@
         "cspSubmitted": true,
         "charterDate": "2026-04-30",
         "coordinates": {
-          "lat": 37.78667,
-          "lng": -122.39999
+          "lat": 37.501,
+          "lng": -122.501
         },
         "address": {
-          "street": "140 New Montgomery St",
+          "street": "999 New Example St",
           "city": "San Francisco",
           "region": "CA",
-          "postalCode": "94105",
+          "postalCode": "00000",
           "country": "United States"
         },
         "email": "club-103@example.com",
@@ -44,7 +44,7 @@
         "isProspective": false
       },
       {
-        "clubId": "00002117",
+        "clubId": "00009915",
         "clubName": "Early Risers Club",
         "divisionId": "A",
         "areaId": "01",
@@ -63,14 +63,14 @@
         "cspSubmitted": true,
         "charterDate": "1958-10-01",
         "coordinates": {
-          "lat": 37.42693,
-          "lng": -122.11806
+          "lat": 37.502,
+          "lng": -122.502
         },
         "address": {
-          "street": "3391 Middlefield Rd",
+          "street": "9999 Sample Rd",
           "city": "Palo Alto",
           "region": "CA",
-          "postalCode": "94306",
+          "postalCode": "00000",
           "country": "United States"
         },
         "email": "club-104@example.com",

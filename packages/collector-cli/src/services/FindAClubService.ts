@@ -291,8 +291,8 @@ export function normaliseTiClub(club: TiClub): ClubEnrichment | null {
   const address: ClubEnrichment['address'] = {}
   // #3593 — the Street is never kept: clubs type home addresses there, in
   // forms no rule catches. Enforced by streetNotPublished.test.ts.
-  // #2157 — City, region and postal code are free text as well: D02 club
-  // 7893475 typed its meeting passcode into its City.
+  // #2157 — City, region and postal code are free text as well: a meeting
+  // passcode has been typed into a City.
   const city = scrubFacText(club.Address?.City)
   if (city) address.city = city
   const region = scrubFacText(club.Address?.PrimaryRegion?.Value)

@@ -19,8 +19,8 @@
         "clubStatus": "Active",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 44.25068,
-          "lng": -76.551
+          "lat": 44.501,
+          "lng": -76.501
         },
         "address": {
           "city": "Kingston",
@@ -41,8 +41,8 @@
         "clubStatus": "Low",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 44.24505,
-          "lng": -76.4587
+          "lat": 44.502,
+          "lng": -76.502
         },
         "address": {
           "city": "Kingston ",
@@ -63,8 +63,8 @@
         "clubStatus": "Ineligible",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 44.22289,
-          "lng": -76.52841
+          "lat": 44.504,
+          "lng": -76.504
         },
         "address": {
           "city": "Kingston",
@@ -85,8 +85,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 44.22595,
-          "lng": -76.49133
+          "lat": 44.226,
+          "lng": -76.491
         },
         "address": {
           "city": "Kingston",
@@ -107,8 +107,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 44.23275,
-          "lng": -76.48743
+          "lat": 44.233,
+          "lng": -76.487
         },
         "address": {
           "city": "Kingston",
@@ -129,8 +129,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.00814,
-          "lng": -74.78381
+          "lat": 45.008,
+          "lng": -74.784
         },
         "address": {
           "city": "Cornwall",
@@ -151,8 +151,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 44.61799,
-          "lng": -75.70238
+          "lat": 44.618,
+          "lng": -75.702
         },
         "address": {
           "city": "Brockville",
@@ -173,8 +173,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 44.23286,
-          "lng": -76.4898
+          "lat": 44.233,
+          "lng": -76.49
         },
         "address": {
           "city": "Kingston",
@@ -195,8 +195,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.27401,
-          "lng": -75.77995
+          "lat": 45.274,
+          "lng": -75.78
         },
         "address": {
           "city": "Ottawa",
@@ -217,8 +217,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.0185,
-          "lng": -75.64803
+          "lat": 45.019,
+          "lng": -75.648
         },
         "address": {
           "city": "Kemptville",
@@ -239,8 +239,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.25328,
-          "lng": -75.73471
+          "lat": 45.253,
+          "lng": -75.735
         },
         "address": {
           "city": "Nepean",
@@ -261,8 +261,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 44.90379,
-          "lng": -76.0216
+          "lat": 44.904,
+          "lng": -76.022
         },
         "address": {
           "city": "Smiths Falls",
@@ -283,8 +283,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.24741,
-          "lng": -75.91392
+          "lat": 45.247,
+          "lng": -75.914
         },
         "address": {
           "city": "Stittsville",
@@ -306,7 +306,7 @@
         "cspSubmitted": true,
         "coordinates": {
           "lat": 45.223,
-          "lng": -76.19294
+          "lng": -76.193
         },
         "address": {
           "city": "Carleton Place",
@@ -327,8 +327,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.34604,
-          "lng": -75.70322
+          "lat": 45.346,
+          "lng": -75.703
         },
         "address": {
           "city": "Online meetings only (Ottawa based)",
@@ -349,8 +349,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.28695,
-          "lng": -75.71502
+          "lat": 45.287,
+          "lng": -75.715
         },
         "address": {
           "city": "Ottawa",
@@ -371,8 +371,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.3404,
-          "lng": -75.69069
+          "lat": 45.34,
+          "lng": -75.691
         },
         "address": {
           "city": "Ottawa",
@@ -393,8 +393,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.33134,
-          "lng": -75.7144
+          "lat": 45.331,
+          "lng": -75.714
         },
         "address": {
           "city": "Ottawa",
@@ -415,8 +415,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.40589,
-          "lng": -75.73428
+          "lat": 45.406,
+          "lng": -75.734
         },
         "address": {
           "city": "Ottawa",
@@ -437,8 +437,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.54689,
-          "lng": -76.89372
+          "lat": 45.547,
+          "lng": -76.894
         },
         "address": {
           "city": "Virtual",
@@ -459,8 +459,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 46.04943,
-          "lng": -77.36173
+          "lat": 46.049,
+          "lng": -77.362
         },
         "address": {
           "city": "Chalk River",
@@ -481,7 +481,7 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.33335,
+          "lat": 45.333,
           "lng": -75.814
         },
         "address": {
@@ -503,8 +503,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.34586,
-          "lng": -75.93452
+          "lat": 45.346,
+          "lng": -75.935
         },
         "address": {
           "city": "online only",
@@ -525,8 +525,8 @@
         "clubStatus": "Low",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.40613,
-          "lng": -75.73416
+          "lat": 45.406,
+          "lng": -75.734
         },
         "address": {
           "city": "Ottawa",
@@ -547,8 +547,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.3214,
-          "lng": -75.89625
+          "lat": 45.321,
+          "lng": -75.896
         },
         "address": {
           "city": "Kanata",
@@ -569,8 +569,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.34062,
-          "lng": -75.92619
+          "lat": 45.341,
+          "lng": -75.926
         },
         "address": {
           "city": "Kanata",
@@ -591,8 +591,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.34075,
-          "lng": -75.9308
+          "lat": 45.341,
+          "lng": -75.931
         },
         "address": {
           "city": "Kanata",
@@ -613,8 +613,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.32115,
-          "lng": -75.87034
+          "lat": 45.321,
+          "lng": -75.87
         },
         "address": {
           "city": "Ottawa",
@@ -635,8 +635,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.42303,
-          "lng": -75.68977
+          "lat": 45.423,
+          "lng": -75.69
         },
         "address": {
           "city": "Nepean",
@@ -657,8 +657,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.35609,
-          "lng": -75.92861
+          "lat": 45.356,
+          "lng": -75.929
         },
         "address": {
           "city": "Ottawa",
@@ -679,8 +679,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.33745,
-          "lng": -75.91353
+          "lat": 45.337,
+          "lng": -75.914
         },
         "address": {
           "city": "Kanata",
@@ -701,8 +701,8 @@
         "clubStatus": "Active",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 45.29744,
-          "lng": -75.94364
+          "lat": 45.297,
+          "lng": -75.944
         },
         "address": {
           "city": "Ottawa",
@@ -723,8 +723,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.28629,
-          "lng": -75.87071
+          "lat": 45.286,
+          "lng": -75.871
         },
         "address": {
           "city": "Ottawa",
@@ -745,8 +745,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.35175,
-          "lng": -75.91595
+          "lat": 45.352,
+          "lng": -75.916
         },
         "address": {
           "city": "Kanata",
@@ -767,8 +767,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.34075,
-          "lng": -75.9308
+          "lat": 45.341,
+          "lng": -75.931
         },
         "address": {
           "city": "Kanata",
@@ -789,8 +789,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.40503,
-          "lng": -75.73446
+          "lat": 45.405,
+          "lng": -75.734
         },
         "address": {
           "city": "Ottawa",
@@ -811,8 +811,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.39087,
-          "lng": -75.75655
+          "lat": 45.391,
+          "lng": -75.757
         },
         "address": {
           "city": "Ottawa",
@@ -833,8 +833,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.49097,
-          "lng": -75.65924
+          "lat": 45.491,
+          "lng": -75.659
         },
         "address": {
           "city": "Gatineau",
@@ -855,8 +855,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.38581,
-          "lng": -75.73296
+          "lat": 45.386,
+          "lng": -75.733
         },
         "address": {
           "city": "Ottawa",
@@ -877,8 +877,8 @@
         "clubStatus": "Low",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.39096,
-          "lng": -75.75656
+          "lat": 45.391,
+          "lng": -75.757
         },
         "address": {
           "city": "Ottawa",
@@ -899,8 +899,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.24873,
-          "lng": -75.80895
+          "lat": 45.249,
+          "lng": -75.809
         },
         "address": {
           "city": "Ottawa",
@@ -921,8 +921,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.32239,
-          "lng": -75.83773
+          "lat": 45.322,
+          "lng": -75.838
         },
         "address": {
           "city": "NEPEAN",
@@ -943,8 +943,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.35402,
-          "lng": -75.79148
+          "lat": 45.354,
+          "lng": -75.791
         },
         "address": {
           "city": "Ottawa",
@@ -965,8 +965,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.31014,
-          "lng": -75.8295
+          "lat": 45.31,
+          "lng": -75.829
         },
         "address": {
           "city": "Ottawa",
@@ -987,8 +987,8 @@
         "clubStatus": "Low",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.34724,
-          "lng": -75.67102
+          "lat": 45.347,
+          "lng": -75.671
         },
         "address": {
           "city": "Nepean",
@@ -1009,8 +1009,8 @@
         "clubStatus": "Low",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.34565,
-          "lng": -75.76393
+          "lat": 45.346,
+          "lng": -75.764
         },
         "address": {
           "city": "Ottawa",
@@ -1031,8 +1031,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.41352,
-          "lng": -75.70651
+          "lat": 45.414,
+          "lng": -75.707
         },
         "address": {
           "city": "Ottawa",
@@ -1053,8 +1053,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.42089,
-          "lng": -75.69673
+          "lat": 45.421,
+          "lng": -75.697
         },
         "address": {
           "city": "Ottawa",
@@ -1075,8 +1075,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.42239,
-          "lng": -75.67728
+          "lat": 45.422,
+          "lng": -75.677
         },
         "address": {
           "city": "Ottawa",
@@ -1097,8 +1097,8 @@
         "clubStatus": "Ineligible",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 45.41596,
-          "lng": -75.68951
+          "lat": 45.416,
+          "lng": -75.69
         },
         "address": {
           "city": "Ottawa",
@@ -1119,7 +1119,7 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.4428,
+          "lat": 45.443,
           "lng": -75.733
         },
         "address": {
@@ -1141,8 +1141,8 @@
         "clubStatus": "Active",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 45.47849,
-          "lng": -75.50735
+          "lat": 45.478,
+          "lng": -75.507
         },
         "address": {
           "city": "Ottawa",
@@ -1164,7 +1164,7 @@
         "cspSubmitted": true,
         "coordinates": {
           "lat": 45.42,
-          "lng": -75.69699
+          "lng": -75.697
         },
         "address": {
           "city": "Ottawa",
@@ -1185,8 +1185,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.42033,
-          "lng": -75.6954
+          "lat": 45.42,
+          "lng": -75.695
         },
         "address": {
           "city": "Ottawa",
@@ -1207,8 +1207,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.3983,
-          "lng": -75.75046
+          "lat": 45.398,
+          "lng": -75.75
         },
         "address": {
           "city": "Ottawa",
@@ -1229,8 +1229,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.43372,
-          "lng": -75.73338
+          "lat": 45.434,
+          "lng": -75.733
         },
         "address": {
           "city": "Gatineau",
@@ -1251,8 +1251,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.44393,
-          "lng": -75.72881
+          "lat": 45.444,
+          "lng": -75.729
         },
         "address": {
           "city": "Gatineau",
@@ -1273,8 +1273,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.42186,
-          "lng": -75.73842
+          "lat": 45.422,
+          "lng": -75.738
         },
         "address": {
           "city": "Gatineau",
@@ -1295,8 +1295,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.43803,
-          "lng": -75.7182
+          "lat": 45.438,
+          "lng": -75.718
         },
         "address": {
           "city": "Gatineau",
@@ -1317,8 +1317,8 @@
         "clubStatus": "Ineligible",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.44433,
-          "lng": -75.63372
+          "lat": 45.444,
+          "lng": -75.634
         },
         "address": {
           "city": "Ottawa",
@@ -1339,8 +1339,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.42863,
-          "lng": -75.71281
+          "lat": 45.429,
+          "lng": -75.713
         },
         "address": {
           "city": "Gatineau",
@@ -1361,8 +1361,8 @@
         "clubStatus": "Active",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 45.43781,
-          "lng": -75.69665
+          "lat": 45.438,
+          "lng": -75.697
         },
         "address": {
           "city": "Ottawa",
@@ -1383,8 +1383,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.39623,
-          "lng": -75.74389
+          "lat": 45.396,
+          "lng": -75.744
         },
         "address": {
           "city": "Ottawa",
@@ -1405,8 +1405,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.42197,
-          "lng": -75.69486
+          "lat": 45.501,
+          "lng": -75.502
         },
         "address": {
           "city": "Ottawa",
@@ -1427,8 +1427,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.42081,
-          "lng": -75.68998
+          "lat": 45.505,
+          "lng": -75.505
         },
         "address": {
           "city": "Ottawa",
@@ -1449,8 +1449,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.41885,
-          "lng": -75.70443
+          "lat": 45.419,
+          "lng": -75.704
         },
         "address": {
           "city": "Ottawa",
@@ -1471,8 +1471,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.42072,
-          "lng": -75.70227
+          "lat": 45.421,
+          "lng": -75.702
         },
         "address": {
           "city": "Ottawa",
@@ -1493,8 +1493,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.42149,
-          "lng": -75.70217
+          "lat": 45.421,
+          "lng": -75.702
         },
         "address": {
           "city": "Ottawa",
@@ -1515,8 +1515,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.47091,
-          "lng": -75.46161
+          "lat": 45.471,
+          "lng": -75.462
         },
         "address": {
           "city": "Orléans",
@@ -1537,8 +1537,8 @@
         "clubStatus": "Active",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 45.23153,
-          "lng": -75.60931
+          "lat": 45.232,
+          "lng": -75.609
         },
         "address": {
           "city": "Ottawa",
@@ -1559,8 +1559,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.42038,
-          "lng": -75.69216
+          "lat": 45.42,
+          "lng": -75.692
         },
         "address": {
           "city": "Ottawa",
@@ -1581,8 +1581,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.43222,
-          "lng": -75.56435
+          "lat": 45.432,
+          "lng": -75.564
         },
         "address": {
           "city": "Ottawa",
@@ -1603,8 +1603,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.40025,
-          "lng": -75.66367
+          "lat": 45.4,
+          "lng": -75.664
         },
         "address": {
           "city": "Ottawa",
@@ -1625,8 +1625,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.42555,
-          "lng": -75.65692
+          "lat": 45.426,
+          "lng": -75.657
         },
         "address": {
           "city": "Ottawa",
@@ -1647,8 +1647,8 @@
         "clubStatus": "Low",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.35486,
-          "lng": -75.65007
+          "lat": 45.355,
+          "lng": -75.65
         },
         "address": {
           "city": "Ottawa",
@@ -1669,8 +1669,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.37595,
-          "lng": -75.69001
+          "lat": 45.376,
+          "lng": -75.69
         },
         "address": {
           "city": "Ottawa",
@@ -1691,8 +1691,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.42278,
-          "lng": -75.67762
+          "lat": 45.423,
+          "lng": -75.678
         },
         "address": {
           "city": "Ottawa",
@@ -1713,8 +1713,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.42288,
-          "lng": -75.67812
+          "lat": 45.423,
+          "lng": -75.678
         },
         "address": {
           "city": "Ottawa",
@@ -1735,8 +1735,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.39933,
-          "lng": -75.72548
+          "lat": 45.399,
+          "lng": -75.725
         },
         "address": {
           "city": "Ottawa",
@@ -1771,8 +1771,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.40073,
-          "lng": -75.84592
+          "lat": 45.401,
+          "lng": -75.846
         },
         "address": {
           "city": "Gatineau",
@@ -1793,8 +1793,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.3999,
-          "lng": -75.70496
+          "lat": 45.4,
+          "lng": -75.705
         },
         "address": {
           "city": "Ottawa",
@@ -1815,8 +1815,8 @@
         "clubStatus": "Active",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 45.44388,
-          "lng": -75.63811
+          "lat": 45.444,
+          "lng": -75.638
         },
         "address": {
           "city": "Ottawa",
@@ -1837,8 +1837,8 @@
         "clubStatus": "Low",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 45.39463,
-          "lng": -75.7138
+          "lat": 45.395,
+          "lng": -75.714
         },
         "address": {
           "city": "Ottawa",
@@ -1859,8 +1859,8 @@
         "clubStatus": "Low",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.42152,
-          "lng": -75.69064
+          "lat": 45.422,
+          "lng": -75.691
         },
         "address": {
           "city": "Ottawa",
@@ -1881,8 +1881,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.42434,
-          "lng": -73.86697
+          "lat": 45.424,
+          "lng": -73.867
         },
         "address": {
           "city": "Kirkland",
@@ -1903,7 +1903,7 @@
         "clubStatus": "Low",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.49552,
+          "lat": 45.496,
           "lng": -73.851
         },
         "address": {
@@ -1925,8 +1925,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.43095,
-          "lng": -73.84134
+          "lat": 45.431,
+          "lng": -73.841
         },
         "address": {
           "city": "Beaconsfield",
@@ -1947,8 +1947,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.45879,
-          "lng": -73.82516
+          "lat": 45.459,
+          "lng": -73.825
         },
         "address": {
           "city": "Pointe Claire",
@@ -1969,8 +1969,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.4321,
-          "lng": -74.16268
+          "lat": 45.432,
+          "lng": -74.163
         },
         "address": {
           "city": "st-lazare",
@@ -1991,8 +1991,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.47782,
-          "lng": -73.72834
+          "lat": 45.478,
+          "lng": -73.728
         },
         "address": {
           "city": "Dorval",
@@ -2013,8 +2013,8 @@
         "clubStatus": "Low",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 45.4398,
-          "lng": -73.75452
+          "lat": 45.44,
+          "lng": -73.755
         },
         "address": {
           "city": "Dorval",
@@ -2035,8 +2035,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.48512,
-          "lng": -73.69717
+          "lat": 45.485,
+          "lng": -73.697
         },
         "address": {
           "city": "Montreal",
@@ -2057,8 +2057,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.47683,
-          "lng": -73.70707
+          "lat": 45.477,
+          "lng": -73.707
         },
         "address": {
           "city": "Saint-Laurent",
@@ -2079,8 +2079,8 @@
         "clubStatus": "Active",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 45.4835,
-          "lng": -73.76271
+          "lat": 45.484,
+          "lng": -73.763
         },
         "address": {
           "city": "St. Laurent",
@@ -2101,8 +2101,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.55352,
-          "lng": -73.71306
+          "lat": 45.554,
+          "lng": -73.713
         },
         "address": {
           "city": "Laval",
@@ -2123,8 +2123,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.57401,
-          "lng": -73.87334
+          "lat": 45.574,
+          "lng": -73.873
         },
         "address": {
           "city": "Saint-Eustache",
@@ -2145,8 +2145,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.67952,
-          "lng": -73.87392
+          "lat": 45.68,
+          "lng": -73.874
         },
         "address": {
           "city": "Blainville",
@@ -2181,8 +2181,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.57322,
-          "lng": -73.69286
+          "lat": 45.573,
+          "lng": -73.693
         },
         "address": {
           "city": "Laval",
@@ -2203,8 +2203,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.55688,
-          "lng": -73.76632
+          "lat": 45.557,
+          "lng": -73.766
         },
         "address": {
           "city": "Montreal",
@@ -2225,8 +2225,8 @@
         "clubStatus": "Low",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.6147,
-          "lng": -73.78132
+          "lat": 45.615,
+          "lng": -73.781
         },
         "address": {
           "city": "Ste-Rose Laval",
@@ -2247,8 +2247,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.53479,
-          "lng": -73.7386
+          "lat": 45.535,
+          "lng": -73.739
         },
         "address": {
           "city": "Laval",
@@ -2269,8 +2269,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.54598,
-          "lng": -73.63884
+          "lat": 45.546,
+          "lng": -73.639
         },
         "address": {
           "city": "Montreal",
@@ -2291,8 +2291,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.50116,
-          "lng": -73.56619
+          "lat": 45.501,
+          "lng": -73.566
         },
         "address": {
           "city": "Montreal",
@@ -2313,8 +2313,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.49943,
-          "lng": -73.56651
+          "lat": 45.499,
+          "lng": -73.567
         },
         "address": {
           "city": "Montreal",
@@ -2335,8 +2335,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.52502,
-          "lng": -73.5803
+          "lat": 45.525,
+          "lng": -73.58
         },
         "address": {
           "city": "Montreal",
@@ -2357,8 +2357,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.46354,
-          "lng": -73.64182
+          "lat": 45.464,
+          "lng": -73.642
         },
         "address": {
           "city": "Montreal",
@@ -2379,8 +2379,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.54989,
-          "lng": -73.60748
+          "lat": 45.55,
+          "lng": -73.607
         },
         "address": {
           "city": "Montreal",
@@ -2401,8 +2401,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.50343,
-          "lng": -73.57294
+          "lat": 45.503,
+          "lng": -73.573
         },
         "address": {
           "city": "Montreal",
@@ -2423,8 +2423,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.4752,
-          "lng": -73.58062
+          "lat": 45.506,
+          "lng": -73.506
         },
         "address": {
           "city": "Montreal",
@@ -2445,8 +2445,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.50249,
-          "lng": -73.57489
+          "lat": 45.502,
+          "lng": -73.575
         },
         "address": {
           "city": "Montreal",
@@ -2467,8 +2467,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.48115,
-          "lng": -73.60003
+          "lat": 45.481,
+          "lng": -73.6
         },
         "address": {
           "city": "Westmount",
@@ -2489,8 +2489,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.49784,
-          "lng": -73.55498
+          "lat": 45.498,
+          "lng": -73.555
         },
         "address": {
           "city": "Montreal",
@@ -2511,8 +2511,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.50039,
-          "lng": -73.56205
+          "lat": 45.5,
+          "lng": -73.562
         },
         "address": {
           "city": "Montreal",
@@ -2533,8 +2533,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.50456,
-          "lng": -73.57334
+          "lat": 45.505,
+          "lng": -73.573
         },
         "address": {
           "city": "Montreal",
@@ -2555,8 +2555,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.49529,
-          "lng": -73.57902
+          "lat": 45.495,
+          "lng": -73.579
         },
         "address": {
           "city": "Montreal",
@@ -2577,8 +2577,8 @@
         "clubStatus": "Ineligible",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 45.48972,
-          "lng": -73.58212
+          "lat": 45.49,
+          "lng": -73.582
         },
         "address": {
           "city": "Montreal",
@@ -2599,8 +2599,8 @@
         "clubStatus": "Active",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 45.50456,
-          "lng": -73.57179
+          "lat": 45.505,
+          "lng": -73.572
         },
         "address": {
           "city": "Montreal",
@@ -2621,8 +2621,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.50321,
-          "lng": -73.57036
+          "lat": 45.503,
+          "lng": -73.57
         },
         "address": {
           "city": "Montreal",
@@ -2643,8 +2643,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.48215,
-          "lng": -73.47484
+          "lat": 45.482,
+          "lng": -73.475
         },
         "address": {
           "city": "Greenfield Park",
@@ -2665,8 +2665,8 @@
         "clubStatus": "Active",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 45.50391,
-          "lng": -73.62123
+          "lat": 45.504,
+          "lng": -73.621
         },
         "address": {
           "city": "Montreal",
@@ -2687,8 +2687,8 @@
         "clubStatus": "Active",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 45.50027,
-          "lng": -73.5657
+          "lat": 45.5,
+          "lng": -73.566
         },
         "address": {
           "city": "Montreal",
@@ -2709,8 +2709,8 @@
         "clubStatus": "Ineligible",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 45.49793,
-          "lng": -73.61902
+          "lat": 45.498,
+          "lng": -73.619
         },
         "address": {
           "city": "Montreal",
@@ -2731,8 +2731,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.55372,
-          "lng": -73.49508
+          "lat": 45.554,
+          "lng": -73.495
         },
         "address": {
           "city": "Longueuil",
@@ -2753,8 +2753,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.50454,
-          "lng": -73.57312
+          "lat": 45.505,
+          "lng": -73.573
         },
         "address": {
           "city": "Montreal",
@@ -2776,7 +2776,7 @@
         "cspSubmitted": true,
         "coordinates": {
           "lat": 45.507,
-          "lng": -73.5638
+          "lng": -73.564
         },
         "address": {
           "city": "Montreal",
@@ -2797,8 +2797,8 @@
         "clubStatus": "Ineligible",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.49706,
-          "lng": -73.58903
+          "lat": 45.497,
+          "lng": -73.589
         },
         "address": {
           "city": "Montreal",
@@ -2819,8 +2819,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.50284,
-          "lng": -73.56049
+          "lat": 45.503,
+          "lng": -73.56
         },
         "address": {
           "city": "Montreal",
@@ -2841,8 +2841,8 @@
         "clubStatus": "Ineligible",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.46009,
-          "lng": -73.66097
+          "lat": 45.46,
+          "lng": -73.661
         },
         "address": {
           "city": "Cote Saint-Luc",
@@ -2863,8 +2863,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.51229,
-          "lng": -73.55439
+          "lat": 45.512,
+          "lng": -73.554
         },
         "address": {
           "city": "Montreal",
@@ -2885,8 +2885,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.50186,
-          "lng": -73.56415
+          "lat": 45.502,
+          "lng": -73.564
         },
         "address": {
           "city": "Montreal",
@@ -2907,8 +2907,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.50651,
-          "lng": -73.55679
+          "lat": 45.507,
+          "lng": -73.557
         },
         "address": {
           "city": "Montreal",
@@ -2929,8 +2929,8 @@
         "clubStatus": "Low",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.57742,
-          "lng": -73.58311
+          "lat": 45.577,
+          "lng": -73.583
         },
         "address": {
           "city": "Saint Leonard",
@@ -2951,8 +2951,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.58388,
-          "lng": -73.61012
+          "lat": 45.584,
+          "lng": -73.61
         },
         "address": {
           "city": "Montreal",
@@ -2973,8 +2973,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.76212,
-          "lng": -73.47627
+          "lat": 45.762,
+          "lng": -73.476
         },
         "address": {
           "city": "Repentigny (secteur 17)",
@@ -2995,8 +2995,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.62321,
-          "lng": -73.45127
+          "lat": 45.623,
+          "lng": -73.451
         },
         "address": {
           "city": "Boucherville",
@@ -3017,8 +3017,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.4695,
-          "lng": -73.62183
+          "lat": 45.47,
+          "lng": -73.622
         },
         "address": {
           "city": "Montreal",
@@ -3039,8 +3039,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.38471,
-          "lng": -73.52311
+          "lat": 45.385,
+          "lng": -73.523
         },
         "address": {
           "city": "Candiac",
@@ -3061,8 +3061,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.52554,
-          "lng": -73.48175
+          "lat": 45.526,
+          "lng": -73.482
         },
         "address": {
           "city": "Longueuil",
@@ -3083,8 +3083,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.30084,
-          "lng": -73.2692
+          "lat": 45.301,
+          "lng": -73.269
         },
         "address": {
           "city": "Saint-Jean-sur-Richelieu",
@@ -3105,8 +3105,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.49084,
-          "lng": -73.46837
+          "lat": 45.491,
+          "lng": -73.468
         },
         "address": {
           "city": "Saint-Hubert (Longueuil)",
@@ -3127,8 +3127,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.52457,
-          "lng": -73.33996
+          "lat": 45.525,
+          "lng": -73.34
         },
         "address": {
           "city": "Saint-Bruno-de-Montarville",
@@ -3149,8 +3149,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 46.79496,
-          "lng": -71.24515
+          "lat": 46.795,
+          "lng": -71.245
         },
         "address": {
           "city": "Québec",
@@ -3171,8 +3171,8 @@
         "clubStatus": "Low",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 46.84717,
-          "lng": -71.25056
+          "lat": 46.847,
+          "lng": -71.251
         },
         "address": {
           "city": "Quebec",
@@ -3193,8 +3193,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 46.80089,
-          "lng": -71.3599
+          "lat": 46.801,
+          "lng": -71.36
         },
         "address": {
           "city": "L'Ancienne-Lorette",
@@ -3215,8 +3215,8 @@
         "clubStatus": "Low",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 48.41936,
-          "lng": -71.04108
+          "lat": 48.419,
+          "lng": -71.041
         },
         "address": {
           "city": "Chicoutimi",
@@ -3237,8 +3237,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 48.43092,
-          "lng": -68.52677
+          "lat": 48.431,
+          "lng": -68.527
         },
         "address": {
           "city": "Rimouski",
@@ -3259,8 +3259,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 46.77174,
-          "lng": -71.29558
+          "lat": 46.772,
+          "lng": -71.296
         },
         "address": {
           "city": "St-Foy",
@@ -3281,8 +3281,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 46.11976,
-          "lng": -70.67187
+          "lat": 46.12,
+          "lng": -70.672
         },
         "address": {
           "city": "Saint-Georges Est",
@@ -3303,8 +3303,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 46.79177,
-          "lng": -71.18379
+          "lat": 46.792,
+          "lng": -71.184
         },
         "address": {
           "city": "Levis",
@@ -3325,8 +3325,8 @@
         "clubStatus": "Low",
         "cspSubmitted": false,
         "coordinates": {
-          "lat": 46.78325,
-          "lng": -71.27451
+          "lat": 46.783,
+          "lng": -71.275
         },
         "address": {
           "city": "Québec",
@@ -3347,8 +3347,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 46.83998,
-          "lng": -71.28312
+          "lat": 46.84,
+          "lng": -71.283
         },
         "address": {
           "city": "Quebec",
@@ -3369,8 +3369,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 46.7822,
-          "lng": -71.24412
+          "lat": 46.782,
+          "lng": -71.244
         },
         "address": {
           "city": "Quebec",
@@ -3391,8 +3391,8 @@
         "clubStatus": "Low",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 46.80812,
-          "lng": -71.21286
+          "lat": 46.808,
+          "lng": -71.213
         },
         "address": {
           "city": "Quebec",
@@ -3413,8 +3413,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 46.7942,
-          "lng": -71.25135
+          "lat": 46.794,
+          "lng": -71.251
         },
         "address": {
           "city": "Québec",
@@ -3435,8 +3435,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 46.81429,
-          "lng": -71.20743
+          "lat": 46.814,
+          "lng": -71.207
         },
         "address": {
           "city": "Quebec",
@@ -3457,8 +3457,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.42183,
-          "lng": -71.86397
+          "lat": 45.422,
+          "lng": -71.864
         },
         "address": {
           "city": "SHERBROOKE",
@@ -3479,8 +3479,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.56394,
-          "lng": -73.19109
+          "lat": 45.564,
+          "lng": -73.191
         },
         "address": {
           "city": "Mont-St-Hilaire",
@@ -3501,8 +3501,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 46.35459,
-          "lng": -72.57309
+          "lat": 46.355,
+          "lng": -72.573
         },
         "address": {
           "city": "Trois-Rivieres",
@@ -3523,8 +3523,8 @@
         "clubStatus": "Active",
         "cspSubmitted": true,
         "coordinates": {
-          "lat": 45.89289,
-          "lng": -72.53496
+          "lat": 45.893,
+          "lng": -72.535
         },
         "address": {
           "city": "Drummondville",

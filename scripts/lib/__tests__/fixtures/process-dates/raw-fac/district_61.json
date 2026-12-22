@@ -3,7 +3,7 @@
     {
       "Address": {
         "Id": null,
-        "Street": "110 Laurier Ave West",
+        "Street": "999 Example Ave West",
         "AdditionalLines": null,
         "City": "Ottawa",
         "County": null,
@@ -15,10 +15,10 @@
         },
         "PrimaryRegionDescription": "Ontario",
         "Country": null,
-        "PostalCode": "K1P 1J1",
+        "PostalCode": "H0H 0A1",
         "Coordinates": {
-          "Longitude": -75.68998,
-          "Latitude": 45.42081
+          "Longitude": -75.501,
+          "Latitude": 45.502
         },
         "TimeZone": null,
         "ValidationDetails": null
@@ -50,8 +50,8 @@
       "FacebookLink": "https://www.facebook.com/people/Causeurs-Sussex-Speakers-Toastmasters-Club-page/100081212779036/",
       "Identification": {
         "Id": {
-          "DisplayFriendlyFormat": "180",
-          "Value": "00000180",
+          "DisplayFriendlyFormat": "911",
+          "Value": "00000911",
           "Guid": null,
           "Name": "Causeurs Ottawa Speakers Club",
           "Valid": true
@@ -73,7 +73,7 @@
     {
       "Address": {
         "Id": null,
-        "Street": "4020 St-Ambroise,  ",
+        "Street": "9999 St-Exemple,  ",
         "AdditionalLines": null,
         "City": "Montreal",
         "County": null,
@@ -85,10 +85,10 @@
         },
         "PrimaryRegionDescription": "Quebec",
         "Country": null,
-        "PostalCode": "H4C 2C7",
+        "PostalCode": "H0H 0B2",
         "Coordinates": {
-          "Longitude": -73.58062,
-          "Latitude": 45.4752
+          "Longitude": -73.503,
+          "Latitude": 45.504
         },
         "TimeZone": null,
         "ValidationDetails": null
@@ -120,8 +120,8 @@
       "FacebookLink": null,
       "Identification": {
         "Id": {
-          "DisplayFriendlyFormat": "606",
-          "Value": "00000606",
+          "DisplayFriendlyFormat": "912",
+          "Value": "00000912",
           "Guid": null,
           "Name": "St Lawrence Toastmasters Club",
           "Valid": true
@@ -130,7 +130,7 @@
         "MembershipStatus": null
       },
       "IsProspective": false,
-      "Location": "Restaurant L'Ambroisie (TEL: 514-932-0641)",
+      "Location": "Restaurant L'Ambroisie (TEL: 514-555-0199)",
       "MeetingDay": "Tuesday",
       "MeetingTime": "7:00 pm - 9:00 pm",
       "Note": "",
@@ -142,8 +142,8 @@
     }
   ],
   "IsAdvanced": false,
-  "longitude": -104.9878,
-  "latitude": 39.6478,
+  "longitude": -104.988,
+  "latitude": 39.648,
   "advanced": 0,
   "country": null,
   "district": "61",

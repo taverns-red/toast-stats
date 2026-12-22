@@ -99,9 +99,9 @@ vi.mock('../../hooks/useDistrictAnalytics', () => ({
 }))
 
 /** The snapshot's transformed club record — the real shape of
- *  `district_61.json` → `data.clubs[]` (prod 2026-10-11, 90 Elgin). */
+ *  `district_61.json` → `data.clubs[]` (a made-up club in the published shape). */
 const snapshotClub = {
-  clubId: '7238597',
+  clubId: '9999920',
   clubName: '90 Elgin Toastmasters',
   divisionId: 'C',
   areaId: '23',
@@ -113,10 +113,10 @@ const snapshotClub = {
   areaName: 'Area 23',
   charterDate: '2019-04-30',
   address: {
-    street: '90 Elgin Street',
+    street: '99 Example Street',
     city: 'Ottawa',
     region: 'ON',
-    postalCode: 'K1P 5E9',
+    postalCode: 'K0K 0D4',
     country: 'Canada',
   },
   meetingDay: 'Tuesdays',
@@ -173,7 +173,7 @@ beforeEach(() => {
   analyticsInFlight()
 })
 
-function renderAt(url = '/district/61/club/7238597') {
+function renderAt(url = '/district/61/club/9999920') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })

@@ -314,8 +314,8 @@ describe('buildClubsByRegion (#1800)', () => {
     )
   })
 
-  // #2157 — club 7893475 (D02) typed its meeting passcode into its city;
-  // value redacted. The city keeps its words, the credential goes.
+  // #2157 — a meeting passcode typed into a city (value made up).
+  // The city keeps its words, the credential goes.
   it('scrubs a meeting credential out of a city, keeping a real "Pin…" city (#2157)', () => {
     const { districts } = input()
     const d17 = districts.find(d => d.districtId === '17')!

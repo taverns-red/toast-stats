@@ -44,7 +44,7 @@ function fold(text: string): string {
 /* ── Location scrubber ─────────────────────────────────────────────── */
 
 /** A digit run that, with 7+ digits, is a phone number or meeting id. A
- *  run touching a letter ("23300 58th Ave") is a street number, not one. */
+ *  run touching a letter ("23300 10th Sample Ave") is a street number, not one. */
 const DIGIT_RUN = /(?<!\w)\+?\(?\d[\d\s().-]*\d(?!\w)/g
 /**
  * A contact instruction ("Contact Alex for link", "c/o …", "Wechat ID: …",
@@ -123,7 +123,7 @@ function withoutAccess(line: string): string {
  * FAC free text through the shared place-text scrub (#2069, #2157): links,
  * emails and meeting credentials removed. Used for MeetingDay, MeetingTime
  * and the address City, PrimaryRegion and PostalCode, which are free text
- * too (D02 club 7893475 typed its passcode into its City). Text with none
+ * too (a club has typed its passcode into its City). Text with none
  * is returned verbatim. Undefined when nothing is left.
  */
 export function scrubFacText(
@@ -202,8 +202,7 @@ const ONLY_ONLINE = new RegExp(
  * "Virtual meetings", "Note: Online meetings", "currently meeting
  * virtually", "(Online since April 2020)", "Rencontres virtuelle via
  * TEAMS". RT District labels D61 clubs with such a line beside a room
- * online-only (red-district PR #2458: 00005407, 00985878, 00006728,
- * 00002587). A qualified line ("Online meetings in summer") is not one.
+ * online-only (red-district PR #2458). A qualified line ("Online meetings in summer") is not one.
  */
 const VIA = `(?:\\s+(?:via|on|over|sur|par)\\s+${ONLINE_ALT})?`
 const STATUS_LINE = new RegExp(
@@ -221,8 +220,8 @@ const STATUS_LINE = new RegExp(
 const ALTERNATING = new RegExp(
   `\\b(?:alternat\\w*|alternance)\\b(?:\\W+\\w+){0,4}?\\W+(?:${ONLINE_ALT}|hybri\\w*|in[\\s-]?person|en personne|presentiel\\w*|weeks?|semaines?|reunions?|meetings?)`
 )
-/** A civic number with a street word within three words ("975 Rue des
- *  Lys", "1020 Rte de l'Eglise", "350 Legget Dr."), not "7 pm" or
+/** A civic number with a street word within three words ("999 Rue des
+ *  Exemples", "1020 Rte de l'Exemple", "350 Sample Dr."), not "7 pm" or
  *  "every 2 weeks". */
 const CIVIC_NUMBER =
   /\b\d{1,6}[a-z]?,?(?:\s+[\w'.-]+){0,3}?\s+(?:rue|st|street|ave|avenue|rd|road|dr|drive|blvd|boul|boulevard|ch|chemin|rte|route|way|lane|ln|cres|crescent|pl|place|pkwy|parkway|ct|court|cote|hwy|highway|terrace|square)\b/
@@ -1159,7 +1158,7 @@ function seasonMonthsIn(
   // One signature per schedule part: a line with its own season, or one
   // that says it runs all year ("Online (every week)"). The club's months
   // are set only when every such part agrees, so a season on one venue
-  // line of club 07749943 does not make an all-year club seasonal.
+  // line does not make an all-year club seasonal.
   const signatures = new Set<string>()
   for (const raw of texts) {
     if (typeof raw !== 'string') continue
