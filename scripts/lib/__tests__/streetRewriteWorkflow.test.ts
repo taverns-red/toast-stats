@@ -206,7 +206,11 @@ describe('street-rewrite.yml: dry run unless confirmed (#3593)', () => {
 describe('street-rewrite.yml: identity (#3593)', () => {
   it('asks for contents read and the id-token the sign-in needs, nothing more', () => {
     expect(wf.permissions).toEqual({ contents: 'read' })
-    expect(job?.permissions).toEqual({ contents: 'read', 'id-token': 'write' })
+    expect(job?.permissions).toEqual({
+      actions: 'read',
+      contents: 'read',
+      'id-token': 'write',
+    })
     expect(job?.environment).toBeUndefined()
   })
 
@@ -326,5 +330,63 @@ describe('street-rewrite.yml: the restore mode reaches the script (#3593)', () =
     expect(rewrite!.env?.['DATA_AUTO_RESTORE']).toBe(
       '${{ vars.DATA_AUTO_RESTORE }}'
     )
+  })
+})
+
+describe('street-rewrite.yml: final review (#3593)', () => {
+  it('pins every third-party action to a commit, with its version', () => {
+    const uses = source.split('\n').filter(l => /^\s*(- )?uses:/.test(l))
+    expect(uses.length).toBeGreaterThan(0)
+    for (const line of uses) {
+      expect(line.trim()).toMatch(/@[0-9a-f]{40} # v\d+\.\d+\.\d+$/)
+    }
+  })
+
+  it('checks the queue again inside the job, so a re-run cannot skip it', () => {
+    const check = wf.jobs?.['preflight']?.steps?.[0]?.run
+    const again = stepRunning(/gh run list/)
+    expect(again).toHaveLength(1)
+    expect(again[0]!.run).toBe(check)
+    expect(again[0]!.if).toBeUndefined()
+    const auth = steps.findIndex(s =>
+      (s.uses ?? '').startsWith('google-github-actions/auth@')
+    )
+    expect(steps.indexOf(again[0]!)).toBeLessThan(auth)
+  })
+
+  it('purges before the census, so a census that hangs leaves no stale edge', () => {
+    const [purge] = stepRunning(/invalidate-cdn-cache/)
+    const [census] = stepRunning(/scripts\/location-census\.ts\b/)
+    expect(steps.indexOf(purge!)).toBeLessThan(steps.indexOf(census!))
+  })
+
+  it.each([
+    ['--check-census', /--check-census\b/],
+    ['--check-cdn', /--check-cdn\b/],
+  ])('passes rounding on to %s', (_flag, re) => {
+    const [step] = stepRunning(re)
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'npx-3593-'))
+    const args = path.join(bin, 'args')
+    writeStubExecutable(path.join(bin, 'npx'), `echo "$@" >> "${args}"\n`)
+    for (const [round, wanted] of [
+      ['true', true],
+      ['false', false],
+    ] as const) {
+      fs.rmSync(args, { force: true })
+      const run = spawnSync('bash', ['-e', '-c', step!.run!], {
+        env: {
+          PATH: `${bin}:${process.env['PATH']}`,
+          RUNNER_TEMP: bin,
+          GITHUB_STEP_SUMMARY: path.join(bin, 'summary'),
+          FAMILIES: 'all',
+          TARGET: 'prod',
+          ROUND: round,
+        },
+      })
+      expect(run.status).toBe(0)
+      expect(
+        fs.readFileSync(args, 'utf-8').includes('--round-coordinates')
+      ).toBe(wanted)
+    }
   })
 })

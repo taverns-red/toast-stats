@@ -17,6 +17,7 @@ import {
 } from '../locationRewrite.js'
 import {
   currentGate,
+  parseStreetArgs,
   rewriteStreetObject,
   runStreetRewrite,
 } from '../streetRewrite.js'
@@ -349,4 +350,132 @@ describe('each script runs when started through a symlink (#3593)', () => {
       expect(run.status).toBe(2)
     }
   )
+})
+
+describe('the rounding after-checks (#3593)', () => {
+  const LONG = {
+    a: { coordinates: { lat: 45.12345, lng: -75.5 } },
+  }
+
+  it('the coordinate post-check refuses a coordinate left long', () => {
+    const withBoth = {
+      a: { coordinates: LONG.a.coordinates, address: { street: STREET } },
+    }
+    expect(
+      rewriteStreetObject(
+        compact(withBoth),
+        'snapshots/2026-10-14/analytics/district_61_analytics.json',
+        { roundCoordinates: true },
+        () => ({ a: { coordinates: LONG.a.coordinates, address: {} } })
+      )
+    ).toEqual({ kind: 'skip', reason: 'post-check-failed' })
+  })
+
+  it('the census after-check counts long coordinates when rounding', async () => {
+    const dir = tmp()
+    const census = path.join(dir, 'census.json')
+    fs.writeFileSync(
+      census,
+      JSON.stringify({
+        errors: 0,
+        objectsInScope: 1,
+        families: {
+          'snapshot:district': {
+            objectsWithStreet: 0,
+            objectsWithCoordinatesOver3dp: 1,
+          },
+        },
+      })
+    )
+    const check = (extra: string[]) =>
+      exitOf(() =>
+        rewriteMain(['--check-census', census, '--out-dir', dir, ...extra])
+      )
+    expect(await check(['--round-coordinates'])).toBe(1)
+    expect(await check([])).toBe(0)
+  })
+
+  it('the CDN check fails a long coordinate when rounding', async () => {
+    const dir = tmp()
+    const csv = path.join(dir, 'objects.csv')
+    fs.writeFileSync(
+      csv,
+      `path,family,action,newGeneration\n${PATH},district,rewritten,7\n`
+    )
+    const check = (extra: string[]) =>
+      exitOf(() =>
+        rewriteMain(['--check-cdn', csv, '--out-dir', dir, ...extra], {
+          io: () => bucket().io,
+          fetchObject: async () => ({
+            status: 200,
+            generation: '7',
+            bytes: compact(LONG),
+          }),
+        })
+      )
+    expect(await check(['--round-coordinates'])).toBe(1)
+    expect(await check([])).toBe(0)
+  })
+})
+
+describe('the default gate (#3593)', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('takes today from the clock', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2031-02-03T12:00:00Z'))
+    expect(currentGate().today).toBe('2031-02-03')
+  })
+
+  it('refuses a confirmed prod write today', () => {
+    const parsed = parseStreetArgs([
+      '--out-dir',
+      'o',
+      '--execute',
+      '--confirm',
+      'remove street in prod',
+      '--backup-stamp',
+      STAMP,
+      '--round-coordinates',
+      '--confirm-rounding',
+      'round coordinates in prod',
+    ])
+    expect(!parsed.ok && parsed.usage).toContain('post-restore check is off')
+  })
+
+  it('refuses 2026-02-30 as a go-live date', () => {
+    const argv = ['--out-dir', 'o', '--execute', '--round-coordinates']
+    const parsed = parseStreetArgs(argv, {
+      ...currentGate(),
+      checkSince: '2026-02-30',
+    })
+    expect(!parsed.ok && parsed.usage).toContain('not a past date')
+  })
+})
+
+describe('a failure prints the error name and nothing else (#3593)', () => {
+  it.each([
+    ['street-rewrite.ts', '--check-census'],
+    ['restore-census.ts', '--plan'],
+  ])('%s', (script, flag) => {
+    const dir = tmp()
+    const bad = path.join(dir, 'bad.json')
+    fs.writeFileSync(bad, 'SENTINEL not json')
+    const run = spawnSync(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        path.join(process.cwd(), 'scripts', script),
+        flag,
+        bad,
+        '--out-dir',
+        dir,
+      ],
+      { encoding: 'utf-8' }
+    )
+    expect(run.status).toBe(1)
+    expect(run.stderr).toContain('SyntaxError')
+    expect(run.stderr + run.stdout).not.toContain('SENTINEL')
+  })
 })

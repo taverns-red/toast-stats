@@ -7,6 +7,9 @@
 import { describe, it, expect } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import * as os from 'node:os'
+import { spawnSync } from 'node:child_process'
+import { writeStubExecutable } from './stubExecutable.js'
 import type { CensusObject } from '../locationCensus.js'
 import type { RestorePlan } from '../dataRestorePlan.js'
 import { restoreCensus, restoredDates } from '../restoreCensus.js'
@@ -345,4 +348,81 @@ describe('the restore runbook (#3593)', () => {
       expect(killed).toContain(needed)
     }
   })
+
+  /** The first fenced bash block after `heading`. */
+  const block = (heading: string): string =>
+    (text.split(heading)[1] ?? '').split('```bash\n')[1]?.split('\n```')[0] ??
+    'exit 99'
+
+  // Runs a runbook block in a scratch folder with a stand-in gcloud.
+  const runBlock = (script: string, gcloud: string, csv: string[]) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'runbook-3593-'))
+    writeStubExecutable(path.join(dir, 'gcloud'), gcloud)
+    fs.writeFileSync(
+      path.join(dir, 'street-rewrite-objects.csv'),
+      [
+        'path,family,action,reason,streets,coordinates,bytes,oldGeneration,oldMd5,newGeneration,backupObject',
+        ...csv,
+        '',
+      ].join('\n')
+    )
+    spawnSync('bash', ['-c', script], {
+      cwd: dir,
+      env: { PATH: `${dir}:${process.env['PATH']}` },
+    })
+    return (file: string): string[] =>
+      fs.existsSync(path.join(dir, file))
+        ? fs
+            .readFileSync(path.join(dir, file), 'utf-8')
+            .split('\n')
+            .filter(Boolean)
+            .sort()
+        : []
+  }
+
+  const row = (name: string, newGeneration: string) =>
+    `${name},district,rewritten,,1,0,9,1,MD5,${newGeneration},backup/${name}`
+
+  it('counts every failed put-back, however noisy gcloud is', () => {
+    const names = Array.from({ length: 40 }, (_, i) => `p${i}`)
+    const read = runBlock(
+      block('### Put every backup copy back'),
+      'printf "Copying %s\\n....." "$3" >&2\ncase "$4" in *[13579]) exit 1 ;; esac\n',
+      names.map(n => row(n, '2'))
+    )
+    expect(read('restore-failed.txt')).toEqual(
+      names.filter(n => /[13579]$/.test(n)).sort()
+    )
+  })
+
+  it('lists a write with a lost response that did change the file', () => {
+    const read = runBlock(
+      block('#### Rows with no new generation'),
+      'case "$4" in */changed) echo "7 OTHER" ;; *) echo "1 MD5" ;; esac\n',
+      [row('changed', ''), row('untouched', ''), row('written', '2')]
+    )
+    expect(read('unconfirmed.txt')).toEqual(['backup/changed changed 7'])
+  })
+
+  it('plans a killed run one date at a time, never one object at a time', () => {
+    const killed = text.split('#### A run that left no CSV')[1] ?? ''
+    expect(killed).toContain('ls --json "$PROD/snapshots/$1/**"')
+    expect(killed).toContain('ls --soft-deleted --json "$PROD/snapshots/$1/**"')
+    expect(killed).not.toContain('urls.txt')
+    expect(killed).not.toContain('Then follow step 2')
+  })
+
+  it('gives the staging dry run before the staging write', () => {
+    const dry = '-f target=staging -f dry_run=true -f round_coordinates=true'
+    const write = '-f target=staging -f dry_run=false'
+    expect(text).toContain(dry)
+    expect(text.indexOf(dry)).toBeLessThan(text.indexOf(write))
+  })
+
+  it.each(['1,768 more files', 'holds promotion', 'watch the first daily'])(
+    'warns about the staging-to-prod gap: %s',
+    phrase => {
+      expect(street()).toContain(phrase)
+    }
+  )
 })
