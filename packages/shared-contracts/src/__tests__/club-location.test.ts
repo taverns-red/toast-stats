@@ -92,7 +92,7 @@ describe('resolveClubLocations (#2160)', () => {
     })
     expect(out.get('315')).toEqual({
       mapped: true,
-      coordinates: { lat: 41.65899, lng: -73.93067 },
+      coordinates: { lat: 41.659, lng: -73.931 },
     })
   })
 
@@ -106,7 +106,7 @@ describe('resolveClubLocations (#2160)', () => {
     const out = resolveClubLocations([...d53, online])
     expect(out.get('28676558')).toEqual({
       mapped: true,
-      coordinates: { lat: 41.39149, lng: -73.95574 },
+      coordinates: { lat: 41.391, lng: -73.956 },
     })
   })
 

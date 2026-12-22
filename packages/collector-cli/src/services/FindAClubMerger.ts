@@ -38,6 +38,7 @@ import {
   meetsOnlyOnline,
   normalizeClubId,
   omitClubContactFields,
+  parseCoordinates,
   resolveClubLocations,
 } from '@taverns-red/shared-contracts'
 import {
@@ -224,14 +225,14 @@ export function mergeFacIntoSnapshot(
         // street, matched or not, a legacy one included. Enforced by
         // FindAClubMerger.test.ts and streetNotPublished.test.ts.
         clubPerformance: enrichedClubs.map(r =>
-          withoutPlaceText(omitClubContactFields(r))
+          withRoundedPoint(withoutPlaceText(omitClubContactFields(r)))
         ),
         // Only spread .clubs[] back when we actually had one to enrich.
         // Undefined when the snapshot lacked the parsed array (older
         // shape) so we don't fabricate it.
         ...(enrichedParsedClubs !== undefined && {
           clubs: enrichedParsedClubs.map(r =>
-            withoutPlaceText(omitClubContactFields(r))
+            withRoundedPoint(withoutPlaceText(omitClubContactFields(r)))
           ),
         }),
         prospectiveClubs,
@@ -256,6 +257,22 @@ function withoutStalePoint<T extends Record<string, unknown>>(
   if ('coordinates' in enrichment || !('coordinates' in merged)) return merged
   const rest: Record<string, unknown> = { ...merged }
   delete rest['coordinates']
+  return rest as T
+}
+
+/**
+ * The row's point at the published precision. A row with no FAC match keeps
+ * the point an earlier merge left, which may be finer. Enforced by
+ * FindAClubMerger.location.test.ts (#3593).
+ */
+function withRoundedPoint<T>(row: T): T {
+  if (typeof row !== 'object' || row === null || !('coordinates' in row)) {
+    return row
+  }
+  const rest: Record<string, unknown> = { ...row }
+  const at = parseCoordinates(rest['coordinates'])
+  if (at) rest['coordinates'] = at
+  else delete rest['coordinates']
   return rest as T
 }
 

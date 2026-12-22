@@ -7,11 +7,11 @@ import {
 } from './vitest.shared.mjs'
 
 // Test config is split into two first-class projects (#482):
-//   - `unit`        — fast (~18-20s, well under the 30s pre-push budget),
-//                     contention-free tests. Run by the pre-push hook.
-//   - `integration` — page mounts, journeys, axe scans (the heavy tests that
-//                     made the full-suite pre-push gate chronically flaky on
-//                     multi-core dev machines).
+//   - `unit`        — fast, contention-free tests. The pre-push hook runs
+//                     the ones related to the pushed files (#3604).
+//   - `integration` — page mounts, journeys, axe scans: heavy tests, flaky
+//                     under load on multi-core dev machines. Not run by the
+//                     pre-push hook.
 // The partition is defined once in vitest.shared.mjs and enforced by
 // scripts/check-test-projects.mjs. Running `vitest` with no --project filter
 // (as CI does, with --coverage) runs BOTH projects, so coverage is unchanged.

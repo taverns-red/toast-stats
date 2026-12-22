@@ -186,6 +186,38 @@ describe('recordRevision (#2475)', () => {
     expect(zero('F')).toEqual(district())
   })
 
+  // #3593: the same for a point finer than 3 decimals.
+  it('takes revision 0 with rounded points; an unchanged file keeps its bytes', async () => {
+    const district = (lat: number, lng: number) => ({
+      districtId: '61',
+      data: {
+        clubs: [{ clubId: '1', coordinates: { lat, lng }, membershipCount: 9 }],
+      },
+    })
+    writeSnapshot(prior, {
+      createdAt: '2026-10-31T13:05:00.000Z',
+      districts: {
+        '61': district(10.12345, -20.54321),
+        F: district(10.123, -20.543),
+      },
+    })
+    writeSnapshot(monthEndDir(), { closing: { collectionDate: '2026-11-01' } })
+
+    await recordRevision({
+      snapshotsDir: snapshots,
+      date: MONTH_END,
+      asOf: '2026-11-01',
+      priorSnapshotDir: prior,
+    })
+
+    const zero = (id: string) =>
+      read(`revisions/${MONTH_END}/district_${id}.json`)
+    expect(JSON.parse(zero('61'))).toEqual(district(10.123, -20.543))
+    expect(zero('F')).toBe(
+      fs.readFileSync(path.join(prior, 'district_F.json'), 'utf-8')
+    )
+  })
+
   it('does not take revision 0 from a prior copy that is already a close', async () => {
     writeSnapshot(prior, { closing: { collectionDate: '2026-11-01' } })
     writeSnapshot(monthEndDir(), { closing: { collectionDate: '2026-11-02' } })
