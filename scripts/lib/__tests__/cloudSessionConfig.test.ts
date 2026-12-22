@@ -104,6 +104,21 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
+const askRules = (): string[] =>
+  (JSON.parse(readFileSync(SETTINGS, 'utf8')) as Settings).permissions?.ask ??
+  []
+
+/** Does an ask rule match? `*` stands for any text, as in Claude Code. */
+const asks = (command: string): boolean =>
+  askRules().some(rule => {
+    const pattern = /^Bash\((.*)\)$/s.exec(rule)?.[1]
+    if (pattern === undefined) return false
+    const parts = pattern
+      .split('*')
+      .map(part => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+    return new RegExp(`^${parts.join('.*')}$`, 's').test(command)
+  })
+
 describe('.claude/settings.json', () => {
   it('parses and wires SessionStart and Stop to the cloud scripts', () => {
     const settings = JSON.parse(readFileSync(SETTINGS, 'utf8')) as Settings
@@ -134,21 +149,42 @@ describe('.claude/settings.json', () => {
   // #2532: `gh api *` is allowed, so without these a local agent could edit
   // the ruleset, protection, collaborators, secrets, variables, webhooks or
   // deploy keys with no prompt. ask beats allow (deny > ask > allow).
-  it('asks before gh api admin paths and every PUT, PATCH and DELETE', () => {
-    const settings = JSON.parse(readFileSync(SETTINGS, 'utf8')) as Settings
-    const ask = settings.permissions?.ask ?? []
-    const paths = [
-      'protection',
-      'rulesets',
-      'collaborators',
-      'actions/secrets',
-      'actions/variables',
-      'hooks',
-      'keys',
-    ]
-    for (const path of paths) {
-      expect(ask).toContain(`Bash(gh api *${path}*)`)
-    }
+  // `gh api <path> -f name=value` sends a POST without -X, so the method
+  // rules miss it and each path needs its own rule.
+  it.each([
+    'repos/o/r/branches/main/protection',
+    'repos/o/r/branches/main/protection/required_status_checks',
+    'repos/o/r/environments/production/deployment_protection_rules',
+    'repos/o/r/secret-scanning/push-protection-bypasses',
+    'repos/o/r/rulesets',
+    'orgs/o/rulesets/1',
+    'repos/o/r/collaborators/someone',
+    'orgs/o/outside_collaborators/someone',
+    'repos/o/r/actions/secrets/NAME',
+    'orgs/o/actions/secrets',
+    'repos/o/r/actions/variables/NAME',
+    'repos/o/r/hooks',
+    'orgs/o/hooks/1',
+    'repos/o/r/keys',
+    'user/keys',
+    'user/gpg_keys',
+    'user/ssh_signing_keys',
+  ])('asks before gh api %s, even with no method named', path => {
+    expect(asks(`gh api ${path}`)).toBe(true)
+    expect(asks(`gh api /${path} -f name=value`)).toBe(true)
+  })
+
+  // A rule that matched the word anywhere stalled an unattended session.
+  it.each([
+    'gh api repos/o/r/environments --jq ".environments[].protection_rules"',
+    'gh api repos/o/r/pulls/1 --jq "keys"',
+    'gh api repos/o/r/issues/1 --jq .title',
+  ])('does not ask before %s', command => {
+    expect(asks(command)).toBe(false)
+  })
+
+  it('asks before every gh api PUT, PATCH and DELETE', () => {
+    const ask = askRules()
     for (const method of ['DELETE', 'PUT', 'PATCH']) {
       expect(ask).toContain(`Bash(gh api *-X ${method}*)`)
       expect(ask).toContain(`Bash(gh api *--method ${method}*)`)
