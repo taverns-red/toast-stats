@@ -102,33 +102,36 @@ function standingStep(input: NextStepInput): NextStep | null {
   if (status === 'Suspended') {
     return {
       rule: 'suspended',
-      step: `Pay dues for at least ${floor} members to get the club back in good standing.`,
+      step: `Pay dues for at least ${floor} members to get back in good standing.`,
       reason: sentences(
-        'The club is suspended.',
+        'Your club is suspended.',
         paidClub,
         'World Headquarters can tell you what else reinstatement needs.'
+      ),
+    }
+  }
+  if (status === 'Ineligible') {
+    return {
+      rule: 'ineligible',
+      step: 'Send this period’s dues to get back in good standing.',
+      reason: sentences(
+        'Toastmasters lists your club as Ineligible.',
+        paidClub
       ),
     }
   }
   if (members !== null && members < floor) {
     return {
       rule: 'low-membership',
-      step: `${more(floor - members, 'member')} would bring the club to ${floor}.`,
-      reason: sentences(`The club has ${plural(members, 'member')}.`, paidClub),
+      step: `${more(floor - members, 'member')} would bring you to ${floor}.`,
+      reason: sentences(`You have ${plural(members, 'member')}.`, paidClub),
     }
   }
   if (status === 'Low') {
     return {
       rule: 'low-membership',
       step: `Send dues for at least ${floor} members.`,
-      reason: sentences('Toastmasters lists the club as Low.', paidClub),
-    }
-  }
-  if (status === 'Ineligible') {
-    return {
-      rule: 'ineligible',
-      step: 'Send this period’s dues to get the club back in good standing.',
-      reason: sentences('Toastmasters lists the club as Ineligible.', paidClub),
+      reason: sentences('Toastmasters lists your club as Low.', paidClub),
     }
   }
   return null
@@ -229,7 +232,11 @@ function trainingOption(input: NextStepInput): GoalOption | null {
     step,
     what: `Training ${officers} by ${by}`,
     detail: gainsNow
-      ? `${OFFICER_TRAINING_DCP_THRESHOLD} or more were trained in the first round, so ${OFFICER_TRAINING_DCP_THRESHOLD} in the second would meet the goal.`
+      ? sentences(
+          `${officersTrainedInRound(row, 1)} officers were trained in the first round, so ${OFFICER_TRAINING_DCP_THRESHOLD} in the second would meet the goal.`,
+          trained > 0 &&
+            `${trained} ${trained === 1 ? 'is' : 'are'} trained so far this round.`
+        )
       : `The goal needs ${OFFICER_TRAINING_DCP_THRESHOLD} officers trained in each of the two rounds.`,
   }
 }
@@ -340,15 +347,20 @@ function closestGoal(
       distinguished = 'April renewals would then need to confirm Distinguished.'
     }
   }
+  const reason = sentences(
+    lead,
+    first.detail ?? null,
+    context(first),
+    distinguished
+  )
   return {
     rule,
     step,
-    reason: sentences(
-      lead,
-      first.detail ?? null,
-      context(first),
-      distinguished
-    ),
+    reason:
+      reason ||
+      (goals === null
+        ? 'This is the closest goal you have not met.'
+        : `You have ${goals} of ${TOTAL_GOALS} DCP goals so far.`),
   }
 }
 
@@ -365,8 +377,9 @@ function membersStep(input: NextStepInput): NextStep | null {
   const back = matchesNew
     ? 'That would bring you level on both members and new members'
     : `You’d be back to ${plural(members.then, 'member')}`
+  const target = goal?.goal === 8 ? 8 : 4
   const reason = meets
-    ? `${back}${matchesNew ? ', and' : ' and'} gain a DCP goal.`
+    ? `${back}, and ${target} new members since July would meet a DCP goal.`
     : sentences(
         `${back}.`,
         !!goal &&
