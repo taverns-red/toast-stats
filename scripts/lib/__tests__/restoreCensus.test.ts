@@ -366,27 +366,15 @@ describe('the restore runbook (#3593)', () => {
         '',
       ].join('\n')
     )
-    // Nothing here may reach a real gcloud. A HOME and a gcloud config of its
-    // own leave no credentials, and the block does not start unless `gcloud`
-    // is the stand-in. Node's pipes are sockets, so without --norc bash reads
-    // ~/.bashrc, which can put the real gcloud first on PATH.
+    // The block does not start unless `gcloud` is the stand-in. The test
+    // setup (noCloudSignIns.ts) also leaves no sign-in in reach.
     const stub = path.join(dir, 'gcloud')
     const run = spawnSync(
       '/bin/bash',
-      [
-        '--norc',
-        '--noprofile',
-        '-c',
-        `[ "$(command -v gcloud)" = "$STUB" ] || exit 98\n${script}`,
-      ],
+      ['-c', `[ "$(command -v gcloud)" = "$STUB" ] || exit 98\n${script}`],
       {
         cwd: dir,
-        env: {
-          PATH: `${dir}:/usr/bin:/bin`,
-          HOME: dir,
-          CLOUDSDK_CONFIG: dir,
-          STUB: stub,
-        },
+        env: { PATH: `${dir}:/usr/bin:/bin`, STUB: stub },
       }
     )
     expect(run.status).not.toBe(98)
