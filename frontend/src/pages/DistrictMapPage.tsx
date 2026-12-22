@@ -268,9 +268,12 @@ const DistrictMapPage: React.FC = () => {
     void loadPreview()
     void loadPicker()
   }, [])
-  // April renewals also read the date's district snapshot, as the club page
-  // does (#3634); fetched only when that mode or its filter is asked for.
-  const wantsDues = mode === 'renew-apr' || searchParams.has('renew-apr')
+  // The renewal modes also read the date's district snapshot, as the club
+  // page does (#3634); fetched only when one, or its filter, is asked for.
+  const duesMode = mode === 'renew-oct' || mode === 'renew-apr'
+  const duesFilter =
+    searchParams.has('renew-oct') || searchParams.has('renew-apr')
+  const wantsDues = duesMode || duesFilter
   const snapshot = useDistrictStatistics(
     wantsDues && effectiveEndDate ? districtId : null,
     effectiveEndDate ?? undefined
@@ -293,7 +296,7 @@ const DistrictMapPage: React.FC = () => {
     snapshot.fetchStatus !== 'paused'
   const pending =
     (isLazyMode(mode) && !(isTerritoryMode(mode) ? territory : extended)) ||
-    (mode === 'renew-apr' && duesPending)
+    (duesMode && duesPending)
   // Club age is measured at the viewed date, passed down (R3).
   const viewedDate = effectiveEndDate ?? ''
   const model = useMemo(() => {
@@ -324,7 +327,7 @@ const DistrictMapPage: React.FC = () => {
   const filtering =
     (wantsFilters && !mapFilter) ||
     (wantsExtended && !extended) ||
-    (searchParams.has('renew-apr') && duesPending)
+    (duesFilter && duesPending)
   const applyAll = React.useCallback(
     (clubs: typeof allClubs, params: URLSearchParams) => {
       let out = applyFacets(clubs, params)
@@ -345,9 +348,8 @@ const DistrictMapPage: React.FC = () => {
     [allClubs, searchParams, applyAll, filtering]
   )
   const facetParam = model.facet?.param
-  // Counts under an April filter wait for its figures too.
-  const countsPending =
-    pending || (searchParams.has('renew-apr') && duesPending)
+  // Counts under a renewals filter wait for its figures too.
+  const countsPending = pending || (duesFilter && duesPending)
   const chips = useMemo(() => {
     // Counts ignore this mode's own facet, so pressing a chip never
     // zeroes the others; they include clubs not on the map (spec §4.3).
