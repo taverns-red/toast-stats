@@ -383,6 +383,20 @@ export function hasDuesFigures(
   )
 }
 
+/**
+ * Whether the dues report can speak for this period yet. Before 1 April the
+ * April report still describes last year until late January, so neither its
+ * status nor its date is read.
+ */
+export function isDuesReportCurrent(
+  season: DuesSeason,
+  programYear: string,
+  snapshotDate: string
+): boolean {
+  const startYear = Number.parseInt(programYear.slice(0, 4), 10)
+  return season === 'october' || !(snapshotDate < `${startYear + 1}-04-01`)
+}
+
 /** Whether a "Verified complete" status is dated in this period's window. */
 export function isDuesVerificationInPeriod(
   status: string,
@@ -431,7 +445,7 @@ export function classifyDuesRenewal(input: {
   const startYear = Number.parseInt(programYear.slice(0, 4), 10)
 
   if (input.markedVerified) return 'verified'
-  if (season === 'april' && snapshotDate < `${startYear + 1}-04-01`) {
+  if (!isDuesReportCurrent(season, programYear, snapshotDate)) {
     return paid ? 'minimumPaid' : 'notYetDue'
   }
   if (isDuesVerificationInPeriod(status, season, programYear)) return 'verified'

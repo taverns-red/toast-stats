@@ -345,6 +345,7 @@ export {
   classifyDuesRenewal,
   readDuesFigures,
   hasDuesFigures,
+  isDuesReportCurrent,
   isDuesVerificationInPeriod,
   DUES_PAID_MINIMUM,
   type DuesFigures,
