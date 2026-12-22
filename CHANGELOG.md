@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.110.1](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.110.0...toast-stats-v2.110.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* name the month and year in the comparison heading ([#3619](https://github.com/taverns-red/toast-stats/issues/3619)) ([#3630](https://github.com/taverns-red/toast-stats/issues/3630)) ([99874cf](https://github.com/taverns-red/toast-stats/commit/99874cf15f0e921c15b4400d903cf48aac1bf271))
+* say when April renewals are due in the next step ([#3619](https://github.com/taverns-red/toast-stats/issues/3619)) ([#3632](https://github.com/taverns-red/toast-stats/issues/3632)) ([0dd0844](https://github.com/taverns-red/toast-stats/commit/0dd0844f29f3365fb66c432a17e0dc2d52a6c7bc))
+
 ## [2.110.0](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.109.0...toast-stats-v2.110.0) (2026-12-22)
 
 
