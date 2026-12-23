@@ -36,6 +36,7 @@ import {
   applyPipelineDistinguished,
   provisionalOf,
 } from '../utils/divisionAreaDistinguished'
+import { ProvisionalWord } from './DistinguishedCount'
 
 function signed(n: number): string {
   if (n > 0) return `+${n}`
@@ -84,7 +85,17 @@ function toDivisionRow(
     to: `/district/${districtId}/division/${division.divisionId}`,
     title: `Division ${division.divisionId}`,
     chip: <DivisionRecognitionChip division={division} />,
-    meta: [paid, net, dist, extra].filter(Boolean).join(' \u00b7 '),
+    meta: (
+      <>
+        {[paid, net, dist].join(' \u00b7 ')}
+        {provisionalOf(division) > 0 && (
+          <>
+            {` \u00b7 +${provisionalOf(division)} `}
+            <ProvisionalWord note={false} />
+          </>
+        )}
+      </>
+    ),
     ariaLabel: `Division ${division.divisionId} — ${chip.label}, ${paid}, net ${net}, ${dist}${extra ? `, ${extra}` : ''}`,
   }
 }

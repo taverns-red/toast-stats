@@ -27,6 +27,8 @@ import {
   type UnitMetrics,
 } from './realignPlan'
 import './realign.css'
+import { HoverHint } from '../../HoverHint'
+import { PROVISIONAL_TOOLTIP } from '../../DistinguishedCount'
 
 /* Realignment sandbox on the district map (#1819, epic #1781 §2.8).
 
@@ -120,7 +122,14 @@ const MetricsTable: React.FC<{
           <th scope="col">Members</th>
           <th scope="col">Health</th>
           <th scope="col">
-            <abbr title="Distinguished clubs, provisional included">Dist.</abbr>
+            <HoverHint
+              text={`Distinguished clubs, provisional included. ${PROVISIONAL_TOOLTIP}`}
+            >
+              <abbr aria-hidden="true">Dist.</abbr>
+              <span className="sr-only">
+                Distinguished clubs, provisional included
+              </span>
+            </HoverHint>
           </th>
         </tr>
       </thead>

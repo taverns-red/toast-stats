@@ -118,3 +118,121 @@ for (const width of [375, 768, 1280]) {
     })
   }
 }
+
+/* The club page and clubs table (#3642). Make every club a provisional
+ * Distinguished club that has met its tier, so each surface draws the word
+ * whatever the month. */
+const CLUB_PAGE = '/district/61/club/7238597'
+const CLUBS_TABLE = '/district/61/clubs'
+const PHONE_LIST = '/district/61/division/B'
+
+type Club = Record<string, unknown> & {
+  membershipTrend?: { count: number }[]
+  dcpGoalsTrend?: { goalsAchieved: number }[]
+}
+
+async function routeProvisionalClubs(page: Page) {
+  await page.route('**/analytics/district_61_analytics.json', async route => {
+    const res = await fixtureFetch(route)
+    const json = (await res.json()) as { data?: { allClubs?: Club[] } }
+    for (const club of json.data?.allClubs ?? []) {
+      club['distinguishedLevel'] = 'Distinguished'
+      club['isProvisionallyDistinguished'] = true
+      club['cspSubmitted'] = true
+      const members = club.membershipTrend?.at(-1)
+      if (members) members.count = 22
+      const goals = club.dcpGoalsTrend?.at(-1)
+      if (goals) goals.goalsAchieved = 5
+    }
+    await route.fulfill({
+      status: res.status(),
+      json,
+      headers: { 'access-control-allow-origin': '*' },
+    })
+  })
+}
+
+async function open(page: Page, path: string, width: number) {
+  await routeProvisionalClubs(page)
+  await page.setViewportSize({ width, height: 812 })
+  await page.goto(path, { waitUntil: 'networkidle', timeout: 60_000 })
+}
+
+/** Hover a row's word: the panel shows whole, then leaves with the mouse.
+ *  The panel takes no pointer events, so it is checked by its box. */
+async function checkHover(page: Page, word: Locator) {
+  await word.evaluate(el => el.scrollIntoView({ block: 'center' }))
+  const before = await page.evaluate(() => document.documentElement.scrollWidth)
+  await word.hover()
+  const tip = page.getByRole('tooltip')
+  await expect(tip).toBeVisible()
+  const panel = (await tip.boundingBox())!
+  const viewport = page.viewportSize()!
+  expect(panel.x).toBeGreaterThanOrEqual(0)
+  expect(panel.x + panel.width).toBeLessThanOrEqual(viewport.width)
+  expect(panel.y).toBeGreaterThanOrEqual(0)
+  expect(panel.y + panel.height).toBeLessThanOrEqual(viewport.height)
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth)
+  ).toBeLessThanOrEqual(before)
+  await page.mouse.move(0, 0)
+  await expect(tip).toBeHidden()
+}
+
+for (const width of [375, 768, 1280]) {
+  test(`every "provisional" on the club page explains itself at ${width}px`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    await open(page, CLUB_PAGE, width)
+    const terms = page.getByRole('button', { name: /^provisional$/i })
+    // The hero chip, the DCP Status level and its gap row.
+    await expect(terms).toHaveCount(3, { timeout: 30_000 })
+    for (const term of await terms.all()) await checkTooltip(page, term)
+  })
+
+  test(`the clubs table legend explains "provisional" at ${width}px`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    await open(page, CLUBS_TABLE, width)
+    const term = page.getByRole('button', { name: 'Provisional', exact: true })
+    await term.waitFor({ state: 'visible', timeout: 30_000 })
+    await checkTooltip(page, term)
+  })
+}
+
+for (const width of [768, 1280]) {
+  test(`the Tier column explains "provisional" on hover at ${width}px`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    await open(page, CLUBS_TABLE, width)
+    const row = page
+      .getByRole('row')
+      .filter({ has: page.locator('.dt-tier__provisional') })
+      .first()
+    await row.waitFor({ state: 'visible', timeout: 30_000 })
+    const word = row
+      .locator('.dt-tier__provisional')
+      .getByText('provisional', { exact: true })
+    await checkHover(page, word)
+    await row.locator('a.clubs-name-link').first().click()
+    await expect(page).toHaveURL(/\/district\/61\/club\/\d+/)
+  })
+}
+
+test('a phone club row explains on hover and still opens the club at 375px', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await open(page, PHONE_LIST, 375)
+  const word = page
+    .locator('ul[aria-label="Clubs"] [data-testid="mobile-row"]')
+    .getByText('provisional', { exact: true })
+    .first()
+  await word.waitFor({ state: 'visible', timeout: 30_000 })
+  await checkHover(page, word)
+  await word.click()
+  await expect(page).toHaveURL(/\/district\/61\/club\/\d+/)
+})

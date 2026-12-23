@@ -122,20 +122,22 @@ export function getProvisionalTooltip(
 
   const renewals = club.aprilRenewals ?? 0
   const confirmedLevel = getConfirmedLevel(club, programYear)
-  const confirmedLabel =
+  const growth = thresholds.growth
+    ? `, or ${thresholds.growth} more than its membership base`
+    : ''
+  const onThose =
     confirmedLevel === 'NotDistinguished'
-      ? 'no Distinguished status'
-      : confirmedLevel === 'President'
-        ? "President's"
-        : confirmedLevel
+      ? 'it has no Distinguished status'
+      : `it is ${tierName(confirmedLevel)}`
 
-  const parts = [`Requires ${thresholds.members} members`]
-  if (thresholds.growth) {
-    parts[0] += ` or net growth of ${thresholds.growth}+`
-  }
-  parts.push(`confirmed via April renewals.`)
-  parts.push(`Currently ${renewals} confirmed.`)
-  parts.push(`Falls back to ${confirmedLabel}.`)
+  return [
+    `To confirm ${tierName(level)}, it needs ${thresholds.members} members${growth}, counting April renewals only.`,
+    `April renewals recorded so far: ${renewals}.`,
+    `On those alone, ${onThose}.`,
+  ].join(' ')
+}
 
-  return parts.join(' ')
+function tierName(level: DistinguishedLevel): string {
+  if (level === 'Distinguished') return level
+  return `${level === 'President' ? "President's" : level} Distinguished`
 }

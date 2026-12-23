@@ -7,6 +7,7 @@
  */
 
 import React from 'react'
+import { ProvisionalWord } from '../../DistinguishedCount'
 import { StatusMarker } from './StatusMarker'
 
 export const HealthLegend: React.FC = () => (
@@ -29,8 +30,10 @@ export const HealthLegend: React.FC = () => (
       <StatusMarker status="thriving" /> Thriving.
     </span>
     <span className="dt-legend__note">
-      <em>Provisional:</em> qualifies today; confirmed once April renewals are
-      recorded.
+      <em>
+        <ProvisionalWord tip word="Provisional" />:
+      </em>{' '}
+      meets every requirement except the April renewals.
     </span>
   </p>
 )

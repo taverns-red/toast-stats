@@ -3,6 +3,7 @@ import type {
   ClubDCPProjection,
   DistinguishedLevel,
 } from '../../utils/dcpProjections'
+import { ProvisionalWord } from '../DistinguishedCount'
 
 // ── DCP Status Card ────────────────────────────────────────────────────────
 // Re-skinned to club-reference.html (#619): a `.club-panel` with a bordered
@@ -94,7 +95,7 @@ export function DCPProjectionCard({
             </div>
             {isProvisional && (
               <div className="dcp-cell__provisional">
-                Provisional
+                <ProvisionalWord tip word="Provisional" />
                 {confirmedLevel && confirmedLevel !== 'NotDistinguished' && (
                   <span className="dcp-cell__provisional-confirmed">
                     {' '}
@@ -135,7 +136,13 @@ export function DCPProjectionCard({
                   <span className="gap-row__tier">{tier}</span>
                   {met ? (
                     <span className="gap-row__val">
-                      {tierProvisional ? '⚠ Provisional' : '✓ Met'}
+                      {tierProvisional ? (
+                        <>
+                          ⚠ <ProvisionalWord tip word="Provisional" />
+                        </>
+                      ) : (
+                        '✓ Met'
+                      )}
                     </span>
                   ) : (
                     <span className="gap-row__val tabular-nums">

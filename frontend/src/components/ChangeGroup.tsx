@@ -7,6 +7,7 @@ import {
   districtDisplayName,
 } from '@taverns-red/shared-contracts'
 import { Button } from './ui/Button'
+import { AreaProvisionalText } from './AreaProvisionalText'
 
 /* District "What Changed" feed group (#1013/#1014, epic #1007 — entity links).
    Extracted from DistrictChangesPage so the link logic can be unit-tested
@@ -106,7 +107,9 @@ const TransferRest: React.FC<{
 }> = ({ rest, category, counterpart }) => {
   const rewrite = TRANSFER_PHRASE[category]
   const at = rewrite ? rest.indexOf(rewrite.phrase) : -1
-  if (!rewrite || !counterpart || at < 0) return <>{rest}</>
+  if (!rewrite || !counterpart || at < 0) {
+    return <AreaProvisionalText>{rest}</AreaProvisionalText>
+  }
   return (
     <>
       {rest.slice(0, at)}

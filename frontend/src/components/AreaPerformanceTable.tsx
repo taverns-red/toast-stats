@@ -8,6 +8,7 @@ import {
 } from '../utils/areaGapAnalysis'
 import { renderRecognitionBadge } from '../utils/areaRecognitionBadge'
 import { CountPending, ProvisionalExtra } from './DistinguishedCount'
+import { AreaProvisionalText } from './AreaProvisionalText'
 import { CriterionCell } from './dataTable/cells/CriterionCell'
 import { StaticTableScroll } from './dataTable/StaticTableScroll'
 import {
@@ -162,9 +163,16 @@ const PHONE_METRICS: PriorityMetric<AreaPerformance, never>[] = [
           )}
           <span
             className={`priority-columns__badge border ${badge.className}`}
-            title={meaning}
+            // A provisional chip has its own styled tooltip on the word.
+            title={
+              a.recognitionState.status === 'provisional' ? undefined : meaning
+            }
           >
-            <span aria-hidden="true">{short}</span>
+            <span aria-hidden="true">
+              <AreaProvisionalText detail={badge.tooltip}>
+                {short}
+              </AreaProvisionalText>
+            </span>
             <span className="sr-only">{badge.label}</span>
           </span>
         </span>
@@ -388,7 +396,9 @@ export const AreaPerformanceTable: React.FC<AreaPerformanceTableProps> = ({
                         className={`entity-table__badge px-2 py-1 text-sm font-medium rounded-full border ${badge.className}`}
                         aria-label={`Recognition status: ${badge.label}`}
                       >
-                        {badge.label}
+                        <AreaProvisionalText detail={badge.tooltip}>
+                          {badge.label}
+                        </AreaProvisionalText>
                       </span>
                       {/* The meaning was a `title`: touch and keyboard now open it
                         (#2644). */}

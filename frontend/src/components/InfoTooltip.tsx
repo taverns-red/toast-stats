@@ -18,6 +18,10 @@ interface InfoTooltipProps {
    *  the page: give the text holding the word `position: relative`
    *  (provisional-tooltip.smoke.ts). */
   term?: string
+  /** With `term`, centre the panel on the word and hold it inside the
+   *  viewport instead of a positioned ancestor, for a word in a box too
+   *  narrow to hold the panel (provisional-tooltip.smoke.ts). */
+  floating?: boolean | undefined
   /** The tooltip text to display on hover/focus/tap */
   text: string
 }
@@ -35,7 +39,14 @@ interface InfoTooltipProps {
  * (`.info-tooltip__trigger`), so it adds no height to the line it sits in; the
  * 44px hit area is an `::after` that overflows the line box.
  */
-const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, term, text }) => {
+const InfoTooltip: React.FC<InfoTooltipProps> = ({
+  label,
+  term,
+  floating = false,
+  text,
+}) => {
+  // A `term` panel laid out in its positioned ancestor, not on the trigger.
+  const anchored = Boolean(term) && !floating
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   const [pinned, setPinned] = useState(false)
@@ -47,7 +58,7 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, term, text }) => {
   // Keeps the panel inside the viewport when the trigger sits near an edge
   // (#1405) — the rightmost table-header tooltip overflowed at every width.
   const { panelRef, style: clampStyle } =
-    useViewportClampedTooltip<HTMLSpanElement>(isVisible && !term)
+    useViewportClampedTooltip<HTMLSpanElement>(isVisible && !anchored)
   // Opens above the trigger unless a scrolling ancestor (or the viewport)
   // would cut it off there, as on a table's first row (#3446). Measured
   // before paint, so a flipped panel never shows above first.
@@ -65,12 +76,13 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, term, text }) => {
       if (!trigger || !panel) return
       // A `term` panel hangs off its positioned ancestor, not the word, so
       // the room above and below is measured from that box.
-      const anchor = (term && (panel.offsetParent as HTMLElement)) || trigger
+      const anchor =
+        (anchored && (panel.offsetParent as HTMLElement)) || trigger
       const t = anchor.getBoundingClientRect()
       const p = panel.getBoundingClientRect()
       // A layout-less environment (jsdom without stubs) reports a zero box.
       if (p.height === 0) return
-      if (term) {
+      if (anchored) {
         const word = trigger.getBoundingClientRect()
         const centred =
           word.left + word.width / 2 - t.left - anchor.clientLeft - p.width / 2
@@ -91,7 +103,7 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, term, text }) => {
     place()
     window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
-  }, [isVisible, panelRef, term])
+  }, [isVisible, panelRef, anchored])
 
   useEffect(() => {
     if (!isVisible) return
@@ -132,7 +144,7 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, term, text }) => {
   return (
     <span
       ref={rootRef}
-      className={`inline-flex items-center${term ? '' : ' relative ml-1'}`}
+      className={`inline-flex items-center${anchored ? '' : ' relative'}${term ? '' : ' ml-1'}`}
     >
       <button
         ref={triggerRef}
@@ -180,9 +192,9 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, term, text }) => {
           role="tooltip"
           id={panelId}
           ref={panelRef}
-          style={term ? { left: termLeft } : clampStyle}
+          style={anchored ? { left: termLeft } : clampStyle}
           data-placement={below ? 'below' : 'above'}
-          className={`absolute ${below ? 'top-full mt-2' : 'bottom-full mb-2'} tooltip-panel ${term ? 'max-w-full' : 'tooltip-panel--centered'} tooltip-panel--bordered px-3 py-2 text-sm text-left font-normal normal-case tracking-normal text-white bg-gray-900 rounded-lg shadow-lg whitespace-normal w-56 z-(--z-tooltip) leading-relaxed`}
+          className={`absolute ${below ? 'top-full mt-2' : 'bottom-full mb-2'} tooltip-panel ${anchored ? 'max-w-full' : 'tooltip-panel--centered'} tooltip-panel--bordered px-3 py-2 text-sm text-left font-normal normal-case tracking-normal text-white bg-gray-900 rounded-lg shadow-lg whitespace-normal w-56 z-(--z-tooltip) leading-relaxed`}
         >
           {text}
           {!term && (

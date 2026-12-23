@@ -38,8 +38,8 @@ const EXPLAINED: Record<string, [number, string]> = {
   'components/clubsColumnMeta.ts': [1, 'column hint that explains it'],
   'components/districtHubTileMeta.ts': [1, 'tooltip text that explains it'],
   'components/map/realign/RealignSandbox.tsx': [
-    1,
-    'text of the hover tooltip that explains it',
+    2,
+    'screen-reader label and hover tooltip text that explains it',
   ],
   'utils/areaProgressText.ts': [2, 'drawn through AreaProvisionalText'],
   'utils/areaRecognitionBadge.ts': [1, 'drawn through AreaProvisionalText'],
