@@ -136,6 +136,10 @@ describe('DistrictKpiStickyLine (#2708)', () => {
     const extra = line().querySelector('.district-kpi-stuck__extra')
     expect(extra?.textContent).toContain('+12 provisional')
     expect(line().querySelector('.district-kpi-stuck__basis')).toBeNull()
+    // #3642: the word carries the hover tooltip.
+    expect(extra?.querySelector('.decoration-dotted')).toHaveTextContent(
+      'provisional'
+    )
   })
 
   it('marks a qualifying-today count as its basis, never as a droppable extra (#2717)', () => {

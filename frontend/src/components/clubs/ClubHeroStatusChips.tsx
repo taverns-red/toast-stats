@@ -9,6 +9,8 @@ export interface ClubHeroStatusChipsProps {
   /** Set when the tier is provisional: the chip reads "(provisional)" and
    *  carries this as its tooltip. */
   provisionalTitle?: string | undefined
+  /** This club's facts, added after the tooltip's base text. */
+  provisionalFacts?: string | undefined
   /** The operational status from Toastmasters ("Active", "Suspended", "Low",
    *  "Ineligible"). Anything but Active/absent gets its own chip (#2639). */
   clubStatus?: string | undefined
