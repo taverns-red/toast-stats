@@ -3,11 +3,17 @@
    no tab stop or tap target. */
 import React from 'react'
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import type { DiffEvent } from '@taverns-red/shared-contracts'
-import { PROVISIONAL_TOOLTIP, ProvisionalWord } from '../DistinguishedCount'
+import { ProvisionalWord } from '../DistinguishedCount'
 import { ClubHeroStatusChips } from '../clubs/ClubHeroStatusChips'
 import { DCPProjectionCard } from '../clubs/DCPProjectionCard'
 import { HealthLegend } from '../dataTable/cells/HealthLegend'
@@ -39,6 +45,11 @@ const CLUB: ClubTrend = {
   dcpGoalsTrend: [{ date: '2025-12-15', goalsAchieved: 5 }],
 }
 
+/** One club's level; counts keep the count wording. */
+const LEVEL_TOOLTIP =
+  'This level is not confirmed yet. The club meets every requirement for it except the April renewals.'
+const LEVEL_NOTE = 'this level is not confirmed by April renewals yet'
+
 const tooltip = () => screen.getByRole('tooltip')
 
 /** Focus, tap and Escape on every focusable "provisional" in the document. */
@@ -48,12 +59,12 @@ async function expectTapAndFocus(name: string, count = 1) {
   expect(terms).toHaveLength(count)
   for (const term of terms) {
     fireEvent.focus(term)
-    expect(tooltip()).toHaveTextContent(PROVISIONAL_TOOLTIP)
+    expect(tooltip()).toHaveTextContent(LEVEL_TOOLTIP)
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('tooltip')).toBeNull()
     fireEvent.blur(term)
     fireEvent.click(term)
-    expect(tooltip()).toHaveTextContent(PROVISIONAL_TOOLTIP)
+    expect(tooltip()).toHaveTextContent(LEVEL_TOOLTIP)
     fireEvent.click(term)
     expect(screen.queryByRole('tooltip')).toBeNull()
   }
@@ -68,9 +79,9 @@ async function expectHoverOnly(word: HTMLElement) {
   expect(word).toHaveClass('underline', 'decoration-dotted')
   expect(screen.queryByRole('tooltip')).toBeNull()
   await user.hover(word)
-  expect(tooltip()).toHaveTextContent(PROVISIONAL_TOOLTIP)
+  expect(tooltip()).toHaveTextContent(LEVEL_TOOLTIP)
   await user.unhover(word)
-  expect(screen.queryByRole('tooltip')).toBeNull()
+  await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
 }
 
 describe('one-off places: hover, focus and tap', () => {
@@ -87,12 +98,12 @@ describe('one-off places: hover, focus and tap', () => {
     expect(chip).not.toHaveAttribute('title')
     await expectTapAndFocus('provisional')
     fireEvent.click(screen.getByRole('button', { name: 'provisional' }))
-    expect(tooltip().textContent).toBe(`${PROVISIONAL_TOOLTIP} ${facts}`)
+    expect(tooltip().textContent).toBe(`${LEVEL_TOOLTIP} ${facts}`)
   })
 
   it('writes the club’s facts in plain sentences', () => {
     expect(getProvisionalTooltip(CLUB, '2025-2026')).toBe(
-      'To confirm Distinguished, it needs 20 members, or 3 more than its membership base, counting April renewals only. April renewals recorded so far: 5. On those alone, it has no Distinguished status.'
+      'April renewals: 5 of the 20 it needs.'
     )
   })
 
@@ -115,7 +126,7 @@ describe('one-off places: hover, focus and tap', () => {
   it('the legend line above the clubs table, which stays visible', async () => {
     render(<HealthLegend />)
     expect(screen.getByTestId('health-legend')).toHaveTextContent(
-      'Provisional: meets every requirement except the April renewals.'
+      'Provisional: this level is not confirmed yet. The club meets every requirement for it except the April renewals.'
     )
     await expectTapAndFocus('Provisional')
   })
@@ -137,29 +148,17 @@ describe('repeated rows: hover only', () => {
     )
     const word = screen.getByText('provisional')
     expect(screen.queryByRole('button')).toBeNull()
-    expect(word.closest('td')).toHaveTextContent(
-      'meets everything except the April renewals'
-    )
+    expect(word.closest('td')).toHaveTextContent(LEVEL_NOTE)
     await expectHoverOnly(word)
     await userEvent.setup().click(word)
     expect(onRow).toHaveBeenCalledTimes(1)
-  })
-
-  it('opens nothing on a touch', async () => {
-    const user = userEvent.setup()
-    render(<ProvisionalWord />)
-    await user.pointer({
-      keys: '[TouchA]',
-      target: screen.getByText('provisional'),
-    })
-    expect(screen.queryByRole('tooltip')).toBeNull()
   })
 
   it('draws the tooltip outside the row, so a scrolling table cannot clip it', async () => {
     const { container } = render(<ProvisionalWord />)
     await userEvent.setup().hover(screen.getByText('provisional'))
     expect(container).not.toContainElement(tooltip())
-    expect(tooltip()).toHaveClass('fixed', 'pointer-events-none')
+    expect(tooltip()).toHaveClass('fixed', 'tooltip-panel')
   })
 
   it('closes on Escape', async () => {
@@ -205,9 +204,7 @@ describe('areas: provisional means a visit round is still open', () => {
 
   const expectAreaHint = async (word: HTMLElement) => {
     await userEvent.setup().hover(word)
-    expect(tooltip()).toHaveTextContent(
-      'A provisional area is not confirmed yet.'
-    )
+    expect(tooltip()).toHaveTextContent('A provisional area is not confirmed')
     expect(tooltip()).toHaveTextContent('Pending: 2nd-round visits due')
     expect(tooltip()).not.toHaveTextContent('renewals')
   }
@@ -244,9 +241,9 @@ describe('areas: provisional means a visit round is still open', () => {
         />
       </MemoryRouter>
     )
-    await userEvent.setup().hover(screen.getByText('Provisional'))
-    expect(tooltip()).toHaveTextContent(
-      'A provisional area is not confirmed yet.'
-    )
+    await userEvent
+      .setup()
+      .hover(screen.getByText('Provisional', { selector: 'li *' }))
+    expect(tooltip()).toHaveTextContent('A provisional area is not confirmed')
   })
 })

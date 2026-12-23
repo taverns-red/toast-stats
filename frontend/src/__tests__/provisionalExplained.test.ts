@@ -112,10 +112,8 @@ function readerText(node: Node, ancestors: Node[]): string {
   return parent && NOT_PROSE.has(parent.type) ? '' : text
 }
 
-function countIn(path: string): number {
-  const program = parse(readFileSync(path, 'utf8'), {
-    jsx: path.endsWith('x'),
-  }) as unknown as Node
+function countIn(code: string, jsx = true): number {
+  const program = parse(code, { jsx }) as unknown as Node
   let count = 0
   const visit = (node: Node, ancestors: Node[]) => {
     count += readerText(node, ancestors).match(WORD)?.length ?? 0
@@ -132,11 +130,40 @@ function countIn(path: string): number {
 }
 
 describe('"provisional" is always explained', () => {
+  it.each([
+    "const a = (p: boolean) => <i>{p && 'provisional'}</i>",
+    "const a = (p: boolean) => <i>{p ? 'provisional' : ''}</i>",
+    "const WORD = 'provisional'",
+    "const word = () => 'provisional'",
+    "function word() { return 'provisional' }",
+    "const label = (p: boolean) => (p ? 'provisional' : '')",
+    "const m = { suffix: 'provisional' }",
+    "const w = ['provisional']",
+  ])('counts a word printed by way of: %s', code => {
+    expect(countIn(code)).toBe(1)
+  })
+
+  it.each([
+    "const a = (s: string) => s === 'provisional'",
+    "const a = { status: 'provisional' }",
+    "const a = (s: string) => { switch (s) { case 'provisional': break } }",
+    "type S = 'confirmed' | 'provisional'",
+    'const a = <i data-testid="provisional" className="provisional" />',
+    'const provisional = 1',
+    'const a = { provisional: 2 }',
+    "const a = b['provisional']",
+    '// provisional\nconst a = 1',
+  ])('ignores code that prints nothing: %s', code => {
+    expect(countIn(code)).toBe(0)
+  })
+
   it('has no reader-facing use that is not listed with its explanation', () => {
     const found: Record<string, number> = {}
     for (const path of sources(SRC)) {
       const name = relative(SRC, path)
-      const count = EXEMPT.has(name) ? 0 : countIn(path)
+      const count = EXEMPT.has(name)
+        ? 0
+        : countIn(readFileSync(path, 'utf8'), path.endsWith('x'))
       if (count > 0) found[name] = count
     }
     expect(found).toEqual(
