@@ -20,7 +20,9 @@
       "Bash(git checkout *)",
       "Bash(git switch *)",
       "Bash(git branch *)",
-      "Bash(gh api *)"
+      "Bash(gh api *)",
+      "Bash(gh run watch *)",
+      "Bash(./bin/agent-cli *)"
     ],
     "ask": [
       "Bash(gh api */protection*)",
