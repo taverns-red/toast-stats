@@ -31,9 +31,10 @@ export const HealthLegend: React.FC = () => (
     </span>
     <span className="dt-legend__note">
       <em>
-        <ProvisionalWord tip word="Provisional" />:
+        <ProvisionalWord tip level word="Provisional" />:
       </em>{' '}
-      meets every requirement except the April renewals.
+      this level is not confirmed yet. The club meets every requirement for it
+      except the April renewals.
     </span>
   </p>
 )

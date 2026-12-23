@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest'
 import { render } from '@testing-library/react'
 import { TierCell } from '../dataTable/cells/TierCell'
-import { PROVISIONAL_NOTE } from '../DistinguishedCount'
+import { CLUB_LEVEL_PROVISIONAL_NOTE } from '../../utils/provisionalText'
 
 const text = (el: HTMLElement) => el.textContent?.replace(/\s+/g, ' ').trim()
 
@@ -16,7 +16,7 @@ describe('TierCell accessible text (#2676)', () => {
   it('reads "Select Distinguished, provisional" for a provisional Select', () => {
     const { container } = render(<TierCell level="Select" provisional />)
     expect(text(container)).toBe(
-      `Select Distinguished, provisional ${PROVISIONAL_NOTE}`
+      `Select Distinguished, provisional ${CLUB_LEVEL_PROVISIONAL_NOTE}`
     )
   })
 
@@ -30,7 +30,7 @@ describe('TierCell accessible text (#2676)', () => {
   it('does not repeat the word for the Distinguished tier', () => {
     const { container } = render(<TierCell level="Distinguished" provisional />)
     expect(text(container)).toBe(
-      `Distinguished, provisional ${PROVISIONAL_NOTE}`
+      `Distinguished, provisional ${CLUB_LEVEL_PROVISIONAL_NOTE}`
     )
   })
 

@@ -1,6 +1,12 @@
 import React from 'react'
 import { HoverHint } from './HoverHint'
 import InfoTooltip from './InfoTooltip'
+import {
+  CLUB_LEVEL_PROVISIONAL_NOTE,
+  CLUB_LEVEL_PROVISIONAL_TOOLTIP,
+  PROVISIONAL_NOTE,
+  PROVISIONAL_TOOLTIP,
+} from '../utils/provisionalText'
 
 /* The one place a Distinguished-club count is drawn (#2554, epic #2555).
 
@@ -13,19 +19,14 @@ import InfoTooltip from './InfoTooltip'
    landing KPI today (rankings carry no provisional figure). Legacy palette:
    the provisional part is the muted ink, never colour alone. */
 
-export const PROVISIONAL_TOOLTIP =
-  'A provisional club is not fully Distinguished yet. It meets every requirement except the April renewals.'
-
-/** The short form read out beside a count (no digits, so it never reads as a
- *  second count). */
-export const PROVISIONAL_NOTE = 'meets everything except the April renewals'
-
 /** The word "provisional" with its explanation (ProvisionalEverywhere.test.tsx).
  *  By default a hover-only tooltip: repeated rows get no tab stop or tap
  *  target. `tip` makes it the focusable, tappable tooltip, which needs room
  *  for a 44px hit area (provisional-tooltip.smoke.ts). */
 export const ProvisionalWord: React.FC<{
   tip?: boolean | undefined
+  /** The word is about one club's level, not a count of clubs. */
+  level?: boolean | undefined
   word?: 'provisional' | 'Provisional' | undefined
   /** Added after the base text (`tip` only). */
   detail?: string | undefined
@@ -33,25 +34,34 @@ export const ProvisionalWord: React.FC<{
   floating?: boolean | undefined
   /** The screen-reader note; off where the sentence already reads whole. */
   note?: boolean | undefined
-}> = ({ tip = false, word = 'provisional', detail, floating, note = true }) =>
-  tip ? (
+}> = ({
+  tip = false,
+  level = false,
+  word = 'provisional',
+  detail,
+  floating,
+  note = true,
+}) => {
+  const meaning = level ? CLUB_LEVEL_PROVISIONAL_TOOLTIP : PROVISIONAL_TOOLTIP
+  return tip ? (
     <InfoTooltip
       term={word}
       floating={floating}
-      text={detail ? `${PROVISIONAL_TOOLTIP} ${detail}` : PROVISIONAL_TOOLTIP}
+      text={detail ? `${meaning} ${detail}` : meaning}
     />
   ) : (
     // `relative` contains the sr-only note inside a scrolling table.
     <span className="relative">
-      <HoverHint text={PROVISIONAL_TOOLTIP}>{word}</HoverHint>
+      <HoverHint text={meaning}>{word}</HoverHint>
       {note && (
         <span data-testid="distinguished-provisional-note" className="sr-only">
           {' '}
-          {PROVISIONAL_NOTE}
+          {level ? CLUB_LEVEL_PROVISIONAL_NOTE : PROVISIONAL_NOTE}
         </span>
       )}
     </span>
   )
+}
 
 /** Visible one-line key to the confirmed / provisional pair (#2580). */
 export const DistinguishedBasisNote: React.FC<{ className?: string }> = ({

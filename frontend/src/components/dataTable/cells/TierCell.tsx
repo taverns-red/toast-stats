@@ -47,7 +47,7 @@ export const TierCell: React.FC<TierCellProps> = ({ level, provisional }) => {
       {provisional && (
         <span className="dt-tier__provisional">
           <span className="sr-only">, </span>
-          <ProvisionalWord />
+          <ProvisionalWord level />
         </span>
       )}
     </span>

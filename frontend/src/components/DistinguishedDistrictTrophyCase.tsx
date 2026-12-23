@@ -900,7 +900,7 @@ export const DistinguishedDistrictTrophyCase: React.FC<
             className="hidden md:block mt-2 text-xs text-gray-600 theme-dark:text-gray-400 font-tm-body"
           >
             Confirmed clubs only. The Distinguished Clubs card above shows the
-            same confirmed count, with <ProvisionalWord note={false} /> clubs
+            same confirmed count, with <ProvisionalWord tip floating /> clubs
             beside it.
           </p>
           {tierRows && (

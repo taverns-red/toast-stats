@@ -28,7 +28,7 @@ import {
 } from './realignPlan'
 import './realign.css'
 import { HoverHint } from '../../HoverHint'
-import { PROVISIONAL_TOOLTIP } from '../../DistinguishedCount'
+import { PROVISIONAL_TOOLTIP } from '../../../utils/provisionalText'
 
 /* Realignment sandbox on the district map (#1819, epic #1781 §2.8).
 

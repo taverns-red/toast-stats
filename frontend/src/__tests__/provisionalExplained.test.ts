@@ -1,12 +1,8 @@
-/* A new user-visible "provisional" must come with an explanation (#3642).
- *
- * The parser lists every piece of reader-facing text holding the word: JSX
- * text, and string literals that read as prose. Identifiers, class names,
- * enum values and comments don't count, and neither does the `word` or `term`
- * of the tooltip components themselves. Each file that still holds such text
- * is listed here with how the word is explained there. A new one fails: draw
- * it with `ProvisionalWord` or `AreaProvisionalText`, or add it below with
- * the reason. */
+/* Reader-facing "provisional" must be explained (#3642): each file holding it
+ * is listed below with how. Draw a new one with `ProvisionalWord` or
+ * `AreaProvisionalText`, or list it. Not seen: a word assembled from pieces,
+ * one stored under a `status`/`sense`/`basis` key, one from outside src/, and
+ * whether a listed file really explains it. */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { parse } from '@typescript-eslint/parser'
@@ -16,16 +12,19 @@ const SRC = join(__dirname, '..')
 
 /** file (from src/) → [how many, how the reader gets the explanation] */
 const EXPLAINED: Record<string, [number, string]> = {
-  'components/AreaProvisionalText.tsx': [1, 'the area explanation itself'],
   'components/AreaPerformanceTable.tsx': [
     2,
     'phone label shortening; drawn through AreaProvisionalText',
   ],
+  'components/ChangeGroup.tsx': [1, 'the tappable note itself'],
   'components/ClubMiniList.tsx': [
     1,
     'accessible name; the visible word is a ProvisionalWord',
   ],
-  'components/DistinguishedCount.tsx': [1, 'the club explanation itself'],
+  'components/DistinguishedCount.tsx': [
+    1,
+    'default word of ProvisionalWord, which brings its tooltip',
+  ],
   'components/DistinguishedDistrictTrophyCase.tsx': [
     1,
     'invisible loading placeholder; no reader sees it',
@@ -41,13 +40,14 @@ const EXPLAINED: Record<string, [number, string]> = {
     2,
     'screen-reader label and hover tooltip text that explains it',
   ],
-  'utils/areaProgressText.ts': [2, 'drawn through AreaProvisionalText'],
+  'utils/areaProgressText.ts': [2, 'marked; drawn by ProvisionalNarrative'],
   'utils/areaRecognitionBadge.ts': [1, 'drawn through AreaProvisionalText'],
   'utils/diffAreaDivisionStatus.ts': [1, 'drawn through AreaProvisionalText'],
   'utils/divisionAreaDistinguished.ts': [
     1,
-    'area narrative; drawn through AreaProvisionalText',
+    'club count, marked; drawn by ProvisionalNarrative',
   ],
+  'utils/provisionalText.ts': [2, 'the explanations themselves'],
 }
 
 const EXEMPT = new Set([
@@ -61,6 +61,8 @@ const WORD = /(?<![\w-])(provisional|prov\.)(?![\w-])/gi
 const SILENT_ATTRIBUTES = new Set(['className', 'data-testid', 'id', 'key'])
 const TOOLTIP_TRIGGERS = new Set(['ProvisionalWord', 'InfoTooltip'])
 const NOT_PROSE = new Set(['TSLiteralType', 'ImportDeclaration'])
+const PASSES_THROUGH = new Set(['ConditionalExpression', 'LogicalExpression'])
+const DATA_KEYS = new Set(['status', 'sense', 'basis'])
 
 interface Node {
   type: string
@@ -105,11 +107,34 @@ function readerText(node: Node, ancestors: Node[]): string {
     const isTrigger = TOOLTIP_TRIGGERS.has(tag)
     return isTrigger && (name === 'word' || name === 'term') ? '' : text
   }
-  // A bare lowercase "provisional" is an enum value unless JSX prints it.
-  if (text === 'provisional' && parent?.type !== 'JSXExpressionContainer') {
-    return ''
+  if (parent && NOT_PROSE.has(parent.type)) return ''
+  return text === 'provisional' && isData(node, ancestors) ? '' : text
+}
+
+/** Whether a bare literal sits where it is compared or stored, never printed.
+ *  Branches of `?:`, `&&` and `??` take the position of the whole. */
+function isData(node: Node, ancestors: Node[]): boolean {
+  let child = node
+  let i = ancestors.length - 1
+  while (i >= 0 && PASSES_THROUGH.has(ancestors[i]!.type)) {
+    child = ancestors[i--]!
   }
-  return parent && NOT_PROSE.has(parent.type) ? '' : text
+  const holder = ancestors[i]
+  switch (holder?.type) {
+    case 'BinaryExpression':
+      return holder['operator'] !== '+'
+    case 'SwitchCase':
+      return true
+    case 'MemberExpression':
+      return holder['property'] === child
+    case 'Property':
+      return (
+        holder['key'] === child ||
+        DATA_KEYS.has(String((holder['key'] as Node).name))
+      )
+    default:
+      return false
+  }
 }
 
 function countIn(code: string, jsx = true): number {

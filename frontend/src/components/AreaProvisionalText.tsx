@@ -1,35 +1,46 @@
 import React from 'react'
 import { HoverHint } from './HoverHint'
-
-/* An area's "Provisional" is about club visit rounds, not April renewals
-   (areaRecognitionState.ts), so it has its own explanation. */
-const AREA_PROVISIONAL_TOOLTIP =
-  'A provisional area is not confirmed yet. It meets the Distinguished targets, but a round of club visits is still open.'
+import { ProvisionalWord } from './DistinguishedCount'
+import {
+  AREA_PROVISIONAL_TOOLTIP,
+  type TextPart,
+} from '../utils/provisionalText'
 
 const AREA_WORD = /(\bProvisional\b|\bprov\.)/
 
-/** `children`, with the area sense of "Provisional" explained on hover. */
+/** A label about an area, with its "Provisional" explained on hover. */
 export const AreaProvisionalText: React.FC<{
   children: string
-  /** Added after the base text, e.g. the badge's pending rounds. */
-  detail?: string | undefined
-}> = ({ children, detail }) => (
+  /** The explanation, where there is more to say than the meaning. */
+  text?: string | undefined
+}> = ({ children, text = AREA_PROVISIONAL_TOOLTIP }) => (
   <>
     {children.split(AREA_WORD).map((part, i) =>
       // Odd entries are the matched word.
       i % 2 ? (
-        <HoverHint
-          key={i}
-          text={
-            detail
-              ? `${AREA_PROVISIONAL_TOOLTIP} ${detail}.`
-              : AREA_PROVISIONAL_TOOLTIP
-          }
-        >
+        <HoverHint key={i} text={text}>
           {part}
         </HoverHint>
       ) : (
         part
+      )
+    )}
+  </>
+)
+
+/** A progress narrative, each "provisional" explained in the sense its
+ *  builder marked. */
+export const ProvisionalNarrative: React.FC<{ parts: TextPart[] }> = ({
+  parts,
+}) => (
+  <>
+    {parts.map(({ text, sense }, i) =>
+      sense === 'area' ? (
+        <AreaProvisionalText key={i}>{text}</AreaProvisionalText>
+      ) : sense === 'club' ? (
+        <ProvisionalWord key={i} note={false} />
+      ) : (
+        text
       )
     )}
   </>

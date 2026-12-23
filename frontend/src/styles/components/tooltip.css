@@ -23,6 +23,14 @@
     /* A panel can never be wider than the viewport it has to fit inside; below
        ~336px the w-80 width would otherwise overflow whatever we shift it to. */
     max-width: calc(100vw - 1rem);
+    /* A panel sits inside whatever holds its trigger: take none of its
+       type (ProvisionalReviewRound.test.tsx). */
+    font-family: var(--sans);
+    font-style: normal;
+    font-weight: 400;
+    font-size: 0.875rem;
+    letter-spacing: normal;
+    text-transform: none;
   }
 
   /* Horizontally centred placement (position="top" / "bottom"). */

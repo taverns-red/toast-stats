@@ -13,7 +13,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { DistrictKpiStrip } from '../DistrictKpiStrip'
 import { DistrictHubTiles } from '../DistrictHubTiles'
 import { DistrictOverviewHub } from '../DistrictOverviewHub'
-import { PROVISIONAL_NOTE } from '../DistinguishedCount'
+import { PROVISIONAL_NOTE } from '../../utils/provisionalText'
 import type { MetricRankings, RecognitionTargets } from '../../types/districts'
 
 afterEach(() => cleanup())

@@ -1,19 +1,31 @@
-import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react'
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { createPortal } from 'react-dom'
+import { useOneTooltip } from '../hooks/useOneTooltip'
 import { useViewportClampedTooltip } from '../hooks/useViewportClampedTooltip'
 import {
   shouldPlaceBelow,
   TOOLTIP_TRIGGER_GAP_PX,
 } from '../utils/tooltipViewportShift'
 
+const CLOSE_DELAY_MS = 150
+
 /* The panel is fixed and portalled to <body>, so a scrolling table or sticky
-   cell cannot clip it, and it takes no pointer events, so it never swallows a
-   row click (ProvisionalEverywhere.test.tsx). Mounted only while open. */
+   cell cannot clip it. The pointer can move onto it (WCAG 1.4.13), and it
+   closes shortly after leaving both (ProvisionalReviewRound.test.tsx).
+   Mounted only while open. */
 const HintPanel: React.FC<{
   anchor: DOMRect
   text: string
   onClose: () => void
-}> = ({ anchor, text, onClose }) => {
+  onEnter: () => void
+  onLeave: () => void
+}> = ({ anchor, text, onClose, onEnter, onLeave }) => {
   const { panelRef, style } = useViewportClampedTooltip<HTMLSpanElement>(true)
   const [below, setBelow] = useState(false)
   const viewportHeight =
@@ -32,6 +44,8 @@ const HintPanel: React.FC<{
       })
     )
   }, [anchor, panelRef, viewportHeight])
+
+  useOneTooltip(true, onClose)
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -53,6 +67,10 @@ const HintPanel: React.FC<{
     <span
       role="tooltip"
       ref={panelRef}
+      onPointerEnter={onEnter}
+      onPointerLeave={onLeave}
+      // React bubbles a portal's events to the row that drew the word.
+      onClick={e => e.stopPropagation()}
       style={{
         ...style,
         left: anchor.left + anchor.width / 2,
@@ -62,7 +80,7 @@ const HintPanel: React.FC<{
               bottom: viewportHeight - anchor.top + TOOLTIP_TRIGGER_GAP_PX,
             }),
       }}
-      className="fixed pointer-events-none tooltip-panel tooltip-panel--centered tooltip-panel--bordered px-3 py-2 text-sm text-left font-normal normal-case tracking-normal text-white bg-gray-900 rounded-lg shadow-lg whitespace-normal w-56 z-(--z-tooltip) leading-relaxed"
+      className="fixed tooltip-panel tooltip-panel--centered tooltip-panel--bordered px-3 py-2 text-sm text-left font-normal normal-case tracking-normal text-white bg-gray-900 rounded-lg shadow-lg whitespace-normal w-56 z-(--z-tooltip) leading-relaxed"
     >
       {text}
     </span>,
@@ -80,7 +98,18 @@ export const HoverHint: React.FC<{
   children: React.ReactNode
 }> = ({ text, children }) => {
   const [anchor, setAnchor] = useState<DOMRect | null>(null)
-  const close = useCallback(() => setAnchor(null), [])
+  const timer = useRef<number | undefined>(undefined)
+  const stay = useCallback(() => window.clearTimeout(timer.current), [])
+  const close = useCallback(() => {
+    stay()
+    setAnchor(null)
+  }, [stay])
+  // Time to cross the gap between the word and its panel.
+  const closeSoon = useCallback(() => {
+    stay()
+    timer.current = window.setTimeout(close, CLOSE_DELAY_MS)
+  }, [stay, close])
+  useEffect(() => stay, [stay])
 
   return (
     <>
@@ -88,13 +117,22 @@ export const HoverHint: React.FC<{
         className="underline decoration-dotted underline-offset-2"
         onPointerEnter={e => {
           if (e.pointerType === 'touch') return
+          stay()
           setAnchor(e.currentTarget.getBoundingClientRect())
         }}
-        onPointerLeave={close}
+        onPointerLeave={closeSoon}
       >
         {children}
       </span>
-      {anchor && <HintPanel anchor={anchor} text={text} onClose={close} />}
+      {anchor && (
+        <HintPanel
+          anchor={anchor}
+          text={text}
+          onClose={close}
+          onEnter={stay}
+          onLeave={closeSoon}
+        />
+      )}
     </>
   )
 }

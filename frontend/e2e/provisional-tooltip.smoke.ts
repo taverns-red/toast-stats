@@ -66,6 +66,9 @@ async function checkTooltip(page: Page, term: Locator) {
   const middle = word.x + word.width / 2
   expect(panel.x).toBeLessThanOrEqual(middle)
   expect(panel.x + panel.width).toBeGreaterThanOrEqual(middle)
+  // Gap rows are set in mono and the legend word in italics.
+  await expect(tip).toHaveCSS('font-style', 'normal')
+  await expect(tip).not.toHaveCSS('font-family', /mono/i)
   const result = await tip.evaluate(el => {
     const r = el.getBoundingClientRect()
     const inset = 4
@@ -158,8 +161,8 @@ async function open(page: Page, path: string, width: number) {
   await page.goto(path, { waitUntil: 'networkidle', timeout: 60_000 })
 }
 
-/** Hover a row's word: the panel shows whole, then leaves with the mouse.
- *  The panel takes no pointer events, so it is checked by its box. */
+/** Hover a row's word: the panel shows whole, stays when the pointer moves
+ *  onto it, and leaves with the mouse. */
 async function checkHover(page: Page, word: Locator) {
   await word.evaluate(el => el.scrollIntoView({ block: 'center' }))
   const before = await page.evaluate(() => document.documentElement.scrollWidth)
@@ -175,6 +178,11 @@ async function checkHover(page: Page, word: Locator) {
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth)
   ).toBeLessThanOrEqual(before)
+  await tip.hover()
+  await expect(tip).toBeVisible()
+  // Gap rows are set in mono and the legend word in italics.
+  await expect(tip).toHaveCSS('font-style', 'normal')
+  await expect(tip).not.toHaveCSS('font-family', /mono/i)
   await page.mouse.move(0, 0)
   await expect(tip).toBeHidden()
 }

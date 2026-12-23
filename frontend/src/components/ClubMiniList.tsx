@@ -59,7 +59,7 @@ export const ClubMiniList: React.FC<ClubMiniListProps> = ({
           ? {
               detail: provisional ? (
                 <>
-                  {tier}, <ProvisionalWord note={false} />
+                  {tier}, <ProvisionalWord level note={false} />
                 </>
               ) : (
                 tier

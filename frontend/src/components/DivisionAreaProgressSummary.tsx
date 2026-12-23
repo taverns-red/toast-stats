@@ -34,7 +34,10 @@ import React, { useCallback, useId, useMemo, useState } from 'react'
 import { DivisionPerformance, AreaPerformance } from '../utils/divisionStatus'
 import { calculateAreaGapAnalysis } from '../utils/areaGapAnalysis'
 import { renderRecognitionBadge } from '../utils/areaRecognitionBadge'
-import { AreaProvisionalText } from './AreaProvisionalText'
+import {
+  AreaProvisionalText,
+  ProvisionalNarrative,
+} from './AreaProvisionalText'
 import {
   generateAreaProgressText,
   AreaProgressText,
@@ -414,7 +417,9 @@ export const DivisionAreaProgressSummary: React.FC<
                   className="text-gray-800 font-tm-body leading-relaxed font-medium"
                   style={{ fontSize: '15px' }}
                 >
-                  {group.divisionProgressText.progressText}
+                  <ProvisionalNarrative
+                    parts={group.divisionProgressText.parts}
+                  />
                 </p>
               </article>
 
@@ -444,7 +449,7 @@ export const DivisionAreaProgressSummary: React.FC<
                           className={`px-2 py-1 text-xs font-medium rounded-full border ${badge.className}`}
                           aria-label={`Recognition status: ${badge.label}`}
                         >
-                          <AreaProvisionalText detail={badge.tooltip}>
+                          <AreaProvisionalText text={badge.tooltip}>
                             {badge.label}
                           </AreaProvisionalText>
                         </span>
@@ -463,9 +468,7 @@ export const DivisionAreaProgressSummary: React.FC<
                         className="text-gray-700 font-tm-body leading-relaxed"
                         style={{ fontSize: '14px' }}
                       >
-                        <AreaProvisionalText>
-                          {progressText.progressText}
-                        </AreaProvisionalText>
+                        <ProvisionalNarrative parts={progressText.parts} />
                       </p>
                     </article>
                   )

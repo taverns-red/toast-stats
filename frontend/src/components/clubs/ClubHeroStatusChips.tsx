@@ -81,7 +81,8 @@ export const ClubHeroStatusChips: React.FC<ClubHeroStatusChipsProps> = ({
             {provisionalFacts !== undefined && (
               <>
                 {' ('}
-                <ProvisionalWord tip floating detail={provisionalFacts} />)
+                <ProvisionalWord tip level floating detail={provisionalFacts} />
+                )
               </>
             )}
           </span>

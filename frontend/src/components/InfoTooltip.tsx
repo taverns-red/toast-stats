@@ -1,10 +1,12 @@
 import React, {
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react'
+import { useOneTooltip } from '../hooks/useOneTooltip'
 import { useViewportClampedTooltip } from '../hooks/useViewportClampedTooltip'
 import { clipEdges, shouldPlaceBelow } from '../utils/tooltipViewportShift'
 
@@ -54,6 +56,12 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({
   const [dismissed, setDismissed] = useState(false)
   const isVisible = (hovered || focused || pinned) && !dismissed
   const panelId = useId()
+  const close = useCallback(() => {
+    setDismissed(true)
+    setPinned(false)
+    setHovered(false)
+  }, [])
+  useOneTooltip(isVisible, close)
   const rootRef = useRef<HTMLSpanElement>(null)
   // Keeps the panel inside the viewport when the trigger sits near an edge
   // (#1405) — the rightmost table-header tooltip overflowed at every width.

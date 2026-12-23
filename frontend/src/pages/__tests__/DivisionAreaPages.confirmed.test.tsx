@@ -275,7 +275,7 @@ describe('AreaPage confirmed Distinguished headline (#2580)', () => {
 
   it('the narrative explains its "provisional" on hover', async () => {
     const { getByText } = renderArea()
-    const word = getByText('provisional', { selector: 'p *' })
+    const word = getByText('provisional', { selector: 'p span' })
     expect((await hints([word]))[0]).toContain('A provisional club')
   })
 
@@ -304,7 +304,7 @@ describe('AreaPage confirmed Distinguished headline (#2580)', () => {
     const { getByLabelText, getAllByText } = renderArea()
     const badge = getByLabelText(/^Area 10 recognition:/)
     const words = getAllByText('Provisional').filter(
-      el => badge.contains(el) || el.closest('p')
+      el => !el.closest('button') && (badge.contains(el) || el.closest('p'))
     )
     expect(words.filter(el => badge.contains(el))).toHaveLength(1)
     expect(words.length).toBeGreaterThan(1)

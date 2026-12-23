@@ -25,6 +25,7 @@ export {
   determineDistinguishedLevelAtSnapshot,
   distinguishedMembershipBasis,
   getConfirmedDistinguishedLevel,
+  clubTiersForProgramYear,
   getCSPStatus,
   readCSPCell,
   isClubSmedleyAvailable,

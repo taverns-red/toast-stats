@@ -95,7 +95,7 @@ export function DCPProjectionCard({
             </div>
             {isProvisional && (
               <div className="dcp-cell__provisional">
-                <ProvisionalWord tip word="Provisional" />
+                <ProvisionalWord tip level word="Provisional" />
                 {confirmedLevel && confirmedLevel !== 'NotDistinguished' && (
                   <span className="dcp-cell__provisional-confirmed">
                     {' '}
@@ -138,7 +138,7 @@ export function DCPProjectionCard({
                     <span className="gap-row__val">
                       {tierProvisional ? (
                         <>
-                          ⚠ <ProvisionalWord tip word="Provisional" />
+                          ⚠ <ProvisionalWord tip level word="Provisional" />
                         </>
                       ) : (
                         '✓ Met'

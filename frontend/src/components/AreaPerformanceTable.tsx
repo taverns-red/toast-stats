@@ -169,7 +169,7 @@ const PHONE_METRICS: PriorityMetric<AreaPerformance, never>[] = [
             }
           >
             <span aria-hidden="true">
-              <AreaProvisionalText detail={badge.tooltip}>
+              <AreaProvisionalText text={badge.tooltip}>
                 {short}
               </AreaProvisionalText>
             </span>
@@ -396,7 +396,7 @@ export const AreaPerformanceTable: React.FC<AreaPerformanceTableProps> = ({
                         className={`entity-table__badge px-2 py-1 text-sm font-medium rounded-full border ${badge.className}`}
                         aria-label={`Recognition status: ${badge.label}`}
                       >
-                        <AreaProvisionalText detail={badge.tooltip}>
+                        <AreaProvisionalText text={badge.tooltip}>
                           {badge.label}
                         </AreaProvisionalText>
                       </span>
