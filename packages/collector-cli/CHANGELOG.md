@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.38.1](https://github.com/taverns-red/toast-stats/compare/collector-cli-v1.38.0...collector-cli-v1.38.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* plan the correction of dates that show 0 confirmed Distinguished clubs ([#3650](https://github.com/taverns-red/toast-stats/issues/3650)) ([#3652](https://github.com/taverns-red/toast-stats/issues/3652)) ([05a5c41](https://github.com/taverns-red/toast-stats/commit/05a5c419065367d24a08d7b1298145cfdad4b195))
+
 ## [1.38.0](https://github.com/taverns-red/toast-stats/compare/collector-cli-v1.37.0...collector-cli-v1.38.0) (2026-12-22)
 
 
