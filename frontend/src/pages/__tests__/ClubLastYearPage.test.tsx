@@ -463,3 +463,153 @@ describe('ClubLastYearPage (#3619)', () => {
     }
   )
 })
+
+/* Education awards, the sixth measure (#3619). */
+const REPORT = 'snapshots/2026-12-20/district_221_reports.json'
+const ARCHIVE = 'derived/club-education/2025-2026/district_38.json'
+
+const reports = (asOf: string, awards: number) => ({
+  districtId: '221',
+  programYear: '2026-2027',
+  generatedAt: '2026-12-21T09:00:00Z',
+  sections: {
+    educationAchievements: {
+      sources: [{ reportType: 'education-achievements', tableId: 't', asOf }],
+      records: [
+        {
+          club: CLUB,
+          award: 'PM1Presentation Mastery Level 1',
+          achievementCount: awards,
+          division: 'A',
+          area: '1',
+          name: 'Maple Test Speakers',
+          location: '',
+        },
+      ],
+    },
+    educationMembers: {
+      sources: [],
+      records: [{ club: CLUB, membersWithAward: 2 }],
+    },
+  },
+})
+
+const archive = (clubs: object, status = 'ok') => ({
+  schemaVersion: '1.0.0',
+  districtId: '38',
+  programYear: '2025-2026',
+  generatedAt: '2026-12-23T22:00:00Z',
+  status,
+  clubs,
+})
+
+const LAST_YEAR = { [CLUB]: { '2025-07': 1, '2025-12': 2, '2026-01': 4 } }
+
+describe('ClubLastYearPage education awards (#3619)', () => {
+  beforeEach(() => {
+    files[REPORT] = reports('December 21, 2026', 4)
+    files[ARCHIVE] = archive(LAST_YEAR)
+  })
+
+  it('compares awards with the old district’s file', async () => {
+    renderAt()
+    const row = await measure(/^Education awards/)
+    expect(row).toHaveTextContent('awards, not people')
+    expect(row).toHaveTextContent(
+      'Last year 3This year 41 ahead of last December'
+    )
+    const note = screen.getByText(/count awards, not people/)
+    expect(note).toHaveTextContent('report of December 21, 2026')
+    expect(note).toHaveTextContent(
+      'Members with a Pathways level or DTM this year: 2.'
+    )
+  })
+
+  it.each([
+    ['the file is missing', undefined],
+    ['the district has no data', archive({}, 'no-data')],
+    ['the club is not in the file', archive({ '123': { '2025-07': 1 } })],
+  ])('shows no last-year figure when %s', async (_name, file) => {
+    if (file) files[ARCHIVE] = file
+    else delete files[ARCHIVE]
+    renderAt()
+    const row = await measure(/^Education awards/)
+    expect(row).toHaveTextContent('Last year —no figureThis year 4')
+    expect(row).not.toHaveTextContent('ahead of')
+  })
+
+  it('shows no figure this year without a report', async () => {
+    delete files[REPORT]
+    renderAt()
+    const row = await measure(/^Education awards/)
+    expect(row).toHaveTextContent('Last year 3This year —no figure')
+  })
+
+  it('counts a closed month from a report inside that month', async () => {
+    files['config/district-snapshot-index.json'] = {
+      districts: {
+        '38': ['2025-11-30', '2025-12-31', '2026-06-30'],
+        '221': ['2026-11-29', '2026-11-30', '2026-12-20'],
+      },
+    }
+    files['snapshots/2026-11-30/district_221.json'] = districtFile(thisDecember)
+    files['snapshots/2025-11-30/district_38.json'] = districtFile(lastDecember)
+    files['snapshots/2026-11-30/district_221_reports.json'] = reports(
+      'December 08, 2026',
+      8
+    )
+    files['snapshots/2026-11-29/district_221_reports.json'] = reports(
+      'November 30, 2026',
+      5
+    )
+    renderAt(`/district/221/club/${CLUB}/last-year?py=2026&date=2026-11-30`)
+    const row = await measure(/^Education awards/)
+    expect(row).toHaveTextContent(
+      'Last year 1This year 54 ahead of last November'
+    )
+    expect(screen.getByText(/count awards, not people/)).toHaveTextContent(
+      'report of November 30, 2026'
+    )
+  })
+
+  it('shows awards month by month', async () => {
+    renderAt()
+    await userEvent.click(await measure(/^Education awards/))
+    const table = await screen.findByRole(
+      'table',
+      { name: 'Education awards by month' },
+      WAIT
+    )
+    await vi.waitFor(() => {
+      expect(within(table).getByRole('row', { name: /Dec/ })).toHaveTextContent(
+        'Dec34'
+      )
+    })
+    expect(within(table).getByRole('row', { name: /Jan/ })).toHaveTextContent(
+      'Jan7No figure'
+    )
+  })
+
+  it('claims every measure is ahead only when awards are too', async () => {
+    files['snapshots/2026-12-20/district_221.json'] = districtFile({
+      members: 20,
+      newMembers: 6,
+      oct: 18,
+      april: 10,
+      goals: 5,
+    })
+    renderAt()
+    expect(
+      await screen.findByText(
+        /ahead of last December on every/,
+        undefined,
+        WAIT
+      )
+    ).toBeInTheDocument()
+    cleanup()
+    files[REPORT] = reports('December 21, 2026', 2)
+    renderAt()
+    await measure(/^Education awards/)
+    expect(screen.queryByText(/on every measure/)).toBeNull()
+  })
+})
