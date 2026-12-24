@@ -160,27 +160,6 @@ export function useClubLastYear(urlDistrictId: string, clubId: string) {
     lastProgramYear
   )
 
-  // Kept out of `isLoading` and `error`: awards never hold up the page.
-  const nowLoading =
-    !!districtId && monthDatesSoFar.length > 0 && report.isPending
-  const thenLoading =
-    !!lastProgramYear && !!previousDistrictId && awardsFile.isPending
-  const nowFailed = report.isError && report.data === undefined
-  const thenFailed = awardsFile.isError && awardsFile.data === undefined
-  const awards = {
-    nowLoading,
-    thenLoading,
-    nowFailed,
-    thenFailed,
-    error:
-      (nowFailed ? report.error : null) ??
-      (thenFailed ? awardsFile.error : null),
-    retry: () => {
-      if (nowFailed) void report.refetch()
-      if (thenFailed) void awardsFile.refetch()
-    },
-  }
-
   const isLoading =
     isLoadingHistory ||
     controls.isDatesPending ||
@@ -288,6 +267,34 @@ export function useClubLastYear(urlDistrictId: string, clubId: string) {
     awardsFile.data,
     lastProgramYear,
   ])
+
+  // Kept out of `isLoading` and `error`: awards never hold up the page.
+  const nowLoading =
+    !!districtId && monthDatesSoFar.length > 0 && report.isPending
+  // With nothing to compare, no column shows last year's read.
+  // ClubLastYearPage.test.tsx "ignores last year’s awards".
+  const noLastYear = !!result && result.comparison.noComparison !== null
+  const thenLoading =
+    !noLastYear &&
+    !!lastProgramYear &&
+    !!previousDistrictId &&
+    awardsFile.isPending
+  const nowFailed = report.isError && report.data === undefined
+  const thenFailed =
+    !noLastYear && awardsFile.isError && awardsFile.data === undefined
+  const awards = {
+    nowLoading,
+    thenLoading,
+    nowFailed,
+    thenFailed,
+    error:
+      (nowFailed ? report.error : null) ??
+      (thenFailed ? awardsFile.error : null),
+    retry: () => {
+      if (nowFailed) void report.refetch()
+      if (thenFailed) void awardsFile.refetch()
+    },
+  }
 
   return {
     ...controls,

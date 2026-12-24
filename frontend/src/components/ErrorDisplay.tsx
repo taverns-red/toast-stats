@@ -123,7 +123,7 @@ export const ErrorDisplay: React.FC<ErrorDisplayProps> = ({
         {onRetry && (
           <button
             onClick={onRetry}
-            className="ml-2 tm-btn-secondary text-sm"
+            className="ml-2 flex-shrink-0 whitespace-nowrap tm-btn-secondary text-sm"
             aria-label="Retry loading data"
           >
             Retry

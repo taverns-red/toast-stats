@@ -242,6 +242,15 @@ describe('ClubLastYearPage (#3619)', () => {
       screen.getByRole('heading', { name: 'December 2026 vs December 2025' })
     ).toBeInTheDocument()
     expect(screen.getByText('How last year finished')).toBeInTheDocument()
+    // Education has no figure here, so it is not in the total.
+    const line = await screen.findByText(
+      'Ahead on 1 of 5 measures, level on 1',
+      undefined,
+      WAIT
+    )
+    expect(line.previousElementSibling).toHaveTextContent(
+      'December 2026 vs December 2025'
+    )
   })
 
   it('shows April renewals as paid so far, with last year’s final', async () => {
@@ -289,6 +298,7 @@ describe('ClubLastYearPage (#3619)', () => {
     expect(
       screen.getByRole('heading', { name: 'December 2026' })
     ).toBeInTheDocument()
+    expect(screen.queryByText(/^Ahead on/)).toBeNull()
   })
 
   it('points a club with no members to the district', async () => {
@@ -675,6 +685,32 @@ describe('ClubLastYearPage education awards (#3619)', () => {
     )
   })
 
+  it('counts the measures only once the education figures are in', async () => {
+    const real = fetch
+    let release = () => {}
+    const held = new Promise<void>(resolve => (release = resolve))
+    const slow = vi.fn(async (input: string | URL) => {
+      if (String(input).endsWith(ARCHIVE)) await held
+      return real(input)
+    })
+    vi.stubGlobal('fetch', slow)
+    renderAt()
+    await vi.waitFor(
+      () => expect(slow).toHaveBeenCalledWith(expect.stringContaining(ARCHIVE)),
+      WAIT
+    )
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(screen.queryByText(/^Ahead on/)).toBeNull()
+    release()
+    expect(
+      await screen.findByText(
+        'Ahead on 2 of 6 measures, level on 1',
+        undefined,
+        WAIT
+      )
+    ).toBeInTheDocument()
+  })
+
   it('claims every measure is ahead only when awards are too', async () => {
     files['snapshots/2026-12-20/district_221.json'] = districtFile({
       members: 20,
@@ -691,10 +727,13 @@ describe('ClubLastYearPage education awards (#3619)', () => {
         WAIT
       )
     ).toBeInTheDocument()
+    expect(screen.getByText('Ahead on 6 of 6 measures')).toBeInTheDocument()
     cleanup()
     files[REPORT] = reports('December 21, 2026', 2)
     renderAt()
-    await measure(/^Education awards/)
+    expect(
+      await screen.findByText('Ahead on 5 of 6 measures', undefined, WAIT)
+    ).toBeInTheDocument()
     expect(screen.queryByText(/on every measure/)).toBeNull()
   })
 })
@@ -736,6 +775,60 @@ describe('ClubLastYearPage while awards are not in (#3619)', () => {
     expect(row).toHaveTextContent('Loading awards')
   })
 
+  const underHeading = (name = 'December 2026 vs December 2025') =>
+    screen.getByRole('heading', { name }).nextElementSibling!
+
+  /* One line is held for the count, so the rows below don't move. */
+  const expectHeldLine = () => {
+    expect(underHeading()).toHaveAttribute('aria-hidden', 'true')
+    expect(underHeading().textContent).toBe('\u00a0')
+  }
+
+  it('holds no line while loading when nothing compares', async () => {
+    files['snapshots/2025-12-31/district_38.json'] = districtFile(null)
+    answer(REPORT, () => new Promise<Response>(() => {}))
+    renderAt()
+    const row = await measure(/^Education awards/)
+    await vi.waitFor(() => expect(row).toHaveTextContent('Loading awards'))
+    expect(underHeading('December 2026')).toHaveClass('club-last-year__sub')
+  })
+
+  it.each([
+    ['archive', ARCHIVE],
+    ['daily report', REPORT],
+  ])('counts the measures once, after a late %s', async (_name, path) => {
+    const real = fetch
+    let release = () => {}
+    const held = new Promise<void>(resolve => (release = resolve))
+    answer(path, async () => {
+      await held
+      return real(path)
+    })
+    const seen = new Set<string | null>()
+    const watch = new MutationObserver(() =>
+      screen
+        .queryAllByText(/^Ahead on/)
+        .forEach(line => seen.add(line.textContent))
+    )
+    watch.observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    })
+    renderAt()
+    const row = await measure(/^Education awards/)
+    await vi.waitFor(() => expect(row).toHaveTextContent('Loading awards'))
+    expect(screen.getByText('Next step')).toBeInTheDocument()
+    expect(screen.queryByText(/^Ahead on/)).toBeNull()
+    expectHeldLine()
+    release()
+    expect(
+      await screen.findByText('Ahead on 6 of 6 measures', undefined, WAIT)
+    ).toBe(underHeading())
+    watch.disconnect()
+    expect([...seen]).toEqual(['Ahead on 6 of 6 measures'])
+  })
+
   it.each([
     [
       'the archive answers 500',
@@ -765,14 +858,82 @@ describe('ClubLastYearPage while awards are not in (#3619)', () => {
     expect(await measure(/^Members/)).toHaveTextContent('Last year 14')
     expect(screen.queryByText('Could not load this comparison')).toBeNull()
     expect(screen.queryByText(EVERY)).toBeNull()
+    expect(screen.getByText('Ahead on 5 of 5 measures')).toBeInTheDocument()
     restore()
+    const real = fetch
+    let release = () => {}
+    const held = new Promise<void>(resolve => (release = resolve))
+    answer(path, async () => {
+      await held
+      return real(path)
+    })
     await userEvent.click(retry)
+    await vi.waitFor(() => expect(row).toHaveTextContent('Loading awards'))
+    expect(screen.queryByText(/^Ahead on/)).toBeNull()
+    expectHeldLine()
+    release()
     await vi.waitFor(() =>
       expect(row).toHaveTextContent('Last year 3This year 4')
     )
     expect(
       screen.queryByRole('button', { name: 'Retry loading data' })
     ).toBeNull()
+    expect(
+      await screen.findByText('Ahead on 6 of 6 measures', undefined, WAIT)
+    ).toBeInTheDocument()
+  })
+
+  it.each([
+    ['is loading', () => new Promise<Response>(() => {})],
+    ['fails', () => Promise.resolve(new Response('', { status: 500 }))],
+  ])(
+    'ignores last year’s awards when nothing compares and the read %s',
+    async (_name, reply) => {
+      files['snapshots/2025-12-31/district_38.json'] = districtFile(null)
+      answer(ARCHIVE, reply)
+      renderAt()
+      const row = await measure(/^Education awards/)
+      await vi.waitFor(() => expect(row).toHaveTextContent('This year 4'))
+      await new Promise(resolve => setTimeout(resolve, 100))
+      expect(row).not.toHaveTextContent('Loading awards')
+      expect(
+        screen.queryByRole('button', { name: 'Retry loading data' })
+      ).toBeNull()
+    }
+  )
+
+  it('keeps the other months on the chart when one awards read fails', async () => {
+    files['config/district-snapshot-index.json'] = {
+      districts: {
+        '38': ['2025-12-31', '2026-06-30'],
+        '221': ['2026-11-30', '2026-12-20'],
+      },
+    }
+    answer('snapshots/2026-11-30/district_221_reports.json', () =>
+      Promise.resolve(new Response('', { status: 500 }))
+    )
+    renderAt()
+    await userEvent.click(await measure(/^Education awards/))
+    const chart = screen.getByRole('region', {
+      name: 'Education awards by month',
+    })
+    const retry = await within(chart).findByRole(
+      'button',
+      { name: 'Retry loading data' },
+      WAIT
+    )
+    const table = within(chart).getByRole('table', {
+      name: 'Education awards by month',
+    })
+    expect(within(table).getByRole('row', { name: /Dec/ })).toHaveTextContent(
+      'Dec34'
+    )
+    expect(within(table).getByRole('row', { name: /Nov/ })).toHaveTextContent(
+      'No figure'
+    )
+    expect(
+      table.compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
   })
 
   it('names the year-end report, not a date, for June', async () => {
