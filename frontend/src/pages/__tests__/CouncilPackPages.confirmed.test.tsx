@@ -9,7 +9,10 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import AreaPrintPage from '../AreaPrintPage'
 import DivisionPrintPage from '../DivisionPrintPage'
 
-const published = vi.hoisted(() => ({ counts: undefined as unknown }))
+const published = vi.hoisted(() => ({
+  counts: undefined as unknown,
+  clubs: [] as unknown[],
+}))
 
 // Both clubs of Area 10 read Distinguished on the snapshot.
 const CLUBS = ['123456', '234567'].map(id => ({
@@ -60,7 +63,7 @@ vi.mock('../../hooks/useMembershipData', () => ({
 vi.mock('../../hooks/useDistrictAnalytics', () => ({
   useDistrictAnalytics: () => ({
     data: {
-      allClubs: [],
+      allClubs: published.clubs,
       interventionRequiredClubs: [],
       distinguishedCountsByDivision: published.counts,
     },
@@ -72,6 +75,7 @@ vi.mock('../../hooks/useDistrictAnalytics', () => ({
 
 afterEach(() => {
   published.counts = undefined
+  published.clubs = []
   cleanup()
 })
 
@@ -84,6 +88,29 @@ function publish(confirmed: number, provisional: number) {
       areas: [{ areaId: '10', distinguishedCounts }],
     },
   ]
+}
+
+/** An analytics club row on 2026-10-27, Success Plan filed. */
+function analyticsClub(
+  clubId: string,
+  distinguishedLevel: string,
+  goals: number,
+  membershipBase: number,
+  aprilRenewals: number
+) {
+  return {
+    clubId,
+    clubName: `Club ${clubId}`,
+    divisionId: 'A',
+    areaId: '10',
+    membershipTrend: [{ date: '2026-10-27', count: 22 }],
+    dcpGoalsTrend: [{ date: '2026-10-27', goalsAchieved: goals }],
+    membershipBase,
+    aprilRenewals,
+    currentStatus: 'thriving',
+    distinguishedLevel,
+    cspSubmitted: true,
+  }
 }
 
 function renderAt(path: string, routePath: string, el: React.ReactElement) {
@@ -148,5 +175,27 @@ describe('print packs on confirmed counts (#3645)', () => {
       /^2 \(Distinguished needs 1\)$/
     )
     expect(areaCells()[2]?.textContent).toBe('2/1')
+  })
+})
+
+describe('provisional clubs in the printed roster (#3645)', () => {
+  const tier = (name: string) =>
+    within(screen.getByTestId('council-pack-roster'))
+      .getByRole('row', { name: new RegExp(`^${name}`) })
+      .querySelectorAll('td')[3]?.textContent
+
+  it('marks a provisional tier, only above the confirmed level', () => {
+    published.clubs = [
+      // No level held on renewals alone.
+      analyticsClub('123456', 'Distinguished', 5, 18, 10),
+      // Renewals hold Distinguished (net growth 3), not Select (needs 5).
+      analyticsClub('234567', 'Select', 7, 10, 13),
+      // Confirmed.
+      analyticsClub('345678', 'Distinguished', 5, 18, 21),
+    ]
+    areaPack()
+    expect(tier('Club 123456')).toBe('Distinguished (provisional)')
+    expect(tier('Club 234567')).toBe('Distinguished, Select (provisional)')
+    expect(tier('Club 345678')).toBe('Distinguished')
   })
 })
