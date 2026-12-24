@@ -144,7 +144,8 @@ jobs:
         run: |
           OUT="${RUNNER_TEMP}/correct-distinguished"
           if [ -f "${OUT}/correct-distinguished.md" ]; then
-            cat "${OUT}/correct-distinguished.md" >> "$GITHUB_STEP_SUMMARY"
+            # A summary over 1 MiB is dropped whole; the artifact has all of it.
+            head -c 900000 "${OUT}/correct-distinguished.md" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "The correction wrote no summary; see the Check the dates step." >> "$GITHUB_STEP_SUMMARY"
           fi

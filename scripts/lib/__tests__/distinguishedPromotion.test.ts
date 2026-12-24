@@ -245,6 +245,36 @@ describe('before promotion (#3650)', () => {
     await expect(verify()).rejects.toThrow(HISTORY)
   })
 
+  // The report, not the manifest, says what staging may hold.
+  it.each([
+    ['a dated file', TOTALS],
+    ['a reviewed history point', HISTORY],
+    ['a history point the report does not list', HISTORY],
+  ])(
+    'stops when %s differs, though the manifest agrees with it',
+    async (what, name) => {
+      const { w, manifest } = await staged()
+      if (name === TOTALS) {
+        w.staging.put(name, `${w.staging.text(name)} `)
+      } else {
+        const doc = w.staging.json<{
+          history: Array<Record<string, unknown>>
+        }>(name)
+        const reviewedPoint = what === 'a reviewed history point'
+        doc.history.find(p => (p['date'] === DATE) === reviewedPoint)![
+          'overallRank'
+        ] = 99
+        w.staging.put(name, JSON.stringify(doc))
+      }
+      const agreeing = manifest.map(e =>
+        e.path === name ? { ...e, sha256: sha(w.staging.text(name)) } : e
+      )
+      await expect(
+        verifyStaged(w.staging, w.prod, reviewed(w), agreeing, DATES)
+      ).rejects.toThrow(`staging is not as reviewed: ${name}`)
+    }
+  )
+
   it('stops when production changed', async () => {
     const { w, verify } = await staged()
     w.prod.put(TOTALS, `${w.prod.text(TOTALS)} `)
