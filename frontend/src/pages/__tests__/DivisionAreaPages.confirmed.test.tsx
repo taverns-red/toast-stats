@@ -7,11 +7,13 @@
  */
 import React from 'react'
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, cleanup } from '@testing-library/react'
+import { render, cleanup, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import type { ClubTrend } from '../../hooks/useDistrictAnalytics'
 import DivisionPage from '../DivisionPage'
 import AreaPage from '../AreaPage'
+import { useDistrictAnalytics } from '../../hooks/useDistrictAnalytics'
 
 vi.mock('../../hooks/useIsMobile', () => ({
   useIsMobile: () => false,
@@ -179,6 +181,23 @@ function renderAt(path: string, route: string, element: React.ReactElement) {
 
 afterEach(() => cleanup())
 
+const AREA_TEXT = 'A provisional area is not confirmed'
+
+/** Hover each word holding "provisional" and read what it says. */
+async function hints(words: HTMLElement[]) {
+  const user = userEvent.setup()
+  const seen: string[] = []
+  for (const word of words) {
+    await user.hover(word)
+    seen.push(document.querySelector('[role="tooltip"]')?.textContent ?? '')
+    await user.unhover(word)
+    await waitFor(() =>
+      expect(document.querySelector('[role="tooltip"]')).toBeNull()
+    )
+  }
+  return seen
+}
+
 describe('DivisionPage confirmed Distinguished headline (#2580)', () => {
   const renderDivision = () =>
     renderAt(
@@ -215,6 +234,16 @@ describe('DivisionPage confirmed Distinguished headline (#2580)', () => {
       '0 of 3 distinguished (+1 provisional)'
     )
   })
+
+  it('the narrative explains its "provisional" on hover', async () => {
+    const { getByTestId, getByText } = renderDivision()
+    const narrative = getByTestId('division-progress-text')
+    const word = getByText('provisional', {
+      selector: '[data-testid="division-progress-text"] *',
+    })
+    expect(narrative).toContainElement(word)
+    expect((await hints([word]))[0]).toContain('A provisional club')
+  })
 })
 
 describe('AreaPage confirmed Distinguished headline (#2580)', () => {
@@ -242,5 +271,43 @@ describe('AreaPage confirmed Distinguished headline (#2580)', () => {
     expect(container.textContent).toContain(
       '0 of 1 distinguished (+1 provisional)'
     )
+  })
+
+  it('the narrative explains its "provisional" on hover', async () => {
+    const { getByText } = renderArea()
+    const word = getByText('provisional', { selector: 'p span' })
+    expect((await hints([word]))[0]).toContain('A provisional club')
+  })
+
+  it('the badge and narrative of a provisional area explain it', async () => {
+    // One confirmed club meets the target; the second visit round is open.
+    vi.mocked(useDistrictAnalytics).mockReturnValue({
+      data: {
+        allClubs: [CLUB],
+        distinguishedCountsByDivision: [
+          {
+            divisionId: 'A',
+            distinguishedCounts: { confirmed: 1, provisional: 0 },
+            areas: [
+              {
+                areaId: '10',
+                distinguishedCounts: { confirmed: 1, provisional: 0 },
+              },
+            ],
+          },
+        ],
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useDistrictAnalytics>)
+    const { getByLabelText, getAllByText } = renderArea()
+    const badge = getByLabelText(/^Area 10 recognition:/)
+    const words = getAllByText('Provisional').filter(
+      el => !el.closest('button') && (badge.contains(el) || el.closest('p'))
+    )
+    expect(words.filter(el => badge.contains(el))).toHaveLength(1)
+    expect(words.length).toBeGreaterThan(1)
+    for (const hint of await hints(words)) expect(hint).toContain(AREA_TEXT)
   })
 })

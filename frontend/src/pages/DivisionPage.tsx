@@ -33,6 +33,7 @@ import { useGlobalFreshness } from '../hooks/useLatestAsOfDate'
 import { DataControlsBar } from '../components/DataControlsBar'
 import { OfficerTrainingSummary } from '../components/training/OfficerTrainingSummary'
 import { ClubHealthTable } from '../components/ClubHealthTable'
+import { ProvisionalNarrative } from '../components/AreaProvisionalText'
 import { HealthLegend } from '../components/dataTable/cells/HealthLegend'
 import { areaHeadingLabel } from '../utils/areaHeading'
 
@@ -370,7 +371,7 @@ const DivisionPage: React.FC = () => {
             className="text-gray-800 font-tm-body leading-relaxed font-medium"
             style={{ fontSize: '15px' }}
           >
-            {divisionNarrative.progressText}
+            <ProvisionalNarrative parts={divisionNarrative.parts} />
           </p>
         </article>
       )}

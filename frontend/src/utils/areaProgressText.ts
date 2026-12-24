@@ -19,6 +19,7 @@ import { AreaWithDivision } from '../components/DivisionAreaProgressSummary'
 import { GapAnalysis, RecognitionLevel } from './areaGapAnalysis'
 import type { MissingVisitClub } from './divisionStatus'
 import { describeDistinguished } from './divisionAreaDistinguished'
+import { markProvisional, readMarked, type TextPart } from './provisionalText'
 import {
   CSP_LOST_ELIGIBILITY,
   cspAutoCreditNote,
@@ -37,6 +38,8 @@ export interface AreaProgressText {
   currentLevel: RecognitionLevel
   /** Concise paragraph describing progress and gaps */
   progressText: string
+  /** `progressText`, split at each "provisional" with its meaning. */
+  parts: TextPart[]
 }
 
 /**
@@ -164,7 +167,7 @@ function generateVisitRecognitionImpact(area: AreaWithDivision): string {
       const visitWord = remaining === 1 ? 'visit' : 'visits'
       return (
         `The Round ${round} visit requirement (75%) is not yet met; ` +
-        `until it is, the area can only be Provisional — needs ${remaining} more ` +
+        `until it is, the area can only be ${markProvisional('area', 'Provisional')} — needs ${remaining} more ` +
         `${visitWord} by ${visitDeadlineLabel(round)}.`
       )
     }
@@ -173,7 +176,7 @@ function generateVisitRecognitionImpact(area: AreaWithDivision): string {
     if (otherPending) {
       return (
         `The area has met the Round ${round} visit requirement (75%), but ` +
-        `remains Provisional until Round ${otherPending.round} is met by ` +
+        `remains ${markProvisional('area', 'Provisional')} until Round ${otherPending.round} is met by ` +
         `${visitDeadlineLabel(otherPending.round)}.`
       )
     }
@@ -603,11 +606,12 @@ export function generateAreaProgressText(
   progressText = `${progressText} ${generateCspClause(area)}`
 
   // Clean up any double spaces
-  progressText = progressText.replace(/\s+/g, ' ').trim()
+  const { text, parts } = readMarked(progressText.replace(/\s+/g, ' ').trim())
 
   return {
     areaLabel,
     currentLevel,
-    progressText,
+    progressText: text,
+    parts,
   }
 }

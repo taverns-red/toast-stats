@@ -35,6 +35,10 @@ import { DivisionPerformance, AreaPerformance } from '../utils/divisionStatus'
 import { calculateAreaGapAnalysis } from '../utils/areaGapAnalysis'
 import { renderRecognitionBadge } from '../utils/areaRecognitionBadge'
 import {
+  AreaProvisionalText,
+  ProvisionalNarrative,
+} from './AreaProvisionalText'
+import {
   generateAreaProgressText,
   AreaProgressText,
 } from '../utils/areaProgressText'
@@ -413,7 +417,9 @@ export const DivisionAreaProgressSummary: React.FC<
                   className="text-gray-800 font-tm-body leading-relaxed font-medium"
                   style={{ fontSize: '15px' }}
                 >
-                  {group.divisionProgressText.progressText}
+                  <ProvisionalNarrative
+                    parts={group.divisionProgressText.parts}
+                  />
                 </p>
               </article>
 
@@ -443,7 +449,9 @@ export const DivisionAreaProgressSummary: React.FC<
                           className={`px-2 py-1 text-xs font-medium rounded-full border ${badge.className}`}
                           aria-label={`Recognition status: ${badge.label}`}
                         >
-                          {badge.label}
+                          <AreaProvisionalText text={badge.tooltip}>
+                            {badge.label}
+                          </AreaProvisionalText>
                         </span>
                         {/* The meaning was a `title`: touch and keyboard now
                             open it (#2644). */}
@@ -460,7 +468,7 @@ export const DivisionAreaProgressSummary: React.FC<
                         className="text-gray-700 font-tm-body leading-relaxed"
                         style={{ fontSize: '14px' }}
                       >
-                        {progressText.progressText}
+                        <ProvisionalNarrative parts={progressText.parts} />
                       </p>
                     </article>
                   )

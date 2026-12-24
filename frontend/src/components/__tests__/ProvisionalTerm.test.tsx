@@ -1,6 +1,6 @@
-/* The word "provisional" explains itself. In repeated rows it is plain text
-   with a `title` (no tab stop, no tap target); the one tappable tooltip on a
-   page is in the note under the table. */
+/* The word "provisional" explains itself. In repeated rows it has a hover-only
+   tooltip (no tab stop, no tap target); a one-off place such as the note
+   under a table also opens on focus and tap. */
 import React from 'react'
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -17,12 +17,14 @@ const TEXT =
   'A provisional club is not fully Distinguished yet. It meets every requirement except the April renewals.'
 
 describe('provisional term', () => {
-  it('in a row is text with a title and a screen-reader note, not a button', () => {
+  it('in a row has a hover tooltip and a screen-reader note, not a button', async () => {
     render(<DistinguishedCount confirmed={1} provisional={14} />)
     const extra = screen.getByTestId('distinguished-provisional')
     expect(extra).toHaveTextContent('+14 provisional')
     expect(screen.queryByRole('button')).toBeNull()
-    expect(screen.getByTitle(TEXT)).toHaveTextContent('provisional')
+    expect(screen.queryByTitle(TEXT)).toBeNull()
+    await userEvent.setup().hover(screen.getByText('provisional'))
+    expect(screen.getByRole('tooltip')).toHaveTextContent(TEXT)
     expect(extra).toHaveTextContent(
       /meets everything except the April renewals/
     )

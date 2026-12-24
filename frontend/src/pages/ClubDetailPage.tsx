@@ -1085,7 +1085,7 @@ const ClubDetailPage: React.FC = () => {
               statusSince={
                 lifecycle?.events.find(e => e.kind === 'suspended')?.when
               }
-              provisionalTitle={
+              provisionalFacts={
                 isProvisionallyDistinguished(club)
                   ? getProvisionalTooltip(club, programYear.label)
                   : undefined

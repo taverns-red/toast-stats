@@ -7,6 +7,7 @@
  */
 import type { AreaRecognitionState, PendingRound } from './areaRecognitionState'
 import { formatShortDate } from './dateFormatting'
+import { AREA_PROVISIONAL_TOOLTIP } from './provisionalText'
 
 export interface BadgePresentation {
   label: string
@@ -62,7 +63,7 @@ export function renderRecognitionBadge(
     return {
       label: `${TIER_LABEL[state.level]} (Provisional)`,
       className: PROVISIONAL_CLASS,
-      tooltip: pendingRoundsTooltip(state.pendingRounds),
+      tooltip: `${AREA_PROVISIONAL_TOOLTIP} ${pendingRoundsTooltip(state.pendingRounds)}.`,
     }
   }
 

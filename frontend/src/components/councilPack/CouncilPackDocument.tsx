@@ -27,7 +27,10 @@ import {
 } from '../../utils/cspDeadlines'
 import { formatDisplayDate } from '../../utils/dateFormatting'
 import type { ProgramYear } from '../../utils/programYear'
-import { PROVISIONAL_TOOLTIP } from '../DistinguishedCount'
+import {
+  AREA_PROVISIONAL_TOOLTIP,
+  PROVISIONAL_TOOLTIP,
+} from '../../utils/provisionalText'
 
 export interface CouncilPackDocumentProps {
   kind: 'area' | 'division'
@@ -83,9 +86,6 @@ function provisionalExtra(x: Parameters<typeof provisionalOf>[0]): string {
   return n > 0 ? ` +${n} provisional` : ''
 }
 
-const PROVISIONAL_AREA_KEY =
-  'A provisional area is not confirmed, because a round of club visits is not finished yet.'
-
 /** What "provisional" means, for the pack that prints it: paper has no
  *  tooltip. Empty when the word is not on the pack. */
 function provisionalKey(pack: CouncilPack): string {
@@ -96,7 +96,7 @@ function provisionalKey(pack: CouncilPack): string {
     pack.recognition.label,
     ...pack.areas.map(a => a.recognition),
   ].some(label => label.includes('(Provisional)'))
-  return [clubs && PROVISIONAL_TOOLTIP, areas && PROVISIONAL_AREA_KEY]
+  return [clubs && PROVISIONAL_TOOLTIP, areas && AREA_PROVISIONAL_TOOLTIP]
     .filter(Boolean)
     .join(' ')
 }
@@ -223,7 +223,7 @@ function Roster({
               <td className="council-pack__nowrap">{r.health}</td>
               <td className="council-pack__num">{r.members ?? '—'}</td>
               <td className="council-pack__num">{r.goals ?? '—'}</td>
-              <td>{r.distinguished}</td>
+              <td className="council-pack__tier">{r.distinguished}</td>
               <td className="council-pack__nowrap">
                 {r.visit ? VISIT_TEXT[r.visit] : '—'}
               </td>

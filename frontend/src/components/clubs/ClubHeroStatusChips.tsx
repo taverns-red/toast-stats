@@ -1,14 +1,15 @@
 import React from 'react'
 import type { ClubHealthStatus } from '../../hooks/useDistrictAnalytics'
+import { ProvisionalWord } from '../DistinguishedCount'
 
 export interface ClubHeroStatusChipsProps {
   /** Absent for a club with no current analytics (#3117): no health chip. */
   status?: ClubHealthStatus | undefined
   /** The analytics DCP level; 'NotDistinguished' or absent renders no chip. */
   distinguishedLevel?: string | undefined
-  /** Set when the tier is provisional: the chip reads "(provisional)" and
-   *  carries this as its tooltip. */
-  provisionalTitle?: string | undefined
+  /** Set when the tier is provisional: the chip reads "(provisional)", and
+   *  the word's tooltip adds these facts about this club. */
+  provisionalFacts?: string | undefined
   /** The operational status from Toastmasters ("Active", "Suspended", "Low",
    *  "Ineligible"). Anything but Active/absent gets its own chip (#2639). */
   clubStatus?: string | undefined
@@ -34,7 +35,7 @@ const STATUS: Record<ClubHealthStatus, { label: string; modifier: string }> = {
 export const ClubHeroStatusChips: React.FC<ClubHeroStatusChipsProps> = ({
   status,
   distinguishedLevel,
-  provisionalTitle,
+  provisionalFacts,
   clubStatus,
   statusSince,
 }) => {
@@ -71,11 +72,20 @@ export const ClubHeroStatusChips: React.FC<ClubHeroStatusChipsProps> = ({
         </span>
       )}
       {showTier && (
-        <span className="club-hero__chip" title={provisionalTitle}>
-          {distinguishedLevel === 'President'
-            ? "President's"
-            : distinguishedLevel}
-          {provisionalTitle !== undefined && ' (provisional)'}
+        <span className="club-hero__chip">
+          {/* One flex item, so the chip's gap does not split the text. */}
+          <span>
+            {distinguishedLevel === 'President'
+              ? "President's"
+              : distinguishedLevel}
+            {provisionalFacts !== undefined && (
+              <>
+                {' ('}
+                <ProvisionalWord tip level floating detail={provisionalFacts} />
+                )
+              </>
+            )}
+          </span>
         </span>
       )}
     </>

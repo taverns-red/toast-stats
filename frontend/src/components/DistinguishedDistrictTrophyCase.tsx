@@ -14,6 +14,7 @@ import { TIER_TITLES } from './recognition/recognitionRegistry'
 import { calculateProgramYearDay } from '../utils/programYear'
 import type { MembershipRetentionBadge } from '../utils/membershipRetentionBadge'
 import { TIE_BREAK_UNPUBLISHED } from '../utils/awardTies'
+import { ProvisionalWord } from './DistinguishedCount'
 
 export type DistinguishedDistrictTier =
   | 'Unknown'
@@ -899,7 +900,8 @@ export const DistinguishedDistrictTrophyCase: React.FC<
             className="hidden md:block mt-2 text-xs text-gray-600 theme-dark:text-gray-400 font-tm-body"
           >
             Confirmed clubs only. The Distinguished Clubs card above shows the
-            same confirmed count, with provisional clubs beside it.
+            same confirmed count, with <ProvisionalWord tip floating /> clubs
+            beside it.
           </p>
           {tierRows && (
             <div

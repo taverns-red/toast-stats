@@ -7,6 +7,9 @@ import {
   districtDisplayName,
 } from '@taverns-red/shared-contracts'
 import { Button } from './ui/Button'
+import { AreaProvisionalText } from './AreaProvisionalText'
+import InfoTooltip from './InfoTooltip'
+import { AREA_PROVISIONAL_TOOLTIP } from '../utils/provisionalText'
 
 /* District "What Changed" feed group (#1013/#1014, epic #1007 — entity links).
    Extracted from DistrictChangesPage so the link logic can be unit-tested
@@ -106,7 +109,9 @@ const TransferRest: React.FC<{
 }> = ({ rest, category, counterpart }) => {
   const rewrite = TRANSFER_PHRASE[category]
   const at = rewrite ? rest.indexOf(rewrite.phrase) : -1
-  if (!rewrite || !counterpart || at < 0) return <>{rest}</>
+  if (!rewrite || !counterpart || at < 0) {
+    return <AreaProvisionalText>{rest}</AreaProvisionalText>
+  }
   return (
     <>
       {rest.slice(0, at)}
@@ -233,6 +238,19 @@ export const ChangeGroup: React.FC<{
           )
         </span>
       </summary>
+      {/* The lines' own hints are hover only; touch reads it here. */}
+      {category === 'area-status' &&
+        events.some(e => e.label.includes('Provisional')) && (
+          <p className="changes-group__more">
+            What{' '}
+            <InfoTooltip
+              term="Provisional"
+              floating
+              text={AREA_PROVISIONAL_TOOLTIP}
+            />{' '}
+            means for an area
+          </p>
+        )}
       <ul className="changes-group__list">
         {events.map(e => (
           <li

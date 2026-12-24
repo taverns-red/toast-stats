@@ -12,6 +12,7 @@ import type { ClubTrend } from '../hooks/useDistrictAnalytics'
 import { getClubHealthStatusLabel } from '../utils/clubHealthStatus'
 import { isProvisionallyDistinguished } from '../utils/provisionalDistinguished'
 import { HealthStatusCell } from './dataTable/cells/HealthStatusCell'
+import { ProvisionalWord } from './DistinguishedCount'
 import { MobileRowList } from './MobileRowList'
 
 interface ClubMiniListProps {
@@ -40,12 +41,13 @@ export const ClubMiniList: React.FC<ClubMiniListProps> = ({
     rows={clubs.map(c => {
       const members = c.membershipTrend[c.membershipTrend.length - 1]?.count
       const memberText = `${members ?? '\u2014'} member${members === 1 ? '' : 's'}`
-      const distinguished =
+      const tier =
         c.distinguishedLevel === 'NotDistinguished'
           ? null
-          : `${c.distinguishedLevel}${
-              isProvisionallyDistinguished(c) ? ', provisional' : ''
-            }`
+          : c.distinguishedLevel
+      const provisional = tier !== null && isProvisionallyDistinguished(c)
+      const distinguished =
+        tier && `${tier}${provisional ? ', provisional' : ''}`
       return {
         id: c.clubId,
         to: clubTo(c),
@@ -53,7 +55,17 @@ export const ClubMiniList: React.FC<ClubMiniListProps> = ({
         title: c.clubName,
         chip: <HealthStatusCell status={c.currentStatus} />,
         meta: memberText,
-        ...(distinguished ? { detail: distinguished } : {}),
+        ...(tier
+          ? {
+              detail: provisional ? (
+                <>
+                  {tier}, <ProvisionalWord level note={false} />
+                </>
+              ) : (
+                tier
+              ),
+            }
+          : {}),
         ariaLabel: `${c.clubName} \u2014 ${getClubHealthStatusLabel(
           c.currentStatus
         )}, ${members ?? 0} members${distinguished ? `, ${distinguished}` : ''}`,

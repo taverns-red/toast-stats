@@ -10,6 +10,7 @@
 
 import React from 'react'
 import type { ClubTrend } from '../../../hooks/useDistrictAnalytics'
+import { ProvisionalWord } from '../../DistinguishedCount'
 
 type Level = ClubTrend['distinguishedLevel']
 
@@ -46,7 +47,7 @@ export const TierCell: React.FC<TierCellProps> = ({ level, provisional }) => {
       {provisional && (
         <span className="dt-tier__provisional">
           <span className="sr-only">, </span>
-          provisional
+          <ProvisionalWord level />
         </span>
       )}
     </span>

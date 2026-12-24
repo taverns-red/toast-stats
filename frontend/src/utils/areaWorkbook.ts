@@ -105,7 +105,7 @@ function awaitingRenewals(
   return club &&
     isProvisionallyDistinguished(club, snapshotDate) &&
     getConfirmedLevel(club, programYear) === 'NotDistinguished'
-    ? aprilRenewalsForDistinguished(club)
+    ? aprilRenewalsForDistinguished(club, programYear)
     : 0
 }
 

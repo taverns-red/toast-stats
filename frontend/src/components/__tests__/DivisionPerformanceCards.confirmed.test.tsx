@@ -130,6 +130,8 @@ describe('DivisionPerformanceCards confirmed Distinguished (#2580)', () => {
     expect(row).toHaveTextContent('4/5 distinguished')
     expect(row).toHaveTextContent('+2 provisional')
     expect(row).not.toHaveTextContent('6/5')
+    // #3642: the word carries the hover tooltip.
+    expect(screen.getByText('provisional')).toHaveClass('decoration-dotted')
   })
 
   it('without the published field the snapshot count stands, with no extra', () => {

@@ -1,5 +1,11 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import {
@@ -57,6 +63,23 @@ const baseRanking: RemainingInputs = {
 }
 
 describe('DistinguishedDistrictTrophyCase', () => {
+  // The footnote is the page's tappable "provisional" (#3642).
+  it('explains provisional to a tap', () => {
+    render(
+      <DistinguishedDistrictTrophyCase
+        status={baseStatus}
+        programYear={LEGACY_PY}
+      />
+    )
+    const footnote = screen.getByTestId('distinguished-gap-explainer')
+    fireEvent.click(
+      within(footnote).getByRole('button', { name: 'provisional' })
+    )
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      'A provisional club is not fully Distinguished yet.'
+    )
+  })
+
   describe('header', () => {
     it('renders the title and the program-item caption', () => {
       render(

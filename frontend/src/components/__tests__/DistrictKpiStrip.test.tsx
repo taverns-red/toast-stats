@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach } from 'vitest'
-import { PROVISIONAL_NOTE } from '../DistinguishedCount'
+import { PROVISIONAL_NOTE } from '../../utils/provisionalText'
 import {
   cleanup,
   render,
