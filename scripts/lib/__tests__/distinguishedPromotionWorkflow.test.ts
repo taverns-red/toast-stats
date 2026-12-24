@@ -161,8 +161,13 @@ describe('distinguished-promotion.yml (#3650)', () => {
     ['write', '22', 1],
     ['write', '05', 1],
     ['promote', '23', 0],
-    ['promote', '02', 0],
+    ['promote', '00', 0],
+    // A promote that fails must leave time to start restore-production,
+    // which starts until 02:59.
+    ['promote', '01', 1],
+    ['promote', '02', 1],
     ['promote', '03', 1],
+    ['restore-production', '02', 0],
     ['promote', '05', 1],
     ['promote', '06', 0],
     ['restore-staging', '04', 1],
@@ -220,6 +225,31 @@ describe('distinguished-promotion.yml (#3650)', () => {
     for (const gate of Object.keys(pass)) {
       expect(run(name, { ...pass, [gate]: 'false' })).toBe(1)
       expect(run(name, { ...pass, [gate]: '' })).toBe(1)
+    }
+  })
+
+  it('says to restore production when a promotion does not finish', () => {
+    const name = 'Say how to undo an unfinished promotion'
+    const step = named(name)
+    for (const part of [
+      'failure() || cancelled()',
+      "steps.actor.outcome == 'success'",
+      "steps.promote.outcome == 'success'",
+      "steps.promote.outcome == 'failure'",
+      "steps.promote.outcome == 'cancelled'",
+    ]) {
+      expect(step.if).toContain(part)
+    }
+    expect(at(name)).toBe(steps.length - 1)
+    const summary = path.join(stubs, 'summary')
+    const out = spawnSync('bash', ['-euo', 'pipefail', '-c', step.run!], {
+      env: { GITHUB_RUN_ID: '777', GITHUB_STEP_SUMMARY: summary },
+      encoding: 'utf8',
+    })
+    for (const text of [out.stdout, fs.readFileSync(summary, 'utf8')]) {
+      expect(text).toContain('restore-production with promote_run_id 777')
+      expect(text).toContain('before the next daily run')
+      expect(text).toContain('Do not run restore-staging')
     }
   })
 

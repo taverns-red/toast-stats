@@ -83,7 +83,7 @@ const write = (w: World, runId = '100') =>
   })
 
 /** What the promoter does with the manifest: copy each object to prod. */
-function copyToProd(w: World, manifest: RunManifestEntry[]): void {
+function copyToProd(w: World, manifest: ReadonlyArray<{ path: string }>): void {
   for (const { path } of manifest) {
     const from = w.staging.objects.get(path)!
     const to = w.prod.objects.get(path)!
@@ -411,5 +411,84 @@ describe('after promotion, and the ways back (#3650)', () => {
       restoreProduction(w.staging, w.prod, { promoteRunId: '200' })
     ).rejects.toThrow(TOTALS)
     expect(w.prod.dump()).toEqual(before)
+  })
+})
+
+describe('a promotion that stops part way (#3650)', () => {
+  /** The paths in the order the promoter copies them. */
+  const copyOrder = (manifest: RunManifestEntry[]) =>
+    planManifestPromotion({
+      entries: manifest,
+      held: { all: false, dates: [] },
+      indexDates: DATES,
+      prodDates: new Set(DATES),
+    }).batches.flatMap(b => b.paths.map(path => ({ path })))
+
+  const stoppedAfter = async (copied: (order: string[]) => number) => {
+    const w = await world()
+    const original = w.prod.dump()
+    const manifest = await write(w)
+    await backup(w, manifest)
+    const order = copyOrder(manifest)
+    expect(order).toHaveLength(13)
+    copyToProd(w, order.slice(0, copied(order.map(o => o.path))))
+    return { w, manifest, original }
+  }
+
+  const cases: Array<[string, (order: string[]) => number]> = [
+    ['after 3 of the 13 files', () => 3],
+    ['after the last rankings file', order => order.indexOf(RANKINGS) + 1],
+  ]
+
+  it.each(cases)(
+    'restore-staging refuses %s, and names restore-production',
+    async (_when, copied) => {
+      const { w, manifest } = await stoppedAfter(copied)
+      const staging = w.staging.dump()
+      await expect(restoreStaging(w.staging, w.prod, manifest)).rejects.toThrow(
+        /run restore-production/
+      )
+      expect(w.staging.dump()).toEqual(staging)
+    }
+  )
+
+  // Why the refusal matters: with the rankings copied, the daily's value gate
+  // sees no change, though the other files are only half promoted.
+  it('leaves the value gate not holding after the rankings', async () => {
+    const { w } = await stoppedAfter(order => order.indexOf(RANKINGS) + 1)
+    const digests = (b: FakeBucket) => [digestDate(DATE, b.json(RANKINGS))]
+    expect(
+      evaluatePromote(diffSnapshots(digests(w.staging), digests(w.prod)))
+        .promote
+    ).toBe(true)
+    expect(w.prod.text(HISTORY)).not.toBe(w.staging.text(HISTORY))
+  })
+
+  it.each(cases)(
+    'restore-production puts both buckets back %s',
+    async (_when, copied) => {
+      const { w, manifest, original } = await stoppedAfter(copied)
+      await restoreProduction(w.staging, w.prod, { promoteRunId: '200' })
+      for (const { path } of manifest) {
+        const was = original.get(path)
+        expect(w.prod.objects.get(path)!.bytes.toString('base64')).toBe(was)
+        expect(w.staging.objects.get(path)!.bytes.toString('base64')).toBe(was)
+      }
+    }
+  )
+
+  it('finishes a stopped restore-production when run again', async () => {
+    const { w, manifest, original } = await stoppedAfter(() => 13)
+    const run = () =>
+      restoreProduction(w.staging, w.prod, { promoteRunId: '200' })
+    w.prod.failWrites.add(TOTALS)
+    await expect(run()).rejects.toThrow()
+    w.prod.failWrites.clear()
+    await run()
+    for (const { path } of manifest) {
+      expect(w.prod.objects.get(path)!.bytes.toString('base64')).toBe(
+        original.get(path)
+      )
+    }
   })
 })
