@@ -1,0 +1,385 @@
+/**
+ * The promotion path of the #3650 correction: a staging write bound to a
+ * reviewed dry-run report, checks before and after promotion, and both ways
+ * back. Buckets are in memory; the promotion plan is the real planner's.
+ */
+
+import { createHash } from 'node:crypto'
+import { beforeAll, describe, expect, it } from 'vitest'
+import {
+  diffSnapshots,
+  digestDate,
+  evaluatePromote,
+} from '../../../packages/collector-cli/src/services/SnapshotValueDiff.js'
+import { runDistinguishedCorrection } from '../distinguishedCorrection.js'
+import {
+  assertPlanIsManifest,
+  assertProductionUnchanged,
+  backupProduction,
+  parseReviewedReport,
+  readRunManifest,
+  restoreProduction,
+  restoreStaging,
+  reviewedValueChanges,
+  verifyProduction,
+  verifyStaged,
+  writeReviewedCorrection,
+} from '../distinguishedPromotion.js'
+import {
+  formatPromotionPlan,
+  planManifestPromotion,
+} from '../manifestPromotion.js'
+import { parseRunManifest, type RunManifestEntry } from '../runManifest.js'
+import {
+  FakeBucket,
+  OLD_WORLD,
+  STAGING,
+  publishedBucket,
+  runPipeline,
+} from './distinguishedCorrectionWorld.js'
+
+const PROD = 'toast-stats-data-ca'
+const DATE = OLD_WORLD.date
+const DATES = [DATE]
+const RANKINGS = `snapshots/${DATE}/all-districts-rankings.json`
+const TOTALS = `snapshots/${DATE}/global-totals.json`
+const HISTORY = 'v1/rank-history/91.json'
+const silent = () => {}
+
+let published: Record<string, string>
+
+beforeAll(async () => {
+  published = await runPipeline(OLD_WORLD, false)
+}, 60000)
+
+const sha = (b: Buffer | string) => createHash('sha256').update(b).digest('hex')
+
+interface World {
+  staging: FakeBucket
+  prod: FakeBucket
+  bytes: Buffer
+}
+
+/** Both buckets as published, and the bytes of the dry-run report. */
+async function world(): Promise<World> {
+  const staging = publishedBucket(OLD_WORLD, published)
+  const prod = publishedBucket(OLD_WORLD, published, new FakeBucket(PROD))
+  const { markdown, ...report } = await runDistinguishedCorrection(staging, {
+    dates: DATES,
+    dryRun: true,
+    log: silent,
+  })
+  expect(markdown).toBeTruthy()
+  return { staging, prod, bytes: Buffer.from(JSON.stringify(report)) }
+}
+
+const reviewed = (w: World) => parseReviewedReport(w.bytes, sha(w.bytes), DATES)
+
+const write = (w: World, runId = '100') =>
+  writeReviewedCorrection(w.staging, w.prod, {
+    report: reviewed(w),
+    runId,
+    log: silent,
+  })
+
+/** What the promoter does with the manifest: copy each object to prod. */
+function copyToProd(w: World, manifest: RunManifestEntry[]): void {
+  for (const { path } of manifest) {
+    const from = w.staging.objects.get(path)!
+    const to = w.prod.objects.get(path)!
+    w.prod.objects.set(path, {
+      bytes: from.bytes,
+      generation: to.generation + 1,
+    })
+  }
+}
+
+const backup = (w: World, manifest: RunManifestEntry[]) =>
+  backupProduction(w.staging, w.prod, manifest, {
+    promoteRunId: '200',
+    attempt: '1',
+    writeRunId: '100',
+  })
+
+describe('the reviewed report (#3650)', () => {
+  it('is refused when its bytes are not the reviewed ones', async () => {
+    const w = await world()
+    const other = Buffer.from(w.bytes.toString().replace('planned', 'planned '))
+    expect(() => parseReviewedReport(other, sha(w.bytes), DATES)).toThrow(
+      /sha256/
+    )
+  })
+
+  it('is refused when it is not about exactly the listed dates', async () => {
+    const w = await world()
+    expect(() =>
+      parseReviewedReport(w.bytes, sha(w.bytes), [DATE, '2025-02-28'])
+    ).toThrow(/dates/)
+  })
+
+  it('is refused when a date in it was refused', async () => {
+    const w = await world()
+    const bad = Buffer.from(
+      w.bytes.toString().replace('"failed":false', '"failed":true')
+    )
+    expect(() => parseReviewedReport(bad, sha(bad), DATES)).toThrow(/refused/)
+  })
+})
+
+describe('the staging write (#3650)', () => {
+  it('records its manifest in the promotion format, then writes', async () => {
+    const w = await world()
+    const order: string[] = []
+    const realWrite = w.staging.write.bind(w.staging)
+    w.staging.write = (name, ...rest) => {
+      order.push(name)
+      return realWrite(name, ...rest)
+    }
+    const manifest = await write(w)
+    expect(order[0]).toBe('runs/100/written.jsonl')
+    expect(parseRunManifest(w.staging.text('runs/100/written.jsonl'))).toEqual(
+      manifest
+    )
+    for (const e of manifest) {
+      expect(e.sha256).toBe(sha(w.staging.text(e.path)))
+      expect(e.stage).toBe('correct-distinguished')
+    }
+    expect(manifest.map(e => e.path).sort()).toEqual(order.slice(1).sort())
+    expect(manifest.find(e => e.path === RANKINGS)!.date).toBe(DATE)
+    expect(manifest.find(e => e.path === HISTORY)!.date).toBeNull()
+    expect(w.prod.writes).toEqual([])
+    expect(await readRunManifest(w.staging, '100', DATES)).toEqual(manifest)
+  })
+
+  it('writes nothing when staging no longer gives the reviewed plan', async () => {
+    const w = await world()
+    const report = reviewed(w)
+    const changed = { dates: structuredClone(report.dates) }
+    changed.dates[0]!.datedFiles![TOTALS]!.after = sha('something else')
+    const before = w.staging.dump()
+    await expect(
+      writeReviewedCorrection(w.staging, w.prod, {
+        report: changed,
+        runId: '100',
+        log: silent,
+      })
+    ).rejects.toThrow(/reviewed report/)
+    expect(w.staging.dump()).toEqual(before)
+  })
+
+  it('writes nothing when staging and production already differ', async () => {
+    const w = await world()
+    const doc = w.prod.json<{ history: unknown[] }>(HISTORY)
+    doc.history.pop()
+    w.prod.put(HISTORY, JSON.stringify(doc))
+    const before = w.staging.dump()
+    await expect(write(w)).rejects.toThrow(/production.*rank-history\/91/)
+    expect(w.staging.dump()).toEqual(before)
+  })
+
+  it('refuses a production bucket to write to', async () => {
+    const w = await world()
+    await expect(
+      writeReviewedCorrection(w.prod, w.prod, {
+        report: reviewed(w),
+        runId: '100',
+        log: silent,
+      })
+    ).rejects.toThrow(/staging/)
+  })
+
+  it('refuses a manifest naming a file outside the five families', async () => {
+    const w = await world()
+    await write(w)
+    const name = 'runs/100/written.jsonl'
+    w.staging.put(
+      name,
+      w.staging.text(name).replace(TOTALS, `snapshots/${DATE}/metadata.json`)
+    )
+    await expect(readRunManifest(w.staging, '100', DATES)).rejects.toThrow(
+      /refused/
+    )
+  })
+})
+
+describe('before promotion (#3650)', () => {
+  const staged = async () => {
+    const w = await world()
+    const manifest = await write(w)
+    const verify = () =>
+      verifyStaged(w.staging, w.prod, reviewed(w), manifest, DATES)
+    return { w, manifest, verify }
+  }
+
+  it('accepts staged files that equal the reviewed report', async () => {
+    const { verify } = await staged()
+    await expect(verify()).resolves.toBeUndefined()
+  })
+
+  it.each([
+    ['a staged dated file was rewritten', TOTALS],
+    ['a staged rankings file was rewritten', RANKINGS],
+  ])('stops when %s', async (_what, name) => {
+    const { w, verify } = await staged()
+    w.staging.put(name, `${w.staging.text(name)} `)
+    await expect(verify()).rejects.toThrow(name)
+  })
+
+  it('stops when a daily added a rank history point', async () => {
+    const { w, verify } = await staged()
+    const doc = w.staging.json<{ history: Array<Record<string, unknown>> }>(
+      HISTORY
+    )
+    doc.history.push({ ...doc.history[0], date: '2026-12-24' })
+    w.staging.put(HISTORY, JSON.stringify(doc))
+    await expect(verify()).rejects.toThrow(HISTORY)
+  })
+
+  it('stops when a rank history moves a point the report does not', async () => {
+    const { w, verify } = await staged()
+    const doc = w.staging.json<{ history: Array<Record<string, unknown>> }>(
+      HISTORY
+    )
+    doc.history.find(p => p['date'] !== DATE)!['overallRank'] = 99
+    w.staging.put(HISTORY, JSON.stringify(doc))
+    await expect(verify()).rejects.toThrow(HISTORY)
+  })
+
+  it('stops when production changed', async () => {
+    const { w, verify } = await staged()
+    w.prod.put(TOTALS, `${w.prod.text(TOTALS)} `)
+    await expect(verify()).rejects.toThrow(/production/)
+  })
+
+  it('stops when the manifest does not list every reviewed file', async () => {
+    const { w, manifest } = await staged()
+    await expect(
+      verifyStaged(
+        w.staging,
+        w.prod,
+        reviewed(w),
+        manifest.filter(e => e.path !== TOTALS),
+        DATES
+      )
+    ).rejects.toThrow(TOTALS)
+  })
+
+  it('backs up every production file, and stops if one then changes', async () => {
+    const { w, manifest } = await staged()
+    await backup(w, manifest)
+    for (const { path } of manifest) {
+      expect(w.staging.text(`runs/200/prod-backup-a1/${path}`)).toBe(
+        w.prod.text(path)
+      )
+    }
+    await assertProductionUnchanged(w.staging, w.prod, '200')
+    w.prod.put(TOTALS, w.prod.text(TOTALS))
+    await expect(
+      assertProductionUnchanged(w.staging, w.prod, '200')
+    ).rejects.toThrow(TOTALS)
+  })
+
+  it('accepts a promotion plan that copies the manifest and nothing else', async () => {
+    const { manifest } = await staged()
+    const plan = formatPromotionPlan(
+      planManifestPromotion({
+        entries: manifest,
+        held: { all: false, dates: [] },
+        indexDates: DATES,
+        prodDates: new Set(DATES),
+      }),
+      STAGING,
+      PROD
+    )
+    const check = (text: string) => () =>
+      assertPlanIsManifest(text, manifest, STAGING, PROD)
+    expect(check(plan)).not.toThrow()
+    expect(check(`${plan}remove\tgs://${PROD}/x.json\n`)).toThrow(/remove/)
+    expect(check(`${plan}hold\t${TOTALS}\theld\n`)).toThrow(/hold/)
+    expect(
+      check(`${plan}copy\tdates\tgs://${STAGING}/x\tgs://${PROD}/x\n`)
+    ).toThrow(/manifest/)
+    expect(check(plan.split('\n').slice(1).join('\n'))).toThrow(/manifest/)
+  })
+
+  it('passes the value gate with exactly the reviewed changes', async () => {
+    const { w } = await staged()
+    const digests = (b: FakeBucket) => [digestDate(DATE, b.json(RANKINGS))]
+    const sides = { staging: digests(w.staging), prod: digests(w.prod) }
+    const decision = evaluatePromote(
+      diffSnapshots(sides.staging, sides.prod),
+      { reviewedChanges: reviewedValueChanges(reviewed(w)) },
+      sides
+    )
+    expect(decision.promote).toBe(true)
+  })
+})
+
+describe('after promotion, and the ways back (#3650)', () => {
+  const promoted = async () => {
+    const w = await world()
+    const original = w.prod.dump()
+    const manifest = await write(w)
+    await backup(w, manifest)
+    copyToProd(w, manifest)
+    return { w, manifest, original }
+  }
+  const texts = (b: FakeBucket, manifest: RunManifestEntry[]) =>
+    manifest.map(e => b.text(e.path))
+
+  it('checks that production holds the promoted bytes', async () => {
+    const { w, manifest } = await promoted()
+    await verifyProduction(w.prod, manifest)
+    w.prod.put(TOTALS, '{}')
+    await expect(verifyProduction(w.prod, manifest)).rejects.toThrow(TOTALS)
+  })
+
+  it('puts staging back from production when promotion is refused', async () => {
+    const w = await world()
+    const before = texts(w.staging, await write(w))
+    const manifest = await readRunManifest(w.staging, '100', DATES)
+    expect(before).not.toEqual(texts(w.prod, manifest))
+    const restored = await restoreStaging(w.staging, w.prod, manifest)
+    expect(restored.written).toBe(manifest.length)
+    expect(texts(w.staging, manifest)).toEqual(texts(w.prod, manifest))
+    expect(w.prod.writes).toEqual([])
+    // And the same report writes it again.
+    await expect(write(w, '101')).resolves.toHaveLength(manifest.length)
+  })
+
+  it('restores production from the backup', async () => {
+    const { w, manifest } = await promoted()
+    const result = await restoreProduction(w.staging, w.prod, {
+      promoteRunId: '200',
+    })
+    expect(result.restored).toBe(manifest.length)
+    for (const { path } of manifest) {
+      expect(sha(w.prod.objects.get(path)!.bytes)).toBe(
+        sha(w.staging.objects.get(`runs/200/prod-backup-a1/${path}`)!.bytes)
+      )
+    }
+  })
+
+  it('leaves a rank history a later daily rebuilt, and says so', async () => {
+    const { w } = await promoted()
+    const doc = w.prod.json<{ history: unknown[] }>(HISTORY)
+    doc.history.push({ date: '2026-12-25' })
+    w.prod.put(HISTORY, JSON.stringify(doc))
+    const newer = w.prod.text(HISTORY)
+    const result = await restoreProduction(w.staging, w.prod, {
+      promoteRunId: '200',
+    })
+    expect(result.rebuiltSince).toEqual([HISTORY])
+    expect(w.prod.text(HISTORY)).toBe(newer)
+  })
+
+  it('restores nothing when a dated file was changed by something else', async () => {
+    const { w } = await promoted()
+    w.prod.put(TOTALS, '{}')
+    const before = w.prod.dump()
+    await expect(
+      restoreProduction(w.staging, w.prod, { promoteRunId: '200' })
+    ).rejects.toThrow(TOTALS)
+    expect(w.prod.dump()).toEqual(before)
+  })
+})

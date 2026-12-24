@@ -440,11 +440,12 @@ export class FakeBucket {
   ): Promise<StoredObjectMeta> {
     const o = this.objects.get(name)
     if (this.failWrites.has(name)) throw new Error('412')
-    if (!o || String(o.generation) !== ifGenerationMatch) {
+    // '0' creates only, as GCS does.
+    if (String(o?.generation ?? 0) !== ifGenerationMatch) {
       throw new Error('412')
     }
     this.writes.push(name)
-    this.objects.set(name, { bytes, generation: o.generation + 1 })
+    this.objects.set(name, { bytes, generation: (o?.generation ?? 0) + 1 })
     return this.meta(name)
   }
 

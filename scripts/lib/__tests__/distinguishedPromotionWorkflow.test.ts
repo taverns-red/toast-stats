@@ -1,0 +1,233 @@
+/**
+ * Workflow contract: the promotion path of the Distinguished correction
+ * (#3650). Owner started, between daily runs, through the daily's gates, with
+ * the value gate in reviewed mode. The actor guard is pinned by
+ * prodWorkflowActorGuard.test.ts.
+ */
+
+import { describe, it, expect, afterAll } from 'vitest'
+import { execFileSync, spawnSync } from 'node:child_process'
+import * as fs from 'node:fs'
+import * as os from 'node:os'
+import * as path from 'node:path'
+import { parse } from 'yaml'
+import { EXPECTED, PIPELINE } from '../gcpIdentityMap.js'
+import { writeStubExecutable } from './stubExecutable.js'
+
+interface Step {
+  name?: string
+  id?: string
+  if?: string
+  run?: string
+  env?: Record<string, string>
+}
+interface Job {
+  environment?: unknown
+  needs?: string
+  permissions?: Record<string, string>
+  concurrency?: { group?: string; 'cancel-in-progress'?: boolean }
+  steps: Step[]
+}
+
+const source = fs.readFileSync(
+  path.join(process.cwd(), '.github/workflows/distinguished-promotion.yml'),
+  'utf-8'
+)
+const wf = parse(source) as {
+  on: {
+    workflow_dispatch: {
+      inputs: Record<string, { options?: string[]; default?: unknown }>
+    }
+  }
+  permissions: unknown
+  jobs: Record<string, Job>
+}
+const job = wf.jobs['promotion']!
+const steps = job.steps
+const at = (name: string) => {
+  const i = steps.findIndex(s => s.name === name)
+  expect(i, name).toBeGreaterThan(-1)
+  return i
+}
+const named = (name: string) => steps[at(name)]!
+const AUTH = 'Authenticate to GCP'
+
+const stubs = fs.mkdtempSync(path.join(os.tmpdir(), '3650-stubs-'))
+afterAll(() => fs.rmSync(stubs, { recursive: true, force: true }))
+
+/** Run one step's script; `hour` stubs what `date` answers. */
+function run(name: string, env: Record<string, string>, hour = '14') {
+  writeStubExecutable(path.join(stubs, 'date'), `echo ${hour}\n`)
+  return spawnSync('bash', ['-euo', 'pipefail', '-c', named(name).run!], {
+    env: { PATH: `${stubs}:${process.env['PATH']}`, ...env },
+    encoding: 'utf8',
+  }).status
+}
+
+describe('distinguished-promotion.yml (#3650)', () => {
+  it('is started by hand only, one step at a time', () => {
+    expect(Object.keys(wf.on)).toEqual(['workflow_dispatch'])
+    expect(wf.on.workflow_dispatch.inputs['step']!.options).toEqual([
+      'write',
+      'promote',
+      'restore-production',
+      'restore-staging',
+    ])
+  })
+
+  it('is in the data-pipeline group, joined only after a queue check', () => {
+    expect(job.concurrency).toEqual({
+      group: 'data-pipeline',
+      'cancel-in-progress': false,
+    })
+    expect(job.needs).toBe('preflight')
+    const check = 'Refuse while a data-pipeline run is queued or in progress'
+    const preflight = wf.jobs['preflight']!
+    expect(preflight.concurrency).toBeUndefined()
+    expect(preflight.steps.map(s => s.name)).toEqual([check])
+    expect(named(check).run).toBe(preflight.steps[0]!.run)
+    expect(at(check)).toBeLessThan(at(AUTH))
+  })
+
+  it('uses the pipeline identity with no new permission', () => {
+    expect(EXPECTED['distinguished-promotion.yml::promotion']).toBe(PIPELINE)
+    expect(wf.permissions).toEqual({ contents: 'read' })
+    expect(job.permissions).toEqual({
+      actions: 'read',
+      contents: 'read',
+      'id-token': 'write',
+    })
+    expect(job.environment).toBeUndefined()
+    expect(source).not.toContain('toast-stats-backups-ca')
+  })
+
+  it.each([
+    'Refuse any ref but main',
+    'Require the inputs for this step',
+    'Refuse near the daily run',
+  ])('%s comes before sign-in', name => {
+    expect(at(name)).toBeLessThan(at(AUTH))
+  })
+
+  const inputs = {
+    STEP: 'write',
+    REPORT_RUN_ID: '1',
+    REPORT_SHA256: 'a'.repeat(64),
+    WRITE_RUN_ID: '2',
+    PROMOTE_RUN_ID: '3',
+    CONFIRM: 'write corrected counts to staging',
+  }
+
+  it.each([
+    ['write', 'write corrected counts to staging'],
+    ['promote', 'promote corrected counts to production'],
+    ['restore-production', 'restore production from the backup'],
+    ['restore-staging', 'restore staging from production'],
+  ])('%s needs its own phrase', (STEP, CONFIRM) => {
+    const name = 'Require the inputs for this step'
+    expect(run(name, { ...inputs, STEP, CONFIRM })).toBe(0)
+    expect(run(name, { ...inputs, STEP, CONFIRM: 'yes' })).toBe(1)
+  })
+
+  it.each([
+    ['write', 'REPORT_RUN_ID'],
+    ['write', 'REPORT_SHA256'],
+    ['promote', 'WRITE_RUN_ID'],
+    ['promote', 'REPORT_SHA256'],
+    ['restore-production', 'PROMOTE_RUN_ID'],
+    ['restore-staging', 'WRITE_RUN_ID'],
+  ])('%s needs %s', (STEP, missing) => {
+    const CONFIRM = {
+      write: 'write corrected counts to staging',
+      promote: 'promote corrected counts to production',
+      'restore-production': 'restore production from the backup',
+      'restore-staging': 'restore staging from production',
+    }[STEP]!
+    expect(
+      run('Require the inputs for this step', {
+        ...inputs,
+        STEP,
+        CONFIRM,
+        [missing]: '',
+      })
+    ).toBe(1)
+  })
+
+  // America/Toronto hours. The daily starts at 05:00; a write must leave time
+  // to promote before it.
+  it.each([
+    ['write', '06', 0],
+    ['write', '21', 0],
+    ['write', '22', 1],
+    ['write', '05', 1],
+    ['promote', '23', 0],
+    ['promote', '02', 0],
+    ['promote', '03', 1],
+    ['promote', '05', 1],
+    ['promote', '06', 0],
+    ['restore-staging', '04', 1],
+  ])('%s at %s:00 Toronto exits %i', (STEP, hour, status) => {
+    expect(run('Refuse near the daily run', { STEP }, hour)).toBe(status)
+  })
+
+  it('reads the clock in the zone the daily is scheduled in', () => {
+    expect(named('Refuse near the daily run').run).toContain(
+      'TZ=America/Toronto date +%H'
+    )
+    execFileSync('bash', ['-n', '-c', named('Refuse near the daily run').run!])
+  })
+
+  it('never allows value changes wholesale', () => {
+    expect(source).not.toMatch(/allow-value-changes|ALLOW_VALUE_CHANGES/)
+    expect(named('Value diff staging vs production').run).toContain(
+      '--reviewed-changes'
+    )
+  })
+
+  it('backs up, gates, checks the plan and rechecks before promoting', () => {
+    const order = [
+      'Check staged files against the reviewed report',
+      'Back up production',
+      'Value diff staging vs production',
+      'Content gate staging objects',
+      'Completeness gate touched dates',
+      'Stop unless every gate passed',
+      'Plan scoped promotion and check it is the manifest',
+      'Check nothing moved since the backup',
+      'Promote run manifest to production',
+      'Check production holds the promoted files',
+    ].map(at)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    const promote = named('Promote run manifest to production')
+    for (const gate of [
+      "steps.valuediff.outputs.value_promote == 'true'",
+      "steps.contentgate.outputs.content_promote == 'true'",
+      "steps.completenessgate.outputs.completeness_promote == 'true'",
+      "inputs.step == 'promote'",
+    ]) {
+      expect(promote.if).toContain(gate)
+    }
+    expect(promote.if).not.toMatch(/always|failure|cancelled/)
+    expect(promote.run).toContain('promote-run-manifest.ts --execute')
+    // Unset, the promoter refuses any removal before it copies anything.
+    expect(source).not.toContain('PROD_REMOVALS_FILE')
+  })
+
+  it('stops when a gate did not pass', () => {
+    const name = 'Stop unless every gate passed'
+    const pass = { VALUE: 'true', CONTENT: 'true', COMPLETENESS: 'true' }
+    expect(run(name, pass)).toBe(0)
+    for (const gate of Object.keys(pass)) {
+      expect(run(name, { ...pass, [gate]: 'false' })).toBe(1)
+      expect(run(name, { ...pass, [gate]: '' })).toBe(1)
+    }
+  })
+
+  it('purges the edge after anything that wrote, even part way', () => {
+    const purge = named('Purge the CDN edge')
+    expect(purge.if).toContain('!cancelled()')
+    expect(purge.if).toContain("steps.actor.outcome == 'success'")
+    expect(purge.run).toContain('toast-stats-cdn-url-map')
+    expect(purge.run).toContain('toast-stats-cdn-staging-url-map')
+  })
+})
