@@ -17,6 +17,8 @@ import type { ZodType } from 'zod'
 import {
   ClubStandingReaderSchema,
   ClubStandingSchema,
+  ClubEducationFileReaderSchema,
+  ClubEducationFileSchema,
   ClubsByRegionShardReaderSchema,
   ClubsByRegionShardSchema,
   ClubsByRegionWorldReaderSchema,
@@ -49,6 +51,7 @@ import {
   EDUCATION_ROLLUP,
   EDUCATION_ROLLUP_INDEX,
   CLUB_STANDING,
+  CLUB_EDUCATION,
   EDUCATION_TIMELINE_ENTITY,
   GLOBAL_CLUB_RACE,
   REINSTATABLE_CLUBS,
@@ -164,6 +167,13 @@ const CASES: Case[] = [
     writer: EducationTimelineEntitySchema,
     payload: EDUCATION_TIMELINE_ENTITY,
     at: [[], ['entity'], ['points', 0], ['prior'], ['prior', 'points', 0]],
+  },
+  {
+    name: 'ClubEducation',
+    reader: ClubEducationFileReaderSchema,
+    writer: ClubEducationFileSchema,
+    payload: CLUB_EDUCATION,
+    at: [[]],
   },
   {
     name: 'ReportsRollups',
