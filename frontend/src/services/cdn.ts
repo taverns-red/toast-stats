@@ -613,6 +613,35 @@ export function cdnDistrictReportsUrl(
 }
 
 /**
+ * The body of an optional CDN file, or null when we don't have it (a 4xx) or
+ * it isn't JSON. A failed request (network or 5xx) throws.
+ */
+async function readOptionalJson(url: string): Promise<unknown> {
+  const res = await fetch(url)
+  if (res.status >= 500) {
+    throw new Error(`CDN fetch failed: ${res.status} for ${url}`)
+  }
+  if (!res.ok) return null
+  recordCdnResponse(res)
+  try {
+    return await res.json()
+  } catch (error) {
+    if (error instanceof SyntaxError) return null
+    throw error
+  }
+}
+
+/** A district's reports dataset for a reader that offers a retry (#3619). */
+export async function fetchCdnDistrictReportsOrThrow(
+  date: SnapshotDate,
+  districtId: string
+): Promise<DistrictReportsDataset | null> {
+  const body = await readOptionalJson(cdnDistrictReportsUrl(date, districtId))
+  const parsed = DistrictReportsDatasetReaderSchema.safeParse(body)
+  return parsed.success ? parsed.data : null
+}
+
+/**
  * Fetch a district's reports dataset, **tolerantly**. The reports file is
  * additive and may be absent (no scheduled pipeline run yet for this snapshot)
  * or, defensively, malformed — neither must break the analytics read path that
@@ -624,36 +653,24 @@ export async function fetchCdnDistrictReports(
   districtId: string
 ): Promise<DistrictReportsDataset | null> {
   try {
-    const res = await fetch(cdnDistrictReportsUrl(date, districtId))
-    if (!res.ok) return null
-    recordCdnResponse(res)
-    const parsed = DistrictReportsDatasetReaderSchema.safeParse(
-      await res.json()
-    )
-    return parsed.success ? parsed.data : null
+    return await fetchCdnDistrictReportsOrThrow(date, districtId)
   } catch {
     return null
   }
 }
 
 /**
- * A district's education awards per club for a past program year (#3619),
- * **tolerantly**: `null` (a 404, a contract failure or a network error) means
- * "not available", never zero.
+ * A district's education awards per club for a past program year (#3619).
+ * `null` means "not available", never zero; a failed request throws.
  */
 export async function fetchCdnClubEducation(
   programYear: string,
   districtId: string
 ): Promise<ClubEducationFile | null> {
-  try {
-    const path = clubEducationObjectPath(programYear, districtId)
-    const res = await fetch(`${cdnBaseUrl()}/${path}`)
-    if (!res.ok) return null
-    const parsed = ClubEducationFileReaderSchema.safeParse(await res.json())
-    return parsed.success ? parsed.data : null
-  } catch {
-    return null
-  }
+  const path = clubEducationObjectPath(programYear, districtId)
+  const body = await readOptionalJson(`${cdnBaseUrl()}/${path}`)
+  const parsed = ClubEducationFileReaderSchema.safeParse(body)
+  return parsed.success ? parsed.data : null
 }
 
 /** `snapshots/{date}/suspended-clubs.json` (#1953) — the clubs suspended in

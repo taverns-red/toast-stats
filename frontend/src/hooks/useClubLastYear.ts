@@ -160,10 +160,29 @@ export function useClubLastYear(urlDistrictId: string, clubId: string) {
     lastProgramYear
   )
 
+  // Kept out of `isLoading` and `error`: awards never hold up the page.
+  const nowLoading =
+    !!districtId && monthDatesSoFar.length > 0 && report.isPending
+  const thenLoading =
+    !!lastProgramYear && !!previousDistrictId && awardsFile.isPending
+  const nowFailed = report.isError && report.data === undefined
+  const thenFailed = awardsFile.isError && awardsFile.data === undefined
+  const awards = {
+    nowLoading,
+    thenLoading,
+    nowFailed,
+    thenFailed,
+    error:
+      (nowFailed ? report.error : null) ??
+      (thenFailed ? awardsFile.error : null),
+    retry: () => {
+      if (nowFailed) void report.refetch()
+      if (thenFailed) void awardsFile.refetch()
+    },
+  }
+
   const isLoading =
     isLoadingHistory ||
-    (!!districtId && monthDatesSoFar.length > 0 && report.isPending) ||
-    (!!lastProgramYear && !!previousDistrictId && awardsFile.isPending) ||
     controls.isDatesPending ||
     (!!viewedDate && current.isPending) ||
     (!!previousDistrictId && previousDates.isPending) ||
@@ -280,6 +299,8 @@ export function useClubLastYear(urlDistrictId: string, clubId: string) {
     previousDates: allPreviousDates,
     finalDate,
     result,
+    awards,
+    awardsLoading: nowLoading || thenLoading,
     isLoading,
     error,
     refetch,

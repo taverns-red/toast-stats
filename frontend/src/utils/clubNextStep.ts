@@ -167,9 +167,9 @@ function aprilStep(input: NextStepInput): NextStep | null {
   const confirmed = project(input, aprilRenewals, goals)
   if (confirmed.currentLevel !== 'NotDistinguished') return null
   const needed = confirmed.gapToDistinguished.members
-  const ahead = input.comparison.measures
-    .filter(m => m.id !== 'aprilRenewals')
-    .every(m => m.then !== null && m.now !== null && m.now > m.then)
+  const ahead = input.comparison.measures.every(
+    m => m.then !== null && m.now !== null && m.now > m.then
+  )
   const renewals =
     aprilRenewals === 0
       ? plural(needed, 'April renewal')
