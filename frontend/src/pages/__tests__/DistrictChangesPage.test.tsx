@@ -626,6 +626,38 @@ describe('DistrictChangesPage — district realignment (#1443)', () => {
   })
 })
 
+describe('DistrictChangesPage — recognition not computed (#3645)', () => {
+  beforeEach(() => {
+    mockedDates.mockReturnValue({
+      data: { dates: ['2026-05-25', '2026-05-26'] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useDistrictCachedDates>)
+  })
+
+  const show = (data: SnapshotDiffView) => {
+    mockedDiff.mockReturnValue({
+      data,
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof useSnapshotDiff>)
+    renderPage()
+  }
+
+  it('says why area and division changes are missing', () => {
+    show({ ...diffFixture(), recognitionUnavailable: true })
+    expect(screen.getByTestId('changes-no-recognition')).toHaveTextContent(
+      'Area and division recognition changes aren’t shown'
+    )
+  })
+
+  it('says nothing when they were computed', () => {
+    show(diffFixture())
+    expect(
+      screen.queryByTestId('changes-no-recognition')
+    ).not.toBeInTheDocument()
+  })
+})
+
 /* Payment changes group (#1459, epic #1458 Sprint 1).
 
    CATEGORY_GROUPS is an explicit display list: a category it does not name is
