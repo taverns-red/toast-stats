@@ -148,13 +148,7 @@ export async function main(argv: readonly string[]): Promise<void> {
       for (const name of result.rebuiltSince) {
         log(`left as is, rebuilt since; the next daily replaces it: ${name}`)
       }
-      // Staging still holds the corrected files, which would hold the daily.
-      const { written } = await restoreStaging(
-        from,
-        to,
-        result.paths.map(p => ({ path: p }))
-      )
-      log(`${written} staging files put back`)
+      log(`${result.staged} staging files put back`)
       return
     }
     default:

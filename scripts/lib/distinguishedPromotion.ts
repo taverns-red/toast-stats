@@ -70,8 +70,6 @@ async function create(
   await io.write(name, Buffer.from(text), { contentType }, '0')
 }
 
-// ── The reviewed report ──────────────────────────────────────────────────
-
 export interface ReviewedReport {
   dates: DateReport[]
 }
@@ -146,8 +144,6 @@ function reviewedFiles(report: ReviewedReport): Reviewed {
 
 export const manifestText = (entries: readonly RunManifestEntry[]): string =>
   entries.map(e => JSON.stringify(e)).join('\n') + '\n'
-
-// ── The staging write ────────────────────────────────────────────────────
 
 /** Production must hold what staging held, or promotion could not be checked. */
 async function assertBaseline(
@@ -246,8 +242,6 @@ export async function readRunManifest(
   return entries
 }
 
-// ── Before and after promotion ───────────────────────────────────────────
-
 type History = Record<string, unknown> & {
   history: Array<Record<string, unknown> & { date: string }>
 }
@@ -322,8 +316,6 @@ export async function verifyStaged(
     throw new Error(`staging is not as reviewed: ${some(staged.sort())}`)
   }
 }
-
-// ── The backup ───────────────────────────────────────────────────────────
 
 interface BackupIndex {
   writeRunId: string
@@ -462,20 +454,15 @@ export async function verifyProduction(
   }
 }
 
-// ── The ways back ────────────────────────────────────────────────────────
-
-/**
- * Put the manifest's files in staging back to what production serves. Needed
- * when a promotion is refused: until then every daily is held.
- */
-export async function restoreStaging(
+/** Copy production's stored bytes and headers over the staged files. */
+async function copyFromProduction(
   staging: PromotionIo,
   prod: PromotionIo,
-  manifest: readonly Pick<RunManifestEntry, 'path'>[]
-): Promise<{ written: number }> {
+  paths: readonly string[]
+): Promise<number> {
   assertStaging(staging)
   let written = 0
-  await pool([...manifest], CONCURRENCY, async ({ path }) => {
+  await pool([...paths], CONCURRENCY, async path => {
     const there = await get(prod, path)
     const here = await get(staging, path)
     if (here.stored.equals(there.stored)) return
@@ -487,19 +474,45 @@ export async function restoreStaging(
     )
     written++
   })
-  return { written }
+  return written
 }
 
 /**
- * Put production back from a promote run's backup. A file something else has
- * changed since is never overwritten: a rank history is left (a daily rebuilds
- * it from staging), and any other file stops the restore before it starts.
+ * Undo a write that was not promoted. Refused once production holds any of
+ * it: copying that over staging would end the daily's hold on a mix, which
+ * only restore-production undoes (distinguishedPromotion.test.ts).
+ */
+export async function restoreStaging(
+  staging: PromotionIo,
+  prod: PromotionIo,
+  manifest: readonly RunManifestEntry[]
+): Promise<{ written: number }> {
+  const promoted: string[] = []
+  await pool([...manifest], CONCURRENCY, async ({ path, sha256 }) => {
+    if (fileDigest((await get(prod, path)).served) === sha256) {
+      promoted.push(path)
+    }
+  })
+  if (promoted.length > 0) {
+    throw new Error(
+      `production already holds ${promoted.length} of the written files (${some(promoted.sort())}): run restore-production with the promote run's id, not restore-staging`
+    )
+  }
+  const paths = manifest.map(e => e.path)
+  return { written: await copyFromProduction(staging, prod, paths) }
+}
+
+/**
+ * Put production back from a promote run's backup, then staging. A file
+ * something else has changed since is never overwritten: a rank history is
+ * left (a daily rebuilds it from staging), and any other file stops the
+ * restore before it starts. Running it again finishes a stopped restore.
  */
 export async function restoreProduction(
   staging: PromotionIo,
   prod: PromotionIo,
   opts: { promoteRunId: string }
-): Promise<{ restored: number; rebuiltSince: string[]; paths: string[] }> {
+): Promise<{ restored: number; rebuiltSince: string[]; staged: number }> {
   if (prod.bucket !== PRODUCTION_BUCKET) {
     throw new Error(`restore-production writes ${PRODUCTION_BUCKET} only`)
   }
@@ -540,9 +553,10 @@ export async function restoreProduction(
       generation
     )
   })
+  const paths = index.files.map(f => f.path)
   return {
     restored: todo.length,
     rebuiltSince: rebuiltSince.sort(),
-    paths: index.files.map(f => f.path),
+    staged: await copyFromProduction(staging, prod, paths),
   }
 }

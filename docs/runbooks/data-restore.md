@@ -1127,7 +1127,7 @@ A write leaves staging ahead of production. The value gate then holds every prom
 | Step                 | Start between (Toronto) | Inputs                                           |
 | -------------------- | ----------------------- | ------------------------------------------------ |
 | `write`              | 06:00 to 21:59          | `report_run_id`, `report_sha256`                 |
-| `promote`            | 06:00 to 02:59          | `report_run_id`, `report_sha256`, `write_run_id` |
+| `promote`            | 06:00 to 00:59          | `report_run_id`, `report_sha256`, `write_run_id` |
 | `restore-staging`    | 06:00 to 02:59          | `write_run_id`                                   |
 | `restore-production` | 06:00 to 02:59          | `promote_run_id`                                 |
 
@@ -1150,7 +1150,9 @@ The promote run backs up production to `gs://toast-stats-data-staging/runs/<prom
 
 **If the write stops part way**, run `restore-staging` with that run's id, then write again.
 
-**If promotion is refused**, nothing was written to production. Fix the cause and promote again, or run `restore-staging` before the next daily:
+**If the promote step or anything after it fails**, is cancelled or times out, production may hold part of the correction. Run `restore-production` with that promote run's id before the next daily run. Never run `restore-staging` then: it refuses, because staging would take the mix and the daily would stop holding it. A `restore-production` that stops is finished by running it again. The promote run prints this.
+
+**If promotion is refused before the promote step**, nothing was written to production. Fix the cause and promote again, or run `restore-staging` before the next daily:
 
 ```bash
 gh workflow run distinguished-promotion.yml --ref main -f step=restore-staging -f write_run_id=<write run id> -f confirm="restore staging from production"
