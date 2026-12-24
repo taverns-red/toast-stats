@@ -24,6 +24,7 @@ import {
   assertPlanIsManifest,
   assertProductionUnchanged,
   backupProduction,
+  manifestText,
   parseReviewedReport,
   readRunManifest,
   restoreProduction,
@@ -96,7 +97,7 @@ export async function main(argv: readonly string[]): Promise<void> {
         await mkdir(values['out-dir'], { recursive: true })
         await writeFile(
           path.join(values['out-dir'], 'written.jsonl'),
-          manifest.map(e => JSON.stringify(e)).join('\n') + '\n'
+          manifestText(manifest)
         )
         await writeFile(
           path.join(values['out-dir'], 'reviewed-changes.json'),

@@ -144,6 +144,9 @@ function reviewedFiles(report: ReviewedReport): Reviewed {
   return out
 }
 
+export const manifestText = (entries: readonly RunManifestEntry[]): string =>
+  entries.map(e => JSON.stringify(e)).join('\n') + '\n'
+
 // ── The staging write ────────────────────────────────────────────────────
 
 /** Production must hold what staging held, or promotion could not be checked. */
@@ -212,7 +215,7 @@ export async function writeReviewedCorrection(
       await create(
         staging,
         runManifestPath(opts.runId),
-        manifest.map(e => JSON.stringify(e)).join('\n') + '\n',
+        manifestText(manifest),
         'application/x-ndjson'
       )
     },
