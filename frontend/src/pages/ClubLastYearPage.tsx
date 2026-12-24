@@ -110,7 +110,9 @@ export default function ClubLastYearPage() {
     id === 'aprilRenewals' && aprilSoFar ? 'paid so far' : MEASURES[id].sub
   const comparison = result?.comparison
   const compares = !!comparison && comparison.noComparison === null
-  const ahead = comparison && summarizeAhead(comparison.measures)
+  // Waits for the awards: ClubLastYearPage.test.tsx "counts the measures once".
+  const ahead =
+    comparison && !awardsLoading && summarizeAhead(comparison.measures)
   const measure =
     comparison?.measures.some(m => m.id === chosen) === true
       ? chosen
