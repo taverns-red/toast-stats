@@ -158,6 +158,16 @@ describe('print packs on confirmed counts (#3645)', () => {
     expect(fact('Status')?.textContent).toBe('Not Distinguished')
   })
 
+  /* Counting the provisional clubs too would read "-" (achieved). */
+  it.each([
+    ['area', areaPack, '+1 / +2 / +2'],
+    ['division', divisionPack, '+1 / +1 / +2'],
+  ])('%s pack: the gap is worked from confirmed clubs only', (_, pack, gap) => {
+    publish(0, 2)
+    pack()
+    expect(fact('Gap to D / S / P')?.textContent).toBe(gap)
+  })
+
   it('division pack: the division and each area row', () => {
     publish(0, 2)
     divisionPack()
