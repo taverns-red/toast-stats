@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.113.0](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.112.0...toast-stats-v2.113.0) (2026-12-24)
+
+
+### Features
+
+* show how many measures are ahead of last year ([#3619](https://github.com/taverns-red/toast-stats/issues/3619)) ([#3657](https://github.com/taverns-red/toast-stats/issues/3657)) ([5349bf6](https://github.com/taverns-red/toast-stats/commit/5349bf6f4f4f408c3b816c6cd1ced356dae0ab72))
+
 ## [2.112.0](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.111.1...toast-stats-v2.112.0) (2026-12-24)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.88.0](https://github.com/taverns-red/toast-stats/compare/frontend-v3.87.0...frontend-v3.88.0) (2026-12-24)
+
+
+### Features
+
+* show how many measures are ahead of last year ([#3619](https://github.com/taverns-red/toast-stats/issues/3619)) ([#3657](https://github.com/taverns-red/toast-stats/issues/3657)) ([5349bf6](https://github.com/taverns-red/toast-stats/commit/5349bf6f4f4f408c3b816c6cd1ced356dae0ab72))
+
 ## [3.87.0](https://github.com/taverns-red/toast-stats/compare/frontend-v3.86.3...frontend-v3.87.0) (2026-12-24)
 
 

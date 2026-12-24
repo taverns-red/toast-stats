@@ -1,6 +1,6 @@
 {
-  ".": "2.112.0",
-  "frontend": "3.87.0",
+  ".": "2.113.0",
+  "frontend": "3.88.0",
   "packages/shared-contracts": "1.40.0",
   "packages/collector-cli": "1.38.1",
   "packages/analytics-core": "1.34.2",
