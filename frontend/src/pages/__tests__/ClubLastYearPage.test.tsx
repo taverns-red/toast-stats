@@ -463,3 +463,339 @@ describe('ClubLastYearPage (#3619)', () => {
     }
   )
 })
+
+/* Education awards, the sixth measure (#3619). */
+const REPORT = 'snapshots/2026-12-20/district_221_reports.json'
+const ARCHIVE = 'derived/club-education/2025-2026/district_38.json'
+
+const reports = (asOf: string, awards: number) => ({
+  districtId: '221',
+  programYear: '2026-2027',
+  generatedAt: '2026-12-21T09:00:00Z',
+  sections: {
+    educationAchievements: {
+      sources: [{ reportType: 'education-achievements', tableId: 't', asOf }],
+      records: [
+        {
+          club: CLUB,
+          award: 'PM1Presentation Mastery Level 1',
+          achievementCount: awards,
+          division: 'A',
+          area: '1',
+          name: 'Maple Test Speakers',
+          location: '',
+        },
+      ],
+    },
+    educationMembers: {
+      sources: [],
+      records: [{ club: CLUB, membersWithAward: 2 }],
+    },
+  },
+})
+
+const archive = (clubs: object, status = 'ok') => ({
+  schemaVersion: '1.0.0',
+  districtId: '38',
+  programYear: '2025-2026',
+  generatedAt: '2026-12-23T22:00:00Z',
+  status,
+  clubs,
+})
+
+const LAST_YEAR = { [CLUB]: { '2025-07': 1, '2025-12': 2, '2026-01': 4 } }
+
+describe('ClubLastYearPage education awards (#3619)', () => {
+  beforeEach(() => {
+    files[REPORT] = reports('December 21, 2026', 4)
+    files[ARCHIVE] = archive(LAST_YEAR)
+  })
+
+  it('compares awards with the old district’s file', async () => {
+    renderAt()
+    const row = await measure(/^Education awards/)
+    expect(row).toHaveTextContent('awards, not people')
+    expect(row).toHaveTextContent(
+      'Last year 3This year 41 ahead of last December'
+    )
+    const note = screen.getByText(/count awards, not people/)
+    expect(note).toHaveTextContent('report of December 21, 2026')
+    expect(note).toHaveTextContent(
+      'Members with a Pathways level or DTM this year: 2.'
+    )
+  })
+
+  const UNLISTED = archive({ '123': { '2025-07': 1 } })
+
+  it('shows 0 for a club on the roster that the file doesn’t list', async () => {
+    files[ARCHIVE] = UNLISTED
+    renderAt()
+    const row = await measure(/^Education awards/)
+    expect(row).toHaveTextContent(
+      'Last year 0This year 44 ahead of last December'
+    )
+    await userEvent.click(row)
+    const table = await screen.findByRole(
+      'table',
+      { name: 'Education awards by month' },
+      WAIT
+    )
+    await vi.waitFor(() => {
+      expect(within(table).getByRole('row', { name: /Dec/ })).toHaveTextContent(
+        'Dec04'
+      )
+    })
+    expect(within(table).getByRole('row', { name: /Jul/ })).toHaveTextContent(
+      'Jul0No figure'
+    )
+  })
+
+  it.each([
+    ['the file is missing', undefined],
+    ['the district has no data', archive({}, 'no-data')],
+    ['the file has another status', archive({}, 'failed')],
+  ])('shows no last-year figure when %s', async (_name, file) => {
+    if (file) files[ARCHIVE] = file
+    else delete files[ARCHIVE]
+    renderAt()
+    const row = await measure(/^Education awards/)
+    expect(row).toHaveTextContent('Last year —no figureThis year 4')
+    expect(row).not.toHaveTextContent('ahead of')
+  })
+
+  it.each([
+    ['doesn’t list the club', districtFile(null)],
+    ['can’t be read', { status: 'failed' }],
+  ])('claims no 0 when last year’s roster %s', async (_name, roster) => {
+    files[ARCHIVE] = UNLISTED
+    files['snapshots/2025-12-31/district_38.json'] = roster
+    renderAt()
+    const row = await measure(/^Education awards/)
+    expect(row).toHaveTextContent('This year 4')
+    expect(row).not.toHaveTextContent('Last year')
+  })
+
+  it('shows 0 this year for a club the report doesn’t list', async () => {
+    const other = reports('December 21, 2026', 4)
+    other.sections.educationAchievements.records[0]!.club = '123'
+    files[REPORT] = other
+    renderAt()
+    const row = await measure(/^Education awards/)
+    expect(row).toHaveTextContent(
+      'Last year 3This year 03 to match last December'
+    )
+  })
+
+  it.each([
+    ['is missing', undefined],
+    ['can’t be read', { sections: 'broken' }],
+  ])('shows no figure this year when the report %s', async (_name, file) => {
+    if (file) files[REPORT] = file
+    else delete files[REPORT]
+    renderAt()
+    const row = await measure(/^Education awards/)
+    expect(row).toHaveTextContent('Last year 3This year —no figure')
+  })
+
+  it('counts a closed month from a report inside that month', async () => {
+    files['config/district-snapshot-index.json'] = {
+      districts: {
+        '38': ['2025-11-30', '2025-12-31', '2026-06-30'],
+        '221': ['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-20'],
+      },
+    }
+    files['snapshots/2026-11-30/district_221.json'] = districtFile(thisDecember)
+    files['snapshots/2025-11-30/district_38.json'] = districtFile(lastDecember)
+    files['snapshots/2026-11-30/district_221_reports.json'] = reports(
+      'December 08, 2026',
+      8
+    )
+    files['snapshots/2026-11-28/district_221_reports.json'] = reports(
+      'November 29, 2026',
+      2
+    )
+    files['snapshots/2026-11-29/district_221_reports.json'] = reports(
+      'November 30, 2026',
+      5
+    )
+    renderAt(`/district/221/club/${CLUB}/last-year?py=2026&date=2026-11-30`)
+    const row = await measure(/^Education awards/)
+    expect(row).toHaveTextContent(
+      'Last year 1This year 54 ahead of last November'
+    )
+    expect(screen.getByText(/count awards, not people/)).toHaveTextContent(
+      'report of November 30, 2026'
+    )
+  })
+
+  it('reads each closed month from inside it for the chart', async () => {
+    files['config/district-snapshot-index.json'] = {
+      districts: {
+        '38': ['2025-11-30', '2025-12-31', '2026-06-30'],
+        '221': ['2026-11-29', '2026-11-30', '2026-12-20'],
+      },
+    }
+    files['snapshots/2026-11-30/district_221_reports.json'] = reports(
+      'December 08, 2026',
+      8
+    )
+    files['snapshots/2026-11-29/district_221_reports.json'] = reports(
+      'November 30, 2026',
+      5
+    )
+    renderAt()
+    await userEvent.click(await measure(/^Education awards/))
+    const table = await screen.findByRole(
+      'table',
+      { name: 'Education awards by month' },
+      WAIT
+    )
+    await vi.waitFor(() => {
+      expect(within(table).getByRole('row', { name: /Nov/ })).toHaveTextContent(
+        'Nov15'
+      )
+    })
+  })
+
+  it('shows awards month by month', async () => {
+    renderAt()
+    await userEvent.click(await measure(/^Education awards/))
+    const table = await screen.findByRole(
+      'table',
+      { name: 'Education awards by month' },
+      WAIT
+    )
+    await vi.waitFor(() => {
+      expect(within(table).getByRole('row', { name: /Dec/ })).toHaveTextContent(
+        'Dec34'
+      )
+    })
+    expect(within(table).getByRole('row', { name: /Jan/ })).toHaveTextContent(
+      'Jan7No figure'
+    )
+  })
+
+  it('claims every measure is ahead only when awards are too', async () => {
+    files['snapshots/2026-12-20/district_221.json'] = districtFile({
+      members: 20,
+      newMembers: 6,
+      oct: 18,
+      april: 10,
+      goals: 5,
+    })
+    renderAt()
+    expect(
+      await screen.findByText(
+        /ahead of last December on every/,
+        undefined,
+        WAIT
+      )
+    ).toBeInTheDocument()
+    cleanup()
+    files[REPORT] = reports('December 21, 2026', 2)
+    renderAt()
+    await measure(/^Education awards/)
+    expect(screen.queryByText(/on every measure/)).toBeNull()
+  })
+})
+
+/* The awards reads are extra: they never hold up or break the page (#3619). */
+describe('ClubLastYearPage while awards are not in (#3619)', () => {
+  const EVERY = /on every measure/
+  const AHEAD = { members: 20, newMembers: 6, oct: 18, april: 10, goals: 5 }
+
+  beforeEach(() => {
+    files[REPORT] = reports('December 21, 2026', 4)
+    files[ARCHIVE] = archive(LAST_YEAR)
+    files['snapshots/2026-12-20/district_221.json'] = districtFile(AHEAD)
+  })
+
+  /** Every request for `path` gets `reply` instead of the file. */
+  function answer(path: string, reply: () => Promise<Response>) {
+    const real = fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string | URL) =>
+        String(input).endsWith(path) ? reply() : real(input)
+      )
+    )
+    return () => vi.stubGlobal('fetch', real)
+  }
+
+  it.each([
+    ['archive', ARCHIVE, 'Last year …loadingThis year 4'],
+    ['daily report', REPORT, 'Last year 3This year …loading'],
+  ])('shows the page while the %s loads', async (_name, path, cells) => {
+    answer(path, () => new Promise<Response>(() => {}))
+    renderAt()
+    expect(await measure(/^Members/)).toHaveTextContent('Last year 14')
+    expect(screen.getByText('Next step')).toBeInTheDocument()
+    expect(screen.queryByText(EVERY)).toBeNull()
+    const row = await measure(/^Education awards/)
+    await vi.waitFor(() => expect(row).toHaveTextContent(cells))
+    expect(row).toHaveTextContent('Loading awards')
+  })
+
+  it.each([
+    [
+      'the archive answers 500',
+      ARCHIVE,
+      'Last year —not loadedThis year 4',
+      () => Promise.resolve(new Response('', { status: 500 })),
+    ],
+    [
+      'the report request fails',
+      REPORT,
+      'Last year 3This year —not loaded',
+      () => Promise.reject(new TypeError('Failed to fetch')),
+    ],
+  ] as const)('offers a retry when %s', async (_name, path, cells, reply) => {
+    const restore = answer(path, reply)
+    renderAt()
+    const retry = await screen.findByRole(
+      'button',
+      { name: 'Retry loading data' },
+      WAIT
+    )
+    const row = await measure(/^Education awards/)
+    expect(row).toHaveTextContent(cells)
+    // The sentence is ErrorDisplay's: sharedErrorPanelGuard.test.ts.
+    expect(row).not.toHaveTextContent(/could not load|no figure/i)
+    expect(screen.getByText(/education awards\./)).toBeInTheDocument()
+    expect(await measure(/^Members/)).toHaveTextContent('Last year 14')
+    expect(screen.queryByText('Could not load this comparison')).toBeNull()
+    expect(screen.queryByText(EVERY)).toBeNull()
+    restore()
+    await userEvent.click(retry)
+    await vi.waitFor(() =>
+      expect(row).toHaveTextContent('Last year 3This year 4')
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Retry loading data' })
+    ).toBeNull()
+  })
+
+  it('names the year-end report, not a date, for June', async () => {
+    files['config/district-snapshot-index.json'] = {
+      districts: {
+        '38': ['2025-12-31', '2026-06-30'],
+        '221': ['2026-07-31', '2026-12-20', '2027-06-30'],
+      },
+    }
+    files['snapshots/2027-06-30/district_221.json'] = districtFile(AHEAD)
+    const yearEnd = reports('', 9)
+    yearEnd.sections.educationAchievements.sources[0]!.reportType =
+      'education-archive'
+    files['snapshots/2027-06-30/district_221_reports.json'] = yearEnd
+    renderAt(`/district/221/club/${CLUB}/last-year?py=2026&date=2027-06-30`)
+    const note = await screen.findByText(
+      /count awards, not people/,
+      undefined,
+      WAIT
+    )
+    await vi.waitFor(() =>
+      expect(note).toHaveTextContent('from Toastmasters’ year-end report.')
+    )
+    expect(note).not.toHaveTextContent('June 30')
+  })
+})

@@ -5,12 +5,21 @@
  */
 import { useQueries } from '@tanstack/react-query'
 import { clubIdsMatch } from '@taverns-red/shared-contracts'
+import { useClubEducationFile, useMonthReports } from './useClubEducation'
 import { useDistrictAnalytics } from './useDistrictAnalytics'
 import { districtStatisticsQueryOptions } from './useMembershipData'
 import { snapshotData } from './useClubLastYear'
 import type { SnapshotDate } from '../types/snapshotDate'
-import { clubFiguresFrom, type MeasureId } from '../utils/clubLastYear'
-import { monthDates, monthlyValues } from '../utils/clubMonthSeries'
+import {
+  clubFiguresFrom,
+  type MeasureId,
+  type SnapshotMeasureId,
+} from '../utils/clubLastYear'
+import {
+  awardsToDate,
+  lastYearAwardsByMonth,
+} from '../utils/clubEducationYears'
+import { monthDates, monthIndex, monthlyValues } from '../utils/clubMonthSeries'
 
 export interface YearSource {
   districtId: string | null
@@ -32,7 +41,7 @@ export interface MonthSeries {
 
 function useYearSeries(
   clubId: string,
-  measure: MeasureId,
+  measure: SnapshotMeasureId,
   source: YearSource
 ): MonthSeries {
   const { districtId, startYear, dates, upTo } = source
@@ -92,14 +101,75 @@ function useYearSeries(
   }
 }
 
+const programYearLabel = (start: number) => `${start}-${start + 1}`
+
+/** Awards so far at the end of each month, from that month's daily report. */
+function useAwardsThisYear(clubId: string, source: YearSource): MonthSeries {
+  const { districtId, startYear, dates, upTo } = source
+  const months =
+    districtId && upTo
+      ? monthDates(dates, startYear, upTo).map(last =>
+          dates.filter(d => d.startsWith(last.slice(0, 7)) && d <= last)
+        )
+      : []
+  const reports = useMonthReports(
+    districtId,
+    programYearLabel(startYear),
+    months
+  )
+  const values = new Array<number | null>(12).fill(null)
+  months.forEach((inMonth, i) => {
+    values[monthIndex(inMonth[0]!)] = awardsToDate(
+      reports[i]?.data?.reports,
+      clubId
+    )
+  })
+  return {
+    values,
+    isLoading: reports.some(r => r.isLoading),
+    isPaused: reports.some(r => r.isPaused && r.data === undefined),
+    error: reports.find(r => r.error)?.error ?? null,
+    refetch: () => reports.forEach(r => void r.refetch()),
+  }
+}
+
+/** The whole of last year, from the archive counts. */
+function useAwardsLastYear(clubId: string, source: YearSource): MonthSeries {
+  const programYear = programYearLabel(source.startYear)
+  const file = useClubEducationFile(source.districtId, programYear)
+  // A district is given only when the comparison found the club on its roster.
+  const onRoster = source.districtId !== null
+  return {
+    values: lastYearAwardsByMonth(file.data, {
+      clubId,
+      programYear,
+      onRoster,
+    }),
+    isLoading: file.isLoading,
+    isPaused: file.isPaused && file.data === undefined,
+    error: file.error,
+    refetch: () => void file.refetch(),
+  }
+}
+
 export function useClubMonthSeries(
   clubId: string,
   measure: MeasureId,
   thisYear: YearSource,
   lastYear: YearSource
 ): { thisYear: MonthSeries; lastYear: MonthSeries } {
-  return {
-    thisYear: useYearSeries(clubId, measure, thisYear),
-    lastYear: useYearSeries(clubId, measure, lastYear),
+  // Hooks run for both kinds of measure; the unused one reads nothing.
+  const awards = measure === 'education'
+  const other: SnapshotMeasureId = awards ? 'newMembers' : measure
+  const only = (source: YearSource, wanted: boolean): YearSource =>
+    wanted ? source : { ...source, districtId: null }
+  const snapshots = {
+    thisYear: useYearSeries(clubId, other, only(thisYear, !awards)),
+    lastYear: useYearSeries(clubId, other, only(lastYear, !awards)),
   }
+  const education = {
+    thisYear: useAwardsThisYear(clubId, only(thisYear, awards)),
+    lastYear: useAwardsLastYear(clubId, only(lastYear, awards)),
+  }
+  return awards ? education : snapshots
 }

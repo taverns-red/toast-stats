@@ -20,8 +20,11 @@ export interface ClubFigures {
   status: string | null
 }
 
-export type MeasureId =
+/** The measures a district snapshot holds. */
+export type SnapshotMeasureId =
   'members' | 'newMembers' | 'octoberRenewals' | 'goals' | 'aprilRenewals'
+
+export type MeasureId = SnapshotMeasureId | 'education'
 
 export interface MeasureComparison {
   id: MeasureId
@@ -126,6 +129,8 @@ export function compareWithLastYear(input: {
   current: ClubFigures
   previous: ClubFigures | null
   charterDate?: string | undefined
+  /** Awards, counted apart from the snapshots. */
+  education?: { now: number | null; then: number | null }
 }): ClubComparison {
   const { viewedDate, basisDate, current, previous, charterDate } = input
   const monthName = MONTH_NAMES[Number(viewedDate.slice(5, 7)) - 1]!
@@ -142,7 +147,7 @@ export function compareWithLastYear(input: {
             ? 'suspended'
             : null
 
-  const ids: MeasureId[] = [
+  const ids: SnapshotMeasureId[] = [
     'members',
     'newMembers',
     'octoberRenewals',
@@ -150,15 +155,25 @@ export function compareWithLastYear(input: {
     'goals',
   ]
 
-  const measures = ids.map(id => {
-    const now = current[id]
-    const then = noComparison === null ? previous![id] : null
+  const measure = (
+    id: MeasureId,
+    now: number | null,
+    lastYear: number | null
+  ): MeasureComparison => {
+    const then = noComparison === null ? lastYear : null
     const verdict =
       now === null || then === null
         ? null
         : verdictFor(id, now, then, monthName)
     return { id, then, now, verdict }
-  })
+  }
+  const measures = ids.map(id =>
+    measure(id, current[id], previous?.[id] ?? null)
+  )
+  const { education } = input
+  if (education) {
+    measures.push(measure('education', education.now, education.then))
+  }
 
   return {
     basisDate,

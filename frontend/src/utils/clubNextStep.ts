@@ -167,9 +167,9 @@ function aprilStep(input: NextStepInput): NextStep | null {
   const confirmed = project(input, aprilRenewals, goals)
   if (confirmed.currentLevel !== 'NotDistinguished') return null
   const needed = confirmed.gapToDistinguished.members
-  const ahead = input.comparison.measures
-    .filter(m => m.id !== 'aprilRenewals')
-    .every(m => m.then !== null && m.now !== null && m.now > m.then)
+  const ahead = input.comparison.measures.every(
+    m => m.then !== null && m.now !== null && m.now > m.then
+  )
   const renewals =
     aprilRenewals === 0
       ? plural(needed, 'April renewal')
@@ -340,9 +340,13 @@ function goalOptions(input: NextStepInput): GoalOption[] {
 }
 
 function behindOnEveryMeasure(comparison: ClubComparison): boolean {
-  return comparison.measures
-    .filter(m => m.id !== 'aprilRenewals')
-    .every(m => m.then !== null && m.now !== null && m.now < m.then)
+  return (
+    comparison.measures
+      .filter(m => m.id !== 'aprilRenewals')
+      // Awards are often unknown, which says nothing either way.
+      .filter(m => m.id !== 'education' || m.verdict !== null)
+      .every(m => m.then !== null && m.now !== null && m.now < m.then)
+  )
 }
 
 /** Null for a club that chartered after April 1: the credit is automatic. */
