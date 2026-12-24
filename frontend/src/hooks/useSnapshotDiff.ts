@@ -4,8 +4,12 @@ import {
   fetchCdnRevisionDistrictSnapshot,
 } from '../services/cdn'
 import { CdnFetchError } from '../services/cdnFetchError'
-import { diffSnapshots } from '@taverns-red/analytics-core'
+import {
+  computeSnapshotDistinguishedCounts,
+  diffSnapshots,
+} from '@taverns-red/analytics-core'
 import type {
+  DistrictStatisticsFile,
   PerDistrictData,
   SnapshotDiff,
 } from '@taverns-red/shared-contracts'
@@ -53,6 +57,8 @@ export function previousRecordedDate<T extends string>(
  */
 export type SnapshotDiffView = SnapshotDiff & {
   clubStatusTotals?: ClubStatusTotals
+  /** Set when area and division lines were left out, so the page says so. */
+  recognitionUnavailable?: boolean
 }
 
 /**
@@ -107,6 +113,18 @@ export class RevisionUnavailableError extends Error {
   }
 }
 
+/**
+ * One side's confirmed counts per division and area, by the pipeline's own
+ * rule. Undefined without April renewal figures, since a missing figure would
+ * read as zero renewals. Enforced by useSnapshotDiff.confirmed.test.tsx.
+ */
+function confirmedCounts(snapshot: DistrictStatisticsFile) {
+  const clubs = snapshot.clubs ?? []
+  if (!clubs.length) return undefined
+  if (!clubs.every(c => typeof c.aprilRenewals === 'number')) return undefined
+  return computeSnapshotDistinguishedCounts(snapshot).divisions
+}
+
 const keyOf = (p: SnapshotDate | SnapshotPoint | undefined) =>
   typeof p === 'object' ? pointToken(p) : p
 
@@ -128,7 +146,15 @@ export function useSnapshotDiff(
       // source-of-truth, #1014/#1247). The page buckets events by category, so
       // the streams coexist in one flat `events` list.
       const diff = diffSnapshots(fromSnap.data, toSnap.data)
-      const areaDivision = diffAreaDivisionStatus(fromSnap.data, toSnap.data)
+      // Both sides on confirmed counts, or no area and division lines at all.
+      // Enforced by useSnapshotDiff.confirmed.test.tsx.
+      const fromCounts = confirmedCounts(fromSnap.data)
+      const toCounts = confirmedCounts(toSnap.data)
+      const counts =
+        fromCounts && toCounts ? { from: fromCounts, to: toCounts } : undefined
+      const areaDivision = counts
+        ? diffAreaDivisionStatus(fromSnap.data, toSnap.data, counts)
+        : []
       const clubStatus = diffClubStatus(fromSnap.data, toSnap.data)
       // Spread the engine's diff, override ONLY `events` (and add the
       // #2425 status counts alongside). Everything else the
@@ -142,6 +168,7 @@ export function useSnapshotDiff(
         // #2425 — per-status counts for the "Active clubs" tile, from the
         // same status field the club-status events read (R3).
         clubStatusTotals: countClubStatusTotals(fromSnap.data, toSnap.data),
+        ...(!counts && { recognitionUnavailable: true }),
       }
     },
     enabled: (options.enabled ?? true) && !!districtId && !!from && !!to,
