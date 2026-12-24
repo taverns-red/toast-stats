@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.34.1](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.34.0...analytics-core-v1.34.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* explain "provisional" everywhere it appears ([#3642](https://github.com/taverns-red/toast-stats/issues/3642)) ([#3644](https://github.com/taverns-red/toast-stats/issues/3644)) ([d798740](https://github.com/taverns-red/toast-stats/commit/d798740a5dda8624e0b0bc840ef4b6378e751e66))
+
 ## [1.34.0](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.33.0...analytics-core-v1.34.0) (2026-12-22)
 
 
