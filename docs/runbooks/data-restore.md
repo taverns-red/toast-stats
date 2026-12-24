@@ -1122,7 +1122,7 @@ gcloud storage cat gs://toast-stats-raw-csv-offsite/raw-csv-manifests/<date>.jso
 
 `distinguished-promotion.yml` writes the corrected counts to staging and promotes them. It does one step per run, and the owner starts each run. Each run needs a `confirm` phrase.
 
-A write leaves staging ahead of production. The value gate then holds every promotion, the daily's included, until you promote the write or run `restore-staging`. Do both steps in the same sitting. The best time for the write and the promotion is outside a month-end close: during a close every daily rewrites the same month-end date, and a held daily is harder to undo.
+A write leaves staging ahead of production. The value gate then holds every promotion, the daily's included, until you promote the write or run `restore-staging`. Do both steps in the same sitting: a write started at 21:59 that runs its full 90 minutes ends after promote closes, which leaves only `restore-staging`. The best time for the write and the promotion is outside a month-end close: during a close every daily rewrites the same month-end date, and a held daily is harder to undo.
 
 | Step                 | Start between (Toronto) | Inputs                                           |
 | -------------------- | ----------------------- | ------------------------------------------------ |
@@ -1176,24 +1176,36 @@ Do not write again until the date is dealt with: a correction `promote` is refus
 
 - **Production does not have the date.** Every later daily holds its global files, `v1/latest.json` does not move and the site stays on the old date. Re-derive it, as in "Staging after a restore (#2540)", listing every held date, separated by commas:
 
-```bash
-gh workflow run data-pipeline.yml --ref main -f mode=rebuild -f dates=<held date>
-```
+  ```bash
+  gh workflow run data-pipeline.yml --ref main -f mode=rebuild -f dates=<held date>
+  ```
+
+  Check that the run promoted, that its plan shows `globals: promote` and that `v1/latest.json` moved.
 
 - **Production already has the date**, which happens during a month-end close. Staging holds a newer copy of it, and the value gate holds any run that did not write that date. A `rebuild` is refused too.
   - While the close is still open, start the daily again (the next scheduled one does the same). It writes the date itself, so the value gate accepts the reconciliation:
 
-```bash
-gh workflow run data-pipeline.yml --ref main -f mode=daily
-```
+    ```bash
+    gh workflow run data-pipeline.yml --ref main -f mode=daily
+    ```
 
-- After the close, no daily writes that date, so none promotes anything until you do a reviewed rebuild. Run `rebuild` as above: it is held and lists the changed dates. If only the held date is listed and its values are right, run it again with the override:
+  - After the close, no daily writes that date, so none promotes anything until you do a reviewed rebuild. Run `rebuild` as above: it is held and lists the changed dates. If only held dates are listed and their values are right, run it again with the override:
 
-```bash
-gh workflow run data-pipeline.yml --ref main -f mode=rebuild -f dates=<held date> -f allow_value_changes=true
-```
+    ```bash
+    gh workflow run data-pipeline.yml --ref main -f mode=rebuild -f dates=<held date> -f allow_value_changes=true
+    ```
 
-In each case, check that the run promoted, that its plan shows `globals: promote` and that `v1/latest.json` moved. Then run `write` again with the same `report_run_id` and `report_sha256`, and `promote`. No new dry run is needed: the report lists the 81 dates' files and their own rank history points, and the held date changes neither. If the write says the recount no longer gives the report, something else changed, and you run the dry run again.
+    The override accepts every changed date, not only the ones you name. Start nothing between the two rebuilds. Compare the second run's list of changed dates with the first: a date that is only in the second was promoted without review, so check it.
+
+  Then check that the run promoted, and that the values of the held month end changed in production. `v1/latest.json` may not move, because production already had the date:
+
+  ```bash
+  curl -s --compressed https://cdn.taverns.red/snapshots/<held date>/all-districts-rankings.json | jq -r '.metadata.sourceCsvDate, .metadata.calculatedAt'
+  ```
+
+With more than one held date, some of which production lacks, a rebuild of only the missing ones is refused while a month end still differs. List every held date in both rebuilds of the after-close steps, or deal with the month end first and the missing dates second.
+
+Then run `write` again with the same `report_run_id` and `report_sha256`, and `promote`. No new dry run is needed: the report lists the 81 dates' files and their own rank history points, and the held date changes neither. If the write says the recount no longer gives the report, something else changed, and you run the dry run again.
 
 **To undo a promotion:**
 
@@ -1210,26 +1222,37 @@ If a daily ran after a part-way promotion and was held, its date is still in sta
 - Something else changed a listed dated file after a part-way promotion. `restore-production` says `changed since the promotion by something else`, and `restore-staging` refuses because production holds promoted files.
 - A promoted date was pruned from both buckets. Both restores say a bucket `has no` file.
 
-The way out is to put each file the message names back as it was before the promotion, then run `restore-production` again. It skips files that already match and restores the rest. Putting a file back discards the later change to it. The backup is in the lowest-numbered attempt folder that has an `index.json`, normally `prod-backup-a1/`, and its index gives each file's generation before the promotion:
+The way out is to put files back as they were before the promotion, then run `restore-production` again. It skips files that already match and restores the rest. Putting a file back discards the later change to it. The messages name at most five files and, for a missing file, only one:
+
+- For a pruned date, put back every file of that date in the backup index.
+- For files changed by something else, put back the ones named, run `restore-production` again, and repeat until none is named.
+
+The backup is in the lowest-numbered attempt folder that has an `index.json`, normally `prod-backup-a1/`, and its index gives each file's generation before the promotion:
 
 ```bash
 gcloud storage cat gs://toast-stats-data-staging/runs/<promote run id>/prod-backup-a1/index.json | jq -r '.files[] | [.path, .generation] | @tsv'
 ```
 
-Within 30 days, restore that generation from production's soft delete (WRITE, production):
+Both ways of putting a file back take the live generation, so that neither overwrites something newer than what you looked at. Read it first; the command fails when the file is gone, and then you use 0:
+
+```bash
+gcloud storage objects describe gs://toast-stats-data-ca/<path> --format='value(generation)'
+```
+
+Within 30 days, restore the old generation from production's soft delete (WRITE, production). As step 4 of the procedure above says, `--if-generation-match` with a `#generation` URL is unproven until the staging drill, so check the first such restore by hand:
 
 ```bash
 gcloud storage ls --soft-deleted gs://toast-stats-data-ca/<path>
-gcloud storage restore gs://toast-stats-data-ca/<path>#<generation from the index>
+gcloud storage restore --if-generation-match=<live generation, or 0 if the file is gone> "gs://toast-stats-data-ca/<path>#<generation from the index>"
 ```
 
-Or copy it from the backup, which is kept 90 days. Use the live generation, or 0 when the file is gone (WRITE, production):
+Or copy it from the backup, which is kept 90 days (WRITE, production):
 
 ```bash
-gcloud storage cp gs://toast-stats-data-staging/runs/<promote run id>/prod-backup-a1/<path> gs://toast-stats-data-ca/<path> --if-generation-match=<live generation>
+gcloud storage cp gs://toast-stats-data-staging/runs/<promote run id>/prod-backup-a1/<path> gs://toast-stats-data-ca/<path> --if-generation-match=<live generation, or 0 if the file is gone>
 ```
 
-After a prune, staging needs the file too: run the same `cp` to `gs://toast-stats-data-staging/<path>` with `--if-generation-match=0`. A prune removes the whole date folder, so restore the rest of it as in step 2 of the procedure above. Then purge the CDN.
+After a prune, staging needs the files too: run the same `cp` to `gs://toast-stats-data-staging/<path>` with `--if-generation-match=0`. A prune removes the whole date folder, so restore the rest of it as in step 2 of the procedure above. Then purge the CDN.
 
 The 81 dates have no `revisions/` copies, so none need handling.
 

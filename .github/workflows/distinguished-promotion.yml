@@ -167,8 +167,9 @@ jobs:
           [ "${CONFIRM}" = "${PHRASE}" ] || fail "confirm is not \"${PHRASE}\""
 
       # The daily starts at 05:00 Toronto. A job here ends within 90 minutes.
-      # A write stops all promotion until it is promoted or undone, so it
-      # must leave the evening to do either. A promotion that fails must
+      # A write stops all promotion until it is promoted or undone. One
+      # started at 21:59 that runs its full 90 minutes ends after promote
+      # closes, which leaves only restore-staging. A promotion that fails must
       # leave time to start restore-production, which starts until 02:59.
       # Promote ends at 22:59 every night, so the spring clock change needs
       # no rule of its own.
