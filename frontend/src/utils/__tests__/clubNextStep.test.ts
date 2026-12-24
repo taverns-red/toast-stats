@@ -314,7 +314,7 @@ describe('chooseNextStep', () => {
     ['unknown', { now: 1, then: null }, false],
     ['ahead', { now: 5, then: 1 }, true],
     ['ahead of a 0', { now: 1, then: 0 }, true],
-    ['behind a 0', { now: 0, then: 0 }, true],
+    ['level at 0', { now: 0, then: 0 }, true],
   ])('4: awards %s count towards every measure', (_name, education, shown) => {
     const result = step({
       now: { members: 9, newMembers: 0, octoberRenewals: 9, goals: 4 },
@@ -379,26 +379,47 @@ describe('April renewals before April 30', () => {
     expect(gap).toEqual(level)
   })
 
-  it('“ahead on every measure” does not depend on April', () => {
-    const result = step({
-      date: '2026-12-20',
-      now: {
-        members: 31,
-        newMembers: 8,
-        octoberRenewals: 22,
-        goals: 5,
-        aprilRenewals: 10,
-      },
-      then: {
-        members: 20,
-        newMembers: 2,
-        octoberRenewals: 15,
-        goals: 2,
-        aprilRenewals: 12,
-      },
-      base: 30,
-    })
-    expect(result.reason).toMatch(/ahead of last December on every measure/)
+  /* The sentence says every measure, so April counts in it too. */
+  const ahead = {
+    date: '2026-12-20',
+    now: {
+      members: 31,
+      newMembers: 8,
+      octoberRenewals: 22,
+      goals: 5,
+      aprilRenewals: 10,
+    },
+    then: {
+      members: 20,
+      newMembers: 2,
+      octoberRenewals: 15,
+      goals: 2,
+      aprilRenewals: 3,
+    },
+    base: 30,
+  }
+  const EVERY = /ahead of last December on every measure/
+  const april = (aprilRenewals: number | null) =>
+    step({ ...ahead, then: { ...ahead.then, aprilRenewals } })
+
+  it('claims “every measure” with April ahead too', () => {
+    expect(step(ahead).reason).toMatch(EVERY)
+  })
+
+  it.each([
+    ['behind', 12],
+    ['level', 10],
+    ['unknown', null],
+  ])('drops “every measure” with April %s', (_name, last) => {
+    const result = april(last)
+    expect(result.rule).toBe('april-renewals')
+    expect(result.step).toBe(step(ahead).step)
+    expect(result.reason).not.toMatch(EVERY)
+  })
+
+  it('drops “every measure” when last year’s awards are unknown', () => {
+    const result = step({ ...ahead, education: { now: 5, then: null } })
+    expect(result.reason).not.toMatch(EVERY)
   })
 })
 
