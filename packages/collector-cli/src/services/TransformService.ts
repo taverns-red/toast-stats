@@ -35,8 +35,7 @@ import {
   LeadershipExcellenceCalculator,
   OfficerAwardsCalculator,
   calculateDistinguishedPercent,
-  calculateCategoryRanking,
-  calculateAggregateRankings,
+  rankDistricts,
   getProgramYearStartDate,
   parseCharterDateFromStatusField,
   parseSuspendDateFromStatusField,
@@ -932,6 +931,71 @@ export class TransformService {
   }
 
   /**
+   * One district's club and district report rows for a raw CSV date, or null
+   * when it has no club report. A report that is not a usable CSV gives null
+   * rows: unknown, never zero (TransformService tests). Public so that the
+   * Distinguished correction reads what the transform reads.
+   */
+  async readDistrictReportRows(
+    date: string,
+    districtId: string
+  ): Promise<{
+    clubs: AllDistrictsCSVRecord[] | null
+    districtRows: AllDistrictsCSVRecord[] | null
+  } | null> {
+    const districtDir = path.join(
+      this.getRawCsvDir(date),
+      `district-${districtId}`
+    )
+    const csvPath = path.join(districtDir, 'club-performance.csv')
+    const content = await fs.readFile(csvPath, 'utf-8').catch(() => null)
+    if (!content) return null
+    // A 200 is not proof of a CSV (#1671): when the club report is TI's
+    // HTML error page (or a header-only file), no club-derived count is
+    // read from it. clubsWith20PlusMembers stays absent — the contract's
+    // UNKNOWN, never zero — and the district stays ranked on its
+    // all-districts row, which is a real CSV (#2037).
+    const clubReportUsable =
+      validateCsvBody(content, 'clubperformance').ok &&
+      this.validateCSVContent(content, csvPath).valid
+    if (!clubReportUsable) {
+      this.logger.warn(
+        'club-performance.csv is not a usable CSV — no 20-plus count for district',
+        { date, districtId, path: csvPath }
+      )
+    }
+    const clubs = clubReportUsable ? this.parseCSVToRecords(content) : null
+
+    const districtContent = await fs
+      .readFile(path.join(districtDir, 'district-performance.csv'), 'utf-8')
+      .catch(() => null)
+    // Same #1671 guard for the district report: an HTML body yields
+    // no charter, suspension or April-renewal count, not zero (#2037).
+    let districtRows: AllDistrictsCSVRecord[] | null = null
+    if (
+      districtContent &&
+      validateCsvBody(districtContent, 'districtperformance').ok
+    ) {
+      try {
+        districtRows = this.parseCSVToRecords(districtContent)
+      } catch {
+        // Unknown, like an unusable body; the club counts still stand.
+      }
+    }
+    return { clubs, districtRows }
+  }
+
+  /**
+   * The ranked districts of a raw CSV date, in the order and with the values
+   * the transform ranks them from. Null without an all-districts report.
+   */
+  async readRankingMetrics(date: string): Promise<RankingMetrics[] | null> {
+    const records = await this.readAllDistrictsCSV(date)
+    if (!records || records.length === 0) return null
+    return this.extractRankingMetrics(records)
+  }
+
+  /**
    * Calculate all-districts rankings using Borda count algorithm
    *
    * Requirements:
@@ -998,30 +1062,12 @@ export class TransformService {
     const suspendedByDistrict: Record<string, SuspendedClub[]> = {}
     for (const metric of metrics) {
       try {
-        const districtDir = path.join(
-          this.cacheDir,
-          'raw-csv',
+        const reports = await this.readDistrictReportRows(
           date,
-          `district-${metric.districtId}`
+          metric.districtId
         )
-        const csvPath = path.join(districtDir, 'club-performance.csv')
-        const content = await fs.readFile(csvPath, 'utf-8').catch(() => null)
-        if (!content) continue
-        // A 200 is not proof of a CSV (#1671): when the club report is TI's
-        // HTML error page (or a header-only file), no club-derived count is
-        // read from it. clubsWith20PlusMembers stays absent — the contract's
-        // UNKNOWN, never zero — and the district stays ranked on its
-        // all-districts row, which is a real CSV (#2037).
-        const clubReportUsable =
-          validateCsvBody(content, 'clubperformance').ok &&
-          this.validateCSVContent(content, csvPath).valid
-        if (!clubReportUsable) {
-          this.logger.warn(
-            'club-performance.csv is not a usable CSV — no 20-plus count for district',
-            { date, districtId: metric.districtId, path: csvPath }
-          )
-        }
-        const clubs = clubReportUsable ? this.parseCSVToRecords(content) : null
+        if (!reports) continue
+        const { clubs, districtRows } = reports
 
         // Always count clubs with 20+ paid members for President's 20-Plus Award (#330).
         // Item 1490 scopes it to ACTIVE clubs (the denominator is Active
@@ -1048,20 +1094,6 @@ export class TransformService {
         // 'Charter 04/15/26' (new charter) or ' Susp 03/31/26' (suspension —
         // live values carry a leading space). Both branches are counted, each
         // scoped to dates falling in the current PY.
-        const districtPerfPath = path.join(
-          districtDir,
-          'district-performance.csv'
-        )
-        const districtContent = await fs
-          .readFile(districtPerfPath, 'utf-8')
-          .catch(() => null)
-        // Same #1671 guard for the district report: an HTML body yields
-        // no charter, suspension or April-renewal count, not zero (#2037).
-        const districtRows =
-          districtContent &&
-          validateCsvBody(districtContent, 'districtperformance').ok
-            ? this.parseCSVToRecords(districtContent)
-            : null
         if (programYearStart) {
           if (districtRows) {
             const rows = districtRows
@@ -1131,39 +1163,12 @@ export class TransformService {
       metricsCount: metrics.length,
     })
 
-    // Calculate category rankings
-    const clubRankings = calculateCategoryRanking(
-      metrics,
-      'clubGrowthPercent',
-      'clubs',
-      this.logger
-    )
-    const paymentRankings = calculateCategoryRanking(
-      metrics,
-      'paymentGrowthPercent',
-      'payments',
-      this.logger
-    )
-    const distinguishedRankings = calculateCategoryRanking(
-      metrics,
-      'distinguishedPercent',
-      'distinguished',
-      this.logger
-    )
-
-    // Calculate aggregate rankings
-    const aggregateRankings = calculateAggregateRankings(
-      clubRankings,
-      paymentRankings,
-      distinguishedRankings
-    )
-
-    // Build rankings data structure
     const metricsMap = new Map(metrics.map(m => [m.districtId, m]))
-    const rankingsMap = new Map(aggregateRankings.map(r => [r.districtId, r]))
 
+    // Build rankings data structure, already in overall order
     const rankings: DistrictRanking[] = []
-    for (const [districtId, aggregate] of rankingsMap) {
+    for (const ranked of rankDistricts(metrics, this.logger)) {
+      const { districtId } = ranked
       const metric = metricsMap.get(districtId)
       if (!metric) continue
 
@@ -1182,11 +1187,11 @@ export class TransformService {
         selectDistinguished: metric.selectDistinguished,
         presidentsDistinguished: metric.presidentsDistinguished,
         distinguishedPercent: metric.distinguishedPercent,
-        clubsRank: aggregate.clubsRank,
-        paymentsRank: aggregate.paymentsRank,
-        distinguishedRank: aggregate.distinguishedRank,
-        aggregateScore: aggregate.aggregateScore,
-        overallRank: 0, // Will be set after sorting
+        clubsRank: ranked.clubsRank,
+        paymentsRank: ranked.paymentsRank,
+        distinguishedRank: ranked.distinguishedRank,
+        aggregateScore: ranked.aggregateScore,
+        overallRank: ranked.overallRank,
         // Smedley Distinguished tier (#329)
         smedleyDistinguished: metric.smedleyDistinguished,
         // District Recognition Program prerequisites (#329)
@@ -1209,21 +1214,6 @@ export class TransformService {
         charterPayments: metric.charterPayments,
       })
     }
-
-    // Sort by aggregate score (highest first) and assign overall ranks
-    rankings.sort((a, b) => b.aggregateScore - a.aggregateScore)
-
-    // Assign overall ranks with standard competition ranking (#303)
-    rankings.forEach((ranking, index) => {
-      if (
-        index > 0 &&
-        ranking.aggregateScore === rankings[index - 1]!.aggregateScore
-      ) {
-        ranking.overallRank = rankings[index - 1]!.overallRank
-      } else {
-        ranking.overallRank = index + 1
-      }
-    })
 
     await this.joinMarchCloseBaseline(rankings, logicalDate)
 

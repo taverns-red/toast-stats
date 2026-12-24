@@ -175,3 +175,55 @@ export function calculateAggregateRankings(
     (a, b) => b.aggregateScore - a.aggregateScore
   )
 }
+
+/** The three values a district is ranked on. */
+export interface DistrictRankingValues {
+  districtId: string
+  clubGrowthPercent: number
+  paymentGrowthPercent: number
+  distinguishedPercent: number
+}
+
+/** A district's ranks, in overall order. */
+export interface OverallRanking extends AggregateRanking {
+  overallRank: number
+}
+
+/**
+ * The three category ranks, the aggregate score and the overall rank
+ * (standard competition ranking). Districts with equal scores keep the order
+ * the club-growth ranking left them in, so the input order matters
+ * (distinguishedCorrection.test.ts, "in the same row order").
+ */
+export function rankDistricts<T extends DistrictRankingValues>(
+  metrics: T[],
+  logger?: CategoryRankingLogger
+): OverallRanking[] {
+  const aggregates = calculateAggregateRankings(
+    calculateCategoryRanking(metrics, 'clubGrowthPercent', 'clubs', logger),
+    calculateCategoryRanking(
+      metrics,
+      'paymentGrowthPercent',
+      'payments',
+      logger
+    ),
+    calculateCategoryRanking(
+      metrics,
+      'distinguishedPercent',
+      'distinguished',
+      logger
+    )
+  )
+  const ranked: OverallRanking[] = []
+  aggregates.forEach((aggregate, index) => {
+    const above = ranked[index - 1]
+    ranked.push({
+      ...aggregate,
+      overallRank:
+        above && above.aggregateScore === aggregate.aggregateScore
+          ? above.overallRank
+          : index + 1,
+    })
+  })
+  return ranked
+}

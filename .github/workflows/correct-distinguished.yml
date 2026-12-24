@@ -1,0 +1,161 @@
+# Recount confirmed Distinguished clubs for the dates that publish 0
+# everywhere (scripts/lib/distinguishedCorrection.ts). Manual, and read-only:
+# a writing run is refused until corrected files have a promotion path.
+# control=true checks the recount against dates already right. Main only, as
+# the read-only data reader. Its own concurrency group: it only reads, with
+# each read pinned to a generation, so a daily run need not wait for it.
+# Pinned by distinguishedCorrectionWorkflow.test.ts.
+
+name: Correct Distinguished
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: 'First listed date (YYYY-MM-DD); empty for the earliest'
+        required: false
+        type: string
+        default: ''
+      to:
+        description: 'Last listed date (YYYY-MM-DD); empty for the latest'
+        required: false
+        type: string
+        default: ''
+      dry_run:
+        description: 'Must stay ticked: writing is not possible yet'
+        required: true
+        type: boolean
+        default: true
+      control:
+        description: 'Check the four control dates instead (ignores from and to)'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  correct:
+    name: 'check confirmed Distinguished counts in staging (#3650)'
+    runs-on: ubuntu-26.04
+    concurrency:
+      group: correct-distinguished
+      cancel-in-progress: false
+    # No environment: it would change the OIDC subject the reader's
+    # binding admits.
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 300
+
+    steps:
+      # Dispatches and re-runs must come from an allowed actor; first-attempt
+      # automatic runs pass. Pinned by prodWorkflowActorGuard.test.ts.
+      - name: Guard manual and re-run starts by actor
+        id: actor
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [ "${EVENT_NAME}" != "workflow_dispatch" ] && [ "${RUN_ATTEMPT}" = "1" ]; then
+            exit 0
+          fi
+          case "${TRIGGERING_ACTOR}" in
+            rservant) exit 0 ;;
+          esac
+          echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
+          exit 1
+
+      - name: Refuse any ref but main
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "${REF}" != "refs/heads/main" ]; then
+            echo "::error title=Correct Distinguished::dispatch from main; the reader's binding admits no other ref"
+            exit 1
+          fi
+
+      # A boolean input reaches the shell as the string true/false.
+      - name: Refuse a writing run
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "${DRY_RUN}" != "true" ]; then
+            echo "::error title=Correct Distinguished::writing is blocked (#3650): corrected files have no promotion path yet; leave dry_run ticked"
+            exit 1
+          fi
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The transform resolves both workspace packages to their built dist/ (R2).
+      - name: Build shared contracts and analytics core
+        run: |
+          npm run build:shared-contracts
+          npm run build:analytics-core
+
+      # An empty variable must fail here, before auth: the auth action given no
+      # service account would fall back to direct workload identity.
+      - name: Require the read-only data reader variable
+        env:
+          READER_SA: ${{ vars.GCP_DATA_READER_SA }}
+        run: |
+          if [ -z "${READER_SA}" ]; then
+            echo "::error title=Missing variable::the repository variable GCP_DATA_READER_SA is empty"
+            exit 1
+          fi
+
+      - name: Authenticate to GCP as the read-only data reader
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DATA_READER_SA }}
+
+      # The step limit is below the job's, so the report steps still run.
+      - name: Check the dates
+        id: correct
+        timeout-minutes: 270
+        env:
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+          CONTROL: ${{ inputs.control }}
+        run: |
+          ARGS=(--from "${FROM}" --to "${TO}" --out-dir "${RUNNER_TEMP}/correct-distinguished")
+          if [ "${CONTROL}" = "true" ]; then
+            ARGS+=(--control)
+          fi
+          npx tsx scripts/correct-distinguished.ts "${ARGS[@]}" > /dev/null
+
+      - name: Write the step summary
+        if: ${{ (!cancelled() && (steps.correct.outcome == 'success' || steps.correct.outcome == 'failure')) && steps.actor.outcome == 'success' }}
+        run: |
+          OUT="${RUNNER_TEMP}/correct-distinguished"
+          if [ -f "${OUT}/correct-distinguished.md" ]; then
+            cat "${OUT}/correct-distinguished.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The correction wrote no summary; see the Check the dates step." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the report
+        if: ${{ (!cancelled() && (steps.correct.outcome == 'success' || steps.correct.outcome == 'failure')) && steps.actor.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: correct-distinguished-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/correct-distinguished/correct-distinguished.json
+            ${{ runner.temp }}/correct-distinguished/correct-distinguished.md
+          if-no-files-found: warn
+          retention-days: 90
