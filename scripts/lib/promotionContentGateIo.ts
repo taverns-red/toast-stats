@@ -673,9 +673,15 @@ export async function runContentGate(
   // An all-zero rankings file against the same date's club rows
   // (promotionContentGateConfirmedZero.test.ts). Early in a program year all
   // zeros is right, so the clubs decide. Unreadable club rows hold the date.
+  // Only rankings that differ or that the run wrote: another file changing on
+  // an old all-zero date must not hold the daily.
+  const written = new Set([
+    ...changed.map(o => o.name),
+    ...(opts.manifest ?? []).map(e => e.path),
+  ])
   for (const date of [...pairDates].sort()) {
     const rankingsPath = `snapshots/${date}/all-districts-rankings.json`
-    if (!stagingMeta.has(rankingsPath)) continue
+    if (!written.has(rankingsPath) || !stagingMeta.has(rankingsPath)) continue
     const failure = await checkNoneConfirmed(staging, stagingMeta, date)
     if (failure !== undefined) {
       results.push({

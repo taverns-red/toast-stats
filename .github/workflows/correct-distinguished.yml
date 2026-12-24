@@ -2,9 +2,9 @@
 # everywhere (scripts/lib/distinguishedCorrection.ts). Manual, and read-only:
 # a writing run is refused until corrected files have a promotion path.
 # control=true checks the recount against dates already right. Main only, as
-# the read-only data reader, in the data-pipeline group, joined only after a
-# check that no run is waiting. Pinned by
-# distinguishedCorrectionWorkflow.test.ts.
+# the read-only data reader. Its own concurrency group: it only reads, with
+# each read pinned to a generation, so a daily run need not wait for it.
+# Pinned by distinguishedCorrectionWorkflow.test.ts.
 
 name: Correct Distinguished
 
@@ -36,36 +36,15 @@ permissions:
   contents: read
 
 jobs:
-  # A group keeps one waiting run, so joining it while a daily run waits would
-  # cancel the daily. This job is outside the group.
-  preflight:
-    name: 'check no data-pipeline run is waiting (#3650)'
-    runs-on: ubuntu-26.04
-    permissions:
-      actions: read
-    timeout-minutes: 5
-    steps:
-      - name: Refuse while a data-pipeline run is queued or in progress
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          BUSY=$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow data-pipeline.yml --limit 100 --json status --jq '[.[] | select(.status != "completed")] | length')
-          if [ "${BUSY}" != "0" ]; then
-            echo "::error title=Correct Distinguished::a data-pipeline run is queued or in progress (${BUSY:-unknown}); start this again after it finishes"
-            exit 1
-          fi
-
   correct:
     name: 'check confirmed Distinguished counts in staging (#3650)'
-    needs: preflight
     runs-on: ubuntu-26.04
     concurrency:
-      group: data-pipeline
+      group: correct-distinguished
       cancel-in-progress: false
     # No environment: it would change the OIDC subject the reader's
     # binding admits.
     permissions:
-      actions: read
       contents: read
       id-token: write
     timeout-minutes: 300
@@ -105,17 +84,6 @@ jobs:
         run: |
           if [ "${DRY_RUN}" != "true" ]; then
             echo "::error title=Correct Distinguished::writing is blocked (#3650): corrected files have no promotion path yet; leave dry_run ticked"
-            exit 1
-          fi
-
-      # Again here: "re-run failed jobs" skips a job that passed.
-      - name: Refuse while a data-pipeline run is queued or in progress
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          BUSY=$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow data-pipeline.yml --limit 100 --json status --jq '[.[] | select(.status != "completed")] | length')
-          if [ "${BUSY}" != "0" ]; then
-            echo "::error title=Correct Distinguished::a data-pipeline run is queued or in progress (${BUSY:-unknown}); start this again after it finishes"
             exit 1
           fi
 
