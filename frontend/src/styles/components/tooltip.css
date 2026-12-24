@@ -23,6 +23,14 @@
     /* A panel can never be wider than the viewport it has to fit inside; below
        ~336px the w-80 width would otherwise overflow whatever we shift it to. */
     max-width: calc(100vw - 1rem);
+    /* A panel sits inside whatever holds its trigger: take none of its
+       type (ProvisionalReviewRound.test.tsx). */
+    font-family: var(--sans);
+    font-style: normal;
+    font-weight: 400;
+    font-size: 0.875rem;
+    letter-spacing: normal;
+    text-transform: none;
   }
 
   /* Horizontally centred placement (position="top" / "bottom"). */
@@ -117,4 +125,18 @@
     position: relative;
     padding-block: 0.875rem;
   }
+
+  /* The boxes a "provisional" panel is laid out in on the club page and
+     above the clubs table (provisional-tooltip.smoke.ts). */
+  .dcp-tier-row,
+  .gap-row--provisional,
+  .dt-legend {
+    position: relative;
+  }
+}
+
+/* The hero is navy in both themes, the usual focus ring's own colour.
+   Unlayered, as for the freshness pill in data-controls.css. */
+.club-hero__chip .info-tooltip__trigger:focus-visible {
+  outline-color: var(--tm-white);
 }

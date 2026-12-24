@@ -96,17 +96,20 @@ describe('ClubHeroStatusChips (#2171)', () => {
     expect(container.querySelectorAll('.club-hero__chip')).toHaveLength(1)
   })
 
-  it('marks a provisional tier and carries its tooltip', () => {
+  it('marks a provisional tier with a tooltip trigger, not a title (#3642)', () => {
     render(
       <ClubHeroStatusChips
         status="thriving"
         distinguishedLevel="Select"
-        provisionalTitle="Provisional until renewals"
+        provisionalFacts="Facts."
       />
     )
     const tier = screen.getByText(/Select/).closest('.club-hero__chip')
     expect(tier).toHaveTextContent('Select (provisional)')
-    expect(tier).toHaveAttribute('title', 'Provisional until renewals')
+    expect(tier).not.toHaveAttribute('title')
+    expect(
+      screen.getByRole('button', { name: 'provisional' })
+    ).toBeInTheDocument()
   })
 
   it('names the club-status chip in text, not in a tooltip (#3282)', () => {

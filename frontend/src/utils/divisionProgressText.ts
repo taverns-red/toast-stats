@@ -21,6 +21,7 @@
 
 import { DivisionPerformance } from './divisionStatus'
 import { describeDistinguished } from './divisionAreaDistinguished'
+import { readMarked, type TextPart } from './provisionalText'
 import {
   CSP_LOST_ELIGIBILITY,
   describeCspDueDates,
@@ -42,6 +43,8 @@ export interface DivisionProgressText {
   currentLevel: DivisionRecognitionLevel
   /** Concise paragraph describing progress and gaps */
   progressText: string
+  /** `progressText`, split at each "provisional" with its meaning. */
+  parts: TextPart[]
 }
 
 /**
@@ -490,11 +493,12 @@ export function generateDivisionProgressText(
   progressText = `${progressText} ${generateCspClause(division)}`
 
   // Clean up any double spaces
-  progressText = progressText.replace(/\s+/g, ' ').trim()
+  const { text, parts } = readMarked(progressText.replace(/\s+/g, ' ').trim())
 
   return {
     divisionLabel,
     currentLevel,
-    progressText,
+    progressText: text,
+    parts,
   }
 }

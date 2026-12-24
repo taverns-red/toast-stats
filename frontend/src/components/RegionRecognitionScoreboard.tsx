@@ -6,6 +6,7 @@ import type {
   NearestDistrict,
   RecognitionScoreboard,
 } from '../utils/regionRecognition'
+import { ProvisionalWord } from './DistinguishedCount'
 
 /* Region page District Recognition scoreboard (#2307): one card per tier of
    the program year's ladder — districts meeting it now, and the nearest
@@ -160,8 +161,8 @@ export const RegionRecognitionScoreboard: React.FC<Props> = ({
             style={{ margin: '0 0 12px' }}
           >
             Distinguished clubs are counted as confirmed by April renewals.
-            Provisional clubs are not counted toward a tier or in the gaps
-            below.
+            <ProvisionalWord word="Provisional" note={false} /> clubs are not
+            counted toward a tier or in the gaps below.
           </p>
           <div className="districts-kpi-strip" style={{ marginBottom: 0 }}>
             {scoreboard.rows.map(row => (

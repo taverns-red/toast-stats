@@ -27,7 +27,7 @@ import { DatePairPresetChips } from '../components/DatePairPresetChips'
 import { KpiDeltaCard } from '../components/KpiDeltaCard'
 import {
   DistinguishedBasisNote,
-  PROVISIONAL_TOOLTIP,
+  ProvisionalWord,
 } from '../components/DistinguishedCount'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import ErrorBoundary from '../components/ErrorBoundary'
@@ -196,12 +196,17 @@ function distinguishedClubsTile(
     provisional = (
       <>
         +{toResolved.provisional.toLocaleString()}{' '}
-        <span title={PROVISIONAL_TOOLTIP}>provisional</span>
+        <ProvisionalWord note={false} />
         {change}
       </>
     )
   } else {
-    provisional = loading ? 'Provisional …' : 'Provisional not recorded'
+    provisional = (
+      <>
+        <ProvisionalWord word="Provisional" note={false} />
+        {loading ? ' …' : ' not recorded'}
+      </>
+    )
   }
 
   if (from === undefined || to === undefined) {

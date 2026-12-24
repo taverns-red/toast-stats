@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import type { DistrictKpiStripData } from './DistrictKpiStrip'
 import { formatCompact, formatSignedCompact } from '../utils/formatCompact'
 import { HUB_NET_CAPTION } from './districtHubTileMeta'
+import { ProvisionalWord } from './DistinguishedCount'
 
 /* #2708 (D4) — the KPI block (strip or phone hub) is tall, so it scrolls away.
    Once it has, this one opaque line of the four headline figures pins under
@@ -104,7 +105,7 @@ export const DistrictKpiStickyLine: React.FC<DistrictKpiStickyLineProps> = ({
             {/* The strip's own wording (#2554, #2580): the count is confirmed
                 unless it says "qualifying today"; the extra is "+N
                 provisional", never a bare "+N". The line is aria-hidden, so
-                the word has no tooltip here. */}
+                the word's tooltip is hover-only. */}
             {qualifyingToday ? (
               <span className="district-kpi-stuck__label district-kpi-stuck__basis">
                 {' '}
@@ -114,7 +115,7 @@ export const DistrictKpiStickyLine: React.FC<DistrictKpiStickyLineProps> = ({
               provisional > 0 && (
                 <span className="district-kpi-stuck__label district-kpi-stuck__extra">
                   {' '}
-                  +{formatCompact(provisional)} provisional
+                  +{formatCompact(provisional)} <ProvisionalWord note={false} />
                 </span>
               )
             )}

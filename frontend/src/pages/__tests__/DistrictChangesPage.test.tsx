@@ -1427,6 +1427,16 @@ describe('DistrictChangesPage — Distinguished clubs tile (#2601)', () => {
     expect(screen.getByTestId('distinguished-basis-note')).toBeInTheDocument()
   })
 
+  it('gives the sub-line word the hover tooltip, not a title (#3642)', () => {
+    const card = renderWith(
+      {},
+      { '2026-07-31': counts(3, 3), '2026-10-31': counts(3, 5) }
+    )
+    const word = within(card).getByText('provisional')
+    expect(word).not.toHaveAttribute('title')
+    expect(word).toHaveClass('decoration-dotted')
+  })
+
   it('says confirmed is not recorded instead of a silent 0', () => {
     const card = renderWith(
       { '2026-10-31': { ranking: rankingRow(3), isLoading: false } },

@@ -19,6 +19,10 @@ import { applyPipelineDistinguished } from '../utils/divisionAreaDistinguished'
 import { calculateAreaGapAnalysis } from '../utils/areaGapAnalysis'
 import { generateAreaProgressText } from '../utils/areaProgressText'
 import { renderRecognitionBadge } from '../utils/areaRecognitionBadge'
+import {
+  AreaProvisionalText,
+  ProvisionalNarrative,
+} from '../components/AreaProvisionalText'
 import { AreaPerformanceTable } from '../components/AreaPerformanceTable'
 import { SubpageBreadcrumb } from '../components/SubpageBreadcrumb'
 import { NextDeadlineStrip } from '../components/NextDeadlineStrip'
@@ -335,7 +339,9 @@ const AreaPage: React.FC = () => {
                   <span className="entity-recognition__label">
                     Recognition:{' '}
                   </span>
-                  {badge.label}
+                  <AreaProvisionalText text={badge.tooltip}>
+                    {badge.label}
+                  </AreaProvisionalText>
                 </span>
                 {/* The meaning was a `title`: touch and keyboard now open it
                     (#2644). */}
@@ -454,7 +460,7 @@ const AreaPage: React.FC = () => {
             className="text-gray-700 font-tm-body leading-relaxed"
             style={{ fontSize: '14px' }}
           >
-            {areaNarrative.progressText}
+            <ProvisionalNarrative parts={areaNarrative.parts} />
           </p>
         </article>
       )}

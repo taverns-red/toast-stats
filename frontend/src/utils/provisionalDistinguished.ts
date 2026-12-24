@@ -17,6 +17,7 @@
  */
 
 import {
+  clubTiersForProgramYear,
   getConfirmedDistinguishedLevel,
   getCSPStatus,
   isDistinguishedProvisional,
@@ -69,14 +70,6 @@ export function isProvisionallyDistinguished(
   )
 }
 
-// Distinguished level thresholds for display (#297)
-const LEVEL_THRESHOLDS: Record<string, { members: number; growth?: number }> = {
-  Smedley: { members: 25 },
-  President: { members: 20 },
-  Select: { members: 20, growth: 5 },
-  Distinguished: { members: 20, growth: 3 },
-}
-
 /**
  * Get the confirmed Distinguished level using only April renewals
  * as the membership count. Returns the highest level achievable
@@ -109,33 +102,31 @@ export function getConfirmedLevel(
 }
 
 /**
- * Get a human-readable description of what's needed to confirm
- * the club's current Distinguished level.
+ * The April renewals a provisional club has against what its level needs,
+ * and the lower level they already confirm, if any.
  */
 export function getProvisionalTooltip(
   club: ClubTrend,
   programYear?: string
 ): string {
-  const level = club.distinguishedLevel ?? 'NotDistinguished'
-  const thresholds = LEVEL_THRESHOLDS[level]
-  if (!thresholds) return ''
+  const level = club.distinguishedLevel
+  const tier = clubTiersForProgramYear(programYear).find(t => t.level === level)
+  if (!tier) return ''
 
-  const renewals = club.aprilRenewals ?? 0
-  const confirmedLevel = getConfirmedLevel(club, programYear)
-  const confirmedLabel =
-    confirmedLevel === 'NotDistinguished'
-      ? 'no Distinguished status'
-      : confirmedLevel === 'President'
-        ? "President's"
-        : confirmedLevel
+  // The member minimum, or the growth route where it asks for fewer.
+  const needed =
+    tier.netGrowthAlternative === undefined || club.membershipBase === undefined
+      ? tier.members
+      : Math.min(tier.members, club.membershipBase + tier.netGrowthAlternative)
+  const facts = `April renewals: ${club.aprilRenewals ?? 0} of the ${needed} it needs.`
 
-  const parts = [`Requires ${thresholds.members} members`]
-  if (thresholds.growth) {
-    parts[0] += ` or net growth of ${thresholds.growth}+`
-  }
-  parts.push(`confirmed via April renewals.`)
-  parts.push(`Currently ${renewals} confirmed.`)
-  parts.push(`Falls back to ${confirmedLabel}.`)
+  const confirmed = getConfirmedLevel(club, programYear)
+  return confirmed === 'NotDistinguished' || confirmed === level
+    ? facts
+    : `${facts} It is confirmed as ${tierName(confirmed)} so far.`
+}
 
-  return parts.join(' ')
+function tierName(level: DistinguishedLevel): string {
+  if (level === 'Distinguished') return level
+  return `${level === 'President' ? "President's" : level} Distinguished`
 }

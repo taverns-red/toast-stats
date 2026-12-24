@@ -20,6 +20,7 @@ import {
   type DivisionPerformance,
 } from './divisionStatus'
 import { deriveAreaRecognitionState } from './areaRecognitionState'
+import { markProvisional } from './provisionalText'
 
 interface DistinguishedSplit {
   /** The confirmed count on the overlaid surfaces. */
@@ -33,13 +34,14 @@ export function provisionalOf(x: DistinguishedSplit): number {
 }
 
 /** "3 of 10 distinguished", with " (+2 provisional)" when some clubs are
- *  not yet confirmed. The narratives use it for their metrics clause. */
+ *  not yet confirmed. Only for the narratives' metrics clause: the word is
+ *  marked for `readMarked`. */
 export function describeDistinguished(
   x: DistinguishedSplit,
   clubBase: number
 ): string {
-  const extra =
-    provisionalOf(x) > 0 ? ` (+${provisionalOf(x)} provisional)` : ''
+  const word = markProvisional('club', 'provisional')
+  const extra = provisionalOf(x) > 0 ? ` (+${provisionalOf(x)} ${word})` : ''
   return `${x.distinguishedClubs} of ${clubBase} distinguished${extra}`
 }
 

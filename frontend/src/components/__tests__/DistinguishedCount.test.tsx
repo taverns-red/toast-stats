@@ -5,8 +5,8 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import {
   DistinguishedCount,
   DistinguishedBasisNote,
-  PROVISIONAL_NOTE,
 } from '../DistinguishedCount'
+import { PROVISIONAL_NOTE } from '../../utils/provisionalText'
 
 afterEach(() => cleanup())
 
