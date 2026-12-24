@@ -1,7 +1,7 @@
 /**
- * Workflow contract: the Distinguished correction (#3650). It rewrites staged
- * objects, so it is dispatch only, from main, in the data-pipeline group, dry
- * unless asked, and never names the prod bucket. The actor guard is pinned by
+ * Workflow contract: the Distinguished correction (#3650). It only reads, so it
+ * is dispatch only, from main, in its own group, refuses a writing run and
+ * never names the prod bucket. The actor guard is pinned by
  * prodWorkflowActorGuard.test.ts.
  */
 
@@ -52,14 +52,17 @@ describe('correct-distinguished.yml (#3650)', () => {
     expect(wf.on!.workflow_dispatch!.inputs!['dry_run']!.default).toBe(true)
   })
 
-  it('joins the data-pipeline group after the queue check, never cancelling', () => {
+  // It only reads, and reads are pinned to a generation, so it must not sit
+  // in the group a daily run waits on for up to the whole timeout.
+  it('has its own group, never cancelling and never the daily one', () => {
     expect(wf.concurrency).toBeUndefined()
-    expect(job.needs).toBe('preflight')
+    expect(Object.keys(wf.jobs!)).toEqual(['correct'])
     expect(job.concurrency).toEqual({
-      group: 'data-pipeline',
+      group: 'correct-distinguished',
       'cancel-in-progress': false,
     })
     expect(job.environment).toBeUndefined()
+    expect(source).not.toContain('--workflow data-pipeline.yml')
   })
 
   it('refuses any ref but main before sign-in', () => {

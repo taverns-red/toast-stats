@@ -4,9 +4,11 @@
  * All zeros is legitimate early in a program year, so the clubs decide.
  */
 
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { runContentGate } from '../promotionContentGateIo.js'
 import type { GateBucket } from '../promotionContentGateIo.js'
+import type { RunManifestEntry } from '../runManifest.js'
 
 const DATE = '2025-03-31'
 const RANKINGS = `snapshots/${DATE}/all-districts-rankings.json`
@@ -94,6 +96,48 @@ describe('runContentGate: all-zero rankings against the club rows (#3650)', () =
     expect((await zeroFailures(staged)).map(f => f.path)).toEqual([
       `${RANKINGS} ↔ district club rows`,
     ])
+  })
+
+  describe('only for rankings this run would move', () => {
+    const staged = {
+      [RANKINGS]: rankings([0, 0]),
+      [districtFile('91')]: district(10),
+      [districtFile('92')]: district(22),
+      [`snapshots/${DATE}/region-rollups.json`]: json({ regions: [] }),
+    }
+    const confirmFailures = async (
+      prod: Record<string, Buffer>,
+      manifest?: RunManifestEntry[]
+    ) =>
+      (
+        await runContentGate(bucket(staged), bucket(prod), () => {}, {
+          random: () => 0,
+          ...(manifest && { manifest }),
+        })
+      ).failures.filter(f => /confirm/.test(f.reason))
+
+    const sameRankings = { [RANKINGS]: staged[RANKINGS]! }
+
+    it('is skipped when only the region rollups differ', async () => {
+      expect(await confirmFailures(sameRankings)).toEqual([])
+    })
+
+    it('runs when the rankings differ', async () => {
+      expect(await confirmFailures({ [RANKINGS]: rankings([0]) })).toHaveLength(
+        1
+      )
+    })
+
+    it('runs when the run manifest lists the rankings', async () => {
+      const sha256 = createHash('sha256')
+        .update(staged[RANKINGS]!)
+        .digest('hex')
+      expect(
+        await confirmFailures(sameRankings, [
+          { path: RANKINGS, sha256, date: DATE, stage: 'transform' },
+        ])
+      ).toHaveLength(1)
+    })
   })
 
   it('passes an all-zero date whose clubs confirm nothing', async () => {

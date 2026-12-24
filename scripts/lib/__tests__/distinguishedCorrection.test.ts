@@ -36,6 +36,7 @@ vi.mock('@taverns-red/analytics-core', async original => {
     countConfirmedDistinguishedClubs: vi.fn(
       actual.countConfirmedDistinguishedClubs
     ),
+    rankDistricts: vi.fn(actual.rankDistricts),
   }
 })
 
@@ -769,11 +770,192 @@ describe('control mode (#3650)', () => {
     expect(bucket.writes).toEqual([])
   })
 
+  const name = (file: string) => `snapshots/${old.spec.date}/${file}`
+  const targetsName = (id: string) =>
+    name(`analytics/district_${id}_performance-targets.json`)
+  const awardsName = () => name('competitive-awards.json')
+  const ids = ['91', '92', '93', '94', 'U']
+
+  const edit = (
+    bucket: FakeBucket,
+    file: string,
+    change: (doc: any) => void
+  ) => {
+    const doc = bucket.json<any>(file)
+    change(doc)
+    bucket.put(file, JSON.stringify(doc))
+  }
+
+  const failedOn = async (
+    change: (bucket: FakeBucket) => void,
+    text: string
+  ) => {
+    const { bucket, io } = correct(old)
+    change(bucket)
+    const result = await check(io)
+    expect(result.failed).toBe(true)
+    expect(result.markdown).toContain(text)
+    expect(bucket.writes).toEqual([])
+  }
+
+  it.each(['91', 'U'])(
+    'fails when district %s has no targets file',
+    async id => {
+      await failedOn(
+        b => void b.objects.delete(targetsName(id)),
+        'performanceTargets: 1 of 5 ranked districts missing'
+      )
+    }
+  )
+
+  it('fails when a ranked district has no distinguishedDistrict entry', async () => {
+    await failedOn(
+      b =>
+        edit(b, awardsName(), d => {
+          delete d.distinguishedDistrict['92']
+        }),
+      'distinguishedDistrict: 1 of 5 ranked districts missing (92)'
+    )
+  })
+
+  it.each([
+    ['officerAwards', 'educationTraining'],
+    ['leadershipExcellenceAward', 'allDistricts'],
+  ])('fails when the %s rows are gone', async (award, list) => {
+    await failedOn(
+      b =>
+        edit(b, awardsName(), d => {
+          d[award][list] = []
+        }),
+      `${award}.${list}: 5 of 5 ranked districts missing`
+    )
+  })
+
+  it.each([
+    ['competitive-awards.json', 'competitiveAwards'],
+    ['global-totals.json', 'globalTotals'],
+  ])('fails when there is no %s to compare', async (file, family) => {
+    await failedOn(
+      b => void b.objects.delete(name(file)),
+      `nothing to compare for ${family}`
+    )
+  })
+
+  it('fails on a field missing from one file that the others have', async () => {
+    await failedOn(
+      b =>
+        edit(b, targetsName('91'), d => {
+          delete d.data.distinguishedClubsRankings.worldRank
+        }),
+      'performance-targets.data.distinguishedClubsRankings.worldRank: missing on 1 of 5'
+    )
+  })
+
+  it('lists a field no published row has, without failing', async () => {
+    const { bucket, io } = correct(old)
+    for (const id of ids) {
+      edit(bucket, targetsName(id), d => {
+        delete d.data.distinguishedClubsRankings.worldPercentile
+      })
+    }
+    const result = await check(io)
+    expect(result.dates[0]).toMatchObject({
+      ok: true,
+      lacked: [
+        'performance-targets.data.distinguishedClubsRankings.worldPercentile',
+      ],
+    })
+    expect(result.markdown).toContain('worldPercentile')
+  })
+
+  it.each([
+    ['officerAwards', 'educationTraining', 'qualifies'],
+    ['leadershipExcellenceAward', 'allDistricts', 'onTrack'],
+  ])('reports a flipped flag in %s', async (award, list, flag) => {
+    const { bucket, io } = correct(old)
+    edit(bucket, awardsName(), d => {
+      d[award][list][0][flag] = !d[award][list][0][flag]
+    })
+    const result = await check(io)
+    expect(result.failed).toBe(true)
+    expect(result.dates[0]!.differences).toEqual({
+      [`${award}.${list}[].${flag}`]: 1,
+    })
+  })
+
+  const historyPoint = (doc: any) =>
+    doc.history.find((p: { date: string }) => p.date === old.spec.date)
+  const TIE_ONLY = { 'rank-history.distinguishedTied': 1 }
+
+  it('reports a published tie flag that the recount does not give', async () => {
+    const { bucket, io } = correct(old)
+    edit(bucket, 'v1/rank-history/91.json', d => {
+      historyPoint(d).distinguishedTied = true
+    })
+    const result = await check(io)
+    expect(result.failed).toBe(true)
+    expect(result.dates[0]!.differences).toEqual(TIE_ONLY)
+  })
+
+  it('reports a tie flag the recount gives and the file lacks', async () => {
+    // No April renewals anywhere: every district ties on 0, rightly.
+    const bucket = publishedBucket(old.spec, old.published)
+    for (const [file, text] of Object.entries(rawFiles(old.spec, false))) {
+      bucket.put(file, text)
+    }
+    const controls = { controls: { [old.spec.date]: 0 }, log: () => {} }
+    expect((await runControlCheck(bucket, controls)).failed).toBe(false)
+
+    edit(bucket, 'v1/rank-history/91.json', d => {
+      delete historyPoint(d).distinguishedTied
+    })
+    const result = await runControlCheck(bucket, controls)
+    expect(result.dates[0]!.differences).toEqual(TIE_ONLY)
+  })
+
   it('has no way to the write code', async () => {
     const { readFileSync } = await import('node:fs')
     for (const module of ['distinguishedControl', 'distinguishedRead']) {
       const source = readFileSync(`scripts/lib/${module}.ts`, 'utf-8')
       expect(source).not.toMatch(/\.write\(|distinguishedCorrection\.js/)
     }
+  })
+})
+
+describe('the write loop and the field list (#3650)', () => {
+  // Every planned name is a listed one, so the list is emptied between the
+  // plan and the writes: the guard is then all that stands before a dated file.
+  it('sends every write through the guard', async () => {
+    const bucket = bucketOf(old)
+    const dates = [old.spec.date]
+    const result = await runDistinguishedCorrection(bucket, {
+      dates,
+      dryRun: false,
+      log: () => {},
+      onProgress: async () => {
+        dates.length = 0
+      },
+    })
+    expect(result.writeFailures.length).toBeGreaterThan(0)
+    expect(bucket.writes.filter(n => n.startsWith('snapshots/'))).toEqual([])
+  })
+
+  it('refuses a date whose recount would move another column', async () => {
+    const actual = await vi.importActual<typeof core>(
+      '@taverns-red/analytics-core'
+    )
+    vi.mocked(core.rankDistricts)
+      .mockImplementationOnce(actual.rankDistricts)
+      .mockImplementationOnce(rows =>
+        actual
+          .rankDistricts(rows)
+          .map(r => ({ ...r, clubsRank: r.clubsRank + 1 }))
+      )
+    const bucket = bucketOf(old)
+    const result = await run(bucket, old.spec.date, true)
+    expect(result.dates[0]!.status).toBe('refused')
+    expect(result.dates[0]!.reason).toMatch(
+      /unexpected fields would change: .*rankings\[\]\.clubsRank/
+    )
   })
 })
