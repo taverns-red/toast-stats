@@ -27,6 +27,7 @@ import {
 } from '../../utils/cspDeadlines'
 import { formatDisplayDate } from '../../utils/dateFormatting'
 import type { ProgramYear } from '../../utils/programYear'
+import { PROVISIONAL_TOOLTIP } from '../DistinguishedCount'
 
 export interface CouncilPackDocumentProps {
   kind: 'area' | 'division'
@@ -80,6 +81,24 @@ function visitReports(v: VisitStatus): string {
 function provisionalExtra(x: Parameters<typeof provisionalOf>[0]): string {
   const n = provisionalOf(x)
   return n > 0 ? ` +${n} provisional` : ''
+}
+
+const PROVISIONAL_AREA_KEY =
+  'A provisional area is not confirmed, because a round of club visits is not finished yet.'
+
+/** What "provisional" means, for the pack that prints it: paper has no
+ *  tooltip. Empty when the word is not on the pack. */
+function provisionalKey(pack: CouncilPack): string {
+  const clubs =
+    [pack.recognition, ...pack.areas].some(x => provisionalOf(x) > 0) ||
+    pack.roster.some(r => r.distinguished.includes('(provisional)'))
+  const areas = [
+    pack.recognition.label,
+    ...pack.areas.map(a => a.recognition),
+  ].some(label => label.includes('(Provisional)'))
+  return [clubs && PROVISIONAL_TOOLTIP, areas && PROVISIONAL_AREA_KEY]
+    .filter(Boolean)
+    .join(' ')
 }
 
 function plural(n: number, word: string): string {
@@ -241,6 +260,7 @@ export const CouncilPackDocument: React.FC<CouncilPackDocumentProps> = ({
     ? formatDisplayDate(pack.visitDeadline)
     : undefined
   const rec = pack.recognition
+  const key = provisionalKey(pack)
   const isDivision = kind === 'division'
   const eyebrow = [
     districtDisplayName(districtId),
@@ -399,6 +419,7 @@ export const CouncilPackDocument: React.FC<CouncilPackDocumentProps> = ({
               </table>
             </ScrollRegion>
           )}
+          {key && <p data-testid="council-pack-key">{key}</p>}
         </section>
 
         <section className="council-pack__section" aria-labelledby="cp-close">
