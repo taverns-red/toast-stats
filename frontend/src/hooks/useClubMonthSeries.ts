@@ -137,8 +137,14 @@ function useAwardsThisYear(clubId: string, source: YearSource): MonthSeries {
 function useAwardsLastYear(clubId: string, source: YearSource): MonthSeries {
   const programYear = programYearLabel(source.startYear)
   const file = useClubEducationFile(source.districtId, programYear)
+  // A district is given only when the comparison found the club on its roster.
+  const onRoster = source.districtId !== null
   return {
-    values: lastYearAwardsByMonth(file.data, { clubId, programYear }),
+    values: lastYearAwardsByMonth(file.data, {
+      clubId,
+      programYear,
+      onRoster,
+    }),
     isLoading: file.isLoading,
     isPaused: file.isPaused && file.data === undefined,
     error: file.error,

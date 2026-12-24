@@ -198,17 +198,20 @@ export function useClubLastYear(urlDistrictId: string, clubId: string) {
     const figures = data && clubFiguresFrom(data, clubId)
     if (!data || !club || !figures) return null
     const previousData = basisDate ? snapshotData(previous.data) : null
+    const previousFigures =
+      previousData && clubFiguresFrom(previousData, clubId)
     const comparison = compareWithLastYear({
       viewedDate,
       basisDate,
       current: figures,
-      previous: previousData && clubFiguresFrom(previousData, clubId),
+      previous: previousFigures,
       charterDate: club.charterDate,
       education: {
         now: awardsToDate(report.data?.reports, clubId),
         then: lastYearAwards(awardsFile.data, {
           clubId,
           programYear: lastProgramYear,
+          onRoster: previousFigures !== null,
           month: `${Number(viewedDate.slice(0, 4)) - 1}${viewedDate.slice(4, 7)}`,
         }),
       },

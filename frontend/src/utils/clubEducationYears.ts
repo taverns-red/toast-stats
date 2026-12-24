@@ -48,20 +48,24 @@ export function awardsToDate(
 interface ArchiveClub {
   clubId: string
   programYear: string
+  /** Last year's district roster lists the club. */
+  onRoster: boolean
 }
 
 function archiveMonths(
   file: ClubEducationFile | null | undefined,
-  { clubId, programYear }: ArchiveClub
+  { clubId, programYear, onRoster }: ArchiveClub
 ): [string, number][] | null {
+  if (!onRoster) return null
   if (file?.status !== 'ok' || file.programYear !== programYear) return null
   const key = Object.keys(file.clubs).find(k =>
     clubIdsMatch(k, normalizeClubId(clubId))
   )
-  return key ? Object.entries(file.clubs[key]!) : null
+  // An `ok` file lists only clubs with awards.
+  return key ? Object.entries(file.clubs[key]!) : []
 }
 
-/** Awards from July to the end of `month`, or null for a club not listed. */
+/** Awards from July to the end of `month`. */
 export function lastYearAwards(
   file: ClubEducationFile | null | undefined,
   at: ArchiveClub & { month: string }
