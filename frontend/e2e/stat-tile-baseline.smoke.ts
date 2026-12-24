@@ -127,8 +127,13 @@ for (const width of [375, 768, 1280] as const) {
       await page.locator(route.ready).first().waitFor({ timeout: 90_000 })
       await page.evaluate(() => document.fonts.ready)
       const slack = await oneLineLabelSlack(page)
-      // Education wraps in every row below 1280; it has no one-line row there.
-      if (width === 1280 || route.name !== 'education') {
+      // Education wraps in every row below 1280. Meetings has one row at 768,
+      // which wraps when clubs list a meeting place ("Meet in person, or have
+      // a meeting place", #3458).
+      const mayWrapEveryRow =
+        (route.name === 'education' && width < 1280) ||
+        (route.name === 'meetings' && width === 768)
+      if (!mayWrapEveryRow) {
         expect(slack.length).toBeGreaterThan(0)
       }
       for (const s of slack) expect(s).toBeLessThanOrEqual(2)
