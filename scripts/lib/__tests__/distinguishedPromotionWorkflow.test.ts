@@ -579,6 +579,59 @@ describe('distinguished-promotion.yml steps, run (#3650)', () => {
     )
   })
 
+  // A refusal or a failed check has to fail its step, or the steps after it
+  // run as if it had passed.
+  it.each([
+    'Write the reviewed correction to staging',
+    'Check staged files against the reviewed report',
+    'Back up production',
+    'Check nothing moved since the backup',
+    'Promote run manifest to production',
+    'Check production holds the promoted files',
+    'Restore staging from production',
+    'Restore production from the backup',
+  ])('%s fails when its command does', name => {
+    expect(runStubbed(name, { npx: ['exit 1'] }).status).not.toBe(0)
+  })
+
+  it('lets no step of the promotion job fail quietly', () => {
+    for (const step of steps) {
+      expect(step, step.name).not.toHaveProperty('continue-on-error')
+    }
+    expect(job).not.toHaveProperty('continue-on-error')
+  })
+
+  // The workflow sees a refusal only as the wrapper's exit status.
+  it('the wrapper exits 1 on a refusal', () => {
+    const dir = fs.mkdtempSync(path.join(stubs, 'exit-'))
+    const manifest = path.join(dir, 'written.jsonl')
+    const plan = path.join(dir, 'plan.tsv')
+    fs.writeFileSync(
+      manifest,
+      JSON.stringify({
+        path: 'v1/rank-history/91.json',
+        sha256: 'a'.repeat(64),
+        date: null,
+        stage: 'correct-distinguished',
+      }) + '\n'
+    )
+    fs.writeFileSync(plan, '')
+    const out = spawnSync(
+      path.join(process.cwd(), 'node_modules/.bin/tsx'),
+      [
+        'scripts/distinguished-promotion.ts',
+        'check-plan',
+        '--plan',
+        plan,
+        '--manifest',
+        manifest,
+      ],
+      { encoding: 'utf8' }
+    )
+    expect(out.stderr).toContain('leaves out part of the manifest')
+    expect(out.status).toBe(1)
+  })
+
   // The window for starting a step assumes a job ends within this.
   it('ends a promotion job after 90 minutes', () => {
     expect(job['timeout-minutes']).toBe(90)
@@ -608,5 +661,65 @@ describe('the runbook of the Distinguished correction (#3650)', () => {
     ['rank histories left in place', 'wait for the next daily'],
   ])('states %s', (_what, text) => {
     expect(section).toContain(text)
+  })
+})
+
+describe('the runbook commands for production (#3650)', () => {
+  const runbook = fs.readFileSync(
+    path.join(process.cwd(), 'docs/runbooks/data-restore.md'),
+    'utf-8'
+  )
+  const start = runbook.indexOf('## Distinguished correction (#3650)')
+  const section = runbook.slice(start, runbook.indexOf('\n## ', start + 3))
+  // One space between words, so that wrapped or indented lines still match.
+  const words = section.replace(/\s+/g, ' ')
+
+  it('restores a generation only over the live one it names', () => {
+    const restores = section.match(/^\s*gcloud storage restore .*$/gm) ?? []
+    expect(restores.length).toBeGreaterThan(0)
+    for (const line of restores) {
+      expect(line).toContain(
+        '--if-generation-match=<live generation, or 0 if the file is gone>'
+      )
+    }
+  })
+
+  it('copies over production only over the live generation it names', () => {
+    const copies =
+      section.match(
+        /^\s*gcloud storage cp .*gs:\/\/toast-stats-data-ca.*$/gm
+      ) ?? []
+    expect(copies.length).toBeGreaterThan(0)
+    for (const line of copies) expect(line).toContain('--if-generation-match=')
+  })
+
+  it.each([
+    [
+      'how to read the live generation',
+      "gcloud storage objects describe gs://toast-stats-data-ca/<path> --format='value(generation)'",
+    ],
+    ['that the restore form is unproven', 'unproven until the staging drill'],
+    ['every held date in both rebuilds', 'every held date in both rebuilds'],
+    ['that the override is blanket', 'accepts every changed date'],
+    ['that nothing starts between', 'Start nothing between the two rebuilds'],
+    ['that the lists are compared', 'Compare the second run'],
+    [
+      'the check for a date production has',
+      'values of the held month end changed in production',
+    ],
+    ['every file of a pruned date', 'every file of that date in the backup'],
+    ['that the names repeat', 'until none is named'],
+    ['the late write', 'leaves only `restore-staging`'],
+  ])('states %s', (_what, text) => {
+    expect(words).toContain(text)
+  })
+
+  it('keeps both close recoveries under the date production has', () => {
+    const has = section.indexOf('- **Production already has the date**')
+    const after = section.indexOf('  - After the close')
+    expect(after).toBeGreaterThan(has)
+    // Every line between them is blank or indented into the list item.
+    const between = section.slice(has, after).split('\n').slice(1)
+    expect(between.filter(l => l !== '' && !l.startsWith('  '))).toEqual([])
   })
 })
