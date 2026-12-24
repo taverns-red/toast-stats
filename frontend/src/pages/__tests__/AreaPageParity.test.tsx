@@ -267,7 +267,8 @@ describe('AreaPage area workbook (#2428)', () => {
       'Club Number,Club Name,Division,Area,Health,Members,DCP Goals Met,Distinguished,Missing for Distinguished,Club Visit (Current Round),Club Success Plan,Next Deadline,Next Deadline For',
       // 15 March 2026 is round 2 (no May visit yet); the next date that
       // applies to a club with its plan filed is the 1 April dues renewal.
-      '123456,Ottawa Club,A,10,Thriving,25,8,Select,Achieved,Not yet,Filed,2026-04-01,April dues renewal due',
+      // It has no April renewals yet, so its level is provisional (#3645).
+      '123456,Ottawa Club,A,10,Thriving,25,8,Select (provisional),20 April renewals,Not yet,Filed,2026-04-01,April dues renewal due',
     ])
   })
 })
