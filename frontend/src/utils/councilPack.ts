@@ -27,6 +27,10 @@ import { calculateAreaGapAnalysis } from './areaGapAnalysis'
 import { calculateDivisionGapAnalysis } from './divisionGapAnalysis'
 import { divisionChip } from '../components/DivisionRecognitionChip'
 import { getClubHealthStatusLabel } from './clubHealthStatus'
+import {
+  getConfirmedLevel,
+  isProvisionallyDistinguished,
+} from './provisionalDistinguished'
 import type {
   AreaPerformance,
   DivisionPerformance,
@@ -120,7 +124,7 @@ export interface PackClubRow {
   health: string
   members: number | null
   goals: number | null
-  /** Distinguished tier, or '—'. */
+  /** Distinguished tier, or '—'; a provisional tier says so (#3645). */
   distinguished: string
   /** Current-round visit, from the area's missing lists; null if not in the snapshot. */
   visit: PackVisitMark | null
@@ -147,6 +151,24 @@ const TIER_LABEL: Record<ClubTrend['distinguishedLevel'], string> = {
   Select: 'Select',
   President: "President's",
   Smedley: 'Smedley',
+}
+
+/** A tier the April renewals do not hold yet is marked, after any tier they
+ *  do hold: "Distinguished, Select (provisional)". */
+function tierText(
+  club: ClubTrend,
+  snapshotDate: string,
+  programYear: string
+): string {
+  const tier = TIER_LABEL[club.distinguishedLevel] ?? '—'
+  if (tier === '—' || !isProvisionallyDistinguished(club, snapshotDate))
+    return tier
+  const held = getConfirmedLevel(club, programYear)
+  const below =
+    held === 'NotDistinguished' || held === club.distinguishedLevel
+      ? ''
+      : `${TIER_LABEL[held]}, `
+  return `${below}${tier} (provisional)`
 }
 
 /** Same rendering as AreaPerformanceRow's gap cells. */
@@ -311,7 +333,7 @@ export function buildCouncilPack(
         health: getClubHealthStatusLabel(c.currentStatus),
         members: lastOf(c.membershipTrend)?.count ?? null,
         goals: lastOf(c.dcpGoalsTrend)?.goalsAchieved ?? null,
-        distinguished: TIER_LABEL[c.distinguishedLevel] ?? '—',
+        distinguished: tierText(c, input.snapshotDate, input.programYear),
         visit: known
           ? (visitMark.get(normalizeClubId(c.clubId)) ?? 'done')
           : null,
