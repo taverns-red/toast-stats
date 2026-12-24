@@ -52,8 +52,10 @@ env:
   GCS_BUCKET_PRODUCTION: toast-stats-data-ca
 
 jobs:
-  # A group keeps one waiting run, so joining it while a daily run waits would
-  # cancel the daily. This job is outside the group.
+  # A group keeps one waiting run, so joining it cancels whichever run of any
+  # workflow in the group is waiting. This job is outside the group and looks
+  # first. A run that starts waiting in the seconds between the last check and
+  # the join is still cancelled: GitHub offers no way to check and join at once.
   preflight:
     name: 'check no data-pipeline run is waiting (#3650)'
     runs-on: ubuntu-26.04
@@ -61,13 +63,23 @@ jobs:
       actions: read
     timeout-minutes: 5
     steps:
-      - name: Refuse while a data-pipeline run is queued or in progress
+      - name: Refuse while a data-pipeline group run is queued or in progress
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          BUSY=$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow data-pipeline.yml --limit 100 --json status --jq '[.[] | select(.status != "completed")] | length')
-          if [ "${BUSY}" != "0" ]; then
-            echo "::error title=Distinguished promotion::a data-pipeline run is queued or in progress (${BUSY:-unknown}); start this again after it finishes"
+          BUSY=""
+          for WORKFLOW in data-pipeline.yml contact-strip.yml distinguished-promotion.yml \
+            education-comparison.yml education-timeline-backfill.yml gap-district-prune.yml \
+            location-rewrite.yml street-rewrite.yml; do
+            RUNS=$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow "${WORKFLOW}" --limit 100 \
+              --json status,databaseId --jq '.[] | select(.status != "completed") | .databaseId')
+            RUNS=$(grep -vx "${GITHUB_RUN_ID}" <<< "${RUNS}" || true)
+            if [ -n "${RUNS}" ]; then
+              BUSY="${BUSY} ${WORKFLOW}"
+            fi
+          done
+          if [ -n "${BUSY}" ]; then
+            echo "::error title=Distinguished promotion::a run of the data-pipeline group is queued or in progress (${BUSY# }); start this again after it finishes"
             exit 1
           fi
 
@@ -171,13 +183,23 @@ jobs:
           esac
 
       # Again here: "re-run failed jobs" skips a job that passed.
-      - name: Refuse while a data-pipeline run is queued or in progress
+      - name: Refuse while a data-pipeline group run is queued or in progress
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          BUSY=$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow data-pipeline.yml --limit 100 --json status --jq '[.[] | select(.status != "completed")] | length')
-          if [ "${BUSY}" != "0" ]; then
-            echo "::error title=Distinguished promotion::a data-pipeline run is queued or in progress (${BUSY:-unknown}); start this again after it finishes"
+          BUSY=""
+          for WORKFLOW in data-pipeline.yml contact-strip.yml distinguished-promotion.yml \
+            education-comparison.yml education-timeline-backfill.yml gap-district-prune.yml \
+            location-rewrite.yml street-rewrite.yml; do
+            RUNS=$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow "${WORKFLOW}" --limit 100 \
+              --json status,databaseId --jq '.[] | select(.status != "completed") | .databaseId')
+            RUNS=$(grep -vx "${GITHUB_RUN_ID}" <<< "${RUNS}" || true)
+            if [ -n "${RUNS}" ]; then
+              BUSY="${BUSY} ${WORKFLOW}"
+            fi
+          done
+          if [ -n "${BUSY}" ]; then
+            echo "::error title=Distinguished promotion::a run of the data-pipeline group is queued or in progress (${BUSY# }); start this again after it finishes"
             exit 1
           fi
 

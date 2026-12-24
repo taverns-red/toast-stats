@@ -103,7 +103,8 @@ describe('distinguished-promotion.yml (#3650)', () => {
       'cancel-in-progress': false,
     })
     expect(job.needs).toBe('preflight')
-    const check = 'Refuse while a data-pipeline run is queued or in progress'
+    const check =
+      'Refuse while a data-pipeline group run is queued or in progress'
     const preflight = wf.jobs['preflight']!
     expect(preflight.concurrency).toBeUndefined()
     expect(preflight.steps.map(s => s.name)).toEqual([check])
@@ -125,7 +126,7 @@ describe('distinguished-promotion.yml (#3650)', () => {
         [
           'for a in "$@"; do [ "$p" = --workflow ] && w="$a"; p="$a"; done',
           'echo "$w" >> "$ASKED"',
-          '[ "$w" = "$BUSY" ] && printf "%s\\n" $IDS',
+          '[ "$w" = "$BUSY_WORKFLOW" ] && printf "%s\\n" $IDS',
           `exit ${ghStatus}`,
           '',
         ].join('\n')
@@ -136,7 +137,7 @@ describe('distinguished-promotion.yml (#3650)', () => {
           GITHUB_REPOSITORY: 'o/r',
           GITHUB_RUN_ID: '555',
           ASKED: asked,
-          BUSY: busy,
+          BUSY_WORKFLOW: busy,
           IDS: ids,
         },
         encoding: 'utf8',

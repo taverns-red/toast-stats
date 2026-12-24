@@ -1131,7 +1131,9 @@ A write leaves staging ahead of production. The value gate then holds every prom
 | `restore-staging`    | 06:00 to 02:59          | `write_run_id`                                   |
 | `restore-production` | 06:00 to 02:59          | `promote_run_id`                                 |
 
-A run also refuses while a data-pipeline run is queued or in progress.
+A run also refuses while a run of any workflow in the `data-pipeline` concurrency group is queued or in progress, because joining the group cancels whichever run is waiting in it. A run that starts waiting in the seconds between the last check and the join is still cancelled. Start nothing else in that group while a step starts, and check afterwards that nothing was cancelled.
+
+The actor check allows the owner's login. Agent sessions share that login, so "the owner starts each run" rests on process and on the `confirm` phrase, not on a technical control.
 
 1. Run `Correct Distinguished` on main with `from` and `to` empty. Review its report. The step summary shows the sha256 of `correct-distinguished.json`.
 2. Write:
