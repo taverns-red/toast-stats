@@ -104,8 +104,6 @@ vi.mock('../../services/cdn', async importOriginal => ({
   }),
   // Never settles: only the requests matter here.
   fetchCdnDistrictSnapshot: vi.fn(() => new Promise(() => {})),
-  // The diff's analytics reads (published confirmed counts).
-  fetchFromCdn: vi.fn().mockRejectedValue(new Error('not published')),
 }))
 
 const DistrictClubsPage = React.lazy(() => import('../DistrictClubsPage'))

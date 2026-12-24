@@ -659,6 +659,17 @@ const DistrictChangesPage: React.FC = () => {
                   </p>
                 )}
 
+                {diff.recognitionUnavailable && !clubFilter && (
+                  <p
+                    className="district-changes__notice"
+                    data-testid="changes-no-recognition"
+                  >
+                    Area and division recognition changes aren’t shown. One of
+                    these dates has no April renewal figures to count confirmed
+                    clubs from.
+                  </p>
+                )}
+
                 {diff.rosterDiscontinuity && (
                   <p
                     className="district-changes__notice"

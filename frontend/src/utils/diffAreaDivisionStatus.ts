@@ -6,8 +6,8 @@
  * beyond its club-scoped events.
  *
  * It runs the **verified recognition source-of-truth**
- * (`extractDivisionPerformance`, with the published confirmed counts laid
- * over it by `applyPipelineDistinguished`) on each snapshot and compares:
+ * (`extractDivisionPerformance`, with the caller's confirmed counts laid over
+ * it by `applyPipelineDistinguished`) on each snapshot and compares:
  *   - per **division**: the DDP recognition tier (`DistinguishedStatus`);
  *   - per **area**: the snapshot-date-aware recognition *descriptor* — the
  *     `recognitionState` collapsed to Not Distinguished / Provisional <tier> /
@@ -112,15 +112,15 @@ function transitionLabel(
   return null // both not-distinguished: no recognition change to surface
 }
 
-type PublishedCounts = readonly DivisionDistinguishedCountsRow[] | undefined
+type ConfirmedCounts = readonly DivisionDistinguishedCountsRow[]
 
 function divisionsById(
   snapshot: DistrictStatisticsFile,
-  published: PublishedCounts
+  counts: ConfirmedCounts | undefined
 ): Map<string, DivisionPerformance> {
   const perf = applyPipelineDistinguished(
     extractDivisionPerformance(snapshot, snapshot.snapshotDate),
-    published,
+    counts,
     snapshot.snapshotDate
   )
   return new Map(perf.map(d => [d.divisionId, d]))
@@ -135,13 +135,10 @@ function divisionsById(
 export function diffAreaDivisionStatus(
   from: DistrictStatisticsFile,
   to: DistrictStatisticsFile,
-  published: { from?: PublishedCounts; to?: PublishedCounts } = {}
+  counts?: { from: ConfirmedCounts; to: ConfirmedCounts }
 ): DiffEvent[] {
-  // One basis for both sides, or a change of basis reads as a change of
-  // recognition. Enforced by useSnapshotDiff.confirmed.test.tsx.
-  const confirmed = !!published.from && !!published.to
-  const fromDivs = divisionsById(from, confirmed ? published.from : undefined)
-  const toDivs = divisionsById(to, confirmed ? published.to : undefined)
+  const fromDivs = divisionsById(from, counts?.from)
+  const toDivs = divisionsById(to, counts?.to)
   const events: DiffEvent[] = []
 
   for (const [divisionId, toDiv] of toDivs) {
