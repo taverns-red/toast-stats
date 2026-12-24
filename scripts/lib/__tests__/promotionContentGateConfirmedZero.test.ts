@@ -115,6 +115,48 @@ describe('runContentGate: all-zero rankings against the club rows (#3650)', () =
     ).toEqual([])
   })
 
+  it('holds when a ranked district has no club rows to read', async () => {
+    const result = await gate({
+      [RANKINGS]: rankings([0, 0]),
+      [districtFile('91')]: district(10),
+    })
+    expect(result.promote).toBe(false)
+    expect((await zeroFailures({ [RANKINGS]: rankings([0, 0]) })).length).toBe(
+      1
+    )
+  })
+
+  it('excuses a district the date records as failed', async () => {
+    expect(
+      await zeroFailures({
+        [RANKINGS]: rankings([0, 0]),
+        [districtFile('91')]: district(10),
+        [`snapshots/${DATE}/metadata.json`]: json({ failedDistricts: ['92'] }),
+      })
+    ).toEqual([])
+  })
+
+  it('counts only districts the rankings list', async () => {
+    expect(
+      await zeroFailures({
+        [RANKINGS]: rankings([0]),
+        [districtFile('91')]: district(10),
+        [districtFile('99')]: district(22),
+      })
+    ).toEqual([])
+  })
+
+  it('passes a July date before any April renewal', async () => {
+    const july = '2026-07-31'
+    expect(
+      await zeroFailures({
+        [`snapshots/${july}/all-districts-rankings.json`]: rankings([0, 0]),
+        [`snapshots/${july}/district_91.json`]: district(0),
+        [`snapshots/${july}/district_92.json`]: district(0),
+      })
+    ).toEqual([])
+  })
+
   it('fails closed on a district file it cannot read', async () => {
     const result = await gate({
       [RANKINGS]: rankings([0, 0]),

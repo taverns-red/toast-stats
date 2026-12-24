@@ -4,22 +4,40 @@
  * same raw CSVs.
  */
 
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import * as core from '@taverns-red/analytics-core'
+import { TransformService } from '../../../packages/collector-cli/src/services/TransformService.js'
 import {
   CORRECTION_DATES,
+  EXCLUDED_DATES,
   assertWritable,
+  guardedWrite,
   parseCorrectionArgs,
   runDistinguishedCorrection,
 } from '../distinguishedCorrection.js'
+import { CONTROL_DATES, runControlCheck } from '../distinguishedControl.js'
 import {
   CSP_WORLD,
   FakeBucket,
   OLD_WORLD,
   OTHER_POINT,
   publishedBucket,
+  rawFiles,
   runPipeline,
   type WorldSpec,
 } from './distinguishedCorrectionWorld.js'
+
+// The program year reaches only the level a club is confirmed at, never
+// whether it is, so only the argument shows that the date's own year is used.
+vi.mock('@taverns-red/analytics-core', async original => {
+  const actual = await original<typeof core>()
+  return {
+    ...actual,
+    countConfirmedDistinguishedClubs: vi.fn(
+      actual.countConfirmedDistinguishedClubs
+    ),
+  }
+})
 
 type Json = Record<string, unknown>
 
@@ -94,11 +112,11 @@ const rows = (bucket: FakeBucket, date: string) =>
   bucket.json<{ rankings: Ranking[] }>(rankingsName(date)).rankings
 
 describe('the listed dates (#3650)', () => {
-  it('are the 84 reviewed dates, and none of the controls', () => {
-    expect(CORRECTION_DATES).toHaveLength(84)
-    expect(new Set(CORRECTION_DATES).size).toBe(84)
+  it('are the 81 reviewed dates, and none of the controls', () => {
+    expect(CORRECTION_DATES).toHaveLength(81)
+    expect(new Set(CORRECTION_DATES).size).toBe(81)
     for (const date of [
-      '2017-01-31',
+      '2017-07-31',
       '2020-02-29',
       '2025-03-31',
       '2026-07-30',
@@ -117,10 +135,37 @@ describe('the listed dates (#3650)', () => {
       expect(CORRECTION_DATES).not.toContain(control)
     }
     const monthEnds = CORRECTION_DATES.filter(d => d <= '2025-03-31')
-    expect(monthEnds).toHaveLength(75)
+    expect(monthEnds).toHaveLength(72)
     expect(
       monthEnds.filter(d => ['04', '05', '06'].includes(d.slice(5, 7)))
     ).toEqual([])
+  })
+
+  it('leave the three early-2017 dates out, in a list of their own', () => {
+    expect(Object.keys(EXCLUDED_DATES)).toEqual([
+      '2017-01-31',
+      '2017-02-28',
+      '2017-03-31',
+    ])
+    for (const [date, reason] of Object.entries(EXCLUDED_DATES)) {
+      expect(CORRECTION_DATES).not.toContain(date)
+      expect(reason).toMatch(/District 102/)
+    }
+  })
+
+  it('refuses an excluded date by name, with the reason', async () => {
+    await expect(run(bucketOf(old), '2017-02-28')).rejects.toThrow(
+      /2017-02-28.*District 102/
+    )
+    const parsed = parseCorrectionArgs([
+      '--out-dir',
+      '/x',
+      '--from',
+      '2017-01-31',
+      '--to',
+      '2017-03-31',
+    ])
+    expect(!parsed.ok && parsed.usage).toMatch(/2017-01-31.*District 102/)
   })
 })
 
@@ -463,15 +508,12 @@ describe('what it refuses to touch (#3650)', () => {
     }
   )
 
-  it('takes no production target and is a dry run by default', () => {
+  it('takes no production target', () => {
     const ok = parseCorrectionArgs(['--out-dir', '/x'])
-    expect(ok.ok && ok.args.execute).toBe(false)
     expect(ok.ok && ok.args.dates).toEqual(CORRECTION_DATES)
     for (const argv of [
       ['--out-dir', '/x', '--bucket', 'prod'],
       ['--out-dir', '/x', '--bucket', 'toast-stats-data-ca'],
-      ['--out-dir', '/x', '--execute'],
-      ['--out-dir', '/x', '--execute', '--confirm', 'yes'],
       ['--out-dir', '/x', '--from', '2027-01-01'],
       ['--out-dir', '/x', '--from', 'March'],
       [],
@@ -488,11 +530,244 @@ describe('what it refuses to touch (#3650)', () => {
       '2025-03-31',
       '--to',
       '2026-07-30',
-      '--execute',
-      '--confirm',
-      'correct distinguished in staging',
     ])
     expect(p.ok && p.args.dates).toEqual(['2025-03-31', '2026-07-30'])
-    expect(p.ok && p.args.execute).toBe(true)
+  })
+
+  it.each([
+    ['--execute'],
+    ['--execute', '--confirm', 'correct distinguished in staging'],
+  ])('refuses %s: there is no promotion path yet', (...flags) => {
+    const p = parseCorrectionArgs(['--out-dir', '/x', ...flags])
+    expect(p.ok).toBe(false)
+    expect(!p.ok && p.usage).toMatch(/#3650.*promotion path/)
+  })
+})
+
+describe('report (#3650)', () => {
+  it('names the changed fields with counts, and nothing unexpected', async () => {
+    const result = await run(bucketOf(old), old.spec.date, true)
+    const fields = result.dates[0]!.fields!
+    expect(fields['rankings[].distinguishedClubs']).toBe(2)
+    expect(fields['global-totals.distinguishedClubs.worldwide']).toBe(1)
+    expect(fields['rank-history.distinguishedRank']).toBeGreaterThan(0)
+    expect(result.markdown).toContain('rankings[].distinguishedClubs 2')
+    expect(result.markdown).toContain(
+      'Nothing outside the expected fields differs.'
+    )
+  })
+
+  it('reports a date with nothing to change as no-change', async () => {
+    const bucket = bucketOf(old)
+    for (const d of old.spec.districts) {
+      const name = `raw-csv/${old.spec.collected}/district-${d.id}/district-performance.csv`
+      const none = rawFiles(old.spec, false)[name]!
+      bucket.put(name, none)
+    }
+    const result = await run(bucket, old.spec.date)
+    expect(result.failed).toBe(false)
+    expect(result.dates[0]!.status).toBe('no-change')
+    expect(bucket.writes).toEqual([])
+  })
+
+  it('hands on the report after every date', async () => {
+    const seen: string[] = []
+    await runDistinguishedCorrection(bucketOf(old), {
+      dates: ['2025-02-28', old.spec.date],
+      dryRun: true,
+      log: () => {},
+      onProgress: async partial => {
+        seen.push(partial.dates.map(d => d.date).join())
+      },
+    })
+    expect(seen).toEqual(['2025-02-28', `2025-02-28,${old.spec.date}`])
+  })
+})
+
+describe('what a mistake would break (#3650)', () => {
+  it.each([
+    ['2025-03-31', () => old, '2024-2025'],
+    ['2026-09-04', () => csp, '2026-2027'],
+  ])('counts %s under its own program year', async (date, get, year) => {
+    const count = vi.mocked(core.countConfirmedDistinguishedClubs)
+    count.mockClear()
+    await run(bucketOf(get()), date, true)
+    expect(new Set(count.mock.calls.map(c => c[2]))).toEqual(new Set([year]))
+  })
+
+  it('checks the path again at the write itself', async () => {
+    const bucket = bucketOf(old)
+    const name = `snapshots/${old.spec.date}/district_91.json`
+    const before = bucket.dump()
+    const [meta] = await bucket.list(name)
+    await expect(
+      guardedWrite(bucket, { name, bytes: Buffer.from('{}'), meta: meta! }, [
+        old.spec.date,
+      ])
+    ).rejects.toThrow(/refused/)
+    expect(bucket.dump()).toEqual(before)
+  })
+
+  it.each([
+    ['Paid Club Base', '"21","20","0.00%"'],
+    ['% Club Growth', '"20","20","1.00%"'],
+  ])('refuses a raw %s that differs from the rankings', async (_c, cells) => {
+    const bucket = bucketOf(old)
+    const name = `raw-csv/${old.spec.collected}/all-districts.csv`
+    const text = bucket.text(name)
+    expect(text).toContain('"20","20","0.00%"')
+    bucket.put(name, text.replace('"20","20","0.00%"', cells))
+    const result = await run(bucket, old.spec.date, true)
+    expect(result.dates[0]!.reason).toMatch(/all-districts\.csv does not match/)
+  })
+
+  it('moves leadership onTrack with the district tier', async () => {
+    const bucket = bucketOf(old)
+    const name = `snapshots/${old.spec.date}/competitive-awards.json`
+    interface Row {
+      districtId: string
+      onTrack: boolean
+      consecutiveYears: number
+      streakDetails: unknown[]
+    }
+    const awards = bucket.json<{
+      leadershipExcellenceAward: { allDistricts: Row[] }
+    }>(name)
+    const row = awards.leadershipExcellenceAward.allDistricts.find(
+      r => r.districtId === '91'
+    )!
+    row.consecutiveYears = 2
+    row.onTrack = false
+    row.streakDetails = [
+      { programYear: '2022-2023', tier: 'Distinguished' },
+      { programYear: '2023-2024', tier: 'Distinguished' },
+    ]
+    bucket.put(name, JSON.stringify(awards, null, 2))
+    expect((await run(bucket, old.spec.date)).failed).toBe(false)
+    expect(
+      bucket
+        .json<{ leadershipExcellenceAward: { allDistricts: Row[] } }>(name)
+        .leadershipExcellenceAward.allDistricts.find(
+          r => r.districtId === '91'
+        )!.onTrack
+    ).toBe(true)
+  })
+
+  it('treats a district report that cannot be parsed as unknown', async () => {
+    const bucket = bucketOf(old)
+    const name = `raw-csv/${old.spec.collected}/district-92/district-performance.csv`
+    bucket.put(name, `${bucket.text(name)}\n"unterminated`)
+    const result = await run(bucket, old.spec.date, true)
+    expect(result.dates[0]!.reason).toMatch(/district 92: raw CSV/)
+
+    const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises')
+    const { tmpdir } = await import('node:os')
+    const { join, dirname } = await import('node:path')
+    const cache = await mkdtemp(join(tmpdir(), 'parse-3650-'))
+    try {
+      for (const file of [name, name.replace('district-perf', 'club-perf')]) {
+        await mkdir(dirname(join(cache, file)), { recursive: true })
+        await writeFile(join(cache, file), bucket.text(file))
+      }
+      const rows = await new TransformService({
+        cacheDir: cache,
+      }).readDistrictReportRows(old.spec.collected, '92')
+      expect(rows?.clubs).toHaveLength(2)
+      expect(rows?.districtRows).toBeNull()
+    } finally {
+      await rm(cache, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('control mode (#3650)', () => {
+  /** A date the pipeline already got right, and only list and read. */
+  const correct = (b: Built) => {
+    const bucket = publishedBucket(b.spec, b.expected)
+    const io = {
+      bucket: bucket.bucket,
+      list: bucket.list.bind(bucket),
+      read: bucket.read.bind(bucket),
+    }
+    return { bucket, io }
+  }
+  const total = (b: Built) =>
+    (
+      JSON.parse(b.expected[rankingsName(b.spec.date)]!) as {
+        rankings: Ranking[]
+      }
+    ).rankings.reduce((n, r) => n + r.distinguishedClubs, 0)
+  const check = (io: Parameters<typeof runControlCheck>[0], n?: number) =>
+    runControlCheck(io, {
+      controls: { [old.spec.date]: n ?? total(old) },
+      log: () => {},
+    })
+
+  it('covers the four control dates and their worldwide counts', () => {
+    expect(CONTROL_DATES).toEqual({
+      '2025-12-31': 92,
+      '2026-02-28': 277,
+      '2026-03-31': 2012,
+      '2026-11-30': 140,
+    })
+  })
+
+  it.each([
+    ['before 2025-26', () => old],
+    ['2025-26 rules', () => csp],
+  ])('recounts a right date with no difference: %s', async (_l, get) => {
+    const b = get()
+    const result = await runControlCheck(correct(b).io, {
+      controls: { [b.spec.date]: total(b) },
+      log: () => {},
+    })
+    expect(result.dates[0]).toMatchObject({
+      recomputed: total(b),
+      differences: {},
+      ok: true,
+    })
+    expect(result.failed).toBe(false)
+  })
+
+  it('fails when the count is not the expected one', async () => {
+    const result = await check(correct(old).io, total(old) + 1)
+    expect(result.failed).toBe(true)
+  })
+
+  it.each([
+    ['all-districts-rankings.json', 'rankings[].distinguishedPercent'],
+    ['global-totals.json', 'global-totals.distinguishedClubs.worldwide'],
+    ['competitive-awards.json', 'distinguishedDistrict'],
+    ['analytics/district_91_performance-targets.json', 'performance-targets'],
+    ['v1/rank-history/91.json', 'rank-history.aggregateScore'],
+  ])('reports a published figure that differs in %s', async (file, field) => {
+    const { bucket, io } = correct(old)
+    const name = file.startsWith('v1/')
+      ? file
+      : `snapshots/${old.spec.date}/${file}`
+    const doc = bucket.json<any>(name)
+    if (file.startsWith('all-')) doc.rankings[0].distinguishedPercent += 1
+    else if (file.startsWith('global')) doc.distinguishedClubs.worldwide += 1
+    else if (file.startsWith('competitive'))
+      doc.distinguishedDistrict['91'].currentTier = 'Smedley'
+    else if (file.startsWith('analytics'))
+      doc.data.distinguishedClubsRankings.worldRank += 1
+    else
+      doc.history.find(
+        (p: { date: string }) => p.date === old.spec.date
+      ).aggregateScore += 1
+    bucket.put(name, JSON.stringify(doc))
+    const result = await check(io)
+    expect(result.failed).toBe(true)
+    expect(Object.keys(result.dates[0]!.differences).join()).toContain(field)
+    expect(bucket.writes).toEqual([])
+  })
+
+  it('has no way to the write code', async () => {
+    const { readFileSync } = await import('node:fs')
+    for (const module of ['distinguishedControl', 'distinguishedRead']) {
+      const source = readFileSync(`scripts/lib/${module}.ts`, 'utf-8')
+      expect(source).not.toMatch(/\.write\(|distinguishedCorrection\.js/)
+    }
   })
 })

@@ -9,7 +9,7 @@ import { describe, it, expect } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { parse } from 'yaml'
-import { CONFIRM_PHRASE } from '../distinguishedCorrection.js'
+import { DATA_READER, EXPECTED } from '../gcpIdentityMap.js'
 
 interface Step {
   name?: string
@@ -17,10 +17,12 @@ interface Step {
   if?: string
   run?: string
   env?: Record<string, string>
+  'timeout-minutes'?: number
 }
 interface Job {
   environment?: unknown
   needs?: string
+  'timeout-minutes'?: number
   concurrency?: { group?: string; 'cancel-in-progress'?: boolean }
   steps?: Step[]
 }
@@ -68,21 +70,35 @@ describe('correct-distinguished.yml (#3650)', () => {
     expect(steps[at]!.run).toContain('refs/heads/main')
   })
 
-  it('executes only with the phrase the tool requires', () => {
-    expect(named('Decide dry run or write').run).toContain(CONFIRM_PHRASE)
-    expect(named('Correct the listed dates').run).toContain(
-      `if [ "\${WRITE}" = "true" ]; then\n  ARGS+=(--execute --confirm "${CONFIRM_PHRASE}")`
+  it('refuses a writing run before sign-in', () => {
+    const decide = named('Refuse a writing run')
+    expect(decide.run).toMatch(/DRY_RUN.*!= "true"/)
+    expect(decide.run).toContain('#3650')
+    expect(decide.run).toContain('promotion path')
+    expect(steps.indexOf(decide)).toBeLessThan(
+      steps.indexOf(named('Authenticate to GCP as the read-only data reader'))
     )
+    expect(source).not.toMatch(/--execute|invalidate-cdn-cache/)
+  })
+
+  it('signs in as the read-only data reader only', () => {
+    expect(EXPECTED['correct-distinguished.yml::correct']).toBe(DATA_READER)
+    expect(source).not.toContain('GCP_PIPELINE_SA')
+  })
+
+  it('offers control mode', () => {
+    expect(wf.on!.workflow_dispatch!.inputs!['control']!.default).toBe(false)
+    expect(named('Check the dates').run).toContain('--control')
+  })
+
+  it('reports after a timeout that leaves the job time to do so', () => {
+    const run = named('Check the dates')
+    expect(run['timeout-minutes']).toBeLessThan(job['timeout-minutes']!)
+    expect(named('Write the step summary').if).toContain('!cancelled()')
   })
 
   it('names no production bucket, backup bucket or prod edge', () => {
     expect(source).not.toMatch(/toast-stats-data-ca|toast-stats-backups-ca/)
     expect(source).not.toMatch(/toast-stats-cdn-url-map/)
-  })
-
-  it('purges only on a writing run', () => {
-    expect(named('Purge the staging CDN edge').if).toContain(
-      "steps.mode.outputs.write == 'true'"
-    )
   })
 })

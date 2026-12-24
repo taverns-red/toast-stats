@@ -48,6 +48,13 @@ import {
 } from './stripClubContact.js'
 
 export { CORRECTION_DATES }
+export const EXCLUDED_DATES: Readonly<Record<string, string>> = {}
+
+export async function guardedWrite(
+  _io: CorrectionIo,
+  _pending: { name: string; bytes: Buffer; meta: StoredObjectMeta },
+  _dates: readonly string[]
+): Promise<void> {}
 
 export const CONFIRM_PHRASE = 'correct distinguished in staging'
 
@@ -78,7 +85,14 @@ export interface FamilyCounts {
 export interface DateReport {
   date: string
   status:
-    'planned' | 'corrected' | 'already-corrected' | 'refused' | 'write-failed'
+    | 'planned'
+    | 'corrected'
+    | 'no-change'
+    | 'already-corrected'
+    | 'refused'
+    | 'write-failed'
+  /** Changed field names with how many values change in each. */
+  fields?: Record<string, number>
   reason?: string
   confirmedBefore?: number
   confirmedAfter?: number
@@ -758,6 +772,7 @@ export async function runDistinguishedCorrection(
     dates: readonly string[]
     dryRun: boolean
     log: (line: string) => void
+    onProgress?: (partial: CorrectionResult) => Promise<void>
   }
 ): Promise<CorrectionResult> {
   if (io.bucket !== STAGING_BUCKET) {
