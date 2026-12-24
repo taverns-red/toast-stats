@@ -174,6 +174,37 @@ describe('InfoTooltip panel stays inside the viewport (#1405)', () => {
     expectInsideViewport('InfoTooltip right edge')
   })
 
+  // A browser keeps the page's width from the panel's first layout, even after
+  // the panel moves back, so the page would scroll sideways.
+  it('is never laid out past the right edge, even before it is measured', () => {
+    installPanelLayout(VIEWPORT_W - 24, INFO_PANEL_W)
+    const stub = HTMLElement.prototype.getBoundingClientRect
+    const rights: number[] = []
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      const box = stub.call(this)
+      if (this.getAttribute('role') === 'tooltip') rights.push(box.right)
+      return box
+    }
+    render(<InfoTooltip label="paid clubs" text="Paid Clubs = …" />)
+    const trigger = screen.getByRole('button', { name: /^About / })
+
+    fireEvent.mouseEnter(trigger)
+    fireEvent.mouseLeave(trigger)
+    // The trigger is further right by the time it opens again.
+    installPanelLayout(VIEWPORT_W + 40, INFO_PANEL_W)
+    const moved = HTMLElement.prototype.getBoundingClientRect
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      const box = moved.call(this)
+      if (this.getAttribute('role') === 'tooltip') rights.push(box.right)
+      return box
+    }
+    fireEvent.mouseEnter(trigger)
+
+    expect(rights.length).toBeGreaterThan(1)
+    expect(Math.max(...rights)).toBeLessThanOrEqual(VIEWPORT_W)
+    expectInsideViewport('InfoTooltip reopened')
+  })
+
   it('keeps a 44px WCAG 2.5.5 hit area without a width/height cap (#2644)', () => {
     // The forbidden "fix" is to shrink the control until the panel fits. The
     // trigger is still a plain <button>; its 14px box opts out of the base.css
