@@ -549,7 +549,9 @@ describe('report (#3650)', () => {
     const result = await run(bucketOf(old), old.spec.date, true)
     const fields = result.dates[0]!.fields!
     expect(fields['rankings[].distinguishedClubs']).toBe(2)
-    expect(fields['global-totals.distinguishedClubs.worldwide']).toBe(1)
+    expect(
+      fields['global-totals.distinguishedClubs.distinguishedOrBetter']
+    ).toBe(1)
     expect(fields['rank-history.distinguishedRank']).toBeGreaterThan(0)
     expect(result.markdown).toContain('rankings[].distinguishedClubs 2')
     expect(result.markdown).toContain(
@@ -736,7 +738,10 @@ describe('control mode (#3650)', () => {
 
   it.each([
     ['all-districts-rankings.json', 'rankings[].distinguishedPercent'],
-    ['global-totals.json', 'global-totals.distinguishedClubs.worldwide'],
+    [
+      'global-totals.json',
+      'global-totals.distinguishedClubs.distinguishedOrBetter',
+    ],
     ['competitive-awards.json', 'distinguishedDistrict'],
     ['analytics/district_91_performance-targets.json', 'performance-targets'],
     ['v1/rank-history/91.json', 'rank-history.aggregateScore'],
@@ -747,9 +752,10 @@ describe('control mode (#3650)', () => {
       : `snapshots/${old.spec.date}/${file}`
     const doc = bucket.json<any>(name)
     if (file.startsWith('all-')) doc.rankings[0].distinguishedPercent += 1
-    else if (file.startsWith('global')) doc.distinguishedClubs.worldwide += 1
+    else if (file.startsWith('global'))
+      doc.distinguishedClubs.distinguishedOrBetter += 1
     else if (file.startsWith('competitive'))
-      doc.distinguishedDistrict['91'].currentTier = 'Smedley'
+      doc.distinguishedDistrict['91'].currentTier = 'NotDistinguished'
     else if (file.startsWith('analytics'))
       doc.data.distinguishedClubsRankings.worldRank += 1
     else

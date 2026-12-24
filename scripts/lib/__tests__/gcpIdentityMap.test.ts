@@ -350,7 +350,6 @@ describe('data-reader jobs (#2872 B2)', () => {
     )
     expect(pipelineJobs.map(([k]) => k).sort()).toEqual([
       'contact-strip.yml::strip',
-      'correct-distinguished.yml::correct',
       'data-pipeline.yml::daily-reports',
       'data-pipeline.yml::education-ledger-history',
       'data-pipeline.yml::education-rollup',

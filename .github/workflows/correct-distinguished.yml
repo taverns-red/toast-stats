@@ -1,8 +1,10 @@
 # Recount confirmed Distinguished clubs for the dates that publish 0
-# everywhere (scripts/lib/distinguishedCorrection.ts). Manual, staging only;
-# promotion to prod is separate. A dry run unless dry_run=false AND confirm is
-# the phrase; main only; in the data-pipeline group, joined only after a check
-# that no run is waiting. Pinned by distinguishedCorrectionWorkflow.test.ts.
+# everywhere (scripts/lib/distinguishedCorrection.ts). Manual, and read-only:
+# a writing run is refused until corrected files have a promotion path.
+# control=true checks the recount against dates already right. Main only, as
+# the read-only data reader, in the data-pipeline group, joined only after a
+# check that no run is waiting. Pinned by
+# distinguishedCorrectionWorkflow.test.ts.
 
 name: Correct Distinguished
 
@@ -20,15 +22,15 @@ on:
         type: string
         default: ''
       dry_run:
-        description: 'Dry run: report what would change, write nothing'
+        description: 'Must stay ticked: writing is not possible yet'
         required: true
         type: boolean
         default: true
-      confirm:
-        description: 'To write (dry_run off), type exactly: correct distinguished in staging'
+      control:
+        description: 'Check the four control dates instead (ignores from and to)'
         required: false
-        type: string
-        default: ''
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -54,14 +56,14 @@ jobs:
           fi
 
   correct:
-    name: 'correct confirmed Distinguished counts in staging (#3650)'
+    name: 'check confirmed Distinguished counts in staging (#3650)'
     needs: preflight
     runs-on: ubuntu-26.04
     concurrency:
       group: data-pipeline
       cancel-in-progress: false
-    # No environment: it would change the OIDC subject the pipeline
-    # identity's binding admits.
+    # No environment: it would change the OIDC subject the reader's
+    # binding admits.
     permissions:
       actions: read
       contents: read
@@ -92,26 +94,18 @@ jobs:
           REF: ${{ github.ref }}
         run: |
           if [ "${REF}" != "refs/heads/main" ]; then
-            echo "::error title=Correct Distinguished::dispatch from main; the pipeline identity's binding admits no other ref"
+            echo "::error title=Correct Distinguished::dispatch from main; the reader's binding admits no other ref"
             exit 1
           fi
 
-      # Decided once, before sign-in. A boolean input reaches the shell as
-      # the string true/false.
-      - name: Decide dry run or write
-        id: mode
+      # A boolean input reaches the shell as the string true/false.
+      - name: Refuse a writing run
         env:
           DRY_RUN: ${{ inputs.dry_run }}
-          CONFIRM: ${{ inputs.confirm }}
         run: |
-          if [ "${DRY_RUN}" = "false" ]; then
-            if [ "${CONFIRM}" != "correct distinguished in staging" ]; then
-              echo "::error title=Correct Distinguished::dry_run is off but confirm is not the phrase; nothing was done"
-              exit 1
-            fi
-            echo "write=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "write=false" >> "$GITHUB_OUTPUT"
+          if [ "${DRY_RUN}" != "true" ]; then
+            echo "::error title=Correct Distinguished::writing is blocked (#3650): corrected files have no promotion path yet; leave dry_run ticked"
+            exit 1
           fi
 
       # Again here: "re-run failed jobs" skips a job that passed.
@@ -145,33 +139,35 @@ jobs:
           npm run build:shared-contracts
           npm run build:analytics-core
 
-      # An empty pipeline variable must fail here, before auth: the auth action
-      # given no service account would fall back to direct workload identity.
-      - name: Require the pipeline identity variable
+      # An empty variable must fail here, before auth: the auth action given no
+      # service account would fall back to direct workload identity.
+      - name: Require the read-only data reader variable
         env:
-          PIPELINE_SA: ${{ vars.GCP_PIPELINE_SA }}
+          READER_SA: ${{ vars.GCP_DATA_READER_SA }}
         run: |
-          if [ -z "${PIPELINE_SA}" ]; then
-            echo "::error title=Missing variable::the repository variable GCP_PIPELINE_SA is empty"
+          if [ -z "${READER_SA}" ]; then
+            echo "::error title=Missing variable::the repository variable GCP_DATA_READER_SA is empty"
             exit 1
           fi
 
-      - name: Authenticate to GCP
+      - name: Authenticate to GCP as the read-only data reader
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.GCP_PIPELINE_SA }}
+          service_account: ${{ vars.GCP_DATA_READER_SA }}
 
-      - name: Correct the listed dates
+      # The step limit is below the job's, so the report steps still run.
+      - name: Check the dates
         id: correct
+        timeout-minutes: 270
         env:
           FROM: ${{ inputs.from }}
           TO: ${{ inputs.to }}
-          WRITE: ${{ steps.mode.outputs.write }}
+          CONTROL: ${{ inputs.control }}
         run: |
           ARGS=(--from "${FROM}" --to "${TO}" --out-dir "${RUNNER_TEMP}/correct-distinguished")
-          if [ "${WRITE}" = "true" ]; then
-            ARGS+=(--execute --confirm "correct distinguished in staging")
+          if [ "${CONTROL}" = "true" ]; then
+            ARGS+=(--control)
           fi
           npx tsx scripts/correct-distinguished.ts "${ARGS[@]}" > /dev/null
 
@@ -182,31 +178,8 @@ jobs:
           if [ -f "${OUT}/correct-distinguished.md" ]; then
             cat "${OUT}/correct-distinguished.md" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "The correction wrote no summary; see the Correct the listed dates step." >> "$GITHUB_STEP_SUMMARY"
+            echo "The correction wrote no summary; see the Check the dates step." >> "$GITHUB_STEP_SUMMARY"
           fi
-
-      - name: Set up Cloud SDK
-        if: >-
-          !cancelled()
-          && steps.mode.outputs.write == 'true'
-          && (steps.correct.outcome == 'success' || steps.correct.outcome == 'failure')
-          && steps.actor.outcome == 'success'
-        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
-        with:
-          # Exact pin, as in data-pipeline.yml (setupGcloudPin.test.ts).
-          version: '588.0.0'
-
-      # After any writing run that reached the tool, even a partial one.
-      - name: Purge the staging CDN edge
-        if: >-
-          !cancelled()
-          && steps.mode.outputs.write == 'true'
-          && (steps.correct.outcome == 'success' || steps.correct.outcome == 'failure')
-          && steps.actor.outcome == 'success'
-        run: |
-          gcloud version
-          gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-staging-url-map --path '/*'
-          echo "Purged the staging Cloud CDN edge (toast-stats-cdn-staging-url-map, path /*)." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the report
         if: ${{ (!cancelled() && (steps.correct.outcome == 'success' || steps.correct.outcome == 'failure')) && steps.actor.outcome == 'success' }}

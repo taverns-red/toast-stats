@@ -5,9 +5,6 @@
  * (distinguishedCorrection.test.ts, "what it refuses to touch").
  */
 export const CORRECTION_DATES: readonly string[] = [
-  '2017-01-31',
-  '2017-02-28',
-  '2017-03-31',
   '2017-07-31',
   '2017-08-31',
   '2017-09-30',
@@ -90,3 +87,17 @@ export const CORRECTION_DATES: readonly string[] = [
   '2026-09-10',
   '2026-09-11',
 ]
+
+const UNUSABLE =
+  "District 102's club report is an HTML page, not a CSV, so nothing can be " +
+  'counted for it'
+
+/**
+ * Dates that stay at 0 on purpose. The tool refuses them by name
+ * (distinguishedCorrection.test.ts, "in a list of their own").
+ */
+export const EXCLUDED_DATES: Readonly<Record<string, string>> = {
+  '2017-01-31': UNUSABLE,
+  '2017-02-28': UNUSABLE,
+  '2017-03-31': UNUSABLE,
+}

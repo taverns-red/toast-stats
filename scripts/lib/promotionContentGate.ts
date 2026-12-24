@@ -1091,6 +1091,15 @@ export function rankingsShowNoDistinguished(rankings: unknown): boolean {
   )
 }
 
+/** The district ids a rankings file lists. */
+export function rankedDistrictIds(rankings: unknown): string[] {
+  const rows = (rankings as { rankings?: unknown } | null)?.rankings
+  return (Array.isArray(rows) ? rows : []).flatMap(r => {
+    const id = (r as { districtId?: unknown })?.districtId
+    return typeof id === 'string' ? [id] : []
+  })
+}
+
 /**
  * Clubs a stored district snapshot confirms by the rankings' own rule (April
  * renewals). Throws when the file carries no club list.

@@ -20,6 +20,7 @@ import {
   checkRollupsMatchRankings,
   confirmedInDistrictFile,
   rankingsShowNoDistinguished,
+  rankedDistrictIds,
   clubHistoryShardKeys,
   checkObject,
   decodeStoredObject,
@@ -404,8 +405,10 @@ async function readContext(
 }
 
 /**
- * For rankings that show 0 everywhere: null when no staged club row confirms
- * either, else the reason to hold. Undefined when the rule does not apply.
+ * For rankings that show 0 everywhere: null when no ranked district's staged
+ * club rows confirm one, else the reason to hold. A district whose rows cannot
+ * be read holds, unless the date records it as failed. Undefined when the rule
+ * does not apply (promotionContentGateConfirmedZero.test.ts).
  */
 async function checkNoneConfirmed(
   staging: GateBucket,
@@ -416,26 +419,37 @@ async function checkNoneConfirmed(
     decodeStoredObject(
       await readStored(staging, name, meta.get(name)!.contentEncoding)
     )
-  const prefix = `snapshots/${date}/district_`
-  const districts = [...meta.keys()].filter(
-    name =>
-      name.startsWith(prefix) &&
-      /^[A-Za-z0-9]+\.json$/.test(name.slice(prefix.length))
-  )
   try {
     const rankings = await read(`snapshots/${date}/all-districts-rankings.json`)
     // Unreadable rankings are that file's own failure.
     if (!rankings.ok || !rankingsShowNoDistinguished(rankings.value)) {
       return undefined
     }
-    const failures = await mapLimit(districts, CONCURRENCY, async name => {
-      const file = await read(name)
-      if (!file.ok) return `${name} cannot be read (${file.reason})`
-      const confirmed = confirmedInDistrictFile(file.value, date)
-      return confirmed > 0
-        ? `every district shows 0 Distinguished clubs, but ${name} has ${confirmed} confirmed`
-        : null
-    })
+    const metadataPath = `snapshots/${date}/metadata.json`
+    const metadata = meta.has(metadataPath) ? await read(metadataPath) : null
+    const failed = metadata?.ok
+      ? (metadata.value as { failedDistricts?: unknown }).failedDistricts
+      : null
+    const excused = new Set(Array.isArray(failed) ? failed.map(String) : [])
+
+    const failures = await mapLimit(
+      rankedDistrictIds(rankings.value),
+      CONCURRENCY,
+      async id => {
+        const name = `snapshots/${date}/district_${id}.json`
+        if (!meta.has(name)) {
+          return excused.has(id)
+            ? null
+            : `cannot confirm the zero counts: ${name} is not in staging`
+        }
+        const file = await read(name)
+        if (!file.ok) return `${name} cannot be read (${file.reason})`
+        const confirmed = confirmedInDistrictFile(file.value, date)
+        return confirmed > 0
+          ? `every district shows 0 Distinguished clubs, but ${name} has ${confirmed} confirmed`
+          : null
+      }
+    )
     return failures.find(f => f !== null) ?? null
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)

@@ -64,7 +64,9 @@ describe('correct-distinguished.yml (#3650)', () => {
 
   it('refuses any ref but main before sign-in', () => {
     const at = steps.findIndex(s => s.name === 'Refuse any ref but main')
-    const auth = steps.findIndex(s => s.name === 'Authenticate to GCP')
+    const auth = steps.findIndex(
+      s => s.name === 'Authenticate to GCP as the read-only data reader'
+    )
     expect(at).toBeGreaterThan(-1)
     expect(at).toBeLessThan(auth)
     expect(steps[at]!.run).toContain('refs/heads/main')
