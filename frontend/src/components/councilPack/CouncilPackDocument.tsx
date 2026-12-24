@@ -19,6 +19,7 @@ import type {
   PackVisitMark,
 } from '../../utils/councilPack'
 import { formatCloseNeeds } from '../../utils/actionListData'
+import { provisionalOf } from '../../utils/divisionAreaDistinguished'
 import type { VisitStatus } from '../../utils/divisionStatus'
 import {
   CSP_LOST_ELIGIBILITY,
@@ -26,6 +27,10 @@ import {
 } from '../../utils/cspDeadlines'
 import { formatDisplayDate } from '../../utils/dateFormatting'
 import type { ProgramYear } from '../../utils/programYear'
+import {
+  AREA_PROVISIONAL_TOOLTIP,
+  PROVISIONAL_TOOLTIP,
+} from '../../utils/provisionalText'
 
 export interface CouncilPackDocumentProps {
   kind: 'area' | 'division'
@@ -73,6 +78,27 @@ function isoLocal(d: Date): string {
  */
 function visitReports(v: VisitStatus): string {
   return `${v.completed} done · ${v.required} needed ${v.meetsThreshold ? '✓' : '✗'}`
+}
+
+/** " +2 provisional" after a confirmed count; plain text, for paper. */
+function provisionalExtra(x: Parameters<typeof provisionalOf>[0]): string {
+  const n = provisionalOf(x)
+  return n > 0 ? ` +${n} provisional` : ''
+}
+
+/** What "provisional" means, for the pack that prints it: paper has no
+ *  tooltip. Empty when the word is not on the pack. */
+function provisionalKey(pack: CouncilPack): string {
+  const clubs =
+    [pack.recognition, ...pack.areas].some(x => provisionalOf(x) > 0) ||
+    pack.roster.some(r => r.distinguished.includes('(provisional)'))
+  const areas = [
+    pack.recognition.label,
+    ...pack.areas.map(a => a.recognition),
+  ].some(label => label.includes('(Provisional)'))
+  return [clubs && PROVISIONAL_TOOLTIP, areas && AREA_PROVISIONAL_TOOLTIP]
+    .filter(Boolean)
+    .join(' ')
 }
 
 function plural(n: number, word: string): string {
@@ -197,7 +223,7 @@ function Roster({
               <td className="council-pack__nowrap">{r.health}</td>
               <td className="council-pack__num">{r.members ?? '—'}</td>
               <td className="council-pack__num">{r.goals ?? '—'}</td>
-              <td>{r.distinguished}</td>
+              <td className="council-pack__tier">{r.distinguished}</td>
               <td className="council-pack__nowrap">
                 {r.visit ? VISIT_TEXT[r.visit] : '—'}
               </td>
@@ -234,6 +260,7 @@ export const CouncilPackDocument: React.FC<CouncilPackDocumentProps> = ({
     ? formatDisplayDate(pack.visitDeadline)
     : undefined
   const rec = pack.recognition
+  const key = provisionalKey(pack)
   const isDivision = kind === 'division'
   const eyebrow = [
     districtDisplayName(districtId),
@@ -326,7 +353,8 @@ export const CouncilPackDocument: React.FC<CouncilPackDocumentProps> = ({
             <div>
               <dt>Distinguished clubs</dt>
               <dd>
-                {rec.distinguishedClubs} (Distinguished needs{' '}
+                {rec.distinguishedClubs}
+                {provisionalExtra(rec)} (Distinguished needs{' '}
                 {rec.requiredDistinguishedClubs})
               </dd>
             </div>
@@ -375,6 +403,7 @@ export const CouncilPackDocument: React.FC<CouncilPackDocumentProps> = ({
                       </td>
                       <td className="council-pack__num">
                         {a.distinguishedClubs}/{a.requiredDistinguishedClubs}
+                        {provisionalExtra(a)}
                       </td>
                       <td className="council-pack__num">
                         {visitReports(a.visits)}
@@ -390,6 +419,7 @@ export const CouncilPackDocument: React.FC<CouncilPackDocumentProps> = ({
               </table>
             </ScrollRegion>
           )}
+          {key && <p data-testid="council-pack-key">{key}</p>}
         </section>
 
         <section className="council-pack__section" aria-labelledby="cp-close">

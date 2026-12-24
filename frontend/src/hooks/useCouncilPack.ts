@@ -14,6 +14,7 @@ import { useDistrictStatistics } from './useMembershipData'
 import { useDistrictProgramYearControls } from './useDistrictProgramYearControls'
 import { useGlobalFreshness } from './useLatestAsOfDate'
 import { extractDivisionPerformance } from '../utils/extractDivisionPerformance'
+import { applyPipelineDistinguished } from '../utils/divisionAreaDistinguished'
 import { isDistrictSlotPending } from '../utils/districtSlotPending'
 import {
   buildCouncilPack,
@@ -78,7 +79,11 @@ export function useCouncilPack(
     if (!snapshot || !effectiveEndDate) return null
     return buildCouncilPack(
       {
-        divisions: extractDivisionPerformance(snapshot, effectiveEndDate),
+        divisions: applyPipelineDistinguished(
+          extractDivisionPerformance(snapshot, effectiveEndDate),
+          data?.distinguishedCountsByDivision,
+          effectiveEndDate
+        ),
         clubs: data?.allClubs ?? [],
         snapshotDate: effectiveEndDate,
         programYear: programYear.label,

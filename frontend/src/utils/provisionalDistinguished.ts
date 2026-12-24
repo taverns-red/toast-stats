@@ -101,6 +101,30 @@ export function getConfirmedLevel(
   return getConfirmedDistinguishedLevel(goals, renewals, base, programYear)
 }
 
+/** April renewals a level needs: the member minimum, or the growth route
+ *  where it asks for fewer. Undefined when the year had no such level. */
+function renewalsNeeded(
+  club: ClubTrend,
+  level: DistinguishedLevel,
+  programYear?: string
+): number | undefined {
+  const tier = clubTiersForProgramYear(programYear).find(t => t.level === level)
+  if (!tier) return undefined
+  return tier.netGrowthAlternative === undefined ||
+    club.membershipBase === undefined
+    ? tier.members
+    : Math.min(tier.members, club.membershipBase + tier.netGrowthAlternative)
+}
+
+/** April renewals still to come before they alone hold Distinguished. */
+export function aprilRenewalsForDistinguished(
+  club: ClubTrend,
+  programYear?: string
+): number {
+  const needed = renewalsNeeded(club, 'Distinguished', programYear) ?? 0
+  return Math.max(0, needed - (club.aprilRenewals ?? 0))
+}
+
 /**
  * The April renewals a provisional club has against what its level needs,
  * and the lower level they already confirm, if any.
@@ -110,14 +134,8 @@ export function getProvisionalTooltip(
   programYear?: string
 ): string {
   const level = club.distinguishedLevel
-  const tier = clubTiersForProgramYear(programYear).find(t => t.level === level)
-  if (!tier) return ''
-
-  // The member minimum, or the growth route where it asks for fewer.
-  const needed =
-    tier.netGrowthAlternative === undefined || club.membershipBase === undefined
-      ? tier.members
-      : Math.min(tier.members, club.membershipBase + tier.netGrowthAlternative)
+  const needed = renewalsNeeded(club, level, programYear)
+  if (needed === undefined) return ''
   const facts = `April renewals: ${club.aprilRenewals ?? 0} of the ${needed} it needs.`
 
   const confirmed = getConfirmedLevel(club, programYear)

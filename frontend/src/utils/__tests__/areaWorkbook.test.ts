@@ -273,6 +273,7 @@ describe('buildAreaWorkbookRows (#2428)', () => {
               distinguishedLevel: 'Select',
               dcpGoalsTrend: [{ date: DATE, goalsAchieved: 7 }],
               membershipTrend: [{ date: DATE, count: 22 }],
+              aprilRenewals: 22,
             },
           }
         ),
@@ -284,6 +285,76 @@ describe('buildAreaWorkbookRows (#2428)', () => {
     expect(bravo['Missing for Distinguished']).toBe('Achieved')
     expect(bravo['DCP Goals Met']).toBe(7)
     expect(bravo['Members']).toBe(22)
+  })
+
+  it('marks a provisional tier in the tier column (#3645)', () => {
+    const rows = byHeader(
+      buildAreaWorkbookRows(
+        input(
+          {},
+          {
+            '1001': {
+              distinguishedLevel: 'Distinguished',
+              aprilRenewals: 10,
+            },
+          }
+        ),
+        SCOPE
+      )!
+    )
+    const bravo = rows.find(r => r['Club Name'] === 'Bravo Speakers')!
+    expect(bravo['Distinguished']).toBe('Distinguished (provisional)')
+  })
+
+  /* #3645: a club no level is confirmed for is not "Achieved". */
+  it.each([
+    // [renewals, base, what is still needed]
+    [10, 18, '10 April renewals'], // 20 members
+    [12, 10, '1 April renewal'], // net growth of 3
+  ])(
+    'says how many April renewals a provisional club needs (%i on %i)',
+    (aprilRenewals, membershipBase, needed) => {
+      const rows = byHeader(
+        buildAreaWorkbookRows(
+          input(
+            {},
+            {
+              '1001': {
+                distinguishedLevel: 'Distinguished',
+                dcpGoalsTrend: [{ date: DATE, goalsAchieved: 5 }],
+                aprilRenewals,
+                membershipBase,
+              },
+            }
+          ),
+          SCOPE
+        )!
+      )
+      const bravo = rows.find(r => r['Club Name'] === 'Bravo Speakers')!
+      expect(bravo['Missing for Distinguished']).toBe(needed)
+    }
+  )
+
+  it('keeps "Achieved" when only the higher level is provisional', () => {
+    const rows = byHeader(
+      buildAreaWorkbookRows(
+        input(
+          {},
+          {
+            '1001': {
+              distinguishedLevel: 'Select',
+              dcpGoalsTrend: [{ date: DATE, goalsAchieved: 7 }],
+              aprilRenewals: 13,
+              membershipBase: 10,
+            },
+          }
+        ),
+        SCOPE
+      )!
+    )
+    const bravo = rows.find(r => r['Club Name'] === 'Bravo Speakers')!
+    expect(bravo['Distinguished']).toBe('Distinguished, Select (provisional)')
+    expect(bravo['Missing for Distinguished']).toBe('Achieved')
   })
 
   it('says "Not required" for the plan in a year before plans were required', () => {

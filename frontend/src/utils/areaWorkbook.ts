@@ -23,6 +23,12 @@ import {
   type PackClubRow,
 } from './councilPack'
 import { calculateClubProjection } from './dcpProjections'
+import {
+  aprilRenewalsForDistinguished,
+  getConfirmedLevel,
+  isProvisionallyDistinguished,
+} from './provisionalDistinguished'
+import type { ClubTrend } from '../hooks/useDistrictAnalytics'
 import { formatCloseNeeds } from './actionListData'
 import { CSP_LOST_ELIGIBILITY } from './cspDeadlines'
 import {
@@ -89,12 +95,31 @@ function cspCell(
   return row.csp === 'missing' ? 'Not filed' : ''
 }
 
-/** "Achieved", the lost-eligibility fact, or what is still needed. */
+/** April renewals still needed before the club counts at any level; 0 once
+ *  one is confirmed, or when it holds no tier. */
+function awaitingRenewals(
+  club: ClubTrend | undefined,
+  snapshotDate: string,
+  programYear: string
+): number {
+  return club &&
+    isProvisionallyDistinguished(club, snapshotDate) &&
+    getConfirmedLevel(club, programYear) === 'NotDistinguished'
+    ? aprilRenewalsForDistinguished(club, programYear)
+    : 0
+}
+
+/** "Achieved" (confirmed), the lost-eligibility fact, or what is still needed. */
 function missingCell(
   row: PackClubRow,
   due: MissingCspClub | undefined,
+  renewals: number,
   needs: () => string
 ): string {
+  if (renewals > 0) {
+    const n = renewals
+    return `${n} April renewal${n === 1 ? '' : 's'}`
+  }
   if (row.distinguished !== '—') return 'Achieved'
   if (row.csp === 'missing' && due?.cspOverdue) {
     return `Club Success Plan not filed: ${CSP_LOST_ELIGIBILITY}`
@@ -136,7 +161,12 @@ export function buildAreaWorkbookRows(
     const due = dueByClub.get(normalizeClubId(row.clubId))
     const trend = clubById.get(row.clubId)
 
-    const missing = missingCell(row, due, () => {
+    const renewals = awaitingRenewals(
+      trend,
+      input.snapshotDate,
+      input.programYear
+    )
+    const missing = missingCell(row, due, renewals, () => {
       const gap = trend
         ? calculateClubProjection(trend, input.programYear).gapToDistinguished
         : { members: 0, goals: 0 }

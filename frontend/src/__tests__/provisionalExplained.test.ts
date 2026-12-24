@@ -34,6 +34,10 @@ const EXPLAINED: Record<string, [number, string]> = {
     1,
     'accessible name; the visible word is a ProvisionalWord',
   ],
+  'components/councilPack/CouncilPackDocument.tsx': [
+    3,
+    'one printed count, two label checks; the pack prints a key',
+  ],
   'components/clubsColumnMeta.ts': [1, 'column hint that explains it'],
   'components/districtHubTileMeta.ts': [1, 'tooltip text that explains it'],
   'components/map/realign/RealignSandbox.tsx': [
@@ -42,6 +46,7 @@ const EXPLAINED: Record<string, [number, string]> = {
   ],
   'utils/areaProgressText.ts': [2, 'marked; drawn by ProvisionalNarrative'],
   'utils/areaRecognitionBadge.ts': [1, 'drawn through AreaProvisionalText'],
+  'utils/councilPack.ts': [1, 'roster tier; the pack prints a key'],
   'utils/diffAreaDivisionStatus.ts': [1, 'drawn through AreaProvisionalText'],
   'utils/divisionAreaDistinguished.ts': [
     1,

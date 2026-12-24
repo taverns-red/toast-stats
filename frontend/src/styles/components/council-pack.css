@@ -187,6 +187,12 @@
   white-space: nowrap;
 }
 
+/* "Distinguished, Select (provisional)" on one line pushed the last column
+   off the page at 1280 (#3645). */
+.council-pack__table .council-pack__tier {
+  white-space: normal;
+}
+
 .council-pack__table thead th {
   font-weight: 700;
   color: var(--ink-2);
