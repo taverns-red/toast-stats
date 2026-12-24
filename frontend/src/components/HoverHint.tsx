@@ -8,6 +8,7 @@ import React, {
 import { createPortal } from 'react-dom'
 import { useOneTooltip } from '../hooks/useOneTooltip'
 import { useViewportClampedTooltip } from '../hooks/useViewportClampedTooltip'
+import { TOOLTIP_PANEL_CLASSES } from './InfoTooltip'
 import {
   shouldPlaceBelow,
   TOOLTIP_TRIGGER_GAP_PX,
@@ -80,7 +81,7 @@ const HintPanel: React.FC<{
               bottom: viewportHeight - anchor.top + TOOLTIP_TRIGGER_GAP_PX,
             }),
       }}
-      className="fixed tooltip-panel tooltip-panel--centered tooltip-panel--bordered px-3 py-2 text-sm text-left font-normal normal-case tracking-normal text-white bg-gray-900 rounded-lg shadow-lg whitespace-normal w-56 z-(--z-tooltip) leading-relaxed"
+      className={`fixed tooltip-panel--centered ${TOOLTIP_PANEL_CLASSES}`}
     >
       {text}
     </span>,

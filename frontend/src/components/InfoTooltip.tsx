@@ -10,6 +10,10 @@ import { useOneTooltip } from '../hooks/useOneTooltip'
 import { useViewportClampedTooltip } from '../hooks/useViewportClampedTooltip'
 import { clipEdges, shouldPlaceBelow } from '../utils/tooltipViewportShift'
 
+/** The look shared by this tooltip and HoverHint. */
+export const TOOLTIP_PANEL_CLASSES =
+  'tooltip-panel tooltip-panel--bordered px-3 py-2 text-sm text-left font-normal normal-case tracking-normal text-white bg-gray-900 rounded-lg shadow-lg whitespace-normal w-56 z-(--z-tooltip) leading-relaxed'
+
 interface InfoTooltipProps {
   /** What the tooltip is about, e.g. "paid clubs". The trigger is named
    * "About <label>" so a screen reader does not hear "info" six times (#2644). */
@@ -202,7 +206,7 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({
           ref={panelRef}
           style={anchored ? { left: termLeft } : clampStyle}
           data-placement={below ? 'below' : 'above'}
-          className={`absolute ${below ? 'top-full mt-2' : 'bottom-full mb-2'} tooltip-panel ${anchored ? 'max-w-full' : 'tooltip-panel--centered'} tooltip-panel--bordered px-3 py-2 text-sm text-left font-normal normal-case tracking-normal text-white bg-gray-900 rounded-lg shadow-lg whitespace-normal w-56 z-(--z-tooltip) leading-relaxed`}
+          className={`absolute ${below ? 'top-full mt-2' : 'bottom-full mb-2'} ${anchored ? 'max-w-full' : 'tooltip-panel--centered'} ${TOOLTIP_PANEL_CLASSES}`}
         >
           {text}
           {!term && (
