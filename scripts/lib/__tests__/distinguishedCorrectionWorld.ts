@@ -1,6 +1,6 @@
 /**
- * Made-up districts and clubs for the #3650 correction tests. The real
- * pipeline runs on them twice: once with no April renewals (the state #2221
+ * Made-up districts and clubs for the Distinguished correction tests. The real
+ * pipeline runs on them twice: once with no April renewals (the state the old pipeline
  * published) and once with the true renewals (what a correct run produces).
  * The fake bucket holds the first, plus the true raw CSVs.
  */
@@ -272,9 +272,9 @@ function districtCsv(d: DistrictSpec, renewals: boolean): string {
       0,
       c.base,
       april,
-      c.base + april,
+      c.base + c.april,
       0,
-      c.base + april,
+      c.base + c.april,
       '',
       '',
     ])
@@ -457,7 +457,7 @@ export class FakeBucket {
 }
 
 /**
- * The bucket as #2221 left it: the pipeline's output without renewals, the
+ * The bucket as the old pipeline left it: the pipeline's output without renewals, the
  * true raw CSVs, and each rank history holding one other date too.
  */
 export function publishedBucket(

@@ -70,6 +70,7 @@ import {
 } from '@taverns-red/shared-contracts'
 import { programYearForSnapshotDate } from './ceoReportSnapshotDates.js'
 import { canonicalDistrictId } from '../../packages/analytics-core/src/rollup/globalRollup.js'
+import { computeSnapshotDistinguishedCounts } from '../../packages/analytics-core/src/analytics/distinguishedCounts.js'
 import {
   ANCHOR_DISTRICT,
   checkDistrictSnapshotIndex,
@@ -1076,6 +1077,36 @@ export function checkRollupsMatchRankings(
     }
   }
   return null
+}
+
+/** Whether the rankings list districts and every one shows 0 Distinguished. */
+export function rankingsShowNoDistinguished(rankings: unknown): boolean {
+  const rows = (rankings as { rankings?: unknown } | null)?.rankings
+  return (
+    Array.isArray(rows) &&
+    rows.length > 0 &&
+    rows.every(
+      r => (r as { distinguishedClubs?: unknown })?.distinguishedClubs === 0
+    )
+  )
+}
+
+/**
+ * Clubs a stored district snapshot confirms by the rankings' own rule (April
+ * renewals). Throws when the file carries no club list.
+ */
+export function confirmedInDistrictFile(value: unknown, date: string): number {
+  const clubs = (value as { data?: { clubs?: unknown } } | null)?.data?.clubs
+  if (!Array.isArray(clubs)) throw new Error('no club list')
+  return computeSnapshotDistinguishedCounts(
+    {
+      clubs: clubs as Parameters<
+        typeof computeSnapshotDistinguishedCounts
+      >[0]['clubs'],
+      snapshotDate: date,
+    },
+    'april-renewals'
+  ).district.confirmed
 }
 
 /** Served under its own date, with that LOGICAL date's program year. */

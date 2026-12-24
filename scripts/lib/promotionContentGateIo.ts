@@ -18,6 +18,8 @@ import {
   SNAPSHOT_INDEX_PATH,
   checkLatestAgreesWithIndex,
   checkRollupsMatchRankings,
+  confirmedInDistrictFile,
+  rankingsShowNoDistinguished,
   clubHistoryShardKeys,
   checkObject,
   decodeStoredObject,
@@ -402,6 +404,46 @@ async function readContext(
 }
 
 /**
+ * For rankings that show 0 everywhere: null when no staged club row confirms
+ * either, else the reason to hold. Undefined when the rule does not apply.
+ */
+async function checkNoneConfirmed(
+  staging: GateBucket,
+  meta: Map<string, GcsObjectMeta>,
+  date: string
+): Promise<string | null | undefined> {
+  const read = async (name: string) =>
+    decodeStoredObject(
+      await readStored(staging, name, meta.get(name)!.contentEncoding)
+    )
+  const prefix = `snapshots/${date}/district_`
+  const districts = [...meta.keys()].filter(
+    name =>
+      name.startsWith(prefix) &&
+      /^[A-Za-z0-9]+\.json$/.test(name.slice(prefix.length))
+  )
+  try {
+    const rankings = await read(`snapshots/${date}/all-districts-rankings.json`)
+    // Unreadable rankings are that file's own failure.
+    if (!rankings.ok || !rankingsShowNoDistinguished(rankings.value)) {
+      return undefined
+    }
+    const failures = await mapLimit(districts, CONCURRENCY, async name => {
+      const file = await read(name)
+      if (!file.ok) return `${name} cannot be read (${file.reason})`
+      const confirmed = confirmedInDistrictFile(file.value, date)
+      return confirmed > 0
+        ? `every district shows 0 Distinguished clubs, but ${name} has ${confirmed} confirmed`
+        : null
+    })
+    return failures.find(f => f !== null) ?? null
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    return `cannot confirm the zero counts: ${message}`
+  }
+}
+
+/**
  * List, diff, plan, read and decide. Throws on listing errors.
  *
  * With `manifest` (the run manifest, #1762) every object the run wrote
@@ -610,6 +652,22 @@ export async function runContentGate(
         path: pair,
         kind: 'cross-check',
         failure: `read failed: ${message}`,
+      })
+    }
+  }
+
+  // An all-zero rankings file against the same date's club rows
+  // (promotionContentGateConfirmedZero.test.ts). Early in a program year all
+  // zeros is right, so the clubs decide. Unreadable club rows hold the date.
+  for (const date of [...pairDates].sort()) {
+    const rankingsPath = `snapshots/${date}/all-districts-rankings.json`
+    if (!stagingMeta.has(rankingsPath)) continue
+    const failure = await checkNoneConfirmed(staging, stagingMeta, date)
+    if (failure !== undefined) {
+      results.push({
+        path: `${rankingsPath} ↔ district club rows`,
+        kind: 'cross-check',
+        failure,
       })
     }
   }

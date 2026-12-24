@@ -1,0 +1,220 @@
+# Recount confirmed Distinguished clubs for the dates that publish 0
+# everywhere (scripts/lib/distinguishedCorrection.ts). Manual, staging only;
+# promotion to prod is separate. A dry run unless dry_run=false AND confirm is
+# the phrase; main only; in the data-pipeline group, joined only after a check
+# that no run is waiting. Pinned by distinguishedCorrectionWorkflow.test.ts.
+
+name: Correct Distinguished
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: 'First listed date (YYYY-MM-DD); empty for the earliest'
+        required: false
+        type: string
+        default: ''
+      to:
+        description: 'Last listed date (YYYY-MM-DD); empty for the latest'
+        required: false
+        type: string
+        default: ''
+      dry_run:
+        description: 'Dry run: report what would change, write nothing'
+        required: true
+        type: boolean
+        default: true
+      confirm:
+        description: 'To write (dry_run off), type exactly: correct distinguished in staging'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  # A group keeps one waiting run, so joining it while a daily run waits would
+  # cancel the daily. This job is outside the group.
+  preflight:
+    name: 'check no data-pipeline run is waiting (#3650)'
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: read
+    timeout-minutes: 5
+    steps:
+      - name: Refuse while a data-pipeline run is queued or in progress
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BUSY=$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow data-pipeline.yml --limit 100 --json status --jq '[.[] | select(.status != "completed")] | length')
+          if [ "${BUSY}" != "0" ]; then
+            echo "::error title=Correct Distinguished::a data-pipeline run is queued or in progress (${BUSY:-unknown}); start this again after it finishes"
+            exit 1
+          fi
+
+  correct:
+    name: 'correct confirmed Distinguished counts in staging (#3650)'
+    needs: preflight
+    runs-on: ubuntu-26.04
+    concurrency:
+      group: data-pipeline
+      cancel-in-progress: false
+    # No environment: it would change the OIDC subject the pipeline
+    # identity's binding admits.
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    timeout-minutes: 300
+
+    steps:
+      # Dispatches and re-runs must come from an allowed actor; first-attempt
+      # automatic runs pass. Pinned by prodWorkflowActorGuard.test.ts.
+      - name: Guard manual and re-run starts by actor
+        id: actor
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [ "${EVENT_NAME}" != "workflow_dispatch" ] && [ "${RUN_ATTEMPT}" = "1" ]; then
+            exit 0
+          fi
+          case "${TRIGGERING_ACTOR}" in
+            rservant) exit 0 ;;
+          esac
+          echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
+          exit 1
+
+      - name: Refuse any ref but main
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "${REF}" != "refs/heads/main" ]; then
+            echo "::error title=Correct Distinguished::dispatch from main; the pipeline identity's binding admits no other ref"
+            exit 1
+          fi
+
+      # Decided once, before sign-in. A boolean input reaches the shell as
+      # the string true/false.
+      - name: Decide dry run or write
+        id: mode
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "${DRY_RUN}" = "false" ]; then
+            if [ "${CONFIRM}" != "correct distinguished in staging" ]; then
+              echo "::error title=Correct Distinguished::dry_run is off but confirm is not the phrase; nothing was done"
+              exit 1
+            fi
+            echo "write=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "write=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Again here: "re-run failed jobs" skips a job that passed.
+      - name: Refuse while a data-pipeline run is queued or in progress
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BUSY=$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow data-pipeline.yml --limit 100 --json status --jq '[.[] | select(.status != "completed")] | length')
+          if [ "${BUSY}" != "0" ]; then
+            echo "::error title=Correct Distinguished::a data-pipeline run is queued or in progress (${BUSY:-unknown}); start this again after it finishes"
+            exit 1
+          fi
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The transform resolves both workspace packages to their built dist/ (R2).
+      - name: Build shared contracts and analytics core
+        run: |
+          npm run build:shared-contracts
+          npm run build:analytics-core
+
+      # An empty pipeline variable must fail here, before auth: the auth action
+      # given no service account would fall back to direct workload identity.
+      - name: Require the pipeline identity variable
+        env:
+          PIPELINE_SA: ${{ vars.GCP_PIPELINE_SA }}
+        run: |
+          if [ -z "${PIPELINE_SA}" ]; then
+            echo "::error title=Missing variable::the repository variable GCP_PIPELINE_SA is empty"
+            exit 1
+          fi
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_PIPELINE_SA }}
+
+      - name: Correct the listed dates
+        id: correct
+        env:
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+          WRITE: ${{ steps.mode.outputs.write }}
+        run: |
+          ARGS=(--from "${FROM}" --to "${TO}" --out-dir "${RUNNER_TEMP}/correct-distinguished")
+          if [ "${WRITE}" = "true" ]; then
+            ARGS+=(--execute --confirm "correct distinguished in staging")
+          fi
+          npx tsx scripts/correct-distinguished.ts "${ARGS[@]}" > /dev/null
+
+      - name: Write the step summary
+        if: ${{ (!cancelled() && (steps.correct.outcome == 'success' || steps.correct.outcome == 'failure')) && steps.actor.outcome == 'success' }}
+        run: |
+          OUT="${RUNNER_TEMP}/correct-distinguished"
+          if [ -f "${OUT}/correct-distinguished.md" ]; then
+            cat "${OUT}/correct-distinguished.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The correction wrote no summary; see the Correct the listed dates step." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Set up Cloud SDK
+        if: >-
+          !cancelled()
+          && steps.mode.outputs.write == 'true'
+          && (steps.correct.outcome == 'success' || steps.correct.outcome == 'failure')
+          && steps.actor.outcome == 'success'
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        with:
+          # Exact pin, as in data-pipeline.yml (setupGcloudPin.test.ts).
+          version: '588.0.0'
+
+      # After any writing run that reached the tool, even a partial one.
+      - name: Purge the staging CDN edge
+        if: >-
+          !cancelled()
+          && steps.mode.outputs.write == 'true'
+          && (steps.correct.outcome == 'success' || steps.correct.outcome == 'failure')
+          && steps.actor.outcome == 'success'
+        run: |
+          gcloud version
+          gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-staging-url-map --path '/*'
+          echo "Purged the staging Cloud CDN edge (toast-stats-cdn-staging-url-map, path /*)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report
+        if: ${{ (!cancelled() && (steps.correct.outcome == 'success' || steps.correct.outcome == 'failure')) && steps.actor.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: correct-distinguished-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/correct-distinguished/correct-distinguished.json
+            ${{ runner.temp }}/correct-distinguished/correct-distinguished.md
+          if-no-files-found: warn
+          retention-days: 90
