@@ -199,3 +199,43 @@ describe('provisional clubs in the printed roster (#3645)', () => {
     expect(tier('Club 345678')).toBe('Distinguished')
   })
 })
+
+/* Paper has no tooltip: the pack that prints "provisional" says what it means. */
+describe('the printed key to "provisional" (#3645)', () => {
+  const CLUB_KEY =
+    'A provisional club is not fully Distinguished yet. It meets every requirement except the April renewals.'
+  const AREA_KEY =
+    'A provisional area is not confirmed, because a round of club visits is not finished yet.'
+  const keys = () => screen.queryByTestId('council-pack-key')?.textContent ?? ''
+
+  it('explains provisional clubs when the counts show them', () => {
+    publish(0, 2)
+    areaPack()
+    expect(keys()).toBe(CLUB_KEY)
+  })
+
+  it('explains provisional clubs when only the roster shows one', () => {
+    published.clubs = [analyticsClub('123456', 'Distinguished', 5, 18, 10)]
+    publish(0, 0)
+    areaPack()
+    expect(keys()).toBe(CLUB_KEY)
+  })
+
+  it.each([
+    ['area', areaPack],
+    ['division', divisionPack],
+  ])('explains a provisional area status on the %s pack', (_, pack) => {
+    publish(2, 0)
+    pack()
+    expect(screen.getByTestId('council-pack').textContent).toContain(
+      '(Provisional)'
+    )
+    expect(keys()).toBe(AREA_KEY)
+  })
+
+  it('prints no key when the word is not on the pack', () => {
+    publish(0, 0)
+    areaPack()
+    expect(screen.queryByTestId('council-pack-key')).toBeNull()
+  })
+})
