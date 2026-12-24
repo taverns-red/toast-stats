@@ -52,6 +52,28 @@ const at = (name: string) => {
 const named = (name: string) => steps[at(name)]!
 const AUTH = 'Authenticate to GCP'
 
+/** Every workflow with a workflow or job level group of `data-pipeline`. */
+function groupWorkflows(): string[] {
+  const dir = path.join(process.cwd(), '.github/workflows')
+  type Group = string | { group?: string } | undefined
+  const joins = (c: Group) =>
+    /(^|')data-pipeline($|')/.test(typeof c === 'string' ? c : (c?.group ?? ''))
+  return fs
+    .readdirSync(dir)
+    .filter(file => /\.ya?ml$/.test(file))
+    .filter(file => {
+      const w = parse(fs.readFileSync(path.join(dir, file), 'utf-8')) as {
+        concurrency?: Group
+        jobs?: Record<string, { concurrency?: Group }>
+      }
+      return (
+        joins(w.concurrency) ||
+        Object.values(w.jobs ?? {}).some(j => joins(j.concurrency))
+      )
+    })
+    .sort()
+}
+
 const stubs = fs.mkdtempSync(path.join(os.tmpdir(), '3650-stubs-'))
 afterAll(() => fs.rmSync(stubs, { recursive: true, force: true }))
 
@@ -87,6 +109,63 @@ describe('distinguished-promotion.yml (#3650)', () => {
     expect(preflight.steps.map(s => s.name)).toEqual([check])
     expect(named(check).run).toBe(preflight.steps[0]!.run)
     expect(at(check)).toBeLessThan(at(AUTH))
+  })
+
+  // Joining a group cancels any other run waiting in it, so the check has to
+  // know every workflow of the group, not only the daily.
+  describe('the queue check', () => {
+    const script = () => wf.jobs['preflight']!.steps[0]!.run!
+    const asked = path.join(stubs, 'asked')
+
+    /** Run the check with `gh` answering `ids` for one workflow. */
+    function check(busy = '', ids = '', ghStatus = 0) {
+      fs.writeFileSync(asked, '')
+      writeStubExecutable(
+        path.join(stubs, 'gh'),
+        [
+          'for a in "$@"; do [ "$p" = --workflow ] && w="$a"; p="$a"; done',
+          'echo "$w" >> "$ASKED"',
+          '[ "$w" = "$BUSY" ] && printf "%s\\n" $IDS',
+          `exit ${ghStatus}`,
+          '',
+        ].join('\n')
+      )
+      return spawnSync('bash', ['-e', '-c', script()], {
+        env: {
+          PATH: `${stubs}:${process.env['PATH']}`,
+          GITHUB_REPOSITORY: 'o/r',
+          GITHUB_RUN_ID: '555',
+          ASKED: asked,
+          BUSY: busy,
+          IDS: ids,
+        },
+        encoding: 'utf8',
+      }).status
+    }
+
+    it('lets a start through when nothing of the group is running', () => {
+      expect(check()).toBe(0)
+    })
+
+    it.each(groupWorkflows())('refuses while %s has a run', file => {
+      expect(check(file, '556')).toBe(1)
+    })
+
+    it('asks about exactly the workflows of the data-pipeline group', () => {
+      check()
+      expect(fs.readFileSync(asked, 'utf8').trim().split('\n').sort()).toEqual(
+        groupWorkflows()
+      )
+    })
+
+    it('does not count this run', () => {
+      expect(check('distinguished-promotion.yml', '555')).toBe(0)
+      expect(check('distinguished-promotion.yml', '555 556')).toBe(1)
+    })
+
+    it('fails when the runs cannot be listed', () => {
+      expect(check('', '', 1)).not.toBe(0)
+    })
   })
 
   it('uses the pipeline identity with no new permission', () => {
