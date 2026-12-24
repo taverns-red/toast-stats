@@ -77,6 +77,14 @@ const LEVEL_THRESHOLDS: Record<string, { members: number; growth?: number }> = {
   Distinguished: { members: 20, growth: 3 },
 }
 
+/** April renewals still needed to hold Distinguished on renewals alone: the
+ *  member count, or the net growth, whichever is closer. */
+export function aprilRenewalsForDistinguished(club: ClubTrend): number {
+  const { members, growth } = LEVEL_THRESHOLDS['Distinguished']!
+  const target = Math.min(members, (club.membershipBase ?? 0) + growth!)
+  return Math.max(0, target - (club.aprilRenewals ?? 0))
+}
+
 /**
  * Get the confirmed Distinguished level using only April renewals
  * as the membership count. Returns the highest level achievable
