@@ -241,10 +241,11 @@ describe('distinguished-promotion.yml (#3650)', () => {
     ['write', '21', 0],
     ['write', '22', 1],
     ['write', '05', 1],
-    ['promote', '23', 0],
-    ['promote', '00', 0],
-    // A promote that fails must leave time to start restore-production,
-    // which starts until 02:59.
+    // Ends at 22:59 every night, so that a failed promote leaves hours to
+    // start restore-production, the spring clock change included.
+    ['promote', '22', 0],
+    ['promote', '23', 1],
+    ['promote', '00', 1],
     ['promote', '01', 1],
     ['promote', '02', 1],
     ['promote', '03', 1],
@@ -322,16 +323,49 @@ describe('distinguished-promotion.yml (#3650)', () => {
       expect(step.if).toContain(part)
     }
     expect(at(name)).toBe(steps.length - 1)
-    const summary = path.join(stubs, 'summary')
-    const out = spawnSync('bash', ['-euo', 'pipefail', '-c', step.run!], {
-      env: { GITHUB_RUN_ID: '777', GITHUB_STEP_SUMMARY: summary },
-      encoding: 'utf8',
-    })
-    for (const text of [out.stdout, fs.readFileSync(summary, 'utf8')]) {
-      expect(text).toContain('restore-production with promote_run_id 777')
-      expect(text).toContain('before the next daily run')
-      expect(text).toContain('Do not run restore-staging')
+    const said = (PROMOTE: string, VERIFIED: string) => {
+      const summary = path.join(stubs, `summary-${PROMOTE}-${VERIFIED}`)
+      const out = spawnSync('bash', ['-e', '-c', step.run!], {
+        env: {
+          GITHUB_RUN_ID: '777',
+          GITHUB_STEP_SUMMARY: summary,
+          PROMOTE,
+          VERIFIED,
+        },
+        encoding: 'utf8',
+      })
+      expect(out.status).toBe(0)
+      return [out.stdout, fs.readFileSync(summary, 'utf8')]
     }
+    for (const [promote, verified] of [
+      ['failure', 'skipped'],
+      ['cancelled', 'skipped'],
+      ['success', 'failure'],
+      ['success', 'cancelled'],
+      ['success', 'skipped'],
+    ]) {
+      for (const text of said(promote!, verified!)) {
+        expect(text).toContain('restore-production with promote_run_id 777')
+        expect(text).toContain('before the next daily run')
+        expect(text).toContain('Do not run restore-staging')
+      }
+    }
+    // Only a step after the check of production failed: the purge.
+    for (const text of said('success', 'success')) {
+      expect(text).toContain('The promotion is good')
+      expect(text).toContain('do not undo it')
+      expect(text).toContain(
+        "gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*'"
+      )
+      expect(text).not.toContain('restore-production')
+    }
+    expect(step.env).toEqual({
+      PROMOTE: '${{ steps.promote.outcome }}',
+      VERIFIED: '${{ steps.verifyproduction.outcome }}',
+    })
+    expect(named('Check production holds the promoted files').id).toBe(
+      'verifyproduction'
+    )
   })
 
   it('purges the edge after anything that wrote, even part way', () => {
@@ -493,5 +527,31 @@ describe('distinguished-promotion.yml steps, run (#3650)', () => {
   // The window for starting a step assumes a job ends within this.
   it('ends a promotion job after 90 minutes', () => {
     expect(job['timeout-minutes']).toBe(90)
+  })
+})
+
+// What the gate tests in distinguishedPromotion.test.ts show, in the owner's
+// words.
+describe('the runbook of the Distinguished correction (#3650)', () => {
+  const runbook = fs.readFileSync(
+    path.join(process.cwd(), 'docs/runbooks/data-restore.md'),
+    'utf-8'
+  )
+  const start = runbook.indexOf('## Distinguished correction (#3650)')
+  const section = runbook.slice(start, runbook.indexOf('\n## ', start + 3))
+
+  it.each([
+    ['the window that ends at 22:59', '06:00 to 22:59'],
+    ['the best time', 'outside a month-end close'],
+    ['a held date production lacks', '-f mode=rebuild -f dates=<held date>'],
+    ['a held date during a close', '-f mode=daily'],
+    ['a held date after a close', '-f allow_value_changes=true'],
+    ['no rewrite meanwhile', 'Do not rebuild, rescrape or prune'],
+    ['the way out by generation', '--soft-deleted'],
+    ['the way out from the backup', 'prod-backup-a1/'],
+    ['a purge that failed alone', 'purge again'],
+    ['rank histories left in place', 'wait for the next daily'],
+  ])('states %s', (_what, text) => {
+    expect(section).toContain(text)
   })
 })
