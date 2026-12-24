@@ -11,6 +11,10 @@ import { isDeepStrictEqual } from 'node:util'
 import { gzipSync } from 'node:zlib'
 import { validateAllDistrictsRankings } from '@taverns-red/shared-contracts'
 import {
+  digestDate,
+  valueDigest,
+} from '../../packages/collector-cli/src/services/SnapshotValueDiff.js'
+import {
   CORRECTION_DATES,
   EXCLUDED_DATES,
 } from './distinguishedCorrectionDates.js'
@@ -21,6 +25,11 @@ import {
   type FieldCounts,
 } from './distinguishedFields.js'
 import { Drift, patchDependent } from './distinguishedPatch.js'
+import {
+  fileDigest,
+  statusChanges,
+  type StatusChange,
+} from './distinguishedReview.js'
 import {
   CONCURRENCY,
   Refusal,
@@ -88,6 +97,18 @@ export interface DateReport {
   files?: FamilyCounts
   /** Changed field names with how many values change in each. */
   fields?: FieldCounts
+  /** Each ranked district's confirmed count, [before, after]. */
+  confirmedByDistrict?: Record<string, [number, number]>
+  statusChanges?: StatusChange[]
+  /** The value gate's digest of the date's rankings. */
+  valueDigest?: { before: string; after: string }
+  /** sha256 of each dated file's served bytes, by object name. */
+  datedFiles?: Record<string, { before: string; after: string }>
+  /**
+   * sha256 of this date's point [before, after] in each rank history: the
+   * whole file also changes when a daily adds a date.
+   */
+  historyChanges?: Record<string, string>
 }
 
 export interface CorrectionResult {
@@ -123,16 +144,20 @@ export function assertWritable(name: string, dates: readonly string[]): void {
   throw new Error(`refused to write ${name}: not a file of this correction`)
 }
 
-interface Pending {
+export interface Pending {
   name: string
+  /** As stored. */
   bytes: Buffer
   meta: StoredObjectMeta
+  /** sha256 of the served (uncompressed) bytes, before and after. */
+  before: string
+  after: string
 }
 
 /** The one place an object is written. */
 export async function guardedWrite(
   io: CorrectionIo,
-  pending: Pending,
+  pending: Pick<Pending, 'name' | 'bytes' | 'meta'>,
   dates: readonly string[]
 ): Promise<void> {
   assertWritable(pending.name, dates)
@@ -159,8 +184,8 @@ const USAGE =
   '[--to YYYY-MM-DD] [--bucket staging] [--control]'
 
 export const WRITES_BLOCKED =
-  'writing is blocked (#3650): corrected files have no promotion path yet, ' +
-  'and staging files that no daily run wrote would hold every promotion'
+  'writing is blocked here (#3650): only the promotion path writes, from a ' +
+  'reviewed report (distinguished-promotion.yml)'
 
 export function parseCorrectionArgs(
   argv: readonly string[]
@@ -211,16 +236,26 @@ export function parseCorrectionArgs(
 // ── One date ─────────────────────────────────────────────────────────────
 
 function encode<T>(doc: Doc<T>, value: T): Pending {
-  let bytes = Buffer.from(serialize(value, doc.format), 'utf-8')
+  const served = serialize(value, doc.format)
+  let bytes = Buffer.from(served, 'utf-8')
   for (let i = 0; i < doc.layers; i++) {
     bytes = gzipSync(bytes, { level: doc.level })
   }
-  return { name: doc.meta.name, bytes, meta: doc.meta }
+  return {
+    name: doc.meta.name,
+    bytes,
+    meta: doc.meta,
+    // load() refuses a file that serialize() cannot reproduce.
+    before: fileDigest(serialize(doc.value, doc.format)),
+    after: fileDigest(served),
+  }
 }
 
 interface RankHistoryDoc {
   doc: Doc<HistoryFile>
   value: HistoryFile
+  /** digest of [published, patched] point, on the date that changes it. */
+  change?: string
 }
 
 interface Plan {
@@ -282,10 +317,10 @@ async function planAwards(
   old: Rankings,
   next: Rankings,
   fields: FieldCounts
-): Promise<Pending[]> {
+): Promise<{ pending: Pending[]; statuses: StatusChange[] }> {
   const name = `snapshots/${date}/competitive-awards.json`
   const meta = await find(io, name)
-  if (meta === null) return []
+  if (meta === null) return { pending: [], statuses: [] }
   const doc = await load<AwardsFile>(io, meta)
   const published = doc.value
   const before = awardsFrom(published, date, old)
@@ -323,9 +358,10 @@ async function planAwards(
       ),
     }
   }
-  if (isDeepStrictEqual(value, published)) return []
+  const statuses = statusChanges(published, value)
+  if (isDeepStrictEqual(value, published)) return { pending: [], statuses }
   countChanges(published, value, '', fields)
-  return [encode(doc, value)]
+  return { pending: [encode(doc, value)], statuses }
 }
 
 async function planTotals(
@@ -390,7 +426,11 @@ async function planHistories(
     countChanges(point, patched, 'rank-history', fields)
     const history = [...held.value.history]
     history[at] = patched
-    out.set(name, { doc: held.doc, value: { ...held.value, history } })
+    out.set(name, {
+      doc: held.doc,
+      value: { ...held.value, history },
+      change: sha256([point, patched]),
+    })
   })
   return out
 }
@@ -451,7 +491,8 @@ async function planDate(
     )
   }
   const rankings = isDeepStrictEqual(next, old) ? null : encode(doc, next)
-  const derived = [...targets, ...awards, ...totals]
+  const derived = [...targets, ...awards.pending, ...totals]
+  const changedFiles = rankings ? [...derived, rankings] : derived
   return {
     derived,
     rankings,
@@ -470,10 +511,27 @@ async function planDate(
         rankings: rankings ? 1 : 0,
         rankHistory: histories.size,
         performanceTargets: targets.length,
-        competitiveAwards: awards.length,
+        competitiveAwards: awards.pending.length,
         globalTotals: totals.length,
       },
       fields,
+      confirmedByDistrict: Object.fromEntries(
+        old.rankings.map(r => [
+          r.districtId,
+          [r.distinguishedClubs, counted.counts.get(r.districtId)!],
+        ])
+      ),
+      statusChanges: awards.statuses,
+      valueDigest: {
+        before: valueDigest(digestDate(date, old)),
+        after: valueDigest(digestDate(date, next)),
+      },
+      datedFiles: Object.fromEntries(
+        changedFiles.map(p => [p.name, { before: p.before, after: p.after }])
+      ),
+      historyChanges: Object.fromEntries(
+        [...histories].map(([name, h]) => [name, h.change!])
+      ),
     },
   }
 }
@@ -521,6 +579,15 @@ function markdownFor(
     dates.some(d => d.reason?.startsWith('unexpected fields'))
       ? 'Some dates would change unexpected fields; see their notes.'
       : 'Nothing outside the expected fields differs.',
+    '',
+    '### Status changes',
+    '',
+    ...dates.flatMap(d =>
+      (d.statusChanges ?? []).map(
+        c =>
+          `- ${d.date} district ${c.districtId} ${c.field}: ${c.from} -> ${c.to}`
+      )
+    ),
   ]
   if (writeFailures.length > 0) {
     lines.push('', 'Writes that failed:', ...writeFailures.map(w => `- ${w}`))
@@ -536,6 +603,14 @@ export async function runDistinguishedCorrection(
     log: (line: string) => void
     /** Called after each date, so a stopped run still leaves a report. */
     onProgress?: (partial: CorrectionResult) => Promise<void>
+    /**
+     * Called once, with everything about to be written and before any of it
+     * is. A throw writes nothing.
+     */
+    approve?: (planned: {
+      result: CorrectionResult
+      files: Pending[]
+    }) => Promise<void>
   }
 ): Promise<CorrectionResult> {
   assertStaging(io)
@@ -592,6 +667,19 @@ export async function runDistinguishedCorrection(
   }
 
   if (!opts.dryRun) {
+    const derived = plans.flatMap(p => p.derived)
+    const historyFiles = [...changedHistories].map(name => {
+      const held = histories.get(name)!
+      return encode(held.doc, held.value)
+    })
+    await opts.approve?.({
+      result: result(),
+      files: [
+        ...derived,
+        ...historyFiles,
+        ...plans.flatMap(p => (p.rankings ? [p.rankings] : [])),
+      ],
+    })
     const write = async (p: Pending): Promise<boolean> => {
       try {
         await guardedWrite(io, p, opts.dates)
@@ -601,15 +689,8 @@ export async function runDistinguishedCorrection(
         return false
       }
     }
-    await pool(
-      plans.flatMap(p => p.derived),
-      CONCURRENCY,
-      write
-    )
-    await pool([...changedHistories], CONCURRENCY, name => {
-      const held = histories.get(name)!
-      return write(encode(held.doc, held.value))
-    })
+    await pool(derived, CONCURRENCY, write)
+    await pool(historyFiles, CONCURRENCY, write)
     const stopped = writeFailures.length > 0
     for (const plan of plans) {
       if (plan.report.status !== 'planned') continue

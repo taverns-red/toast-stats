@@ -1904,6 +1904,10 @@ export function createCLI(): Command {
       '--closing-auto-allow-dates <file>',
       "Newline-separated snapshot dates this run wrote (run manifest); CPAA auto-allows only these, so another run's unpromoted dates hold for review (#2040)"
     )
+    .option(
+      '--reviewed-changes <file>',
+      'Promote exactly the changes listed in this JSON file, and nothing else (#3650)'
+    )
     .option('-v, --verbose', 'Enable detailed logging output', false)
     .action(
       async (options: {
@@ -1913,9 +1917,10 @@ export function createCLI(): Command {
         closingAutoAllow: boolean
         hashEqualDates?: string
         closingAutoAllowDates?: string
+        reviewedChanges?: string
         verbose: boolean
       }) => {
-        const { runValueDiff, readDateList } =
+        const { runValueDiff, readDateList, readReviewedChanges } =
           await import('./services/SnapshotValueDiffLoader.js')
 
         let result
@@ -1931,6 +1936,9 @@ export function createCLI(): Command {
             // An unreadable list throws → fail closed below.
             hashEqualDates: options.hashEqualDates
               ? readDateList(options.hashEqualDates)
+              : undefined,
+            reviewedChanges: options.reviewedChanges
+              ? readReviewedChanges(options.reviewedChanges)
               : undefined,
           })
         } catch (err) {

@@ -1118,6 +1118,56 @@ above. Check the manifest first:
 gcloud storage cat gs://toast-stats-raw-csv-offsite/raw-csv-manifests/<date>.json | jq '.objectCount, .totalBytes'
 ```
 
+## Distinguished correction (#3650)
+
+`distinguished-promotion.yml` writes the corrected counts to staging and promotes them. It does one step per run, and the owner starts each run. Each run needs a `confirm` phrase.
+
+A write leaves staging ahead of production. The value gate then holds every promotion, the daily's included, until you promote the write or run `restore-staging`. Do both steps in the same sitting.
+
+| Step                 | Start between (Toronto) | Inputs                                           |
+| -------------------- | ----------------------- | ------------------------------------------------ |
+| `write`              | 06:00 to 21:59          | `report_run_id`, `report_sha256`                 |
+| `promote`            | 06:00 to 02:59          | `report_run_id`, `report_sha256`, `write_run_id` |
+| `restore-staging`    | 06:00 to 02:59          | `write_run_id`                                   |
+| `restore-production` | 06:00 to 02:59          | `promote_run_id`                                 |
+
+A run also refuses while a data-pipeline run is queued or in progress.
+
+1. Run `Correct Distinguished` on main with `from` and `to` empty. Review its report. The step summary shows the sha256 of `correct-distinguished.json`.
+2. Write:
+
+```bash
+gh workflow run distinguished-promotion.yml --ref main -f step=write -f report_run_id=<dry run id> -f report_sha256=<sha256> -f confirm="write corrected counts to staging"
+```
+
+3. Promote:
+
+```bash
+gh workflow run distinguished-promotion.yml --ref main -f step=promote -f report_run_id=<dry run id> -f report_sha256=<sha256> -f write_run_id=<write run id> -f confirm="promote corrected counts to production"
+```
+
+The promote run backs up production to `gs://toast-stats-data-staging/runs/<promote run id>/prod-backup-a<attempt>/`. The run-manifest prune deletes it after 90 days. Production soft delete keeps the replaced files for 30 days.
+
+**If the write stops part way**, run `restore-staging` with that run's id, then write again.
+
+**If promotion is refused**, nothing was written to production. Fix the cause and promote again, or run `restore-staging` before the next daily:
+
+```bash
+gh workflow run distinguished-promotion.yml --ref main -f step=restore-staging -f write_run_id=<write run id> -f confirm="restore staging from production"
+```
+
+**If a daily ran in between**, it was held, so its date is in staging and not in production. `restore-staging` does not remove that date. Run the dry run again, then handle the date as in "Staging after a restore (#2540)". A rank history that the daily rebuilt no longer matches the report, so promotion is refused until you restore and write again.
+
+**To undo a promotion:**
+
+```bash
+gh workflow run distinguished-promotion.yml --ref main -f step=restore-production -f promote_run_id=<promote run id> -f confirm="restore production from the backup"
+```
+
+It restores production from the first attempt's backup, then puts staging back. It leaves a rank history that a later daily rebuilt, and lists it. The next daily rebuilds it from the restored rankings. If any other file changed since the promotion, it restores nothing.
+
+The 81 dates have no `revisions/` copies, so none need handling.
+
 ## Open questions
 
 - ~~Is a staging `_archive/` copy enough as the backup, or a dedicated

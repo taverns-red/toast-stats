@@ -120,6 +120,7 @@ export const EXPECTED: Record<string, string> = {
   'location-rewrite.yml::rewrite': PIPELINE,
   'street-rewrite.yml::rewrite': PIPELINE,
   'correct-distinguished.yml::correct': DATA_READER,
+  'distinguished-promotion.yml::promotion': PIPELINE,
   'pr-preview-cleanup.yml::cleanup': PREVIEW,
   'raw-csv-restore-drill.yml::drill': RESTORE_DRILL,
   'pr-preview.yml::preview': PREVIEW,

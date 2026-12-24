@@ -403,7 +403,8 @@ export class FakeBucket {
   text(name: string): string {
     const o = this.objects.get(name)
     if (!o) throw new Error(`no object ${name}`)
-    return gunzipSync(o.bytes).toString('utf-8')
+    // The run manifest and backup index are stored uncompressed.
+    return plain(o.bytes).toString('utf-8')
   }
 
   json<T = Record<string, unknown>>(name: string): T {
