@@ -5,14 +5,17 @@
  */
 import { useQueries, useQuery } from '@tanstack/react-query'
 import type { DistrictReportsDataset } from '@taverns-red/shared-contracts'
-import { fetchCdnClubEducation, fetchCdnDistrictReports } from '../services/cdn'
+import {
+  fetchCdnClubEducation,
+  fetchCdnDistrictReportsOrThrow,
+} from '../services/cdn'
 import type { SnapshotDate } from '../types/snapshotDate'
-import { reportDateWithin } from '../utils/clubEducationYears'
+import { reportDateWithin, type ReportDate } from '../utils/clubEducationYears'
 
 export interface MonthReport {
   reports: DistrictReportsDataset
-  /** The date the report's awards run to. */
-  date: string
+  /** What the report's awards run to. */
+  date: ReportDate
 }
 
 /** The newest few: at a month-end close only the newest runs past the month. */
@@ -29,7 +32,10 @@ export function monthReportQueryOptions(
     queryKey: ['club-education-report', districtId, programYear, newest],
     queryFn: async (): Promise<MonthReport | null> => {
       for (const snapshot of newest) {
-        const reports = await fetchCdnDistrictReports(snapshot, districtId!)
+        const reports = await fetchCdnDistrictReportsOrThrow(
+          snapshot,
+          districtId!
+        )
         const date = reportDateWithin(reports, {
           month: snapshot.slice(0, 7),
           programYear,

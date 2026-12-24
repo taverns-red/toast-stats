@@ -156,6 +156,11 @@ export const COMPAT_FIXTURES: FixtureSpec[] = [
     exportName: 'EDUCATION_TIMELINE_ENTITY',
   },
   {
+    reader: 'ClubEducationFile',
+    file: '__fixtures__/reader-payloads.ts',
+    exportName: 'CLUB_EDUCATION',
+  },
+  {
     reader: 'ReportsRollups',
     file: '__fixtures__/recorded-reports-rollups.json',
   },

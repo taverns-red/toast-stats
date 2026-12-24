@@ -51,6 +51,7 @@ import {
   EDUCATION_ROLLUP,
   EDUCATION_ROLLUP_INDEX,
   CLUB_STANDING,
+  CLUB_EDUCATION,
   EDUCATION_TIMELINE_ENTITY,
   GLOBAL_CLUB_RACE,
   REINSTATABLE_CLUBS,
@@ -171,14 +172,7 @@ const CASES: Case[] = [
     name: 'ClubEducation',
     reader: ClubEducationFileReaderSchema,
     writer: ClubEducationFileSchema,
-    payload: {
-      schemaVersion: '1.0.0',
-      districtId: '61',
-      programYear: '2025-2026',
-      generatedAt: '2026-12-23T22:00:00Z',
-      status: 'ok',
-      clubs: { '9000001': { '2025-07': 1 } },
-    },
+    payload: CLUB_EDUCATION,
     at: [[]],
   },
   {

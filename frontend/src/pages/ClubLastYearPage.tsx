@@ -19,6 +19,7 @@ import { useClubDistrictHistoryEntry } from '../hooks/useClubDistrictHistoryEntr
 import { useClubLastYear } from '../hooks/useClubLastYear'
 import { useClubMonthSeries } from '../hooks/useClubMonthSeries'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { YEAR_END } from '../utils/clubEducationYears'
 import {
   aprilIsFinal,
   summarizeAhead,
@@ -78,7 +79,7 @@ export default function ClubLastYearPage() {
   const [chosen, setChosen] = useState<MeasureId>('members')
 
   const page = useClubLastYear(urlDistrictId, clubId)
-  const { result, viewedDate, programYear } = page
+  const { result, viewedDate, programYear, awards, awardsLoading } = page
   const name = result?.club.clubName ?? page.history?.name ?? `Club ${clubId}`
   useDocumentTitle(`${name} — ${TITLE}`)
 
@@ -242,31 +243,58 @@ export default function ClubLastYearPage() {
                 <span />
               </div>
             )}
-            {comparison.measures.map(m => (
-              <button
-                key={m.id}
-                type="button"
-                className={`club-last-year__row${compares ? '' : ' club-last-year__row--solo'}`}
-                aria-pressed={m.id === measure}
-                onClick={() => setChosen(m.id)}
-              >
-                <span>
-                  {MEASURES[m.id].name}
-                  {subOf(m.id) && <small>{subOf(m.id)}</small>}
-                </span>
-                {compares && (
-                  <span className="club-last-year__then">
-                    <span className="sr-only">Last year </span>
-                    {m.then ?? <Missing />}
+            {comparison.measures.map(m => {
+              const isAwards = m.id === 'education'
+              const loading = isAwards && awardsLoading
+              const failed = isAwards && !!awards.error
+              const cell = (
+                value: number | null,
+                pending: boolean,
+                lost: boolean
+              ) =>
+                isAwards && pending ? (
+                  <Loading />
+                ) : isAwards && lost ? (
+                  <NotLoaded />
+                ) : (
+                  (value ?? <Missing />)
+                )
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={`club-last-year__row${compares ? '' : ' club-last-year__row--solo'}`}
+                  aria-pressed={m.id === measure}
+                  onClick={() => setChosen(m.id)}
+                >
+                  <span>
+                    {MEASURES[m.id].name}
+                    {subOf(m.id) && <small>{subOf(m.id)}</small>}
                   </span>
-                )}
-                <span className="club-last-year__now">
-                  <span className="sr-only">This year </span>
-                  {m.now ?? <Missing />}
-                </span>
-                <span className="club-last-year__verdict">{m.verdict}</span>
-              </button>
-            ))}
+                  {compares && (
+                    <span className="club-last-year__then">
+                      <span className="sr-only">Last year </span>
+                      {cell(m.then, awards.thenLoading, awards.thenFailed)}
+                    </span>
+                  )}
+                  <span className="club-last-year__now">
+                    <span className="sr-only">This year </span>
+                    {cell(m.now, awards.nowLoading, awards.nowFailed)}
+                  </span>
+                  <span className="club-last-year__verdict">
+                    {loading ? 'Loading awards…' : failed ? null : m.verdict}
+                  </span>
+                </button>
+              )
+            })}
+            {awards.error && (
+              <ErrorDisplay
+                variant="inline"
+                error={awards.error}
+                subject="this club’s education awards"
+                onRetry={awards.retry}
+              />
+            )}
           </section>
 
           <section aria-labelledby="last-year-months">
@@ -336,7 +364,9 @@ export default function ClubLastYearPage() {
             <p>
               Education awards count awards, not people.
               {result.education.date &&
-                ` This year’s count is from Toastmasters’ report of ${formatLongDate(result.education.date)}.`}
+                (result.education.date === YEAR_END
+                  ? ' This year’s count is from Toastmasters’ year-end report.'
+                  : ` This year’s count is from Toastmasters’ report of ${formatLongDate(result.education.date)}.`)}
               {result.education.members !== null &&
                 ` Members with a Pathways level or DTM this year: ${result.education.members}.`}
               {compares && ' There is no member count for last year.'}
@@ -358,6 +388,24 @@ export default function ClubLastYearPage() {
         </Link>
       </p>
     </div>
+  )
+}
+
+function Loading() {
+  return (
+    <>
+      <span aria-hidden="true">…</span>
+      <span className="sr-only">loading</span>
+    </>
+  )
+}
+
+function NotLoaded() {
+  return (
+    <>
+      <span aria-hidden="true">—</span>
+      <span className="sr-only">not loaded</span>
+    </>
   )
 }
 

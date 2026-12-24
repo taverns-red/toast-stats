@@ -12,6 +12,7 @@ import {
   lastYearAwards,
   lastYearAwardsByMonth,
   reportDateWithin,
+  YEAR_END,
 } from '../clubEducationYears'
 import { compareWithLastYear } from '../clubLastYear'
 import { figures } from './clubLastYear.fixtures'
@@ -91,7 +92,7 @@ describe('reportDateWithin', () => {
   it('takes the year-end archive for June only', () => {
     const yearEnd = report('', { type: 'education-archive' })
     const june = { month: '2027-06', programYear: '2026-2027' }
-    expect(reportDateWithin(yearEnd, june)).toBe('2027-06-30')
+    expect(reportDateWithin(yearEnd, june)).toBe(YEAR_END)
     expect(reportDateWithin(yearEnd, December)).toBeNull()
   })
 })

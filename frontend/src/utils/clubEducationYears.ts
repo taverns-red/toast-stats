@@ -12,6 +12,12 @@ import {
 } from '@taverns-red/shared-contracts'
 import { summarizeClubEducation } from './clubEducation'
 
+/** TI's year-end archive, which carries no report date. */
+export const YEAR_END = 'year-end'
+
+/** A YYYY-MM-DD report date, or `YEAR_END`. */
+export type ReportDate = string
+
 /**
  * The date of the report's awards, or null when it can't stand for `month`
  * (YYYY-MM). A month-end close carries a report taken in the next month.
@@ -19,7 +25,7 @@ import { summarizeClubEducation } from './clubEducation'
 export function reportDateWithin(
   reports: DistrictReportsDataset | null | undefined,
   { month, programYear }: { month: string; programYear: string }
-): string | null {
+): ReportDate | null {
   const section = reports?.sections.educationAchievements
   // No rows for a whole district is a broken report, not a quiet year.
   if (!section?.records.length || reports!.programYear !== programYear) {
@@ -27,7 +33,7 @@ export function reportDateWithin(
   }
   const source = section.sources[0]
   if (source?.reportType === 'education-archive') {
-    return month.endsWith('-06') ? `${month}-30` : null
+    return month.endsWith('-06') ? YEAR_END : null
   }
   // "December 21, 2026"
   const parsed = new Date(`${source?.asOf} 00:00 UTC`)
