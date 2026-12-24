@@ -79,7 +79,6 @@ describe('narratives on the progress summary', () => {
   const renderSummary = () =>
     render(
       <DivisionAreaProgressSummary
-        snapshotDate="2026-03-15"
         divisions={[
           {
             divisionId: 'A',
