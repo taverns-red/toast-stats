@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.34.2](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.34.1...analytics-core-v1.34.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* plan the correction of dates that show 0 confirmed Distinguished clubs ([#3650](https://github.com/taverns-red/toast-stats/issues/3650)) ([#3652](https://github.com/taverns-red/toast-stats/issues/3652)) ([05a5c41](https://github.com/taverns-red/toast-stats/commit/05a5c419065367d24a08d7b1298145cfdad4b195))
+
 ## [1.34.1](https://github.com/taverns-red/toast-stats/compare/analytics-core-v1.34.0...analytics-core-v1.34.1) (2026-12-24)
 
 
