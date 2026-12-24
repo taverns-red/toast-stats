@@ -109,7 +109,10 @@ describe('awardsToDate', () => {
 })
 
 describe('lastYearAwards', () => {
-  const at = { clubId: CLUB, programYear: '2025-2026', month: '2025-12' }
+  const club = { clubId: CLUB, programYear: '2025-2026', onRoster: true }
+  const at = { ...club, month: '2025-12' }
+  const unlisted = archive({ clubs: { '123': { '2025-07': 1 } } })
+
   it('counts to the end of the same month', () => {
     expect(lastYearAwards(archive(), at)).toBe(3)
   })
@@ -120,24 +123,32 @@ describe('lastYearAwards', () => {
     const later = archive({ clubs: { [CLUB]: { '2026-03': 2 } } })
     expect(lastYearAwards(later, at)).toBe(0)
   })
+  it('is 0 for a club on the roster that the file does not list', () => {
+    expect(lastYearAwards(unlisted, at)).toBe(0)
+  })
+  it('is null without a file', () => {
+    expect(lastYearAwards(null, at)).toBeNull()
+  })
+  it('is null for a district with no data', () => {
+    const noData = archive({ status: 'no-data', clubs: {} })
+    expect(lastYearAwards(noData, at)).toBeNull()
+  })
+  it('is null for another year’s file', () => {
+    const other = archive({ programYear: '2024-2025' })
+    expect(lastYearAwards(other, at)).toBeNull()
+  })
   it.each([
-    ['no file', null],
-    ['a no-data district', archive({ status: 'no-data', clubs: {} })],
-    ['a club that is not listed', archive({ clubs: {} })],
-    ['another year’s file', archive({ programYear: '2024-2025' })],
-  ])('is null for %s', (_name, file) => {
-    expect(lastYearAwards(file, at)).toBeNull()
+    ['listed', archive()],
+    ['not listed', unlisted],
+  ])('is null off last year’s roster, %s', (_name, file) => {
+    expect(lastYearAwards(file, { ...at, onRoster: false })).toBeNull()
   })
   it('runs July to June for the chart', () => {
-    expect(
-      lastYearAwardsByMonth(archive(), {
-        clubId: CLUB,
-        programYear: '2025-2026',
-      })
-    ).toEqual([1, 1, 1, 1, 1, 3, 7, 7, 7, 7, 7, 7])
-    expect(
-      lastYearAwardsByMonth(null, { clubId: CLUB, programYear: '2025-2026' })
-    ).toEqual(new Array(12).fill(null))
+    expect(lastYearAwardsByMonth(archive(), club)).toEqual([
+      1, 1, 1, 1, 1, 3, 7, 7, 7, 7, 7, 7,
+    ])
+    expect(lastYearAwardsByMonth(unlisted, club)).toEqual(new Array(12).fill(0))
+    expect(lastYearAwardsByMonth(null, club)).toEqual(new Array(12).fill(null))
   })
 })
 
@@ -157,6 +168,15 @@ describe('compareWithLastYear education', () => {
       now: 2,
       then: 3,
       verdict: '1 to match last December',
+    })
+  })
+  it('treats 0 as a real figure', () => {
+    expect(sixth({ ...base, education: { now: 2, then: 0 } })).toMatchObject({
+      then: 0,
+      verdict: '2 ahead of last December',
+    })
+    expect(sixth({ ...base, education: { now: 0, then: 0 } })).toMatchObject({
+      verdict: 'Level with last December',
     })
   })
   it('gives no verdict without both years', () => {

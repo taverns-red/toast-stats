@@ -525,10 +525,35 @@ describe('ClubLastYearPage education awards (#3619)', () => {
     )
   })
 
+  const UNLISTED = archive({ '123': { '2025-07': 1 } })
+
+  it('shows 0 for a club on the roster that the file doesn’t list', async () => {
+    files[ARCHIVE] = UNLISTED
+    renderAt()
+    const row = await measure(/^Education awards/)
+    expect(row).toHaveTextContent(
+      'Last year 0This year 44 ahead of last December'
+    )
+    await userEvent.click(row)
+    const table = await screen.findByRole(
+      'table',
+      { name: 'Education awards by month' },
+      WAIT
+    )
+    await vi.waitFor(() => {
+      expect(within(table).getByRole('row', { name: /Dec/ })).toHaveTextContent(
+        'Dec04'
+      )
+    })
+    expect(within(table).getByRole('row', { name: /Jul/ })).toHaveTextContent(
+      'Jul0No figure'
+    )
+  })
+
   it.each([
     ['the file is missing', undefined],
     ['the district has no data', archive({}, 'no-data')],
-    ['the club is not in the file', archive({ '123': { '2025-07': 1 } })],
+    ['the file has another status', archive({}, 'failed')],
   ])('shows no last-year figure when %s', async (_name, file) => {
     if (file) files[ARCHIVE] = file
     else delete files[ARCHIVE]
@@ -538,8 +563,35 @@ describe('ClubLastYearPage education awards (#3619)', () => {
     expect(row).not.toHaveTextContent('ahead of')
   })
 
-  it('shows no figure this year without a report', async () => {
-    delete files[REPORT]
+  it.each([
+    ['doesn’t list the club', districtFile(null)],
+    ['can’t be read', { status: 'failed' }],
+  ])('claims no 0 when last year’s roster %s', async (_name, roster) => {
+    files[ARCHIVE] = UNLISTED
+    files['snapshots/2025-12-31/district_38.json'] = roster
+    renderAt()
+    const row = await measure(/^Education awards/)
+    expect(row).toHaveTextContent('This year 4')
+    expect(row).not.toHaveTextContent('Last year')
+  })
+
+  it('shows 0 this year for a club the report doesn’t list', async () => {
+    const other = reports('December 21, 2026', 4)
+    other.sections.educationAchievements.records[0]!.club = '123'
+    files[REPORT] = other
+    renderAt()
+    const row = await measure(/^Education awards/)
+    expect(row).toHaveTextContent(
+      'Last year 3This year 03 to match last December'
+    )
+  })
+
+  it.each([
+    ['is missing', undefined],
+    ['can’t be read', { sections: 'broken' }],
+  ])('shows no figure this year when the report %s', async (_name, file) => {
+    if (file) files[REPORT] = file
+    else delete files[REPORT]
     renderAt()
     const row = await measure(/^Education awards/)
     expect(row).toHaveTextContent('Last year 3This year —no figure')
@@ -549,7 +601,7 @@ describe('ClubLastYearPage education awards (#3619)', () => {
     files['config/district-snapshot-index.json'] = {
       districts: {
         '38': ['2025-11-30', '2025-12-31', '2026-06-30'],
-        '221': ['2026-11-29', '2026-11-30', '2026-12-20'],
+        '221': ['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-20'],
       },
     }
     files['snapshots/2026-11-30/district_221.json'] = districtFile(thisDecember)
@@ -557,6 +609,10 @@ describe('ClubLastYearPage education awards (#3619)', () => {
     files['snapshots/2026-11-30/district_221_reports.json'] = reports(
       'December 08, 2026',
       8
+    )
+    files['snapshots/2026-11-28/district_221_reports.json'] = reports(
+      'November 29, 2026',
+      2
     )
     files['snapshots/2026-11-29/district_221_reports.json'] = reports(
       'November 30, 2026',

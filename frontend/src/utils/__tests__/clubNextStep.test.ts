@@ -313,6 +313,8 @@ describe('chooseNextStep', () => {
   it.each([
     ['unknown', { now: 1, then: null }, false],
     ['ahead', { now: 5, then: 1 }, true],
+    ['ahead of a 0', { now: 1, then: 0 }, true],
+    ['behind a 0', { now: 0, then: 0 }, true],
   ])('4: awards %s count towards every measure', (_name, education, shown) => {
     const result = step({
       now: { members: 9, newMembers: 0, octoberRenewals: 9, goals: 4 },
