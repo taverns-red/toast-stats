@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto'
 import * as fs from 'node:fs/promises'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import {
   diffSnapshots,
   digestDate,
@@ -28,6 +28,7 @@ import {
   verifyStaged,
   writeReviewedCorrection,
 } from '../distinguishedPromotion.js'
+import { CORRECTION_DATES } from '../distinguishedCorrectionDates.js'
 import { main } from '../../distinguished-promotion.js'
 import {
   formatPromotionPlan,
@@ -745,5 +746,301 @@ describe('the wrapper the workflow runs (#3650)', () => {
       expect(w.prod.dump().get(name)).toBe(original.get(name))
       expect(w.staging.dump().get(name)).toBe(original.get(name))
     }
+  })
+})
+
+// A daily during a month-end close rewrites a date production already has.
+// The runbook's two ways out, against the daily's own gate.
+describe('a held daily for a date production has (#3650)', () => {
+  const NEWER = '2025-04-01'
+  const sides = async () => {
+    const w = await world()
+    const rankings = w.prod.json<{
+      metadata: Record<string, unknown>
+      rankings: Array<{ totalPayments: number }>
+    }>(RANKINGS)
+    // Month-end date, collected later: the closing signature.
+    rankings.metadata['sourceCsvDate'] = OLD_WORLD.collected
+    const prod = [digestDate(DATE, rankings as never)]
+    const moved = structuredClone(rankings)
+    moved.rankings[0]!.totalPayments += 3
+    const staging = [digestDate(DATE, moved as never)]
+    return { staging, prod }
+  }
+  // The flags data-pipeline.yml passes, by mode (dataPipeline tests pin it).
+  const decide = async (opts: Parameters<typeof evaluatePromote>[1]) => {
+    const both = await sides()
+    return evaluatePromote(diffSnapshots(both.staging, both.prod), opts, both)
+      .promote
+  }
+
+  it('passes a daily that wrote the date, while the close is open', async () => {
+    expect(await decide({ closingAutoAllowDates: [DATE] })).toBe(true)
+  })
+
+  it('refuses a rebuild without the override', async () => {
+    expect(await decide({ closingAutoAllow: false })).toBe(false)
+  })
+
+  it('passes a rebuild with the override', async () => {
+    expect(
+      await decide({ closingAutoAllow: false, allowValueChanges: true })
+    ).toBe(true)
+  })
+
+  it('refuses every later daily that did not write the date', async () => {
+    expect(await decide({ closingAutoAllowDates: [NEWER] })).toBe(false)
+  })
+
+  it('passes the flags of those modes from data-pipeline.yml', async () => {
+    const wf = await fs.readFile('.github/workflows/data-pipeline.yml', 'utf-8')
+    expect(wf).toContain(
+      'if [ "${PIPELINE_MODE:-}" != "daily" ]; then\n            CPAA_FLAG="--no-closing-auto-allow"'
+    )
+    expect(wf).toContain(
+      'if [ "${ALLOW_VALUE_CHANGES:-false}" = "true" ]; then\n            ALLOW_FLAG="--allow-value-changes"'
+    )
+  })
+})
+
+describe('the states both restores refuse, and the way out (#3650)', () => {
+  const partWay = async () => {
+    const w = await world()
+    const original = w.prod.dump()
+    const manifest = await write(w)
+    await backup(w, manifest)
+    copyToProd(
+      w,
+      manifest.filter(e => e.path !== TOTALS)
+    )
+    return { w, manifest, original }
+  }
+  const restore = (w: World) =>
+    restoreProduction(w.staging, w.prod, { promoteRunId: '200' })
+  /** The runbook's copy of one backup file over the live one. */
+  const putBack = (w: World, bucket: FakeBucket, name: string) => {
+    const copy = w.staging.objects.get(`runs/200/prod-backup-a1/${name}`)!
+    const generation = (bucket.objects.get(name)?.generation ?? 0) + 1
+    bucket.objects.set(name, { ...copy, generation })
+  }
+  const equals = (
+    w: World,
+    manifest: RunManifestEntry[],
+    original: Map<string, string>
+  ) => {
+    for (const { path: name } of manifest) {
+      expect(w.prod.dump().get(name)).toBe(original.get(name))
+      expect(w.staging.dump().get(name)).toBe(original.get(name))
+    }
+  }
+
+  it('a listed file changed by something else', async () => {
+    const { w, manifest, original } = await partWay()
+    w.prod.put(TOTALS, '{}')
+    await expect(restore(w)).rejects.toThrow(
+      `changed since the promotion by something else: ${TOTALS}`
+    )
+    await expect(restoreStaging(w.staging, w.prod, manifest)).rejects.toThrow(
+      /production already holds/
+    )
+    putBack(w, w.prod, TOTALS)
+    await restore(w)
+    equals(w, manifest, original)
+  })
+
+  it('a promoted date pruned from both buckets', async () => {
+    const { w, manifest, original } = await partWay()
+    const pruned = manifest.filter(e => e.date === DATE).map(e => e.path)
+    for (const name of pruned) {
+      w.prod.objects.delete(name)
+      w.staging.objects.delete(name)
+    }
+    await expect(restore(w)).rejects.toThrow(/has no /)
+    await expect(restoreStaging(w.staging, w.prod, manifest)).rejects.toThrow(
+      /has no /
+    )
+    for (const name of pruned) {
+      putBack(w, w.prod, name)
+      putBack(w, w.staging, name)
+    }
+    await restore(w)
+    equals(w, manifest, original)
+  })
+})
+
+describe('what the backup and the restores check (#3650)', () => {
+  const staged = async () => {
+    const w = await world()
+    const manifest = await write(w)
+    return { w, manifest }
+  }
+
+  it('stops when a backup copy does not read back as written', async () => {
+    const { w, manifest } = await staged()
+    const real = w.staging.write.bind(w.staging)
+    w.staging.write = (name, bytes, ...rest) =>
+      real(
+        name,
+        name.endsWith(`prod-backup-a1/${TOTALS}`) ? Buffer.from('{}') : bytes,
+        ...rest
+      )
+    await expect(backup(w, manifest)).rejects.toThrow(
+      `the backup of ${TOTALS} is not the production file`
+    )
+    expect(w.staging.objects.has('runs/200/prod-backup-a1/index.json')).toBe(
+      false
+    )
+  })
+
+  it('restores production into the production bucket only', async () => {
+    const { w, manifest } = await staged()
+    await backup(w, manifest)
+    const other = new FakeBucket('some-other-bucket')
+    await expect(
+      restoreProduction(w.staging, other, { promoteRunId: '200' })
+    ).rejects.toThrow('restore-production writes toast-stats-data-ca only')
+  })
+
+  it('does not overwrite a staging file that changed while restoring', async () => {
+    const { w, manifest } = await staged()
+    const real = w.staging.read.bind(w.staging)
+    let changed = false
+    w.staging.read = async (name, generation) => {
+      const bytes = await real(name, generation)
+      if (name === TOTALS && !changed) {
+        changed = true
+        w.staging.put(name, '{"another":"writer"}')
+      }
+      return bytes
+    }
+    await expect(restoreStaging(w.staging, w.prod, manifest)).rejects.toThrow(
+      '412'
+    )
+    expect(w.staging.text(TOTALS)).toBe('{"another":"writer"}')
+  })
+})
+
+describe('the wrapper, step by step (#3650)', () => {
+  /** The test world's report, widened to the dates the wrapper requires. */
+  const ready = async () => {
+    const w = await world()
+    const real = JSON.parse(w.bytes.toString()) as {
+      dates: Array<{ date: string }>
+    }
+    const bytes = Buffer.from(
+      JSON.stringify({
+        ...real,
+        dates: CORRECTION_DATES.map(
+          date =>
+            real.dates.find(d => d.date === date) ?? {
+              date,
+              status: 'no-change',
+            }
+        ),
+      })
+    )
+    const original = w.prod.dump()
+    const manifest = await write(w)
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), '3650-steps-'))
+    const report = path.join(dir, 'report.json')
+    await fs.writeFile(report, bytes)
+    const list = path.join(dir, 'written.jsonl')
+    await fs.writeFile(list, w.staging.text('runs/100/written.jsonl'))
+    const run = (...argv: string[]) =>
+      main(argv, bucket => (bucket === PROD ? w.prod : w.staging))
+    const reviewArgs = [
+      '--report',
+      report,
+      '--report-sha256',
+      sha(bytes),
+      '--write-run-id',
+      '100',
+    ]
+    const verify = (...more: string[]) => run('verify', ...reviewArgs, ...more)
+    const backupRun = (attempt: string) =>
+      run(
+        'backup',
+        '--write-run-id',
+        '100',
+        '--promote-run-id',
+        '200',
+        '--attempt',
+        attempt
+      )
+    return { w, manifest, original, dir, list, run, verify, backupRun, bytes }
+  }
+  type Ready = Awaited<ReturnType<typeof ready>>
+  let made: Ready | undefined
+  const fresh = async () => (made = await ready())
+  afterEach(async () => {
+    if (made) await fs.rm(made.dir, { recursive: true, force: true })
+    made = undefined
+  })
+
+  it('verify accepts the staged files and writes what the gates read', async () => {
+    const r = await fresh()
+    const out = path.join(r.dir, 'out')
+    await r.verify('--out-dir', out)
+    expect(await fs.readFile(path.join(out, 'written.jsonl'), 'utf8')).toBe(
+      r.w.staging.text('runs/100/written.jsonl')
+    )
+    const { changes } = JSON.parse(
+      await fs.readFile(path.join(out, 'reviewed-changes.json'), 'utf8')
+    ) as { changes: unknown[] }
+    expect(changes.length).toBeGreaterThan(0)
+    expect(changes).toEqual(reviewedValueChanges(reviewed(r.w)))
+  })
+
+  it('verify refuses a staged file that changed', async () => {
+    const r = await fresh()
+    r.w.staging.put(TOTALS, `${r.w.staging.text(TOTALS)} `)
+    await expect(r.verify()).rejects.toThrow(
+      `staging is not as reviewed: ${TOTALS}`
+    )
+  })
+
+  it('verify with --promote-run-id refuses production moved since the backup', async () => {
+    const r = await fresh()
+    await r.backupRun('1')
+    await expect(r.verify('--promote-run-id', '200')).resolves.toBeUndefined()
+    r.w.prod.put(TOTALS, r.w.prod.text(TOTALS))
+    await expect(r.verify()).resolves.toBeUndefined()
+    await expect(r.verify('--promote-run-id', '200')).rejects.toThrow(
+      `production changed since the backup: ${TOTALS}`
+    )
+  })
+
+  it('backup writes the folder of its attempt, once', async () => {
+    const r = await fresh()
+    await r.backupRun('2')
+    expect(r.w.staging.objects.has('runs/200/prod-backup-a2/index.json')).toBe(
+      true
+    )
+    await expect(r.backupRun('2')).rejects.toThrow('412')
+    await expect(r.backupRun('')).rejects.toThrow('--attempt is required')
+  })
+
+  it('verify-production refuses until production holds the files', async () => {
+    const r = await fresh()
+    const check = () => r.run('verify-production', '--manifest', r.list)
+    await expect(check()).rejects.toThrow(/does not hold the promoted files/)
+    copyToProd(r.w, r.manifest)
+    await expect(check()).resolves.toBeUndefined()
+  })
+
+  it('restore-staging puts staging back', async () => {
+    const r = await fresh()
+    await r.run('restore-staging', '--write-run-id', '100')
+    for (const { path: name } of r.manifest) {
+      expect(r.w.staging.dump().get(name)).toBe(r.original.get(name))
+    }
+  })
+
+  it('restore-staging refuses once production holds a promoted file', async () => {
+    const r = await fresh()
+    copyToProd(r.w, r.manifest.slice(0, 1))
+    await expect(
+      r.run('restore-staging', '--write-run-id', '100')
+    ).rejects.toThrow(/run restore-production/)
   })
 })

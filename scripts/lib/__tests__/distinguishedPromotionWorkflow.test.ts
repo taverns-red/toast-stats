@@ -524,6 +524,61 @@ describe('distinguished-promotion.yml steps, run (#3650)', () => {
     expect(ran.calls).toContain('--promote-run-id 999')
   })
 
+  it.each([
+    ['write', ['toast-stats-cdn-staging-url-map']],
+    ['restore-staging', ['toast-stats-cdn-staging-url-map']],
+    ['promote', ['toast-stats-cdn-url-map']],
+    [
+      'restore-production',
+      ['toast-stats-cdn-url-map', 'toast-stats-cdn-staging-url-map'],
+    ],
+  ])('%s purges its own edges', (STEP, maps) => {
+    const ran = runStubbed(
+      'Purge the CDN edge',
+      { gcloud: ['exit 0'] },
+      { STEP }
+    )
+    expect(ran.status).toBe(0)
+    expect(ran.calls).toBe(
+      maps
+        .map(
+          m => `gcloud compute url-maps invalidate-cdn-cache ${m} --path /*\n`
+        )
+        .join('')
+    )
+  })
+
+  it.each([
+    [
+      'Write the reviewed correction to staging',
+      (t: string) =>
+        `write --report ${t}/report/correct-distinguished.json --report-sha256 abc --run-id 999`,
+    ],
+    [
+      'Restore staging from production',
+      () => 'restore-staging --write-run-id 2',
+    ],
+    [
+      'Restore production from the backup',
+      () => 'restore-production --promote-run-id 3',
+    ],
+  ])('%s runs its own command and no other', (name, command) => {
+    const ran = runStubbed(
+      name,
+      { npx: ['exit 0'] },
+      {
+        REPORT_SHA256: 'abc',
+        WRITE_RUN_ID: '2',
+        PROMOTE_RUN_ID: '3',
+        GITHUB_RUN_ID: '999',
+      }
+    )
+    expect(ran.status).toBe(0)
+    expect(ran.calls).toBe(
+      `npx tsx scripts/distinguished-promotion.ts ${command(ran.temp)}\n`
+    )
+  })
+
   // The window for starting a step assumes a job ends within this.
   it('ends a promotion job after 90 minutes', () => {
     expect(job['timeout-minutes']).toBe(90)
