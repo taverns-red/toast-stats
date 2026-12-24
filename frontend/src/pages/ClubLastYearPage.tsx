@@ -279,11 +279,7 @@ export default function ClubLastYearPage() {
                     {cell(m.now, awards.nowLoading, awards.nowFailed)}
                   </span>
                   <span className="club-last-year__verdict">
-                    {loading
-                      ? 'Loading awards…'
-                      : failed
-                        ? 'Could not load'
-                        : m.verdict}
+                    {loading ? 'Loading awards…' : failed ? null : m.verdict}
                   </span>
                 </button>
               )
