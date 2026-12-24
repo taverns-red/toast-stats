@@ -1160,7 +1160,18 @@ The promote run backs up production to `gs://toast-stats-data-staging/runs/<prom
 gh workflow run distinguished-promotion.yml --ref main -f step=restore-staging -f write_run_id=<write run id> -f confirm="restore staging from production"
 ```
 
-**If a daily ran in between**, it was held, so its date is in staging and not in production. `restore-staging` does not remove that date. Run the dry run again, then handle the date as in "Staging after a restore (#2540)". A rank history that the daily rebuilt no longer matches the report, so promotion is refused until you restore and write again.
+**If a daily ran between the write and the promotion**, the value gate held all of it, so its date is in staging and not in production. Until that date is dealt with, every later daily holds its global files, `v1/latest.json` does not move, the site stays on the old date, and the next correction `promote` is refused. Do this, in this order:
+
+1. Run `restore-staging` with the write run's id. It ends the value gate's hold, and it does not remove the held date.
+2. Re-derive the held date, as in "Staging after a restore (#2540)". The cause, the pending write, is gone after step 1. List every held date, separated by commas:
+
+```bash
+gh workflow run data-pipeline.yml --ref main -f mode=rebuild -f dates=<held date>
+```
+
+Check that the run's plan shows `globals: promote` and that `v1/latest.json` moved.
+
+3. Run `write` again with the same `report_run_id` and `report_sha256`, then `promote`. No new dry run is needed: the report lists the 81 dates' files and their own rank history points, and the held date changes neither. If the write says the recount no longer gives the report, something else changed, and you run the dry run again.
 
 **To undo a promotion:**
 

@@ -265,7 +265,6 @@ jobs:
       - name: Log the gcloud version
         run: gcloud version
 
-      # ── write ──
       # Recounts from the raw CSVs, stops unless the plan is the reviewed one,
       # records runs/<this run>/written.jsonl, then writes staging.
       - name: Write the reviewed correction to staging
@@ -279,7 +278,6 @@ jobs:
             --report-sha256 "${REPORT_SHA256}" --run-id "${GITHUB_RUN_ID}"
           echo "Written. Promote with write_run_id ${GITHUB_RUN_ID}, or restore-staging with it. Every daily is held until one of them is done." >> "$GITHUB_STEP_SUMMARY"
 
-      # ── promote ──
       - name: Check staged files against the reviewed report
         if: inputs.step == 'promote'
         env:
@@ -407,7 +405,6 @@ jobs:
           npx tsx scripts/distinguished-promotion.ts verify-production \
             --manifest "${RUNNER_TEMP}/promotion/written.jsonl"
 
-      # ── the ways back ──
       - name: Restore staging from production
         id: restorestaging
         if: inputs.step == 'restore-staging'
@@ -426,7 +423,9 @@ jobs:
           npx tsx scripts/distinguished-promotion.ts restore-production \
             --promote-run-id "${PROMOTE_RUN_ID}"
 
-      # After anything that may have written, even part way.
+      # After a write that succeeded or failed. A cancelled or timed-out run
+      # skips this: finish with restore-production, which purges both edges,
+      # or for a write with restore-staging, which purges staging's.
       - name: Purge the CDN edge
         if: >-
           !cancelled()
