@@ -21,6 +21,7 @@ import { useClubMonthSeries } from '../hooks/useClubMonthSeries'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import {
   aprilIsFinal,
+  summarizeAhead,
   type ClubComparison,
   type MeasureId,
 } from '../utils/clubLastYear'
@@ -108,6 +109,7 @@ export default function ClubLastYearPage() {
     id === 'aprilRenewals' && aprilSoFar ? 'paid so far' : MEASURES[id].sub
   const comparison = result?.comparison
   const compares = !!comparison && comparison.noComparison === null
+  const ahead = comparison && summarizeAhead(comparison.measures)
   const measure =
     comparison?.measures.some(m => m.id === chosen) === true
       ? chosen
@@ -224,6 +226,7 @@ export default function ClubLastYearPage() {
                 ? `${comparison.monthName} ${year} vs ${comparison.monthName} ${year - 1}`
                 : `${comparison.monthName} ${year}`}
             </h2>
+            {ahead && <p>{ahead}</p>}
             <p className="club-last-year__sub">
               {noComparisonText(comparison, year) ??
                 'Choose a measure to see it month by month.'}

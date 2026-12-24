@@ -184,6 +184,24 @@ export function compareWithLastYear(input: {
   }
 }
 
+/** "Ahead on 5 of 6 measures", over the measures with both figures. */
+export function summarizeAhead(
+  measures: readonly MeasureComparison[]
+): string | null {
+  let total = 0
+  let ahead = 0
+  let level = 0
+  for (const { then, now } of measures) {
+    if (then === null || now === null) continue
+    total += 1
+    if (now > then) ahead += 1
+    if (now === then) level += 1
+  }
+  if (total === 0) return null
+  const text = `Ahead on ${ahead} of ${total} ${total === 1 ? 'measure' : 'measures'}`
+  return level ? `${text}, level on ${level}` : text
+}
+
 interface SnapshotClub {
   clubId: string
   membershipCount?: number
