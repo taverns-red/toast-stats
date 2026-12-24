@@ -594,6 +594,30 @@ describe('distinguished-promotion.yml steps, run (#3650)', () => {
     expect(runStubbed(name, { npx: ['exit 1'] }).status).not.toBe(0)
   })
 
+  // A condition that never holds would drop a check without failing the run.
+  it.each([
+    ['Write the reviewed correction to staging', 'write'],
+    ['Check staged files against the reviewed report', 'promote'],
+    ['Back up production', 'promote'],
+    ['Value diff staging vs production', 'promote'],
+    ['Content gate staging objects', 'promote'],
+    ['Completeness gate touched dates', 'promote'],
+    ['Stop unless every gate passed', 'promote'],
+    ['Plan scoped promotion and check it is the manifest', 'promote'],
+    ['Check nothing moved since the backup', 'promote'],
+    ['Check production holds the promoted files', 'promote'],
+    ['Restore staging from production', 'restore-staging'],
+    ['Restore production from the backup', 'restore-production'],
+  ])('%s runs for %s and no other step', (name, value) => {
+    expect(named(name).if).toBe(`inputs.step == '${value}'`)
+  })
+
+  it('downloads the report for the two steps that read it', () => {
+    expect(named('Fetch the reviewed report').if).toBe(
+      "inputs.step == 'write' || inputs.step == 'promote'"
+    )
+  })
+
   it('lets no step of the promotion job fail quietly', () => {
     for (const step of steps) {
       expect(step, step.name).not.toHaveProperty('continue-on-error')
