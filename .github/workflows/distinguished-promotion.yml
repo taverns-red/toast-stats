@@ -170,14 +170,16 @@ jobs:
       # A write stops all promotion until it is promoted or undone, so it
       # must leave the evening to do either. A promotion that fails must
       # leave time to start restore-production, which starts until 02:59.
+      # Promote ends at 22:59 every night, so the spring clock change needs
+      # no rule of its own.
       - name: Refuse near the daily run
         env:
           STEP: ${{ inputs.step }}
         run: |
           HOUR=$(TZ=America/Toronto date +%H)
           case "${STEP}:${HOUR}" in
-            write:22 | write:23 | write:0[0-5] | promote:0[1-5] | *:0[3-5])
-              echo "::error title=Distinguished promotion::too close to the 05:00 Toronto daily run (hour ${HOUR}); write from 06:00 to 21:59, promote from 06:00 to 00:59, restores from 06:00 to 02:59"
+            write:22 | write:23 | write:0[0-5] | promote:23 | promote:0[0-5] | *:0[3-5])
+              echo "::error title=Distinguished promotion::too close to the 05:00 Toronto daily run (hour ${HOUR}); write from 06:00 to 21:59, promote from 06:00 to 22:59, restores from 06:00 to 02:59"
               exit 1
               ;;
           esac
@@ -400,6 +402,7 @@ jobs:
         run: npx tsx scripts/promote-run-manifest.ts --execute
 
       - name: Check production holds the promoted files
+        id: verifyproduction
         if: inputs.step == 'promote'
         run: |
           npx tsx scripts/distinguished-promotion.ts verify-production \
@@ -449,7 +452,8 @@ jobs:
           done
 
       # A part-way promotion is undone from the backup; restore-staging
-      # refuses it. Last, so that it also follows a failed check or purge.
+      # refuses it. A promotion that was copied and checked is good, even if
+      # the purge then failed. Last, so that it follows either.
       - name: Say how to undo an unfinished promotion
         if: >-
           (failure() || cancelled())
@@ -457,7 +461,14 @@ jobs:
           && (steps.promote.outcome == 'success'
           || steps.promote.outcome == 'failure'
           || steps.promote.outcome == 'cancelled')
+        env:
+          PROMOTE: ${{ steps.promote.outcome }}
+          VERIFIED: ${{ steps.verifyproduction.outcome }}
         run: |
-          MESSAGE="The promotion did not finish. Run restore-production with promote_run_id ${GITHUB_RUN_ID} before the next daily run. Do not run restore-staging. If restore-production stops, run it again."
+          if [ "${PROMOTE}" = "success" ] && [ "${VERIFIED}" = "success" ]; then
+            MESSAGE="The promotion is good: production holds the promoted files, so do not undo it. A later step did not finish, so purge again: gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*' --project toast-stats-prod-6d64a"
+          else
+            MESSAGE="The promotion did not finish. Run restore-production with promote_run_id ${GITHUB_RUN_ID} before the next daily run. Do not run restore-staging. If restore-production stops, run it again."
+          fi
           echo "::error title=Distinguished promotion::${MESSAGE}"
           echo "${MESSAGE}" >> "$GITHUB_STEP_SUMMARY"
