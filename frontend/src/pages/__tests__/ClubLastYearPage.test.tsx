@@ -872,6 +872,40 @@ describe('ClubLastYearPage while awards are not in (#3619)', () => {
     }
   )
 
+  it('keeps the other months on the chart when one awards read fails', async () => {
+    files['config/district-snapshot-index.json'] = {
+      districts: {
+        '38': ['2025-12-31', '2026-06-30'],
+        '221': ['2026-11-30', '2026-12-20'],
+      },
+    }
+    answer('snapshots/2026-11-30/district_221_reports.json', () =>
+      Promise.resolve(new Response('', { status: 500 }))
+    )
+    renderAt()
+    await userEvent.click(await measure(/^Education awards/))
+    const chart = screen.getByRole('region', {
+      name: 'Education awards by month',
+    })
+    const retry = await within(chart).findByRole(
+      'button',
+      { name: 'Retry loading data' },
+      WAIT
+    )
+    const table = within(chart).getByRole('table', {
+      name: 'Education awards by month',
+    })
+    expect(within(table).getByRole('row', { name: /Dec/ })).toHaveTextContent(
+      'Dec34'
+    )
+    expect(within(table).getByRole('row', { name: /Nov/ })).toHaveTextContent(
+      'No figure'
+    )
+    expect(
+      table.compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
   it('names the year-end report, not a date, for June', async () => {
     files['config/district-snapshot-index.json'] = {
       districts: {
