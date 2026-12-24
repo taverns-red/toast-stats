@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.111.1](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.111.0...toast-stats-v2.111.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* explain "provisional" everywhere it appears ([#3642](https://github.com/taverns-red/toast-stats/issues/3642)) ([#3644](https://github.com/taverns-red/toast-stats/issues/3644)) ([d798740](https://github.com/taverns-red/toast-stats/commit/d798740a5dda8624e0b0bc840ef4b6378e751e66))
+* print packs count confirmed Distinguished clubs ([#3645](https://github.com/taverns-red/toast-stats/issues/3645)) ([#3647](https://github.com/taverns-red/toast-stats/issues/3647)) ([642622e](https://github.com/taverns-red/toast-stats/commit/642622eb3dd383fe4444ebbf9b67be44d042b616))
+* What Changed uses confirmed counts for areas and divisions ([#3645](https://github.com/taverns-red/toast-stats/issues/3645)) ([#3646](https://github.com/taverns-red/toast-stats/issues/3646)) ([13431a7](https://github.com/taverns-red/toast-stats/commit/13431a7383dade58127ae52c8721c3f84c9cb71c))
+
+
+### Tests
+
+* two smokes no longer depend on whether a club lists a place ([#3458](https://github.com/taverns-red/toast-stats/issues/3458)) ([#3648](https://github.com/taverns-red/toast-stats/issues/3648)) ([6146dbf](https://github.com/taverns-red/toast-stats/commit/6146dbf841225b375a998c59959176a4e721edfa))
+
 ## [2.111.0](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.110.1...toast-stats-v2.111.0) (2026-12-22)
 
 
