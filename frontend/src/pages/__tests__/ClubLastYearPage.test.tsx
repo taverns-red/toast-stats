@@ -775,6 +775,24 @@ describe('ClubLastYearPage while awards are not in (#3619)', () => {
     expect(row).toHaveTextContent('Loading awards')
   })
 
+  const underHeading = (name = 'December 2026 vs December 2025') =>
+    screen.getByRole('heading', { name }).nextElementSibling!
+
+  /* One line is held for the count, so the rows below don't move. */
+  const expectHeldLine = () => {
+    expect(underHeading()).toHaveAttribute('aria-hidden', 'true')
+    expect(underHeading().textContent).toBe('\u00a0')
+  }
+
+  it('holds no line while loading when nothing compares', async () => {
+    files['snapshots/2025-12-31/district_38.json'] = districtFile(null)
+    answer(REPORT, () => new Promise<Response>(() => {}))
+    renderAt()
+    const row = await measure(/^Education awards/)
+    await vi.waitFor(() => expect(row).toHaveTextContent('Loading awards'))
+    expect(underHeading('December 2026')).toHaveClass('club-last-year__sub')
+  })
+
   it.each([
     ['archive', ARCHIVE],
     ['daily report', REPORT],
@@ -802,10 +820,11 @@ describe('ClubLastYearPage while awards are not in (#3619)', () => {
     await vi.waitFor(() => expect(row).toHaveTextContent('Loading awards'))
     expect(screen.getByText('Next step')).toBeInTheDocument()
     expect(screen.queryByText(/^Ahead on/)).toBeNull()
+    expectHeldLine()
     release()
     expect(
       await screen.findByText('Ahead on 6 of 6 measures', undefined, WAIT)
-    ).toBeInTheDocument()
+    ).toBe(underHeading())
     watch.disconnect()
     expect([...seen]).toEqual(['Ahead on 6 of 6 measures'])
   })
@@ -841,7 +860,18 @@ describe('ClubLastYearPage while awards are not in (#3619)', () => {
     expect(screen.queryByText(EVERY)).toBeNull()
     expect(screen.getByText('Ahead on 5 of 5 measures')).toBeInTheDocument()
     restore()
+    const real = fetch
+    let release = () => {}
+    const held = new Promise<void>(resolve => (release = resolve))
+    answer(path, async () => {
+      await held
+      return real(path)
+    })
     await userEvent.click(retry)
+    await vi.waitFor(() => expect(row).toHaveTextContent('Loading awards'))
+    expect(screen.queryByText(/^Ahead on/)).toBeNull()
+    expectHeldLine()
+    release()
     await vi.waitFor(() =>
       expect(row).toHaveTextContent('Last year 3This year 4')
     )
