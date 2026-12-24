@@ -24,6 +24,7 @@ interface Step {
 interface Job {
   environment?: unknown
   needs?: string
+  'timeout-minutes'?: number
   permissions?: Record<string, string>
   concurrency?: { group?: string; 'cancel-in-progress'?: boolean }
   steps: Step[]
@@ -339,5 +340,158 @@ describe('distinguished-promotion.yml (#3650)', () => {
     expect(purge.if).toContain("steps.actor.outcome == 'success'")
     expect(purge.run).toContain('toast-stats-cdn-url-map')
     expect(purge.run).toContain('toast-stats-cdn-staging-url-map')
+  })
+})
+
+// The steps' own scripts, run as Actions runs them (`bash -e`), with the
+// commands they call stubbed.
+describe('distinguished-promotion.yml steps, run (#3650)', () => {
+  const calls = path.join(stubs, 'calls')
+
+  function runStubbed(
+    name: string,
+    commands: Record<string, string[]>,
+    env: Record<string, string> = {}
+  ) {
+    fs.writeFileSync(calls, '')
+    for (const [command, body] of Object.entries(commands)) {
+      writeStubExecutable(
+        path.join(stubs, command),
+        [`echo "${command} $*" >> "$CALLS"`, ...body, ''].join('\n')
+      )
+    }
+    const temp = fs.mkdtempSync(path.join(stubs, 'runner-'))
+    fs.mkdirSync(path.join(temp, 'promotion'))
+    const output = path.join(temp, 'output')
+    fs.writeFileSync(output, '')
+    const { status } = spawnSync('bash', ['-e', '-c', named(name).run!], {
+      env: {
+        PATH: `${stubs}:${process.env['PATH']}`,
+        RUNNER_TEMP: temp,
+        GITHUB_OUTPUT: output,
+        GITHUB_STEP_SUMMARY: path.join(temp, 'summary'),
+        GITHUB_REPOSITORY: 'o/r',
+        CALLS: calls,
+        ...env,
+      },
+      encoding: 'utf8',
+    })
+    return {
+      status,
+      temp,
+      calls: fs.readFileSync(calls, 'utf8'),
+      output: fs.readFileSync(output, 'utf8'),
+    }
+  }
+
+  it('refuses any ref but main', () => {
+    const name = 'Refuse any ref but main'
+    expect(runStubbed(name, {}, { REF: 'refs/heads/main' }).status).toBe(0)
+    expect(runStubbed(name, {}, { REF: 'refs/heads/other' }).status).toBe(1)
+    expect(runStubbed(name, {}, { REF: 'refs/tags/v1' }).status).toBe(1)
+  })
+
+  const fetch = (found: string) =>
+    runStubbed(
+      'Fetch the reviewed report',
+      { gh: ['[ "$2" = view ] && echo "$FOUND"', 'exit 0'] },
+      { FOUND: found, REPORT_RUN_ID: '12' }
+    )
+
+  it('takes the report of a successful dry run on main', () => {
+    const ran = fetch('Correct Distinguished|main|success')
+    expect(ran.status).toBe(0)
+    expect(ran.calls).toContain('gh run view 12 --repo o/r')
+    expect(ran.calls).toContain('gh run download 12 --repo o/r')
+  })
+
+  it.each([
+    'Data Pipeline|main|success',
+    'Correct Distinguished|some-branch|success',
+    'Correct Distinguished|main|failure',
+    '',
+  ])('downloads nothing from a run that is "%s"', found => {
+    const ran = fetch(found)
+    expect(ran.status).toBe(1)
+    expect(ran.calls).not.toContain('gh run download')
+  })
+
+  const valueDiff = (decision: string) =>
+    runStubbed(
+      'Value diff staging vs production',
+      {
+        gcloud: [`[ "$2" = cat ] && echo '{"dates":["2025-03-31"]}'`, 'exit 0'],
+        npx: ['echo "$DECISION"'],
+      },
+      {
+        DECISION: decision,
+        GCS_BUCKET: 'staging',
+        GCS_BUCKET_PRODUCTION: 'prod',
+      }
+    )
+
+  it.each(['true', 'false'])(
+    'passes on what the value gate decided: %s',
+    promote => {
+      const ran = valueDiff(
+        `{"promote":${promote},"report":{"changed":[]},"reasons":[]}`
+      )
+      expect(ran.status).toBe(0)
+      expect(ran.output).toBe(`value_promote=${promote}\n`)
+      expect(ran.calls).toContain('--no-closing-auto-allow')
+      expect(ran.calls).toContain(
+        `--reviewed-changes ${ran.temp}/promotion/reviewed-changes.json`
+      )
+    }
+  )
+
+  it('passes no verdict when the value gate printed none', () => {
+    const ran = valueDiff('boom')
+    expect(ran.status).not.toBe(0)
+    expect(ran.output).toBe('')
+  })
+
+  const plan = (checkStatus: string) =>
+    runStubbed(
+      'Plan scoped promotion and check it is the manifest',
+      {
+        npx: [
+          'case "$*" in',
+          '  *check-plan*) exit "$CHECK_STATUS" ;;',
+          '  *) echo "the plan" ;;',
+          'esac',
+        ],
+      },
+      { CHECK_STATUS: checkStatus }
+    )
+
+  it('plans without writing, and fails when the plan is refused', () => {
+    const ran = plan('0')
+    expect(ran.status).toBe(0)
+    expect(ran.calls).toContain('promote-run-manifest.ts --dry-run')
+    expect(ran.calls).toContain(
+      `check-plan --plan ${ran.temp}/promotion/plan.tsv --manifest ${ran.temp}/promotion/written.jsonl`
+    )
+    expect(
+      fs.readFileSync(path.join(ran.temp, 'promotion/plan.tsv'), 'utf8')
+    ).toBe('the plan\n')
+    expect(plan('1').status).toBe(1)
+  })
+
+  it('rechecks production against the backup of this run', () => {
+    const ran = runStubbed(
+      'Check nothing moved since the backup',
+      { npx: ['exit 0'] },
+      { REPORT_SHA256: 'abc', WRITE_RUN_ID: '2', GITHUB_RUN_ID: '999' }
+    )
+    expect(ran.status).toBe(0)
+    expect(ran.calls).toContain('distinguished-promotion.ts verify ')
+    expect(ran.calls).toContain('--report-sha256 abc --write-run-id 2')
+    expect(ran.calls).toContain('--promote-run-id 999')
+  })
+
+  // The window for starting a step assumes a job ends within this.
+  it('ends a promotion job after 90 minutes', () => {
+    expect(job['timeout-minutes']).toBe(90)
   })
 })

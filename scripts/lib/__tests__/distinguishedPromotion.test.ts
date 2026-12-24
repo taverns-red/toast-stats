@@ -5,6 +5,9 @@
  */
 
 import { createHash } from 'node:crypto'
+import * as fs from 'node:fs/promises'
+import * as os from 'node:os'
+import * as path from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
   diffSnapshots,
@@ -25,6 +28,7 @@ import {
   verifyStaged,
   writeReviewedCorrection,
 } from '../distinguishedPromotion.js'
+import { main } from '../../distinguished-promotion.js'
 import {
   formatPromotionPlan,
   planManifestPromotion,
@@ -691,5 +695,55 @@ describe('a daily between the write and the promotion (#3650)', () => {
     expect(() =>
       assertPlanIsManifest(plan, manifest, STAGING, PROD)
     ).not.toThrow()
+  })
+})
+
+describe('the wrapper the workflow runs (#3650)', () => {
+  const none = (): never => {
+    throw new Error('no bucket is expected')
+  }
+
+  it('check-plan refuses a plan that is not the manifest', async () => {
+    const w = await world()
+    const manifest = await write(w)
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), '3650-wrapper-'))
+    try {
+      const plan = path.join(dir, 'plan.tsv')
+      const list = path.join(dir, 'written.jsonl')
+      await fs.writeFile(list, w.staging.text('runs/100/written.jsonl'))
+      const check = () =>
+        main(['check-plan', '--plan', plan, '--manifest', list], none)
+      const good = formatPromotionPlan(
+        planManifestPromotion({
+          entries: manifest,
+          held: { all: false, dates: [] },
+          indexDates: DATES,
+          prodDates: new Set(DATES),
+        }),
+        STAGING,
+        PROD
+      )
+      await fs.writeFile(plan, good)
+      await expect(check()).resolves.toBeUndefined()
+      await fs.writeFile(plan, good.split('\n').slice(1).join('\n'))
+      await expect(check()).rejects.toThrow(/leaves out/)
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('restore-production puts production and staging back', async () => {
+    const w = await world()
+    const original = w.prod.dump()
+    const manifest = await write(w)
+    await backup(w, manifest)
+    copyToProd(w, manifest)
+    await main(['restore-production', '--promote-run-id', '200'], bucket =>
+      bucket === PROD ? w.prod : w.staging
+    )
+    for (const { path: name } of manifest) {
+      expect(w.prod.dump().get(name)).toBe(original.get(name))
+      expect(w.staging.dump().get(name)).toBe(original.get(name))
+    }
   })
 })
