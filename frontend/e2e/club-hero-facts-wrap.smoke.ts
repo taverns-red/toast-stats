@@ -50,6 +50,9 @@ async function giveLongFacts(
     club['meetingDay'] = day
     club['meetingTime'] = '7:00 pm'
     club['allowsVirtualAttendance'] = true
+    // A club that also names a meeting place gets a sentence instead (#3458).
+    delete club['namesMeetingPlace']
+    delete club['meetingFormat']
     club['meetingSchedule'] = [
       { day: 'Tuesday', startTime: '19:00', months, exceptHolidays: true },
     ]
