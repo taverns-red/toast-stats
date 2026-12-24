@@ -759,7 +759,8 @@ describe('ClubLastYearPage while awards are not in (#3619)', () => {
     )
     const row = await measure(/^Education awards/)
     expect(row).toHaveTextContent(cells)
-    expect(row).toHaveTextContent('Could not load')
+    // The sentence is ErrorDisplay's: sharedErrorPanelGuard.test.ts.
+    expect(row).not.toHaveTextContent(/could not load|no figure/i)
     expect(screen.getByText(/education awards\./)).toBeInTheDocument()
     expect(await measure(/^Members/)).toHaveTextContent('Last year 14')
     expect(screen.queryByText('Could not load this comparison')).toBeNull()
