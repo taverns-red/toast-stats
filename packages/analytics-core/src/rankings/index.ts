@@ -80,6 +80,7 @@ export { calculateDistinguishedPercent } from './distinguishedPercent.js'
 
 export {
   calculateCategoryRanking,
+  rankDistricts,
   calculateAggregateRankings,
   type CategoryRanking,
   type AggregateRanking,

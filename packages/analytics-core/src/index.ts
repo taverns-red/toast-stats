@@ -328,6 +328,7 @@ export {
   type OfficerAwardStandings,
   calculateDistinguishedPercent,
   calculateCategoryRanking,
+  rankDistricts,
   calculateAggregateRankings,
   type CategoryRanking,
   type AggregateRanking,
