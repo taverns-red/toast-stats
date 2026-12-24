@@ -6,7 +6,8 @@
  * beyond its club-scoped events.
  *
  * It runs the **verified recognition source-of-truth**
- * (`extractDivisionPerformance`) on each snapshot and compares:
+ * (`extractDivisionPerformance`, with the caller's confirmed counts laid over
+ * it by `applyPipelineDistinguished`) on each snapshot and compares:
  *   - per **division**: the DDP recognition tier (`DistinguishedStatus`);
  *   - per **area**: the snapshot-date-aware recognition *descriptor* — the
  *     `recognitionState` collapsed to Not Distinguished / Provisional <tier> /
@@ -29,6 +30,8 @@ import type {
   DiffEvent,
 } from '@taverns-red/shared-contracts'
 import { extractDivisionPerformance } from './extractDivisionPerformance'
+import { applyPipelineDistinguished } from './divisionAreaDistinguished'
+import type { DivisionDistinguishedCountsRow } from '../hooks/useDistrictAnalytics'
 import type {
   DivisionPerformance,
   AreaPerformance,
@@ -109,10 +112,17 @@ function transitionLabel(
   return null // both not-distinguished: no recognition change to surface
 }
 
+type ConfirmedCounts = readonly DivisionDistinguishedCountsRow[]
+
 function divisionsById(
-  snapshot: DistrictStatisticsFile
+  snapshot: DistrictStatisticsFile,
+  counts: ConfirmedCounts | undefined
 ): Map<string, DivisionPerformance> {
-  const perf = extractDivisionPerformance(snapshot, snapshot.snapshotDate)
+  const perf = applyPipelineDistinguished(
+    extractDivisionPerformance(snapshot, snapshot.snapshotDate),
+    counts,
+    snapshot.snapshotDate
+  )
   return new Map(perf.map(d => [d.divisionId, d]))
 }
 
@@ -124,10 +134,11 @@ function divisionsById(
  */
 export function diffAreaDivisionStatus(
   from: DistrictStatisticsFile,
-  to: DistrictStatisticsFile
+  to: DistrictStatisticsFile,
+  counts?: { from: ConfirmedCounts; to: ConfirmedCounts }
 ): DiffEvent[] {
-  const fromDivs = divisionsById(from)
-  const toDivs = divisionsById(to)
+  const fromDivs = divisionsById(from, counts?.from)
+  const toDivs = divisionsById(to, counts?.to)
   const events: DiffEvent[] = []
 
   for (const [divisionId, toDiv] of toDivs) {
