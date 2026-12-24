@@ -146,6 +146,16 @@ describe('.claude/settings.json', () => {
     expect(settings.env).toBeUndefined()
   })
 
+  // These rules reach every session in a public repo. Cloud and browser reads
+  // use one person's sign-ins, so they belong in settings.local.json.
+  it('allows the shared wait tools, but no cloud or browser access', () => {
+    const settings = JSON.parse(readFileSync(SETTINGS, 'utf8')) as Settings
+    const allow = settings.permissions?.allow ?? []
+    expect(allow).toContain('Bash(gh run watch *)')
+    expect(allow).toContain('Bash(./bin/agent-cli *)')
+    expect(allow.filter(rule => /gcloud|gsutil|^mcp__/.test(rule))).toEqual([])
+  })
+
   // #2532: `gh api *` is allowed, so without these a local agent could edit
   // the ruleset, protection, collaborators, secrets, variables, webhooks or
   // deploy keys with no prompt. ask beats allow (deny > ask > allow).
