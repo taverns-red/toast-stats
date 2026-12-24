@@ -41,11 +41,17 @@ import { STAGING_BUCKET } from './lib/locationRewrite.js'
 import { PRODUCTION_BUCKET } from './lib/operatorBucket.js'
 import { parseRunManifest } from './lib/runManifest.js'
 
-function connect(bucket: string): PromotionIo {
-  return { bucket, ...stripBucket(new Storage(), bucket) }
-}
+type Connect = (bucket: string) => PromotionIo
 
-export async function main(argv: readonly string[]): Promise<void> {
+const gcs: Connect = bucket => ({
+  bucket,
+  ...stripBucket(new Storage(), bucket),
+})
+
+export async function main(
+  argv: readonly string[],
+  connect: Connect = gcs
+): Promise<void> {
   const { values, positionals } = parseArgs({
     args: [...argv],
     allowPositionals: true,
