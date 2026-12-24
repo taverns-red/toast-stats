@@ -810,6 +810,7 @@ export {
   EducationTimelineEntityReaderSchema,
   ReportsRollupsReaderSchema,
   PerDistrictDataReaderSchema,
+  ClubEducationFileReaderSchema,
 } from './schemas/reader-schemas.js'
 export {
   toTolerantReader,

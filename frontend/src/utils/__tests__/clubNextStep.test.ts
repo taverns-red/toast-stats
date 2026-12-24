@@ -12,6 +12,7 @@ interface Case {
   base?: number
   csp?: boolean
   charterDate?: string
+  education?: { now: number | null; then: number | null }
   /** The site's newest snapshot; the viewed date unless given. */
   newestDate?: string
 }
@@ -33,6 +34,7 @@ function choose(c: Case) {
       basisDate: '2025-12-31',
       current,
       previous: c.then === null ? null : figures(c.then ?? c.now),
+      ...(c.education && { education: c.education }),
     }),
   })
 }
@@ -306,6 +308,19 @@ describe('chooseNextStep', () => {
       row: { level1: 3, round1: 0 },
     })
     expect(result.reason).toBe('You have 1 goal; last December you had 3.')
+  })
+
+  it.each([
+    ['unknown', { now: 1, then: null }, false],
+    ['ahead', { now: 5, then: 1 }, true],
+  ])('4: awards %s count towards every measure', (_name, education, shown) => {
+    const result = step({
+      now: { members: 9, newMembers: 0, octoberRenewals: 9, goals: 4 },
+      then: { members: 14, newMembers: 2, octoberRenewals: 12, goals: 5 },
+      row: { level1: 3, round1: 0 },
+      education,
+    })
+    expect(result.reason.includes('Distinguished')).toBe(shown)
   })
 
   it('4: says what else Distinguished needs straight after what would do it', () => {

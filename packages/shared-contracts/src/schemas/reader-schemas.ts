@@ -27,6 +27,7 @@ import {
   ClubsByRegionShardSchema,
   ClubsByRegionWorldSchema,
 } from './clubs-by-region.schema.js'
+import { ClubEducationFileSchema } from './club-education.schema.js'
 import { DistrictReportsDatasetSchema } from './district-reports.schema.js'
 import {
   EducationRollupIndexSchema,
@@ -69,6 +70,9 @@ export const EducationRollupIndexReaderSchema = toTolerantReader(
 )
 export const EducationTimelineEntityReaderSchema = toTolerantReader(
   EducationTimelineEntitySchema
+)
+export const ClubEducationFileReaderSchema = toTolerantReader(
+  ClubEducationFileSchema
 )
 export const ReportsRollupsReaderSchema = toTolerantReader(ReportsRollupsSchema)
 export const PerDistrictDataReaderSchema = toTolerantReader(

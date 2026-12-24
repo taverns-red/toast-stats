@@ -36,6 +36,7 @@ const MEASURES: Record<MeasureId, { name: string; sub?: string }> = {
   octoberRenewals: { name: 'October renewals' },
   goals: { name: 'DCP goals met', sub: 'of 10' },
   aprilRenewals: { name: 'April renewals' },
+  education: { name: 'Education awards', sub: 'awards, not people' },
 }
 
 function noComparisonText(
@@ -329,6 +330,14 @@ export default function ClubLastYearPage() {
 
           <footer className="club-last-year__notes">
             <p>October renewals can still go up if members pay late.</p>
+            <p>
+              Education awards count awards, not people.
+              {result.education.date &&
+                ` This year’s count is from Toastmasters’ report of ${formatLongDate(result.education.date)}.`}
+              {result.education.members !== null &&
+                ` Members with a Pathways level or DTM this year: ${result.education.members}.`}
+              {compares && ' There is no member count for last year.'}
+            </p>
             {aprilSoFar && (
               <p>
                 April renewals so far mostly show who paid early.

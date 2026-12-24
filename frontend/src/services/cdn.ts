@@ -32,6 +32,9 @@ import {
   EducationRollupProgramYearReaderSchema,
   educationRollupObjectPath,
   EducationTimelineEntityReaderSchema,
+  ClubEducationFileReaderSchema,
+  clubEducationObjectPath,
+  type ClubEducationFile,
   educationTimelineEntityPath,
   GlobalClubRaceReaderSchema,
   GlobalHistorySchema,
@@ -627,6 +630,26 @@ export async function fetchCdnDistrictReports(
     const parsed = DistrictReportsDatasetReaderSchema.safeParse(
       await res.json()
     )
+    return parsed.success ? parsed.data : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * A district's education awards per club for a past program year (#3619),
+ * **tolerantly**: `null` (a 404, a contract failure or a network error) means
+ * "not available", never zero.
+ */
+export async function fetchCdnClubEducation(
+  programYear: string,
+  districtId: string
+): Promise<ClubEducationFile | null> {
+  try {
+    const path = clubEducationObjectPath(programYear, districtId)
+    const res = await fetch(`${cdnBaseUrl()}/${path}`)
+    if (!res.ok) return null
+    const parsed = ClubEducationFileReaderSchema.safeParse(await res.json())
     return parsed.success ? parsed.data : null
   } catch {
     return null

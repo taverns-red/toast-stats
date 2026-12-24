@@ -10,12 +10,15 @@ import {
   type ScrapedRecord,
 } from '@taverns-red/shared-contracts'
 import { useClubDistrictHistoryEntry } from './useClubDistrictHistoryEntry'
+import { useClubEducationFile, useMonthReport } from './useClubEducation'
 import { useDistrictCachedDates } from './useDistrictData'
 import { useDistrictProgramYearControls } from './useDistrictProgramYearControls'
 import { useDistrictStatistics } from './useMembershipData'
 import { useUrlProgramYear } from './useUrlProgramYear'
 import { usePublishedThrough } from './usePublishedThrough'
 import { districtForProgramYear } from '../utils/clubDistrictSpan'
+import { awardsToDate, lastYearAwards } from '../utils/clubEducationYears'
+import { summarizeClubEducation } from '../utils/clubEducation'
 import { getProgramYearForDate } from '../utils/programYear'
 import { buildClubHistoryRow, type ClubHistoryRow } from '../utils/clubHistory'
 import {
@@ -67,6 +70,8 @@ export interface ClubLastYear {
   next: NextStep | null | undefined
   /** The district last year's figures come from. */
   previousDistrictId: string | null
+  /** The date this year's awards run to, and who earned them. */
+  education: { date: string | null; members: number | null }
   finish:
     | (ClubHistoryRow & {
         newMembers: number | null
@@ -133,8 +138,32 @@ export function useClubLastYear(urlDistrictId: string, clubId: string) {
     finalDate ?? undefined
   )
 
+  const viewedMonth = viewedDate?.slice(0, 7)
+  const monthDatesSoFar = useMemo(
+    () =>
+      viewedDate && viewedMonth
+        ? controls.availableDates.filter(
+            d => d.startsWith(viewedMonth) && d <= viewedDate
+          )
+        : [],
+    [controls.availableDates, viewedDate, viewedMonth]
+  )
+  const report = useMonthReport(
+    districtId,
+    programYear?.label ?? '',
+    monthDatesSoFar
+  )
+  const lastProgramYear =
+    lastYearStart === null ? '' : `${lastYearStart}-${lastYearStart + 1}`
+  const awardsFile = useClubEducationFile(
+    lastProgramYear ? previousDistrictId : null,
+    lastProgramYear
+  )
+
   const isLoading =
     isLoadingHistory ||
+    (!!districtId && monthDatesSoFar.length > 0 && report.isPending) ||
+    (!!lastProgramYear && !!previousDistrictId && awardsFile.isPending) ||
     controls.isDatesPending ||
     (!!viewedDate && current.isPending) ||
     (!!previousDistrictId && previousDates.isPending) ||
@@ -175,7 +204,20 @@ export function useClubLastYear(urlDistrictId: string, clubId: string) {
       current: figures,
       previous: previousData && clubFiguresFrom(previousData, clubId),
       charterDate: club.charterDate,
+      education: {
+        now: awardsToDate(report.data?.reports, clubId),
+        then: lastYearAwards(awardsFile.data, {
+          clubId,
+          programYear: lastProgramYear,
+          month: `${Number(viewedDate.slice(0, 4)) - 1}${viewedDate.slice(4, 7)}`,
+        }),
+      },
     })
+    const summary = summarizeClubEducation(report.data?.reports, clubId)
+    const education = {
+      date: report.data?.date ?? null,
+      members: summary.available ? summary.membersWithAward : null,
+    }
     const next =
       publishedThrough &&
       chooseNextStep({
@@ -200,7 +242,15 @@ export function useClubLastYear(urlDistrictId: string, clubId: string) {
               clubFiguresFrom(finalData, clubId)?.aprilRenewals ?? null,
           }
         : null
-    return { club, figures, comparison, next, previousDistrictId, finish }
+    return {
+      club,
+      figures,
+      comparison,
+      next,
+      previousDistrictId,
+      education,
+      finish,
+    }
   }, [
     viewedDate,
     programYear,
@@ -212,6 +262,9 @@ export function useClubLastYear(urlDistrictId: string, clubId: string) {
     clubId,
     previousDistrictId,
     publishedThrough,
+    report.data,
+    awardsFile.data,
+    lastProgramYear,
   ])
 
   return {

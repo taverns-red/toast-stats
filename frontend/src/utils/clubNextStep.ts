@@ -340,9 +340,13 @@ function goalOptions(input: NextStepInput): GoalOption[] {
 }
 
 function behindOnEveryMeasure(comparison: ClubComparison): boolean {
-  return comparison.measures
-    .filter(m => m.id !== 'aprilRenewals')
-    .every(m => m.then !== null && m.now !== null && m.now < m.then)
+  return (
+    comparison.measures
+      .filter(m => m.id !== 'aprilRenewals')
+      // Awards are often unknown, which says nothing either way.
+      .filter(m => m.id !== 'education' || m.verdict !== null)
+      .every(m => m.then !== null && m.now !== null && m.now < m.then)
+  )
 }
 
 /** Null for a club that chartered after April 1: the credit is automatic. */
