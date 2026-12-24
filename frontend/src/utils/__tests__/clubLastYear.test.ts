@@ -3,6 +3,7 @@ import {
   clubFiguresFrom,
   aprilIsFinal,
   compareWithLastYear,
+  summarizeAhead,
   districtOnDate,
   isMonthOpen,
   resolveBasisDate,
@@ -163,6 +164,48 @@ describe('compareWithLastYear', () => {
     expect(result.noComparison).toBe(reason)
     expect(result.measures.every(m => m.then === null)).toBe(true)
     expect(result.measures.every(m => m.verdict === null)).toBe(true)
+  })
+})
+
+describe('summarizeAhead', () => {
+  const measures = (...pairs: [number | null, number | null][]) =>
+    pairs.map(([then, now]) => ({
+      id: 'members' as const,
+      then,
+      now,
+      verdict: null,
+    }))
+
+  it('counts ahead and level, and a measure behind only in the total', () => {
+    expect(summarizeAhead(measures([1, 2], [3, 3], [5, 4]))).toBe(
+      'Ahead on 1 of 3 measures, level on 1'
+    )
+  })
+
+  it('counts a set that is all level', () => {
+    expect(summarizeAhead(measures([3, 3], [0, 0]))).toBe(
+      'Ahead on 0 of 2 measures, level on 2'
+    )
+  })
+
+  it('says 0 when none is ahead', () => {
+    expect(summarizeAhead(measures([5, 4], [2, 1]))).toBe(
+      'Ahead on 0 of 2 measures'
+    )
+  })
+
+  it('leaves a measure with a missing figure out of the total', () => {
+    expect(summarizeAhead(measures([1, 2], [null, 4], [3, null]))).toBe(
+      'Ahead on 1 of 1 measure'
+    )
+  })
+
+  it('says nothing when no measure has both figures', () => {
+    expect(summarizeAhead(measures([null, 4], [3, null]))).toBeNull()
+  })
+
+  it('says nothing when there is no comparison', () => {
+    expect(summarizeAhead(compare({ previous: null }).measures)).toBeNull()
   })
 })
 

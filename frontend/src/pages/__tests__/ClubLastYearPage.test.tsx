@@ -242,6 +242,11 @@ describe('ClubLastYearPage (#3619)', () => {
       screen.getByRole('heading', { name: 'December 2026 vs December 2025' })
     ).toBeInTheDocument()
     expect(screen.getByText('How last year finished')).toBeInTheDocument()
+    // Education has no figure here, so it is not in the total.
+    expect(
+      screen.getByRole('heading', { name: 'December 2026 vs December 2025' })
+        .nextElementSibling
+    ).toHaveTextContent('Ahead on 1 of 5 measures, level on 1')
   })
 
   it('shows April renewals as paid so far, with last year’s final', async () => {
@@ -289,6 +294,7 @@ describe('ClubLastYearPage (#3619)', () => {
     expect(
       screen.getByRole('heading', { name: 'December 2026' })
     ).toBeInTheDocument()
+    expect(screen.queryByText(/^Ahead on/)).toBeNull()
   })
 
   it('points a club with no members to the district', async () => {
@@ -644,6 +650,32 @@ describe('ClubLastYearPage education awards (#3619)', () => {
     expect(within(table).getByRole('row', { name: /Jan/ })).toHaveTextContent(
       'Jan7No figure'
     )
+  })
+
+  it('counts the measures only once the education figures are in', async () => {
+    const real = fetch
+    let release = () => {}
+    const held = new Promise<void>(resolve => (release = resolve))
+    const slow = vi.fn(async (input: string | URL) => {
+      if (String(input).endsWith(ARCHIVE)) await held
+      return real(input)
+    })
+    vi.stubGlobal('fetch', slow)
+    renderAt()
+    await vi.waitFor(
+      () => expect(slow).toHaveBeenCalledWith(expect.stringContaining(ARCHIVE)),
+      WAIT
+    )
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(screen.queryByText(/^Ahead on/)).toBeNull()
+    release()
+    expect(
+      await screen.findByText(
+        'Ahead on 2 of 6 measures, level on 1',
+        undefined,
+        WAIT
+      )
+    ).toBeInTheDocument()
   })
 
   it('claims every measure is ahead only when awards are too', async () => {
