@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.112.0](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.111.1...toast-stats-v2.112.0) (2026-12-24)
+
+
+### Features
+
+* education awards on This year and last year ([#3619](https://github.com/taverns-red/toast-stats/issues/3619)) ([#3655](https://github.com/taverns-red/toast-stats/issues/3655)) ([19bc369](https://github.com/taverns-red/toast-stats/commit/19bc369ba35f8aee98182af11909762aa730ee95))
+
+
+### Bug Fixes
+
+* plan the correction of dates that show 0 confirmed Distinguished clubs ([#3650](https://github.com/taverns-red/toast-stats/issues/3650)) ([#3652](https://github.com/taverns-red/toast-stats/issues/3652)) ([05a5c41](https://github.com/taverns-red/toast-stats/commit/05a5c419065367d24a08d7b1298145cfdad4b195))
+
 ## [2.111.1](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.111.0...toast-stats-v2.111.1) (2026-12-24)
 
 

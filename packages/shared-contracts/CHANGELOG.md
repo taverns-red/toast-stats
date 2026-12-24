@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.40.0](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.39.0...shared-contracts-v1.40.0) (2026-12-24)
+
+
+### Features
+
+* education awards on This year and last year ([#3619](https://github.com/taverns-red/toast-stats/issues/3619)) ([#3655](https://github.com/taverns-red/toast-stats/issues/3655)) ([19bc369](https://github.com/taverns-red/toast-stats/commit/19bc369ba35f8aee98182af11909762aa730ee95))
+
 ## [1.39.0](https://github.com/taverns-red/toast-stats/compare/shared-contracts-v1.38.0...shared-contracts-v1.39.0) (2026-12-22)
 
 
