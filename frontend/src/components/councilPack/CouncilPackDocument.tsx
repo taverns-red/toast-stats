@@ -19,6 +19,7 @@ import type {
   PackVisitMark,
 } from '../../utils/councilPack'
 import { formatCloseNeeds } from '../../utils/actionListData'
+import { provisionalOf } from '../../utils/divisionAreaDistinguished'
 import type { VisitStatus } from '../../utils/divisionStatus'
 import {
   CSP_LOST_ELIGIBILITY,
@@ -73,6 +74,12 @@ function isoLocal(d: Date): string {
  */
 function visitReports(v: VisitStatus): string {
   return `${v.completed} done · ${v.required} needed ${v.meetsThreshold ? '✓' : '✗'}`
+}
+
+/** " +2 provisional" after a confirmed count; plain text, for paper. */
+function provisionalExtra(x: Parameters<typeof provisionalOf>[0]): string {
+  const n = provisionalOf(x)
+  return n > 0 ? ` +${n} provisional` : ''
 }
 
 function plural(n: number, word: string): string {
@@ -326,7 +333,8 @@ export const CouncilPackDocument: React.FC<CouncilPackDocumentProps> = ({
             <div>
               <dt>Distinguished clubs</dt>
               <dd>
-                {rec.distinguishedClubs} (Distinguished needs{' '}
+                {rec.distinguishedClubs}
+                {provisionalExtra(rec)} (Distinguished needs{' '}
                 {rec.requiredDistinguishedClubs})
               </dd>
             </div>
@@ -375,6 +383,7 @@ export const CouncilPackDocument: React.FC<CouncilPackDocumentProps> = ({
                       </td>
                       <td className="council-pack__num">
                         {a.distinguishedClubs}/{a.requiredDistinguishedClubs}
+                        {provisionalExtra(a)}
                       </td>
                       <td className="council-pack__num">
                         {visitReports(a.visits)}

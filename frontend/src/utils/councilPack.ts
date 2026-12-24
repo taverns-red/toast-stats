@@ -6,7 +6,8 @@
  *   - Recognition, visits and Club Success Plans come from the
  *     `DivisionPerformance` / `AreaPerformance` rows `extractDivisionPerformance`
  *     already derives for the Area and Division pages (same snapshot, same
- *     pinned date), so the pack prints exactly what those pages show.
+ *     pinned date), with the published confirmed counts laid over them by
+ *     `applyPipelineDistinguished`, so the pack prints what those pages show.
  *   - Close-to-Distinguished is `buildActionList(...).closeToDistinguished`
  *     for the same scope, the Action List's list.
  *   - Labels reuse `renderRecognitionBadge` (area), `divisionChip` (division)
@@ -71,6 +72,8 @@ export interface PackRecognition {
   paidClubs: number
   clubBase: number
   distinguishedClubs: number
+  /** Shown beside the confirmed count, never added to it. */
+  provisionalDistinguishedClubs?: number | undefined
   requiredDistinguishedClubs: number
   /** "+N" distinguished clubs to the tier, "-" achieved, "N/A" net loss. */
   gapToDistinguished: GapCell
@@ -84,6 +87,7 @@ export interface PackAreaRow {
   paidClubs: number
   clubBase: number
   distinguishedClubs: number
+  provisionalDistinguishedClubs?: number | undefined
   requiredDistinguishedClubs: number
   /** The current round's visit status (round 1 Jul–Nov, round 2 Dec–Jun). */
   visits: VisitStatus
@@ -174,6 +178,7 @@ function areaRow(area: AreaPerformance): PackAreaRow {
     paidClubs: area.paidClubs,
     clubBase: area.clubBase,
     distinguishedClubs: area.distinguishedClubs,
+    provisionalDistinguishedClubs: area.provisionalDistinguishedClubs,
     requiredDistinguishedClubs: area.requiredDistinguishedClubs,
     visits: currentVisits(area),
     missingVisit: area.clubsMissingCurrentRoundVisit,
@@ -194,6 +199,7 @@ function areaRecognition(area: AreaPerformance): PackRecognition {
     paidClubs: area.paidClubs,
     clubBase: area.clubBase,
     distinguishedClubs: area.distinguishedClubs,
+    provisionalDistinguishedClubs: area.provisionalDistinguishedClubs,
     requiredDistinguishedClubs: area.requiredDistinguishedClubs,
     gapToDistinguished: gap(g.distinguishedGap),
     gapToSelect: gap(g.selectGap),
@@ -212,6 +218,7 @@ function divisionRecognition(division: DivisionPerformance): PackRecognition {
     paidClubs: division.paidClubs,
     clubBase: division.clubBase,
     distinguishedClubs: division.distinguishedClubs,
+    provisionalDistinguishedClubs: division.provisionalDistinguishedClubs,
     requiredDistinguishedClubs: division.requiredDistinguishedClubs,
     gapToDistinguished: gap(g.distinguishedGap),
     gapToSelect: gap(g.selectGap),
