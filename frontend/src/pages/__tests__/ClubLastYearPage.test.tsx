@@ -853,6 +853,25 @@ describe('ClubLastYearPage while awards are not in (#3619)', () => {
     ).toBeInTheDocument()
   })
 
+  it.each([
+    ['is loading', () => new Promise<Response>(() => {})],
+    ['fails', () => Promise.resolve(new Response('', { status: 500 }))],
+  ])(
+    'ignores last year’s awards when nothing compares and the read %s',
+    async (_name, reply) => {
+      files['snapshots/2025-12-31/district_38.json'] = districtFile(null)
+      answer(ARCHIVE, reply)
+      renderAt()
+      const row = await measure(/^Education awards/)
+      await vi.waitFor(() => expect(row).toHaveTextContent('This year 4'))
+      await new Promise(resolve => setTimeout(resolve, 100))
+      expect(row).not.toHaveTextContent('Loading awards')
+      expect(
+        screen.queryByRole('button', { name: 'Retry loading data' })
+      ).toBeNull()
+    }
+  )
+
   it('names the year-end report, not a date, for June', async () => {
     files['config/district-snapshot-index.json'] = {
       districts: {

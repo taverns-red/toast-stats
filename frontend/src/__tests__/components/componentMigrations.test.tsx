@@ -42,6 +42,14 @@ describe('Component Migrations - Brand Compliance Tests', () => {
       expect(mockRetry).toHaveBeenCalledOnce()
     })
 
+    it('keeps the inline Retry button whole beside a long sentence', () => {
+      render(<ErrorDisplay error="x" onRetry={vi.fn()} variant="inline" />)
+
+      expect(
+        screen.getByRole('button', { name: /retry loading data/i })
+      ).toHaveClass('flex-shrink-0', 'whitespace-nowrap')
+    })
+
     it('should use tm-btn-primary class for retry buttons in full variant', () => {
       const mockRetry = vi.fn()
 
