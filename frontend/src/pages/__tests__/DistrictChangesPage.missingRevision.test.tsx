@@ -51,6 +51,8 @@ vi.mock('../../services/cdn', async () => {
     ...actual,
     fetchCdnDistrictSnapshot: vi.fn(),
     fetchCdnRevisionDistrictSnapshot: vi.fn(),
+    // No analytics files here; the diff falls back to the snapshot counts.
+    fetchFromCdn: vi.fn().mockRejectedValue(new Error('not published')),
   }
 })
 

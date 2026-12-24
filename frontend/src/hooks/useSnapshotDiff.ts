@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, type QueryClient } from '@tanstack/react-query'
+import { districtAnalyticsFileQueryOptions } from './districtAnalyticsFileQuery'
 import {
   fetchCdnDistrictSnapshot,
   fetchCdnRevisionDistrictSnapshot,
@@ -107,6 +108,36 @@ export class RevisionUnavailableError extends Error {
   }
 }
 
+/**
+ * Both sides' published confirmed counts. A month-end revision has no
+ * analytics file, and the month end's describes other data, so a pair with a
+ * revision reads none. Enforced by useSnapshotDiff.confirmed.test.tsx.
+ */
+async function fetchPublishedCounts(
+  client: QueryClient,
+  points: readonly (SnapshotDate | SnapshotPoint)[],
+  districtId: string
+) {
+  const dates: SnapshotDate[] = []
+  for (const p of points) {
+    if (typeof p === 'string') dates.push(p)
+    else if (!p.asOf) dates.push(p.date)
+    else return []
+  }
+  return Promise.all(
+    dates.map(async date => {
+      try {
+        const file = await client.fetchQuery(
+          districtAnalyticsFileQueryOptions(districtId, date)
+        )
+        return file.distinguishedCountsByDivision
+      } catch {
+        return undefined
+      }
+    })
+  )
+}
+
 const keyOf = (p: SnapshotDate | SnapshotPoint | undefined) =>
   typeof p === 'object' ? pointToken(p) : p
 
@@ -118,17 +149,21 @@ export function useSnapshotDiff(
 ) {
   return useQuery<SnapshotDiffView, Error>({
     queryKey: ['snapshot-diff', districtId, keyOf(from), keyOf(to)],
-    queryFn: async () => {
-      const [fromSnap, toSnap] = await Promise.all([
+    queryFn: async ({ client }) => {
+      const [fromSnap, toSnap, [fromCounts, toCounts]] = await Promise.all([
         fetchPoint(from!, districtId!),
         fetchPoint(to!, districtId!),
+        fetchPublishedCounts(client, [from!, to!], districtId!),
       ])
       // Club-scoped diff (analytics-core engine) + area/division recognition
       // transitions and club operational-status transitions (both frontend
       // source-of-truth, #1014/#1247). The page buckets events by category, so
       // the streams coexist in one flat `events` list.
       const diff = diffSnapshots(fromSnap.data, toSnap.data)
-      const areaDivision = diffAreaDivisionStatus(fromSnap.data, toSnap.data)
+      const areaDivision = diffAreaDivisionStatus(fromSnap.data, toSnap.data, {
+        from: fromCounts,
+        to: toCounts,
+      })
       const clubStatus = diffClubStatus(fromSnap.data, toSnap.data)
       // Spread the engine's diff, override ONLY `events` (and add the
       // #2425 status counts alongside). Everything else the
