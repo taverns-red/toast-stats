@@ -547,6 +547,13 @@ describe('distinguished-promotion.yml steps, run (#3650)', () => {
         )
         .join('')
     )
+    // --async: the step has only asked for the purge.
+    const summary = fs.readFileSync(path.join(ran.temp, 'summary'), 'utf8')
+    expect(summary).toBe(
+      maps
+        .map(m => `Requested a purge of the CDN edge (${m}, path /*).\n`)
+        .join('')
+    )
   })
 
   it.each([

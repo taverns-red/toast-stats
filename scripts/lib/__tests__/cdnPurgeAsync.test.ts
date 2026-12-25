@@ -49,20 +49,21 @@ describe('workflows: a cache purge does not wait (#3650, #3593)', () => {
     ])
     expect(purgesIn(`true && ${cmd}; echo --async`)).toEqual([cmd])
     expect(purgesIn(`${cmd} # --async`)).toEqual([cmd])
+    expect(purgesIn(`  prod) ${cmd} ;;`)).toEqual([cmd])
     expect(purgesIn(`# ${cmd}`)).toEqual([])
     expect(purgesIn(`echo "${cmd}"`)).toEqual([])
     expect(purgesIn(`MESSAGE="Purge again: ${cmd}"`)).toEqual([])
   })
 
-  it('finds the purges in every workflow that runs one', () => {
-    expect([...new Set(purges.map(p => p.file))].sort()).toEqual(
-      expect.arrayContaining([
-        'data-pipeline.yml',
-        'distinguished-promotion.yml',
-        'location-rewrite.yml',
-        'street-rewrite.yml',
-      ])
-    )
+  it('finds each purge a workflow runs', () => {
+    const counts: Record<string, number> = {}
+    for (const { file } of purges) counts[file] = (counts[file] ?? 0) + 1
+    expect(counts).toEqual({
+      'data-pipeline.yml': 3,
+      'distinguished-promotion.yml': 1,
+      'location-rewrite.yml': 2,
+      'street-rewrite.yml': 2,
+    })
   })
 
   it('passes --async on every one', () => {

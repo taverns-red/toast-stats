@@ -190,14 +190,11 @@ describe('street-rewrite.yml: dry run unless confirmed (#3593)', () => {
     expect(steps.indexOf(census!)).toBeLessThan(steps.indexOf(check!))
   })
 
-  it('asks for the purge, without waiting, before it checks the CDN', () => {
+  it('finishes the purge before it checks what the CDN serves', () => {
     const [purge] = stepRunning(/invalidate-cdn-cache/)
-    expect(purge!.run).toMatch(
-      /toast-stats-cdn-url-map --path '\/\*' --async$/m
-    )
-    expect(purge!.run).toMatch(
-      /toast-stats-cdn-staging-url-map --path '\/\*' --async$/m
-    )
+    // What it waits for is pinned below, by running the step.
+    expect(purge!.id).toBe('purge')
+    expect(purge!.run).toContain('gcloud compute operations describe')
     expect(purge!.if ?? '').toMatch(/steps\.rewrite\.outcome == 'failure'/)
     expect(purge!.if ?? '').not.toMatch(/steps\.census/)
     const [cdn] = stepRunning(/--check-cdn\b/)
@@ -391,5 +388,109 @@ describe('street-rewrite.yml: final review (#3593)', () => {
         fs.readFileSync(args, 'utf-8').includes('--round-coordinates')
       ).toBe(wanted)
     }
+  })
+})
+
+describe('street-rewrite.yml: the purge step, run (#3593)', () => {
+  const [purge] = stepRunning(/invalidate-cdn-cache/)
+  const DONE = `echo '{"status":"DONE"}'`
+  const run = ({
+    request = 'echo op-1',
+    describe: state = DONE,
+    TARGET = 'prod',
+  } = {}) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'purge-3593-'))
+    const calls = path.join(dir, 'calls')
+    const summary = path.join(dir, 'summary')
+    fs.writeFileSync(calls, '')
+    fs.writeFileSync(summary, '')
+    writeStubExecutable(
+      path.join(dir, 'gcloud'),
+      [
+        `echo "$*" >> "${calls}"`,
+        'case "$*" in',
+        `  *invalidate-cdn-cache*) ${request} ;;`,
+        `  *"operations describe"*) ${state} ;;`,
+        'esac',
+        '',
+      ].join('\n')
+    )
+    writeStubExecutable(
+      path.join(dir, 'sleep'),
+      `echo "sleep $*" >> "${calls}"\n`
+    )
+    const { status } = spawnSync('bash', ['-e', '-c', purge!.run!], {
+      env: {
+        PATH: `${dir}:${process.env['PATH']}`,
+        TARGET,
+        GITHUB_STEP_SUMMARY: summary,
+      },
+    })
+    const lines = fs.readFileSync(calls, 'utf-8').split('\n')
+    return {
+      status,
+      summary: fs.readFileSync(summary, 'utf-8'),
+      requests: lines.filter(l => l.includes('invalidate-cdn-cache')),
+      polls: lines.filter(l => l.includes('operations describe')),
+      sleeps: lines.filter(l => l.startsWith('sleep ')),
+    }
+  }
+
+  it.each([
+    ['prod', 'toast-stats-cdn-url-map'],
+    ['staging', 'toast-stats-cdn-staging-url-map'],
+  ])('%s purges its map and passes once DONE', (TARGET, map) => {
+    const ran = run({ TARGET })
+    expect(ran.status).toBe(0)
+    expect(ran.requests).toEqual([
+      `compute url-maps invalidate-cdn-cache ${map} --path /* --async --format=value(name)`,
+    ])
+    expect(ran.polls).toEqual([
+      'compute operations describe op-1 --global --format=json',
+    ])
+    expect(ran.summary).toContain('Purged the')
+    expect(ran.summary).toContain(`(${map}, path /*).`)
+  })
+
+  it('keeps polling until the operation is DONE', () => {
+    const marker = path.join(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'poll-3593-')),
+      'seen'
+    )
+    const ran = run({
+      describe: `if [ -f "${marker}" ]; then ${DONE}; else touch "${marker}"; echo '{"status":"RUNNING"}'; fi`,
+    })
+    expect(ran.status).toBe(0)
+    expect(ran.polls).toHaveLength(2)
+    expect(ran.sleeps).toEqual(['sleep 5'])
+  })
+
+  it.each([
+    ['an error', '{"status":"DONE","error":{"errors":[{"code":"X"}]}}'],
+    ['an HTTP error code', '{"status":"DONE","httpErrorStatusCode":403}'],
+  ])('fails when the DONE operation carries %s', (_what, state) => {
+    const ran = run({ describe: `echo '${state}'` })
+    expect(ran.status).not.toBe(0)
+    expect(ran.summary).toBe('')
+  })
+
+  it('gives up after 60 polls, 5 seconds apart', () => {
+    const ran = run({ describe: `echo '{"status":"RUNNING"}'` })
+    expect(ran.status).not.toBe(0)
+    expect(ran.polls).toHaveLength(60)
+    expect(new Set(ran.sleeps)).toEqual(new Set(['sleep 5']))
+    expect(ran.summary).toBe('')
+  })
+
+  it.each([
+    ['the request is refused', { request: 'echo op-1; exit 1' }, 0],
+    ['no operation name comes back', { request: 'true' }, 0],
+    ['describe fails', { describe: `${DONE}; exit 1` }, 1],
+    ['describe prints no JSON', { describe: 'echo nope' }, 1],
+  ])('fails when %s', (_what, stubbed, polls) => {
+    const ran = run(stubbed)
+    expect(ran.status).not.toBe(0)
+    expect(ran.polls).toHaveLength(polls)
+    expect(ran.summary).toBe('')
   })
 })
