@@ -294,7 +294,10 @@ jobs:
           version: '588.0.0'
 
       # Purge after any writing run that reached the rewrite, even a partial
-      # one, and before the census so a hang there leaves no stale edge. Not --async: the CDN check below needs the purge finished.
+      # one, and before the census so a hang there leaves no stale edge. gcloud's
+      # own wait then reads the URL map (compute.urlMaps.get, cdnPurgeAsync.test.ts),
+      # so the step asks with --async and waits on the operation itself: the CDN
+      # check needs the purge finished (streetRewriteWorkflow.test.ts).
       - name: Purge the CDN edge
         id: purge
         if: >-
@@ -308,14 +311,53 @@ jobs:
           gcloud version
           case "${TARGET}" in
             prod)
-              gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*'
-              echo "Purged the Cloud CDN edge (toast-stats-cdn-url-map, path /*)." >> "$GITHUB_STEP_SUMMARY"
+              OP="$(gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*' --async --format='value(name)')"
               ;;
             staging)
-              gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-staging-url-map --path '/*'
-              echo "Purged the staging Cloud CDN edge (toast-stats-cdn-staging-url-map, path /*)." >> "$GITHUB_STEP_SUMMARY"
+              OP="$(gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-staging-url-map --path '/*' --async --format='value(name)')"
               ;;
             *) exit 1 ;;
+          esac
+          if [ -z "${OP}" ]; then
+            echo "::error::The purge returned no operation name."
+            exit 1
+          fi
+          # At least 5 minutes: 60 reads, 5 seconds apart. Three failed reads in
+          # a row are tolerated and the fourth fails the step. A read counts only
+          # if gcloud and jq both succeed (streetRewriteWorkflow.test.ts).
+          STATUS=""
+          FAILURES=0
+          for ((POLL = 1; POLL <= 60; POLL++)); do
+            if STATE="$(gcloud compute operations describe "${OP}" --global --format=json)" \
+              && STATUS="$(jq -r '.status // empty' <<< "${STATE}")" \
+              && [ -n "${STATUS}" ]; then
+              FAILURES=0
+              if [ "${STATUS}" = "DONE" ]; then
+                break
+              fi
+            else
+              STATUS=""
+              FAILURES=$((FAILURES + 1))
+              if [ "${FAILURES}" -gt 3 ]; then
+                echo "::error::The purge ${OP} could not be read ${FAILURES} times in a row."
+                exit 1
+              fi
+            fi
+            sleep 5
+          done
+          if [ "${STATUS}" != "DONE" ]; then
+            echo "::error::The purge ${OP} was not DONE in time."
+            exit 1
+          fi
+          FAILED="$(jq -r 'has("error") or ((.httpErrorStatusCode // 200) != 200)' <<< "${STATE}")"
+          if [ "${FAILED}" != "false" ]; then
+            jq -c '{httpErrorStatusCode, error}' <<< "${STATE}"
+            echo "::error::The purge ${OP} failed."
+            exit 1
+          fi
+          case "${TARGET}" in
+            prod) echo "Purged the Cloud CDN edge (toast-stats-cdn-url-map, path /*)." >> "$GITHUB_STEP_SUMMARY" ;;
+            staging) echo "Purged the staging Cloud CDN edge (toast-stats-cdn-staging-url-map, path /*)." >> "$GITHUB_STEP_SUMMARY" ;;
           esac
 
       # READ-ONLY: the census only lists and downloads. Scope all, so a street

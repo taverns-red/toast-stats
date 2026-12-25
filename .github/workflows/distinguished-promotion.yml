@@ -448,8 +448,8 @@ jobs:
             *) exit 1 ;;
           esac
           for MAP in ${MAPS}; do
-            gcloud compute url-maps invalidate-cdn-cache "${MAP}" --path '/*'
-            echo "Purged the CDN edge (${MAP}, path /*)." >> "$GITHUB_STEP_SUMMARY"
+            gcloud compute url-maps invalidate-cdn-cache "${MAP}" --path '/*' --async
+            echo "Requested a purge of the CDN edge (${MAP}, path /*)." >> "$GITHUB_STEP_SUMMARY"
           done
 
       # A part-way promotion is undone from the backup; restore-staging

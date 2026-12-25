@@ -192,9 +192,9 @@ describe('street-rewrite.yml: dry run unless confirmed (#3593)', () => {
 
   it('finishes the purge before it checks what the CDN serves', () => {
     const [purge] = stepRunning(/invalidate-cdn-cache/)
-    expect(purge!.run).toMatch(/toast-stats-cdn-url-map --path '\/\*'/)
-    expect(purge!.run).toMatch(/toast-stats-cdn-staging-url-map --path '\/\*'/)
-    expect(purge!.run).not.toContain('--async')
+    // What it waits for is pinned below, by running the step.
+    expect(purge!.id).toBe('purge')
+    expect(purge!.run).toContain('gcloud compute operations describe')
     expect(purge!.if ?? '').toMatch(/steps\.rewrite\.outcome == 'failure'/)
     expect(purge!.if ?? '').not.toMatch(/steps\.census/)
     const [cdn] = stepRunning(/--check-cdn\b/)
@@ -388,5 +388,138 @@ describe('street-rewrite.yml: final review (#3593)', () => {
         fs.readFileSync(args, 'utf-8').includes('--round-coordinates')
       ).toBe(wanted)
     }
+  })
+})
+
+describe('street-rewrite.yml: the purge step, run (#3593)', () => {
+  const [purge] = stepRunning(/invalidate-cdn-cache/)
+  const DONE = `echo '{"status":"DONE"}'`
+  const run = ({
+    request = 'echo op-1',
+    describe: state = DONE,
+    TARGET = 'prod',
+  } = {}) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'purge-3593-'))
+    const calls = path.join(dir, 'calls')
+    const summary = path.join(dir, 'summary')
+    fs.writeFileSync(calls, '')
+    fs.writeFileSync(summary, '')
+    writeStubExecutable(
+      path.join(dir, 'gcloud'),
+      [
+        `echo "$*" >> "${calls}"`,
+        'case "$*" in',
+        `  *invalidate-cdn-cache*) ${request} ;;`,
+        `  *"operations describe"*) ${state} ;;`,
+        'esac',
+        '',
+      ].join('\n')
+    )
+    writeStubExecutable(
+      path.join(dir, 'sleep'),
+      `echo "sleep $*" >> "${calls}"\n`
+    )
+    // Only the stubs and the system tools: a gcloud installed on the machine
+    // must not be reachable, or this test could purge a real edge.
+    const { status } = spawnSync('bash', ['-e', '-c', purge!.run!], {
+      env: {
+        PATH: `${dir}:/usr/bin:/bin`,
+        CLOUDSDK_CONFIG: path.join(dir, 'no-gcloud-config'),
+        TARGET,
+        GITHUB_STEP_SUMMARY: summary,
+      },
+    })
+    const lines = fs.readFileSync(calls, 'utf-8').split('\n')
+    return {
+      status,
+      summary: fs.readFileSync(summary, 'utf-8'),
+      requests: lines.filter(l => l.includes('invalidate-cdn-cache')),
+      polls: lines.filter(l => l.includes('operations describe')),
+      sleeps: lines.filter(l => l.startsWith('sleep ')),
+    }
+  }
+
+  const RUNNING = `echo '{"status":"RUNNING"}'`
+  const REFUSED = 'exit 1'
+  const GARBLED = 'echo nope'
+  // What each describe does in turn; every later one reads DONE.
+  const inTurn = (...reads: string[]): string => {
+    const seen = path.join(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'poll-3593-')),
+      'seen'
+    )
+    const arms = reads.map((read, i) => `${i + 1}) ${read} ;;`).join(' ')
+    return `echo x >> "${seen}"; case $(($(wc -l < "${seen}"))) in ${arms} *) ${DONE} ;; esac`
+  }
+
+  it.each([
+    ['prod', 'toast-stats-cdn-url-map'],
+    ['staging', 'toast-stats-cdn-staging-url-map'],
+  ])('%s purges its map and passes once DONE', (TARGET, map) => {
+    const ran = run({ TARGET })
+    expect(ran.status).toBe(0)
+    expect(ran.requests).toEqual([
+      `compute url-maps invalidate-cdn-cache ${map} --path /* --async --format=value(name)`,
+    ])
+    expect(ran.polls).toEqual([
+      'compute operations describe op-1 --global --format=json',
+    ])
+    expect(ran.summary).toContain('Purged the')
+    expect(ran.summary).toContain(`(${map}, path /*).`)
+  })
+
+  it('keeps polling until the operation is DONE', () => {
+    const ran = run({ describe: inTurn(RUNNING) })
+    expect(ran.status).toBe(0)
+    expect(ran.polls).toHaveLength(2)
+    expect(ran.sleeps).toEqual(['sleep 5'])
+  })
+
+  it.each([
+    ['one refused read', [REFUSED]],
+    ['one unreadable read', [GARBLED]],
+    ['an empty read', ['true']],
+    ['a read with no status', [`echo '{}'`]],
+    ['three failed reads in a row', [REFUSED, GARBLED, REFUSED]],
+    [
+      'three failed reads, a good one, then three more',
+      [REFUSED, REFUSED, REFUSED, RUNNING, GARBLED, GARBLED, GARBLED],
+    ],
+  ])('passes once DONE after %s', (_what, reads) => {
+    const ran = run({ describe: inTurn(...reads) })
+    expect(ran.status).toBe(0)
+    expect(ran.polls).toHaveLength(reads.length + 1)
+    expect(ran.summary).toContain('Purged the')
+  })
+
+  it.each([
+    ['an error', '{"status":"DONE","error":{"errors":[{"code":"X"}]}}'],
+    ['an HTTP error code', '{"status":"DONE","httpErrorStatusCode":403}'],
+  ])('fails when the DONE operation carries %s', (_what, state) => {
+    const ran = run({ describe: `echo '${state}'` })
+    expect(ran.status).not.toBe(0)
+    expect(ran.polls).toHaveLength(1)
+    expect(ran.summary).toBe('')
+  })
+
+  it('gives up after 60 polls, 5 seconds apart', () => {
+    const ran = run({ describe: `echo '{"status":"RUNNING"}'` })
+    expect(ran.status).not.toBe(0)
+    expect(ran.polls).toHaveLength(60)
+    expect(new Set(ran.sleeps)).toEqual(new Set(['sleep 5']))
+    expect(ran.summary).toBe('')
+  })
+
+  it.each([
+    ['the request is refused', { request: 'echo op-1; exit 1' }, 0],
+    ['no operation name comes back', { request: 'true' }, 0],
+    // A DONE printed by a failed read is not a read of DONE.
+    ['four reads in a row fail', { describe: `${DONE}; exit 1` }, 4],
+    ['four reads in a row are unreadable', { describe: GARBLED }, 4],
+  ])('fails when %s', (_what, stubbed, polls) => {
+    const ran = run(stubbed)
+    expect(ran.status).not.toBe(0)
+    expect(ran.polls).toHaveLength(polls)
+    expect(ran.summary).toBe('')
   })
 })
