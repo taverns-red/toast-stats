@@ -419,9 +419,12 @@ describe('street-rewrite.yml: the purge step, run (#3593)', () => {
       path.join(dir, 'sleep'),
       `echo "sleep $*" >> "${calls}"\n`
     )
+    // Only the stubs and the system tools: a gcloud installed on the machine
+    // must not be reachable, or this test could purge a real edge.
     const { status } = spawnSync('bash', ['-e', '-c', purge!.run!], {
       env: {
-        PATH: `${dir}:${process.env['PATH']}`,
+        PATH: `${dir}:/usr/bin:/bin`,
+        CLOUDSDK_CONFIG: path.join(dir, 'no-gcloud-config'),
         TARGET,
         GITHUB_STEP_SUMMARY: summary,
       },
@@ -434,6 +437,19 @@ describe('street-rewrite.yml: the purge step, run (#3593)', () => {
       polls: lines.filter(l => l.includes('operations describe')),
       sleeps: lines.filter(l => l.startsWith('sleep ')),
     }
+  }
+
+  const RUNNING = `echo '{"status":"RUNNING"}'`
+  const REFUSED = 'exit 1'
+  const GARBLED = 'echo nope'
+  // What each describe does in turn; every later one reads DONE.
+  const inTurn = (...reads: string[]): string => {
+    const seen = path.join(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'poll-3593-')),
+      'seen'
+    )
+    const arms = reads.map((read, i) => `${i + 1}) ${read} ;;`).join(' ')
+    return `echo x >> "${seen}"; case $(($(wc -l < "${seen}"))) in ${arms} *) ${DONE} ;; esac`
   }
 
   it.each([
@@ -453,16 +469,27 @@ describe('street-rewrite.yml: the purge step, run (#3593)', () => {
   })
 
   it('keeps polling until the operation is DONE', () => {
-    const marker = path.join(
-      fs.mkdtempSync(path.join(os.tmpdir(), 'poll-3593-')),
-      'seen'
-    )
-    const ran = run({
-      describe: `if [ -f "${marker}" ]; then ${DONE}; else touch "${marker}"; echo '{"status":"RUNNING"}'; fi`,
-    })
+    const ran = run({ describe: inTurn(RUNNING) })
     expect(ran.status).toBe(0)
     expect(ran.polls).toHaveLength(2)
     expect(ran.sleeps).toEqual(['sleep 5'])
+  })
+
+  it.each([
+    ['one refused read', [REFUSED]],
+    ['one unreadable read', [GARBLED]],
+    ['an empty read', ['true']],
+    ['a read with no status', [`echo '{}'`]],
+    ['three failed reads in a row', [REFUSED, GARBLED, REFUSED]],
+    [
+      'three failed reads, a good one, then three more',
+      [REFUSED, REFUSED, REFUSED, RUNNING, GARBLED, GARBLED, GARBLED],
+    ],
+  ])('passes once DONE after %s', (_what, reads) => {
+    const ran = run({ describe: inTurn(...reads) })
+    expect(ran.status).toBe(0)
+    expect(ran.polls).toHaveLength(reads.length + 1)
+    expect(ran.summary).toContain('Purged the')
   })
 
   it.each([
@@ -471,6 +498,7 @@ describe('street-rewrite.yml: the purge step, run (#3593)', () => {
   ])('fails when the DONE operation carries %s', (_what, state) => {
     const ran = run({ describe: `echo '${state}'` })
     expect(ran.status).not.toBe(0)
+    expect(ran.polls).toHaveLength(1)
     expect(ran.summary).toBe('')
   })
 
@@ -485,8 +513,9 @@ describe('street-rewrite.yml: the purge step, run (#3593)', () => {
   it.each([
     ['the request is refused', { request: 'echo op-1; exit 1' }, 0],
     ['no operation name comes back', { request: 'true' }, 0],
-    ['describe fails', { describe: `${DONE}; exit 1` }, 1],
-    ['describe prints no JSON', { describe: 'echo nope' }, 1],
+    // A DONE printed by a failed read is not a read of DONE.
+    ['four reads in a row fail', { describe: `${DONE}; exit 1` }, 4],
+    ['four reads in a row are unreadable', { describe: GARBLED }, 4],
   ])('fails when %s', (_what, stubbed, polls) => {
     const ran = run(stubbed)
     expect(ran.status).not.toBe(0)
