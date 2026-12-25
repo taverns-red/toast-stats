@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.113.1](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.113.0...toast-stats-v2.113.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* add the promotion path for the Distinguished correction ([#3650](https://github.com/taverns-red/toast-stats/issues/3650)) ([#3656](https://github.com/taverns-red/toast-stats/issues/3656)) ([3ae1bc2](https://github.com/taverns-red/toast-stats/commit/3ae1bc2578ffc333ae5f0e35306f2177caaadd7e))
+* stop the cache purge failing after it succeeds ([#3650](https://github.com/taverns-red/toast-stats/issues/3650), [#3593](https://github.com/taverns-red/toast-stats/issues/3593)) ([#3660](https://github.com/taverns-red/toast-stats/issues/3660)) ([a197593](https://github.com/taverns-red/toast-stats/commit/a197593a5cc2852fcb1ed81bdd8c0bd556052e54))
+
 ## [2.113.0](https://github.com/taverns-red/toast-stats/compare/toast-stats-v2.112.0...toast-stats-v2.113.0) (2026-12-24)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.38.2](https://github.com/taverns-red/toast-stats/compare/collector-cli-v1.38.1...collector-cli-v1.38.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* add the promotion path for the Distinguished correction ([#3650](https://github.com/taverns-red/toast-stats/issues/3650)) ([#3656](https://github.com/taverns-red/toast-stats/issues/3656)) ([3ae1bc2](https://github.com/taverns-red/toast-stats/commit/3ae1bc2578ffc333ae5f0e35306f2177caaadd7e))
+
 ## [1.38.1](https://github.com/taverns-red/toast-stats/compare/collector-cli-v1.38.0...collector-cli-v1.38.1) (2026-12-24)
 
 
