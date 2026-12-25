@@ -322,14 +322,26 @@ jobs:
             echo "::error::The purge returned no operation name."
             exit 1
           fi
-          # 60 polls, 5 seconds apart: about 5 minutes. Each value is assigned
-          # alone, so bash -e sees a failure (streetRewriteWorkflow.test.ts).
+          # At least 5 minutes: 60 reads, 5 seconds apart. Three failed reads in
+          # a row are tolerated and the fourth fails the step. A read counts only
+          # if gcloud and jq both succeed (streetRewriteWorkflow.test.ts).
           STATUS=""
+          FAILURES=0
           for ((POLL = 1; POLL <= 60; POLL++)); do
-            STATE="$(gcloud compute operations describe "${OP}" --global --format=json)"
-            STATUS="$(jq -r '.status' <<< "${STATE}")"
-            if [ "${STATUS}" = "DONE" ]; then
-              break
+            if STATE="$(gcloud compute operations describe "${OP}" --global --format=json)" \
+              && STATUS="$(jq -r '.status // empty' <<< "${STATE}")" \
+              && [ -n "${STATUS}" ]; then
+              FAILURES=0
+              if [ "${STATUS}" = "DONE" ]; then
+                break
+              fi
+            else
+              STATUS=""
+              FAILURES=$((FAILURES + 1))
+              if [ "${FAILURES}" -gt 3 ]; then
+                echo "::error::The purge ${OP} could not be read ${FAILURES} times in a row."
+                exit 1
+              fi
             fi
             sleep 5
           done
