@@ -294,7 +294,9 @@ jobs:
           version: '588.0.0'
 
       # Purge after any writing run that reached the rewrite, even a partial
-      # one, and before the census so a hang there leaves no stale edge. Not --async: the CDN check below needs the purge finished.
+      # one, and before the census so a hang there leaves no stale edge. --async
+      # (cdnPurgeAsync.test.ts): waiting needs compute.urlMaps.get, so the CDN
+      # check below can run before the purge finishes and report a stale object.
       - name: Purge the CDN edge
         id: purge
         if: >-
@@ -308,11 +310,11 @@ jobs:
           gcloud version
           case "${TARGET}" in
             prod)
-              gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*'
+              gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*' --async
               echo "Purged the Cloud CDN edge (toast-stats-cdn-url-map, path /*)." >> "$GITHUB_STEP_SUMMARY"
               ;;
             staging)
-              gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-staging-url-map --path '/*'
+              gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-staging-url-map --path '/*' --async
               echo "Purged the staging Cloud CDN edge (toast-stats-cdn-staging-url-map, path /*)." >> "$GITHUB_STEP_SUMMARY"
               ;;
             *) exit 1 ;;

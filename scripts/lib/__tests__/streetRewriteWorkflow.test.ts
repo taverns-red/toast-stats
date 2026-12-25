@@ -190,11 +190,14 @@ describe('street-rewrite.yml: dry run unless confirmed (#3593)', () => {
     expect(steps.indexOf(census!)).toBeLessThan(steps.indexOf(check!))
   })
 
-  it('finishes the purge before it checks what the CDN serves', () => {
+  it('asks for the purge, without waiting, before it checks the CDN', () => {
     const [purge] = stepRunning(/invalidate-cdn-cache/)
-    expect(purge!.run).toMatch(/toast-stats-cdn-url-map --path '\/\*'/)
-    expect(purge!.run).toMatch(/toast-stats-cdn-staging-url-map --path '\/\*'/)
-    expect(purge!.run).not.toContain('--async')
+    expect(purge!.run).toMatch(
+      /toast-stats-cdn-url-map --path '\/\*' --async$/m
+    )
+    expect(purge!.run).toMatch(
+      /toast-stats-cdn-staging-url-map --path '\/\*' --async$/m
+    )
     expect(purge!.if ?? '').toMatch(/steps\.rewrite\.outcome == 'failure'/)
     expect(purge!.if ?? '').not.toMatch(/steps\.census/)
     const [cdn] = stepRunning(/--check-cdn\b/)

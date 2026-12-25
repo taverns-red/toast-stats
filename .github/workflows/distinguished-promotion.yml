@@ -448,7 +448,7 @@ jobs:
             *) exit 1 ;;
           esac
           for MAP in ${MAPS}; do
-            gcloud compute url-maps invalidate-cdn-cache "${MAP}" --path '/*'
+            gcloud compute url-maps invalidate-cdn-cache "${MAP}" --path '/*' --async
             echo "Purged the CDN edge (${MAP}, path /*)." >> "$GITHUB_STEP_SUMMARY"
           done
 

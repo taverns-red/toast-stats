@@ -542,7 +542,8 @@ describe('distinguished-promotion.yml steps, run (#3650)', () => {
     expect(ran.calls).toBe(
       maps
         .map(
-          m => `gcloud compute url-maps invalidate-cdn-cache ${m} --path /*\n`
+          m =>
+            `gcloud compute url-maps invalidate-cdn-cache ${m} --path /* --async\n`
         )
         .join('')
     )
