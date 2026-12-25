@@ -17,7 +17,7 @@ interface Workflow {
 // gcloud in command position: at the start of a line or after a shell
 // separator or keyword. A quoted command in a message is not one.
 const PURGE =
-  /(?:^|[;&|({]|\b(?:if|then|else|elif|do|while|until)\s|!\s)\s*(?:[A-Za-z_]\w*=\S*\s+)*(gcloud(?:\s+(?:alpha|beta|--?[\w-]+(?:=\S+)?))*\s+compute\s+url-maps\s+invalidate-cdn-cache\b[^;&|)]*)/g
+  /(?:^|[;&|(){}]|\b(?:if|then|else|elif|do|while|until)\s|!\s)\s*(?:[A-Za-z_]\w*=\S*\s+)*(gcloud(?:\s+(?:alpha|beta|-[\w-]+(?:=\S+)?))*\s+compute\s+url-maps\s+invalidate-cdn-cache\b[^;&|)]*)/g
 
 const purgesIn = (run: string): string[] =>
   run
