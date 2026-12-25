@@ -1,0 +1,475 @@
+# The promotion path of the Distinguished correction (#3650), one step per
+# run, each started by the owner between two daily runs. Order: write, then
+# promote. restore-staging undoes a write that will not be promoted (until
+# then every daily is held); restore-production undoes a promotion.
+# Runbook: docs/runbooks/data-restore.md, "Distinguished correction".
+# Pinned by distinguishedPromotionWorkflow.test.ts.
+
+name: Distinguished Promotion
+
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: 'What to do'
+        required: true
+        type: choice
+        options:
+          - write
+          - promote
+          - restore-production
+          - restore-staging
+      report_run_id:
+        description: 'write, promote: id of the reviewed Correct Distinguished run'
+        required: false
+        type: string
+        default: ''
+      report_sha256:
+        description: 'write, promote: sha256 of the reviewed correct-distinguished.json'
+        required: false
+        type: string
+        default: ''
+      write_run_id:
+        description: 'promote, restore-staging: id of the write run'
+        required: false
+        type: string
+        default: ''
+      promote_run_id:
+        description: 'restore-production: id of the promote run'
+        required: false
+        type: string
+        default: ''
+      confirm:
+        description: 'write corrected counts to staging | promote corrected counts to production | restore production from the backup | restore staging from production'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  GCS_BUCKET: toast-stats-data-staging
+  GCS_BUCKET_PRODUCTION: toast-stats-data-ca
+
+jobs:
+  # A group keeps one waiting run, so joining it cancels whichever run of any
+  # workflow in the group is waiting. This job is outside the group and looks
+  # first. A run that starts waiting in the seconds between the last check and
+  # the join is still cancelled: GitHub offers no way to check and join at once.
+  preflight:
+    name: 'check no data-pipeline run is waiting (#3650)'
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: read
+    timeout-minutes: 5
+    steps:
+      - name: Refuse while a data-pipeline group run is queued or in progress
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BUSY=""
+          for WORKFLOW in data-pipeline.yml contact-strip.yml distinguished-promotion.yml \
+            education-comparison.yml education-timeline-backfill.yml gap-district-prune.yml \
+            location-rewrite.yml street-rewrite.yml; do
+            RUNS=$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow "${WORKFLOW}" --limit 100 \
+              --json status,databaseId --jq '.[] | select(.status != "completed") | .databaseId')
+            RUNS=$(grep -vx "${GITHUB_RUN_ID}" <<< "${RUNS}" || true)
+            if [ -n "${RUNS}" ]; then
+              BUSY="${BUSY} ${WORKFLOW}"
+            fi
+          done
+          if [ -n "${BUSY}" ]; then
+            echo "::error title=Distinguished promotion::a run of the data-pipeline group is queued or in progress (${BUSY# }); start this again after it finishes"
+            exit 1
+          fi
+
+  promotion:
+    name: 'corrected Distinguished counts (#3650)'
+    needs: preflight
+    runs-on: ubuntu-26.04
+    concurrency:
+      group: data-pipeline
+      cancel-in-progress: false
+    # No environment: it would change the OIDC subject the pipeline
+    # identity's binding admits.
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    timeout-minutes: 90
+
+    steps:
+      # Dispatches and re-runs must come from an allowed actor; first-attempt
+      # automatic runs pass. Pinned by prodWorkflowActorGuard.test.ts.
+      - name: Guard manual and re-run starts by actor
+        id: actor
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [ "${EVENT_NAME}" != "workflow_dispatch" ] && [ "${RUN_ATTEMPT}" = "1" ]; then
+            exit 0
+          fi
+          case "${TRIGGERING_ACTOR}" in
+            rservant) exit 0 ;;
+          esac
+          echo "::error title=Prod workflow::${TRIGGERING_ACTOR:-unknown} may not start or re-run this workflow by hand"
+          exit 1
+
+      - name: Refuse any ref but main
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "${REF}" != "refs/heads/main" ]; then
+            echo "::error title=Distinguished promotion::dispatch from main; the pipeline identity's binding admits no other ref"
+            exit 1
+          fi
+
+      - name: Require the inputs for this step
+        env:
+          STEP: ${{ inputs.step }}
+          REPORT_RUN_ID: ${{ inputs.report_run_id }}
+          REPORT_SHA256: ${{ inputs.report_sha256 }}
+          WRITE_RUN_ID: ${{ inputs.write_run_id }}
+          PROMOTE_RUN_ID: ${{ inputs.promote_run_id }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          fail() {
+            echo "::error title=Distinguished promotion::$1; nothing was done"
+            exit 1
+          }
+          run_id() { [[ "$1" =~ ^[0-9]+$ ]] || fail "$2 is not a run id"; }
+          report() {
+            run_id "${REPORT_RUN_ID}" report_run_id
+            [[ "${REPORT_SHA256}" =~ ^[0-9a-f]{64}$ ]] || fail "report_sha256 is not a sha256"
+          }
+          case "${STEP}" in
+            write)
+              PHRASE="write corrected counts to staging"
+              report
+              ;;
+            promote)
+              PHRASE="promote corrected counts to production"
+              report
+              run_id "${WRITE_RUN_ID}" write_run_id
+              ;;
+            restore-production)
+              PHRASE="restore production from the backup"
+              run_id "${PROMOTE_RUN_ID}" promote_run_id
+              ;;
+            restore-staging)
+              PHRASE="restore staging from production"
+              run_id "${WRITE_RUN_ID}" write_run_id
+              ;;
+            *) fail "unknown step" ;;
+          esac
+          [ "${CONFIRM}" = "${PHRASE}" ] || fail "confirm is not \"${PHRASE}\""
+
+      # The daily starts at 05:00 Toronto. A job here ends within 90 minutes.
+      # A write stops all promotion until it is promoted or undone. One
+      # started at 21:59 that runs its full 90 minutes ends after promote
+      # closes, which leaves only restore-staging. A promotion that fails must
+      # leave time to start restore-production, which starts until 02:59.
+      # Promote ends at 22:59 every night, so the spring clock change needs
+      # no rule of its own.
+      - name: Refuse near the daily run
+        env:
+          STEP: ${{ inputs.step }}
+        run: |
+          HOUR=$(TZ=America/Toronto date +%H)
+          case "${STEP}:${HOUR}" in
+            write:22 | write:23 | write:0[0-5] | promote:23 | promote:0[0-5] | *:0[3-5])
+              echo "::error title=Distinguished promotion::too close to the 05:00 Toronto daily run (hour ${HOUR}); write from 06:00 to 21:59, promote from 06:00 to 22:59, restores from 06:00 to 02:59"
+              exit 1
+              ;;
+          esac
+
+      # Again here: "re-run failed jobs" skips a job that passed.
+      - name: Refuse while a data-pipeline group run is queued or in progress
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BUSY=""
+          for WORKFLOW in data-pipeline.yml contact-strip.yml distinguished-promotion.yml \
+            education-comparison.yml education-timeline-backfill.yml gap-district-prune.yml \
+            location-rewrite.yml street-rewrite.yml; do
+            RUNS=$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow "${WORKFLOW}" --limit 100 \
+              --json status,databaseId --jq '.[] | select(.status != "completed") | .databaseId')
+            RUNS=$(grep -vx "${GITHUB_RUN_ID}" <<< "${RUNS}" || true)
+            if [ -n "${RUNS}" ]; then
+              BUSY="${BUSY} ${WORKFLOW}"
+            fi
+          done
+          if [ -n "${BUSY}" ]; then
+            echo "::error title=Distinguished promotion::a run of the data-pipeline group is queued or in progress (${BUSY# }); start this again after it finishes"
+            exit 1
+          fi
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build packages
+        run: |
+          npm run build --workspace=@taverns-red/shared-contracts
+          npm run build --workspace=@taverns-red/analytics-core
+          npm run build --workspace=@taverns-red/collector-cli
+
+      # The reviewed report. The tool checks its sha256; the run must also be
+      # a successful one of the dry-run workflow on main.
+      - name: Fetch the reviewed report
+        if: inputs.step == 'write' || inputs.step == 'promote'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT_RUN_ID: ${{ inputs.report_run_id }}
+        run: |
+          FOUND=$(gh run view "${REPORT_RUN_ID}" --repo "${GITHUB_REPOSITORY}" --json workflowName,headBranch,conclusion --jq '[.workflowName, .headBranch, .conclusion] | join("|")')
+          if [ "${FOUND}" != "Correct Distinguished|main|success" ]; then
+            echo "::error title=Distinguished promotion::run ${REPORT_RUN_ID} is not a successful Correct Distinguished run on main (${FOUND})"
+            exit 1
+          fi
+          gh run download "${REPORT_RUN_ID}" --repo "${GITHUB_REPOSITORY}" \
+            --name "correct-distinguished-${REPORT_RUN_ID}" --dir "${RUNNER_TEMP}/report"
+
+      # An empty pipeline variable must fail here, before auth: the auth action
+      # given no service account would fall back to direct workload identity.
+      - name: Require the pipeline identity variable
+        env:
+          PIPELINE_SA: ${{ vars.GCP_PIPELINE_SA }}
+        run: |
+          if [ -z "${PIPELINE_SA}" ]; then
+            echo "::error title=Missing variable::the repository variable GCP_PIPELINE_SA is empty"
+            exit 1
+          fi
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_PIPELINE_SA }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        with:
+          # Exact pin (#1720), as in data-pipeline.yml.
+          version: '588.0.0'
+
+      - name: Log the gcloud version
+        run: gcloud version
+
+      # Recounts from the raw CSVs, stops unless the plan is the reviewed one,
+      # records runs/<this run>/written.jsonl, then writes staging.
+      - name: Write the reviewed correction to staging
+        id: write
+        if: inputs.step == 'write'
+        env:
+          REPORT_SHA256: ${{ inputs.report_sha256 }}
+        run: |
+          npx tsx scripts/distinguished-promotion.ts write \
+            --report "${RUNNER_TEMP}/report/correct-distinguished.json" \
+            --report-sha256 "${REPORT_SHA256}" --run-id "${GITHUB_RUN_ID}"
+          echo "Written. Promote with write_run_id ${GITHUB_RUN_ID}, or restore-staging with it. Every daily is held until one of them is done." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check staged files against the reviewed report
+        if: inputs.step == 'promote'
+        env:
+          REPORT_SHA256: ${{ inputs.report_sha256 }}
+          WRITE_RUN_ID: ${{ inputs.write_run_id }}
+        run: |
+          npx tsx scripts/distinguished-promotion.ts verify \
+            --report "${RUNNER_TEMP}/report/correct-distinguished.json" \
+            --report-sha256 "${REPORT_SHA256}" --write-run-id "${WRITE_RUN_ID}" \
+            --out-dir "${RUNNER_TEMP}/promotion"
+
+      - name: Back up production
+        if: inputs.step == 'promote'
+        env:
+          WRITE_RUN_ID: ${{ inputs.write_run_id }}
+        run: |
+          npx tsx scripts/distinguished-promotion.ts backup \
+            --write-run-id "${WRITE_RUN_ID}" \
+            --promote-run-id "${GITHUB_RUN_ID}" --attempt "${GITHUB_RUN_ATTEMPT}"
+          echo "Production backed up to gs://${GCS_BUCKET}/runs/${GITHUB_RUN_ID}/prod-backup-a${GITHUB_RUN_ATTEMPT}/. restore-production takes promote_run_id ${GITHUB_RUN_ID}." >> "$GITHUB_STEP_SUMMARY"
+
+      # The daily's value gate over every date in both indexes, told to accept
+      # the reviewed changes and nothing else.
+      - name: Value diff staging vs production
+        id: valuediff
+        if: inputs.step == 'promote'
+        run: |
+          WORK="${RUNNER_TEMP}/promotion"
+          gcloud storage cat "gs://${GCS_BUCKET}/v1/dates.json" | jq -r '.dates[]' | sort > "${WORK}/staging-dates.txt"
+          gcloud storage cat "gs://${GCS_BUCKET_PRODUCTION}/v1/dates.json" | jq -r '.dates[]' | sort > "${WORK}/prod-dates.txt"
+          comm -12 "${WORK}/staging-dates.txt" "${WORK}/prod-dates.txt" > "${WORK}/overlap-dates.txt"
+          mkdir -p "${WORK}/vd/staging" "${WORK}/vd/prod"
+          # Fail-soft per file, as in the daily: a file missing on one side
+          # shows as added or removed, and the reviewed mode holds on both.
+          xargs -P 16 -I {} bash -c '
+            d="$1"; work="$2"
+            mkdir -p "${work}/staging/${d}" "${work}/prod/${d}"
+            gcloud storage cp "gs://${GCS_BUCKET}/snapshots/${d}/all-districts-rankings.json" \
+              "${work}/staging/${d}/all-districts-rankings.json" 2>/dev/null || true
+            gcloud storage cp "gs://${GCS_BUCKET_PRODUCTION}/snapshots/${d}/all-districts-rankings.json" \
+              "${work}/prod/${d}/all-districts-rankings.json" 2>/dev/null || true
+          ' _ {} "${WORK}/vd" < "${WORK}/overlap-dates.txt"
+          npx collector-cli value-diff \
+            --staging-dir "${WORK}/vd/staging" \
+            --prod-dir "${WORK}/vd/prod" \
+            --no-closing-auto-allow \
+            --reviewed-changes "${WORK}/reviewed-changes.json" \
+            > "${WORK}/value-diff.json" || true
+          PROMOTE=$(jq -r '.promote' "${WORK}/value-diff.json")
+          {
+            echo "## Value gate, reviewed changes only"
+            echo "- Changed dates: $(jq -r '.report.changed | length' "${WORK}/value-diff.json")"
+            echo "- Value-gate promote: ${PROMOTE}"
+            jq -r '.reasons[]? | "  - " + .' "${WORK}/value-diff.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "value_promote=${PROMOTE}" >> "$GITHUB_OUTPUT"
+
+      - name: Content gate staging objects
+        id: contentgate
+        if: inputs.step == 'promote'
+        env:
+          RUN_MANIFEST_FILE: ${{ runner.temp }}/promotion/written.jsonl
+          CONTENT_GATE_FILE: ${{ runner.temp }}/promotion/content-gate.json
+        run: npx tsx scripts/promotion-content-gate.ts
+
+      - name: Completeness gate touched dates
+        id: completenessgate
+        if: inputs.step == 'promote'
+        env:
+          RUN_MANIFEST_FILE: ${{ runner.temp }}/promotion/written.jsonl
+          COMPLETENESS_GATE_FILE: ${{ runner.temp }}/promotion/completeness-gate.json
+          FAC_WARNING_BODY_FILE: ${{ runner.temp }}/promotion/fac-loss-warning.md
+        run: npx tsx scripts/date-completeness-gate.ts
+
+      # Unlike the daily, a single held date stops the whole promotion.
+      - name: Stop unless every gate passed
+        if: inputs.step == 'promote'
+        env:
+          VALUE: ${{ steps.valuediff.outputs.value_promote }}
+          CONTENT: ${{ steps.contentgate.outputs.content_promote }}
+          COMPLETENESS: ${{ steps.completenessgate.outputs.completeness_promote }}
+        run: |
+          if [ "${VALUE}" != "true" ] || [ "${CONTENT}" != "true" ] || [ "${COMPLETENESS}" != "true" ]; then
+            echo "::error title=Distinguished promotion::a gate did not pass (value ${VALUE:-none}, content ${CONTENT:-none}, completeness ${COMPLETENESS:-none}); production was not written. Run restore-staging before the next daily."
+            exit 1
+          fi
+
+      - name: Plan scoped promotion and check it is the manifest
+        if: inputs.step == 'promote'
+        env:
+          RUN_MANIFEST_FILE: ${{ runner.temp }}/promotion/written.jsonl
+          COMPLETENESS_GATE_FILE: ${{ runner.temp }}/promotion/completeness-gate.json
+        run: |
+          npx tsx scripts/promote-run-manifest.ts --dry-run > "${RUNNER_TEMP}/promotion/plan.tsv"
+          npx tsx scripts/distinguished-promotion.ts check-plan \
+            --plan "${RUNNER_TEMP}/promotion/plan.tsv" \
+            --manifest "${RUNNER_TEMP}/promotion/written.jsonl"
+
+      - name: Check nothing moved since the backup
+        if: inputs.step == 'promote'
+        env:
+          REPORT_SHA256: ${{ inputs.report_sha256 }}
+          WRITE_RUN_ID: ${{ inputs.write_run_id }}
+        run: |
+          npx tsx scripts/distinguished-promotion.ts verify \
+            --report "${RUNNER_TEMP}/report/correct-distinguished.json" \
+            --report-sha256 "${REPORT_SHA256}" --write-run-id "${WRITE_RUN_ID}" \
+            --promote-run-id "${GITHUB_RUN_ID}"
+
+      - name: Promote run manifest to production
+        id: promote
+        if: >-
+          inputs.step == 'promote'
+          && steps.valuediff.outputs.value_promote == 'true'
+          && steps.contentgate.outputs.content_promote == 'true'
+          && steps.completenessgate.outputs.completeness_promote == 'true'
+        env:
+          RUN_MANIFEST_FILE: ${{ runner.temp }}/promotion/written.jsonl
+          COMPLETENESS_GATE_FILE: ${{ runner.temp }}/promotion/completeness-gate.json
+        run: npx tsx scripts/promote-run-manifest.ts --execute
+
+      - name: Check production holds the promoted files
+        id: verifyproduction
+        if: inputs.step == 'promote'
+        run: |
+          npx tsx scripts/distinguished-promotion.ts verify-production \
+            --manifest "${RUNNER_TEMP}/promotion/written.jsonl"
+
+      - name: Restore staging from production
+        id: restorestaging
+        if: inputs.step == 'restore-staging'
+        env:
+          WRITE_RUN_ID: ${{ inputs.write_run_id }}
+        run: |
+          npx tsx scripts/distinguished-promotion.ts restore-staging \
+            --write-run-id "${WRITE_RUN_ID}"
+
+      - name: Restore production from the backup
+        id: restoreproduction
+        if: inputs.step == 'restore-production'
+        env:
+          PROMOTE_RUN_ID: ${{ inputs.promote_run_id }}
+        run: |
+          npx tsx scripts/distinguished-promotion.ts restore-production \
+            --promote-run-id "${PROMOTE_RUN_ID}"
+
+      # After a write that succeeded or failed. A cancelled or timed-out run
+      # skips this: finish with restore-production, which purges both edges,
+      # or for a write with restore-staging, which purges staging's.
+      - name: Purge the CDN edge
+        if: >-
+          !cancelled()
+          && steps.actor.outcome == 'success'
+          && (steps.write.outcome == 'success' || steps.write.outcome == 'failure'
+          || steps.promote.outcome == 'success' || steps.promote.outcome == 'failure'
+          || steps.restorestaging.outcome == 'success' || steps.restorestaging.outcome == 'failure'
+          || steps.restoreproduction.outcome == 'success' || steps.restoreproduction.outcome == 'failure')
+        env:
+          STEP: ${{ inputs.step }}
+        run: |
+          case "${STEP}" in
+            write | restore-staging) MAPS="toast-stats-cdn-staging-url-map" ;;
+            promote) MAPS="toast-stats-cdn-url-map" ;;
+            restore-production) MAPS="toast-stats-cdn-url-map toast-stats-cdn-staging-url-map" ;;
+            *) exit 1 ;;
+          esac
+          for MAP in ${MAPS}; do
+            gcloud compute url-maps invalidate-cdn-cache "${MAP}" --path '/*'
+            echo "Purged the CDN edge (${MAP}, path /*)." >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      # A part-way promotion is undone from the backup; restore-staging
+      # refuses it. A promotion that was copied and checked is good, even if
+      # the purge then failed. Last, so that it follows either.
+      - name: Say how to undo an unfinished promotion
+        if: >-
+          (failure() || cancelled())
+          && steps.actor.outcome == 'success'
+          && (steps.promote.outcome == 'success'
+          || steps.promote.outcome == 'failure'
+          || steps.promote.outcome == 'cancelled')
+        env:
+          PROMOTE: ${{ steps.promote.outcome }}
+          VERIFIED: ${{ steps.verifyproduction.outcome }}
+        run: |
+          if [ "${PROMOTE}" = "success" ] && [ "${VERIFIED}" = "success" ]; then
+            MESSAGE="The promotion is good: production holds the promoted files, so do not undo it. A later step did not finish, so purge again: gcloud compute url-maps invalidate-cdn-cache toast-stats-cdn-url-map --path '/*' --project toast-stats-prod-6d64a"
+          else
+            MESSAGE="The promotion did not finish. Run restore-production with promote_run_id ${GITHUB_RUN_ID} before the next daily run. Do not run restore-staging. If restore-production stops, run it again."
+          fi
+          echo "::error title=Distinguished promotion::${MESSAGE}"
+          echo "${MESSAGE}" >> "$GITHUB_STEP_SUMMARY"

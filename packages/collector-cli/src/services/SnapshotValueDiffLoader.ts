@@ -15,6 +15,7 @@ import {
   evaluatePromote,
   type DateDigest,
   type PromoteDecision,
+  type ReviewedChange,
   type ValueDiffReport,
 } from './SnapshotValueDiff.js'
 import {
@@ -39,6 +40,27 @@ export interface RunValueDiffOptions {
    * A listed date that was downloaded anyway is judged by its digests.
    */
   hashEqualDates?: string[]
+  /** Promote exactly these changes and nothing else (#3650). */
+  reviewedChanges?: ReviewedChange[]
+}
+
+/** `{changes: [{date, before, after}]}`; throws on anything else (#3650). */
+export function readReviewedChanges(file: string): ReviewedChange[] {
+  const changes = (
+    JSON.parse(readFileSync(file, 'utf8')) as { changes?: unknown }
+  ).changes
+  const text = (v: unknown): boolean => typeof v === 'string' && v !== ''
+  if (
+    !Array.isArray(changes) ||
+    changes.length === 0 ||
+    !changes.every(
+      (c: Partial<ReviewedChange>) =>
+        text(c?.date) && text(c?.before) && text(c?.after)
+    )
+  ) {
+    throw new Error(`${file}: not a list of reviewed changes`)
+  }
+  return changes as ReviewedChange[]
 }
 
 /** Read a newline-separated date list; blank lines are ignored. */
@@ -147,6 +169,7 @@ export function runValueDiff(opts: RunValueDiffOptions): RunValueDiffResult {
       allowValueChanges: opts.allowValueChanges,
       closingAutoAllow: opts.closingAutoAllow,
       closingAutoAllowDates: opts.closingAutoAllowDates,
+      reviewedChanges: opts.reviewedChanges,
     },
     // CPAA (#1086): digests carry the already-parsed rows + sourceCsvDate.
     { staging, prod }

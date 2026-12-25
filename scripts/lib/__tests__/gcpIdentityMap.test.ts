@@ -357,6 +357,7 @@ describe('data-reader jobs (#2872 B2)', () => {
       'data-pipeline.yml::pipeline',
       'data-pipeline.yml::place-reports',
       'data-pipeline.yml::promote-reports',
+      'distinguished-promotion.yml::promotion',
       'education-comparison.yml::collect',
       'education-timeline-backfill.yml::backfill',
       'gap-district-prune.yml::prune',

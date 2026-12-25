@@ -1,6 +1,6 @@
 # Recount confirmed Distinguished clubs for the dates that publish 0
 # everywhere (scripts/lib/distinguishedCorrection.ts). Manual, and read-only:
-# a writing run is refused until corrected files have a promotion path.
+# only distinguished-promotion.yml writes, from a report made here.
 # control=true checks the recount against dates already right. Main only, as
 # the read-only data reader. Its own concurrency group: it only reads, with
 # each read pinned to a generation, so a daily run need not wait for it.
@@ -22,7 +22,7 @@ on:
         type: string
         default: ''
       dry_run:
-        description: 'Must stay ticked: writing is not possible yet'
+        description: 'Must stay ticked: this workflow only reads'
         required: true
         type: boolean
         default: true
@@ -83,7 +83,7 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           if [ "${DRY_RUN}" != "true" ]; then
-            echo "::error title=Correct Distinguished::writing is blocked (#3650): corrected files have no promotion path yet; leave dry_run ticked"
+            echo "::error title=Correct Distinguished::writing is blocked here (#3650): only the promotion path writes (distinguished-promotion.yml); leave dry_run ticked"
             exit 1
           fi
 
@@ -144,10 +144,19 @@ jobs:
         run: |
           OUT="${RUNNER_TEMP}/correct-distinguished"
           if [ -f "${OUT}/correct-distinguished.md" ]; then
-            cat "${OUT}/correct-distinguished.md" >> "$GITHUB_STEP_SUMMARY"
+            # A summary over 1 MiB is dropped whole; the artifact has all of it.
+            head -c 900000 "${OUT}/correct-distinguished.md" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "The correction wrote no summary; see the Check the dates step." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      # The hash distinguished-promotion.yml is given with this run's id.
+      - name: Show the report hash
+        if: ${{ (!cancelled() && steps.correct.outcome == 'success') && steps.actor.outcome == 'success' }}
+        run: |
+          OUT="${RUNNER_TEMP}/correct-distinguished"
+          HASH=$(sha256sum "${OUT}/correct-distinguished.json" | cut -d ' ' -f 1)
+          echo "Report sha256: \`${HASH}\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the report
         if: ${{ (!cancelled() && (steps.correct.outcome == 'success' || steps.correct.outcome == 'failure')) && steps.actor.outcome == 'success' }}

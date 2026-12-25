@@ -383,6 +383,14 @@ export const OTHER_POINT = {
 export interface FakeObject {
   bytes: Buffer
   generation: number
+  /** Headers and custom metadata, as the last write set them. */
+  meta: WriteMetadata
+}
+
+/** How the pipeline uploads; `put` uses it for a new object. */
+const UPLOADED: WriteMetadata = {
+  contentType: 'application/json',
+  contentEncoding: 'gzip',
 }
 
 export class FakeBucket {
@@ -397,13 +405,15 @@ export class FakeBucket {
     this.objects.set(name, {
       bytes: gzipSync(Buffer.from(text), { level: 9 }),
       generation: (this.objects.get(name)?.generation ?? 0) + 1,
+      meta: this.objects.get(name)?.meta ?? UPLOADED,
     })
   }
 
   text(name: string): string {
     const o = this.objects.get(name)
     if (!o) throw new Error(`no object ${name}`)
-    return gunzipSync(o.bytes).toString('utf-8')
+    // The run manifest and backup index are stored uncompressed.
+    return plain(o.bytes).toString('utf-8')
   }
 
   json<T = Record<string, unknown>>(name: string): T {
@@ -411,12 +421,8 @@ export class FakeBucket {
   }
 
   private meta(name: string): StoredObjectMeta {
-    return {
-      name,
-      generation: String(this.objects.get(name)!.generation),
-      contentType: 'application/json',
-      contentEncoding: 'gzip',
-    }
+    const o = this.objects.get(name)!
+    return { name, generation: String(o.generation), ...o.meta }
   }
 
   async list(prefix: string): Promise<StoredObjectMeta[]> {
@@ -435,23 +441,31 @@ export class FakeBucket {
   async write(
     name: string,
     bytes: Buffer,
-    _metadata: WriteMetadata,
+    metadata: WriteMetadata,
     ifGenerationMatch: string
   ): Promise<StoredObjectMeta> {
     const o = this.objects.get(name)
     if (this.failWrites.has(name)) throw new Error('412')
-    if (!o || String(o.generation) !== ifGenerationMatch) {
+    // '0' creates only, as GCS does.
+    if (String(o?.generation ?? 0) !== ifGenerationMatch) {
       throw new Error('412')
     }
     this.writes.push(name)
-    this.objects.set(name, { bytes, generation: o.generation + 1 })
+    this.objects.set(name, {
+      bytes,
+      generation: (o?.generation ?? 0) + 1,
+      meta: structuredClone(metadata),
+    })
     return this.meta(name)
   }
 
-  /** Name to stored bytes, to compare a bucket before and after. */
+  /** Name to stored bytes and headers, to compare before and after. */
   dump(): Map<string, string> {
     return new Map(
-      [...this.objects].map(([n, o]) => [n, o.bytes.toString('base64')])
+      [...this.objects].map(([n, o]) => [
+        n,
+        `${o.bytes.toString('base64')} ${JSON.stringify(o.meta)}`,
+      ])
     )
   }
 }

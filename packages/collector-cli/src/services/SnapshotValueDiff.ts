@@ -13,6 +13,7 @@
  * classifies the overlap set as added / removed / changed / unchanged, so a
  * re-derive must be reviewed (validate-first) before it can promote.
  */
+import { createHash } from 'node:crypto'
 import type {
   AllDistrictsRankingsData,
   DistrictRanking,
@@ -374,6 +375,65 @@ export interface PromoteOptions {
    * #1759 B4) and holds for review. Unset ⇒ no restriction.
    */
   closingAutoAllowDates?: readonly string[]
+  /**
+   * The changes someone reviewed (#3650). When set, promote only if exactly
+   * these dates changed, from `before` to `after`, and nothing was added or
+   * removed. Pinned by SnapshotValueDiffReviewed.test.ts.
+   */
+  reviewedChanges?: readonly ReviewedChange[]
+}
+
+export interface ReviewedChange {
+  date: string
+  /** {@link valueDigest} of the date in production, and as reviewed. */
+  before: string
+  after: string
+}
+
+/** A date's values as one comparable hash. */
+export function valueDigest(digest: DateDigest): string {
+  return createHash('sha256').update(digest.combined).digest('hex')
+}
+
+function reviewedDecision(
+  report: ValueDiffReport,
+  opts: PromoteOptions,
+  digests: PromoteDigests | undefined
+): PromoteDecision {
+  const reviewed = opts.reviewedChanges!
+  const reasons: string[] = []
+  if (opts.allowValueChanges) {
+    reasons.push('reviewed changes cannot be combined with the override')
+  }
+  if (reviewed.length === 0) reasons.push('the review lists no change')
+  for (const date of report.added) reasons.push(`${date}: added, not reviewed`)
+  for (const date of report.removed) reasons.push(`${date}: removed`)
+  const listed = new Map(reviewed.map(r => [r.date, r]))
+  const changed = new Set(report.changed.map(c => c.date))
+  const staging = byDate(digests?.staging ?? [])
+  const prod = byDate(digests?.prod ?? [])
+  for (const date of changed) {
+    if (!listed.has(date)) reasons.push(`${date}: changed, not reviewed`)
+  }
+  for (const [date, { before, after }] of listed) {
+    const s = staging.get(date)
+    const p = prod.get(date)
+    if (!changed.has(date)) {
+      reasons.push(`${date}: reviewed, but did not change`)
+    } else if (!s || valueDigest(s) !== after) {
+      reasons.push(`${date}: staging is not the reviewed result`)
+    } else if (!p || valueDigest(p) !== before) {
+      reasons.push(`${date}: production is not what was reviewed`)
+    }
+  }
+  const promote = reasons.length === 0
+  return {
+    promote,
+    requiresReview: !promote,
+    reasons: promote
+      ? [`exactly the ${reviewed.length} reviewed change(s) (#3650)`]
+      : reasons,
+  }
 }
 
 /** Digest sets for CPAA evaluation of changed overlap dates (#1086). */
@@ -578,6 +638,7 @@ export function evaluatePromote(
   opts: PromoteOptions = {},
   digests?: PromoteDigests
 ): PromoteDecision {
+  if (opts.reviewedChanges) return reviewedDecision(report, opts, digests)
   const reasons: string[] = []
   let promote = true
   let requiresReview = false
