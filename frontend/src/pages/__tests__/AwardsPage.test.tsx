@@ -93,10 +93,12 @@ const mockStandings: CompetitiveAwardStandings = {
   byDistrict: {},
 }
 
+let mockStandingsLoaded = true
+
 vi.mock('../../hooks/useCompetitiveAwards', () => ({
   useCompetitiveAwards: () => ({
-    data: mockStandings,
-    isLoading: false,
+    data: mockStandingsLoaded ? mockStandings : undefined,
+    isLoading: !mockStandingsLoaded,
     isError: false,
   }),
 }))
@@ -119,9 +121,19 @@ const renderPage = () => {
 }
 
 describe('AwardsPage (#371-#373)', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockStandingsLoaded = true
+  })
 
   describe('page header', () => {
+    it('shows no district count until the standings load', () => {
+      mockStandingsLoaded = false
+      renderPage()
+      expect(screen.queryByText(/\d+ districts/i)).not.toBeInTheDocument()
+      expect(screen.getByText(/^awards$/i)).toBeInTheDocument()
+    })
+
     it('renders the eyebrow + h1 + lede', () => {
       renderPage()
       expect(screen.getByText(/awards · 117 districts/i)).toBeInTheDocument()
