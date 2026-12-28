@@ -114,7 +114,9 @@ const AwardsPage: React.FC = () => {
       <header className="districts-page-header awards-page__header">
         <div className="districts-page-header__intro">
           <p className="placeholder-page__eyebrow">
-            Awards · {standings?.metadata?.totalDistricts ?? 117} districts
+            Awards
+            {standings?.metadata &&
+              ` · ${standings.metadata.totalDistricts} districts`}
           </p>
           <h1 className="placeholder-page__title">District Awards</h1>
           <p className="placeholder-page__body">

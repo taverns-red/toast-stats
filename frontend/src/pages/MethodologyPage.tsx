@@ -460,18 +460,36 @@ const MethodologyPage: React.FC = () => {
           onToggle={toggle}
         >
           <p>
-            Each district is ranked separately in three categories:
-            <strong> Paid Clubs</strong>, <strong>Total Payments</strong>, and{' '}
-            <strong>Distinguished Clubs</strong>. Points are awarded based on
-            rank position — with N districts, rank #1 receives N points, rank #2
-            receives N−1, and so on down to 1 point for last place.
+            Each district is ranked separately in three categories, all
+            percentages, so a small district can rank above a large one:
+          </p>
+          <ul>
+            <li>
+              <strong>Paid club growth %</strong>: paid clubs now, compared with
+              the district's paid club base.
+            </li>
+            <li>
+              <strong>Payment growth %</strong>: membership payments now,
+              compared with the district's payment base.
+            </li>
+            <li>
+              <strong>Distinguished %</strong>: Distinguished clubs as a share
+              of the paid club base.
+            </li>
+          </ul>
+          <p>
+            Points depend on rank. With N districts, rank #1 receives N points,
+            rank #2 receives N−1, and so on. Districts with the same percentage
+            share a rank and its points. If every district has the same
+            percentage in a category, that category gives no points.
           </p>
           <p>
             The <strong>Aggregate Score</strong> shown on the District Rankings
-            page is the sum of points across all three categories. With 117
-            districts: a district ranked #5 / #3 / #8 earns 113 + 115 + 110 =
-            338 points (higher is better). This is the standard Borda count
-            method; it weights all three categories equally.
+            page is the sum of points across all three categories, and higher is
+            better. For example, suppose 100 districts are ranked. A district
+            ranked #5, #3 and #8 earns 96 + 98 + 93 = 287 points. This is the
+            standard Borda count method; it weights all three categories
+            equally.
           </p>
           <p className="methodology-source">
             See the live{' '}
@@ -1840,8 +1858,8 @@ const MethodologyPage: React.FC = () => {
             </dd>
             <dt>Aggregate Score</dt>
             <dd>
-              Sum of Borda points across paid clubs, payments, and
-              distinguished. See{' '}
+              Sum of Borda points across paid club growth %, payment growth %,
+              and Distinguished %. See{' '}
               <a href="#borda-count" className="methodology-link">
                 §05
               </a>
