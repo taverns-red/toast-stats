@@ -460,17 +460,18 @@ const MethodologyPage: React.FC = () => {
           onToggle={toggle}
         >
           <p>
-            Each district is ranked separately in three categories, all
-            percentages, so a small district can rank above a large one:
+            Each district is ranked separately on three percentages, not on
+            totals, so a small district can rank above a large one:
           </p>
           <ul>
             <li>
               <strong>Paid club growth %</strong>: paid clubs now, compared with
-              the district's paid club base.
+              the number at the start of the program year (the paid club base).
             </li>
             <li>
-              <strong>Payment growth %</strong>: membership payments now,
-              compared with the district's payment base.
+              <strong>Payment growth %</strong>: membership payments so far this
+              program year, compared with the payment base Toastmasters
+              International publishes for the district.
             </li>
             <li>
               <strong>Distinguished %</strong>: Distinguished clubs as a share
@@ -516,10 +517,9 @@ const MethodologyPage: React.FC = () => {
             <Link to="/regions" className="methodology-link">
               Regions overview
             </Link>{' '}
-            ranks all 14 numbered Toastmasters regions using the same Borda
-            count method described above for districts, but with{' '}
-            <strong>per-region growth-percent values</strong> in three
-            categories:
+            ranks all 14 numbered Toastmasters regions on the same three
+            percentages, using each region's{' '}
+            <strong>combined district figures</strong>:
           </p>
           <ul>
             <li>
@@ -539,7 +539,9 @@ const MethodologyPage: React.FC = () => {
           </ul>
           <p>
             Regions are ranked separately in each category. With N=14 regions,
-            rank #1 in a category gets 14 points, rank #14 gets 1. The region
+            rank #1 in a category gets 14 points, rank #14 gets 1. Unlike
+            districts, regions with the same percentage do not share a rank. The
+            region
             <strong> aggregate score</strong> is the sum of points across the
             three ranks — a number between 3 and 42. This mirrors the district
             aggregate above so the framing transfers, and (unlike a raw sum of

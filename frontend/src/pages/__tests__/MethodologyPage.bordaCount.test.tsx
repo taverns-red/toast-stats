@@ -7,13 +7,13 @@ import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import MethodologyPage from '../MethodologyPage'
 
-const sectionText = () => {
+const sectionText = (id = 'borda-count') => {
   const { container } = render(
     <MemoryRouter initialEntries={['/methodology']}>
       <MethodologyPage />
     </MemoryRouter>
   )
-  const section = container.querySelector('#borda-count')
+  const section = container.querySelector(`#${id}`)
   expect(section).not.toBeNull()
   return (section?.textContent ?? '').replace(/\s+/g, ' ')
 }
@@ -25,6 +25,24 @@ describe('MethodologyPage — Borda count section', () => {
     expect(text).toMatch(/payment growth %/i)
     expect(text).toMatch(/distinguished %/i)
     expect(text).not.toMatch(/total payments/i)
+  })
+
+  it('explains ties the way the calculation treats them', () => {
+    const text = sectionText()
+    expect(text).toMatch(/same percentage share a rank/i)
+    expect(text).toMatch(/that category gives no points/i)
+  })
+
+  it('says regions do not share a rank when tied', () => {
+    expect(sectionText('regions-borda')).toMatch(
+      /regions with the same percentage do not share a rank/i
+    )
+  })
+
+  it('names the same percentages in the glossary entry for the score', () => {
+    expect(sectionText('glossary')).toMatch(
+      /sum of borda points across paid club growth %, payment growth %, and distinguished %/i
+    )
   })
 
   it('works its example from a made-up field size, with points that add up', () => {
