@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.88.1](https://github.com/taverns-red/toast-stats/compare/frontend-v3.88.0...frontend-v3.88.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* say districts are ranked by growth, not totals ([#3664](https://github.com/taverns-red/toast-stats/issues/3664)) ([#3665](https://github.com/taverns-red/toast-stats/issues/3665)) ([b479b2c](https://github.com/taverns-red/toast-stats/commit/b479b2cb2dc6cd42d4f59a499e02989ff232317e))
+
 ## [3.88.0](https://github.com/taverns-red/toast-stats/compare/frontend-v3.87.0...frontend-v3.88.0) (2026-12-24)
 
 
