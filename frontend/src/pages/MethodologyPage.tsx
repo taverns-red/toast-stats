@@ -460,18 +460,37 @@ const MethodologyPage: React.FC = () => {
           onToggle={toggle}
         >
           <p>
-            Each district is ranked separately in three categories:
-            <strong> Paid Clubs</strong>, <strong>Total Payments</strong>, and{' '}
-            <strong>Distinguished Clubs</strong>. Points are awarded based on
-            rank position — with N districts, rank #1 receives N points, rank #2
-            receives N−1, and so on down to 1 point for last place.
+            Each district is ranked separately on three percentages, not on
+            totals, so a small district can rank above a large one:
+          </p>
+          <ul>
+            <li>
+              <strong>Paid club growth %</strong>: paid clubs now, compared with
+              the number at the start of the program year (the paid club base).
+            </li>
+            <li>
+              <strong>Payment growth %</strong>: membership payments so far this
+              program year, compared with the payment base Toastmasters
+              International publishes for the district.
+            </li>
+            <li>
+              <strong>Distinguished %</strong>: Distinguished clubs as a share
+              of the paid club base.
+            </li>
+          </ul>
+          <p>
+            Points depend on rank. With N districts, rank #1 receives N points,
+            rank #2 receives N−1, and so on. Districts with the same percentage
+            share a rank and its points. If every district has the same
+            percentage in a category, that category gives no points.
           </p>
           <p>
             The <strong>Aggregate Score</strong> shown on the District Rankings
-            page is the sum of points across all three categories. With 117
-            districts: a district ranked #5 / #3 / #8 earns 113 + 115 + 110 =
-            338 points (higher is better). This is the standard Borda count
-            method; it weights all three categories equally.
+            page is the sum of points across all three categories, and higher is
+            better. For example, suppose 100 districts are ranked. A district
+            ranked #5, #3 and #8 earns 96 + 98 + 93 = 287 points. This is the
+            standard Borda count method; it weights all three categories
+            equally.
           </p>
           <p className="methodology-source">
             See the live{' '}
@@ -498,10 +517,9 @@ const MethodologyPage: React.FC = () => {
             <Link to="/regions" className="methodology-link">
               Regions overview
             </Link>{' '}
-            ranks all 14 numbered Toastmasters regions using the same Borda
-            count method described above for districts, but with{' '}
-            <strong>per-region growth-percent values</strong> in three
-            categories:
+            ranks all 14 numbered Toastmasters regions on the same three
+            percentages, using each region's{' '}
+            <strong>combined district figures</strong>:
           </p>
           <ul>
             <li>
@@ -521,7 +539,9 @@ const MethodologyPage: React.FC = () => {
           </ul>
           <p>
             Regions are ranked separately in each category. With N=14 regions,
-            rank #1 in a category gets 14 points, rank #14 gets 1. The region
+            rank #1 in a category gets 14 points, rank #14 gets 1. Unlike
+            districts, regions with the same percentage do not share a rank. The
+            region
             <strong> aggregate score</strong> is the sum of points across the
             three ranks — a number between 3 and 42. This mirrors the district
             aggregate above so the framing transfers, and (unlike a raw sum of
@@ -1840,8 +1860,8 @@ const MethodologyPage: React.FC = () => {
             </dd>
             <dt>Aggregate Score</dt>
             <dd>
-              Sum of Borda points across paid clubs, payments, and
-              distinguished. See{' '}
+              Sum of Borda points across paid club growth %, payment growth %,
+              and Distinguished %. See{' '}
               <a href="#borda-count" className="methodology-link">
                 §05
               </a>

@@ -113,7 +113,7 @@ export const rankingsColumnMeta: Readonly<
   score: {
     group: 'ranking',
     label: 'Score',
-    hint: 'Borda-count composite of the three rankings',
+    hint: 'Points from ranking growth % and Distinguished %',
     size: 96,
     defaultVisible: 'always',
   },
